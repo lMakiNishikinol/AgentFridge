@@ -15,6 +15,9 @@
 
 同一份本地副本可以交替使用 Desktop 与 CLI；每次先确认当前仓库、分支和工作区状态。同一个步骤只做一次，已用 Desktop 完成的操作无需再用命令行重复执行。
 
+2026-10-25 更新：真实仓库已由用户建立并上传，地址见 [项目 README](../README.md)。本指南中首次建仓步骤仅适用于尚未取得副本的成员，不重复初始化；新的 [接口协作规则](../CONTRIBUTING.md)第 9 节和 [v0.1 契约](../contracts/接口规范_v0.1.md)用于联调。
+
+
 ## 1. 先认清八个词
 
 | 名词 | 在本项目中是什么意思 |
@@ -32,7 +35,7 @@
 
 ## 2. 开始前准备
 
-以下步骤在用户**将来创建仓库之后**执行；当前只有本地文档，没有真实仓库地址。A 的本地现有资料需要在未来首次建库时保留，B/C 再克隆已建立的共同仓库；本指南不要求现在初始化仓库。
+真实仓库已由用户建立。尚未取得副本的成员执行首次克隆；已有正确 Git 副本则直接同步，不重新初始化或覆盖资料。仓库地址见 README，成员权限由 A 核对。
 
 1. A 确认默认分支为 `main`、B/C 写权限和正式规范中的仓库设置；B/C 使用自己的 GitHub 账号接受邀请。三人各用自己的账号。
 2. Desktop 路线安装并登录 [GitHub Desktop](https://desktop.github.com/)；CLI 路线安装 [Git](https://git-scm.com/install/)。准备 VS Code 等编辑器。
@@ -235,7 +238,7 @@ __
 
 ## 8. Git CLI：完成一轮任务
 
-本节供 A/B/C 共同使用，命令示例使用 Windows PowerShell。**只有真实仓库以后已建立，且你准备执行对应步骤时才运行。** 每条命令成功后再继续；正文中的 Issue #12、PR #34、分支、姓名、邮箱和文件路径都要按真实任务替换。
+本节供 A/B/C 共同使用，命令示例使用 Windows PowerShell。**在正确的真实仓库副本中，准备执行对应步骤时才运行。** 每条命令成功后再继续；正文中的 Issue #12、PR #34、分支、姓名、邮箱和文件路径都要按真实任务替换。
 
 ### 8.1 首次克隆与配置身份
 
@@ -245,10 +248,10 @@ __
 git --version
 ```
 
-在准备存放代码的父目录打开终端。把下面地址中的 `REPLACE_OWNER` 改为真实所有者，选择一个尚不存在的本地目录；示例故意使用 `AgentFridge-local`，避免与现有资料目录混淆。
+在准备存放代码的父目录打开终端。使用本项目真实地址，选择一个尚不存在的本地目录；示例故意使用 `AgentFridge-local`，避免与现有资料目录混淆。
 
 ```powershell
-git clone "https://github.com/REPLACE_OWNER/AgentFridge.git" AgentFridge-local
+git clone "https://github.com/lMakiNishikinol/AgentFridge.git" AgentFridge-local
 Set-Location AgentFridge-local
 git status
 ```
