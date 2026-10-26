@@ -1,14 +1,12 @@
 # AgentFridge 前端
 
-本 README 是 `apps/frontend/` 内的统一开发规范。技术栈为 **React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router v7 + Zustand + Immer + Axios**，包管理器统一使用 npm。
+本 README 是 `apps/frontend/` 的统一开发规范。技术栈固定为 **React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router v7 + Zustand + Immer + Axios**，统一使用 npm。
 
-当前仅完成最小初始化：`/` 路由显示空白页，无 Vite／React Logo、示例计数器或业务页面。后续目录结构由 A 进一步指定；当前文件位置仅服务于初始化，不提前规定完整业务目录。
+2026-10-26 用户已确认采用 `app / pages / features / shared` 结构和 `@/` 别名，并补充组件同名目录、全局错误接口与页面要求。当前 `/` 和 `/about` 是最简测试页面；路由错误页和 404 页可复用。业务模块按需创建，当前没有业务请求或业务页面。
 
-## 1. 环境与常用命令
+## 1. 环境与命令
 
-Node.js 要求 `22.13+（22.x）` 或 `24+`，npm 要求 `>=10`。本次初始化环境为 Node.js `24.14.1`、npm `11.11.0`。实际安装版本由 `package-lock.json` 锁定，React／React DOM 保持 19.x、React Router 保持 7.x、Tailwind 保持 4.x。
-
-在本目录运行：
+Node.js 要求 `22.13+（22.x）` 或 `24+`，npm 要求 `>=10`；本次环境为 Node.js `24.14.1`、npm `11.11.0`。依赖版本由 `package-lock.json` 锁定，React／React DOM 保持 19.x、React Router 保持 7.x、Tailwind 保持 4.x。
 
 ```powershell
 cd E:\workingland\huawei_ICT\AgentFridge\apps\frontend
@@ -17,30 +15,64 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-已有 `.env.local` 时保留自己的配置，无需重复复制。访问 `http://localhost:5173`，看到空白页即为当前预期。后端未启动不影响空白页启动。
+已有 `.env.local` 时保留自己的配置。开发地址为 `http://localhost:5173`，测试页面不依赖后端启动。
 
 | 命令 | 用途 |
 | --- | --- |
 | `npm run dev` | 启动 Vite 开发服务，端口 5173 |
-| `npm run typecheck` | 检查应用与 Vite 配置的 TypeScript 类型 |
-| `npm run lint` | ESLint 检查，警告也视为失败 |
+| `npm run typecheck` | 检查应用和 Vite 配置的 TypeScript 类型 |
+| `npm run lint` | ESLint 检查，警告视为失败 |
+| `npm test` | 用 Node 内置测试运行器验证错误收窄、分类与安全兜底，无新增测试依赖 |
 | `npm run build` | 先检查类型，再生成 `dist/` |
 | `npm run preview` | 本地预览构建产物，不作为生产服务器 |
 
-新增依赖使用 `npm install`／`npm install -D`，同时提交 `package.json` 与 `package-lock.json`；其他成员或部署环境使用 `npm ci`。不混用其他包管理器的锁文件，不提交 `node_modules/`、`dist/` 和本地环境文件。
+新增依赖使用 `npm install`／`npm install -D`，提交 `package.json` 与 `package-lock.json`；其他成员和部署环境使用 `npm ci`。不混用其他包管理器的锁文件，不提交 `node_modules/`、`dist/` 或本地环境文件。
 
-## 2. 当前最小文件
+## 2. 源码结构与依赖边界
+
+当前实际结构：
 
 ```text
 frontend/
-├── deploy/nginx.conf     # Nginx server 配置
+├── public/
+│   └── favicon.svg
 ├── src/
-│   ├── App.tsx           # 唯一的空白首页路由
-│   ├── main.tsx          # React 与 BrowserRouter 入口
-│   ├── index.css         # Tailwind v4 全局入口
-│   ├── http.ts           # Axios 统一实例
-│   ├── store.ts          # 默认组合 Immer 与 DevTools 的 store 工厂
-│   └── vite-env.d.ts     # 环境变量类型
+│   ├── main.tsx
+│   ├── vite-env.d.ts
+│   ├── app/
+│   │   ├── App/
+│   │   │   ├── App.tsx
+│   │   │   └── App.module.css
+│   │   ├── router/
+│   │   │   └── router.tsx
+│   │   └── styles/
+│   │       └── index.css
+│   ├── pages/
+│   │   ├── home/HomePage/
+│   │   │   ├── HomePage.tsx
+│   │   │   └── HomePage.module.css
+│   │   ├── about/AboutPage/
+│   │   │   ├── AboutPage.tsx
+│   │   │   └── AboutPage.module.css
+│   │   └── error/
+│   │       ├── RouteErrorPage/
+│   │       │   ├── RouteErrorPage.tsx
+│   │       │   └── RouteErrorPage.module.css
+│   │       └── NotFoundPage/
+│   │           ├── NotFoundPage.tsx
+│   │           └── NotFoundPage.module.css
+│   ├── shared/
+│   │   ├── api/http.ts
+│   │   ├── store/createAppStore.ts
+│   │   ├── components/ErrorState/
+│   │   │   ├── ErrorState.tsx
+│   │   │   └── ErrorState.module.css
+│   │   └── utils/routeError.ts
+│   └── types/
+│       └── global.d.ts
+├── tests/routeError.test.mjs
+├── deploy/nginx.conf
+├── docs/文件结构规范确认记录_20261026.md
 ├── .env.example
 ├── eslint.config.js
 ├── index.html
@@ -51,60 +83,135 @@ frontend/
 └── README.md
 ```
 
-## 3. 组件、类型与状态
+| 目录 | 职责 |
+| --- | --- |
+| `app/` | 应用装配、路由配置与全局样式；具体业务逻辑归 feature |
+| `pages/` | URL 对应的页面入口；页面专用组件、Hook 和样式就近放置 |
+| `features/`（按需） | 按业务组织 API、DTO、业务组件、Hook 与 store，如 `inventory`、`foodEvents`；不预建全部业务目录 |
+| `shared/api/` | 统一 Axios 实例和共用传输配置；具体业务接口函数放 feature |
+| `shared/store/` | Zustand 工厂；具体业务 store 放 feature 的 `stores/` |
+| `shared/components/` | 无特定业务依赖的公共 UI |
+| `shared/utils/` | 无业务依赖的纯函数和运行时校验 |
+| `src/types/` | 全局声明文件；本次自定义错误接口固定在 `global.d.ts` |
+| `shared/hooks/types/constants/assets/`（按需） | 公共 Hook、显式导入的公共类型、常量及构建资源；不复制业务 DTO |
 
-- 使用 TypeScript 和函数组件，保持 `strict` 检查；组件名使用 PascalCase，变量、函数、Hook 和普通属性使用 camelCase，Hook 以 `use` 开头。
-- API 字段保持[接口规范 v0.1](../../docs/接口规范/接口规范_v0.1.md)的命名与语义，不因内部 camelCase 约定改写后端 DTO，不另建一套字段映射或错误码。
-- 组件局部状态使用 React Hook；确需跨组件共享的状态使用 Zustand，并通过 `src/store.ts` 的 `createAppStore` 创建，默认组合 `immer` 和 `devtools`。
-- Zustand 更新默认使用 `set((state) => { ... })` 的 Immer 草稿方式；组件按 selector 订阅需要的字段，避免无差别订阅整个 store。DevTools 只在开发环境启用，生产关闭。
-- `persist`、`subscribeWithSelector` 等由 Zustand 自带，按实际需求引入；当前不预置持久化，不把会话凭据、敏感健康信息或后端任务事实默认写入 localStorage。
+依赖方向为 `app → pages → features → shared`，允许上层直接引用更低层。`shared` 不反向依赖业务层，feature 不依赖 page 或 app，页面之间不互相导入。跨业务组合由 page 或 app 完成；确需跨 feature 复用时提供明确公共入口，避免引用内部文件和循环依赖。
+
+`@/` 固定指向 `src/`，在 Vite `resolve.alias` 和 TypeScript `paths` 中保持一致。跨层使用 `@/shared/api/http` 等别名，同组件目录内使用 `./Component.module.css` 等相对路径。路由配置文件可以包含 JSX，但不导出组件；`main.tsx` 是挂载入口。
+
+## 3. 组件、命名与状态
+
+**每个自有 React 组件必须有与组件完全同名的独立文件夹，内部同时包含同名 TSX 和 CSS Module。页面和 App 也遵守此规则。**
+
+```text
+FoodCard/
+├── FoodCard.tsx
+└── FoodCard.module.css
+```
+
+- 一个组件文件只定义一个具名组件；子组件拆成自己的同名目录，不在父文件内继续定义组件。辅助纯函数、Props 类型可以留在组件文件中。
+- 组件、TSX 文件和组件文件夹使用 PascalCase；普通目录与文件使用 lowerCamelCase，如 `foodEvents`、`routeError.ts`。Hook 使用 `useXxx.ts`，业务 store 使用 `useXxxStore.ts`。
+- CSS Module 必须与组件成对创建并导入。简单组件也保留对应文件；组件样式优先归此文件，避免无关样式混入全局入口。
+- 使用 TypeScript 函数组件和严格类型检查；API 字段保持[接口规范 v0.1](../../docs/接口规范/接口规范_v0.1.md)的命名与语义，不按内部命名习惯改写 DTO。
+- 组件局部状态使用 React Hook；跨组件共享的业务状态通过 `@/shared/store/createAppStore` 创建，默认组合 `immer` 与 `devtools`，使用 selector 订阅需要的字段。
+- Zustand 更新默认使用 `set((state) => { ... })` 的 Immer 草稿方式，DevTools 仅开发环境启用。`persist`、`subscribeWithSelector` 等按需使用，不默认持久化会话或健康信息。
 
 ## 4. 样式规范
 
-- 使用 **Tailwind CSS v4 + CSS Modules** 协同工作：布局、间距和常用视觉属性优先用 Tailwind；复杂局部规则写在独立的 `*.module.css` 文件。
-- Tailwind 通过 `@tailwindcss/vite` 插件接入，入口为 `@import "tailwindcss";`；不混入 v3 的 `@tailwind base/components/utilities` 配置。
-- CSS Modules 的局部类名统一使用 **camelCase**，例如 `.pageContainer`、`.emptyState`，通过 `styles.pageContainer` 使用。`*.module.css` 的文件主体与对应组件同名，如 `InventoryPage.module.css`。
-- `vite.config.ts` 固定 `localsConvention: 'camelCaseOnly'`、`generateScopedName: '[name]__[local]___[hash:base64:8]'`，开发与构建使用相同规则。哈希是编译产物，不手写或依赖最终字符串；驼峰规范针对模块局部类名，不改变 Tailwind 工具类。
-- 全局 CSS 仅用于 Tailwind 入口、必要的全局基础样式与主题变量。组件内部默认不写 `style`、`<style>` 或 CSS-in-JS；确有运行时样式需求时在代码中说明必要性，再做局部例外，不整段关闭检查。
-- 在 CSS Modules 内使用 Tailwind v4 的 `@apply` 或主题引用时，按需先 `@reference "./index.css";`，路径按该模块位置调整，避免重复导入整份 Tailwind。
+- Tailwind CSS v4 与 CSS Modules 协同使用：布局、间距等优先用 Tailwind，局部复杂规则写入组件的 `*.module.css`。
+- Tailwind 通过 `@tailwindcss/vite` 接入，全局入口为 `app/styles/index.css` 的 `@import "tailwindcss";`；不混入 v3 配置。
+- 局部类名统一 camelCase，例如 `.pageContainer`、`.errorState`。Vite 固定 `localsConvention: 'camelCaseOnly'`、`generateScopedName: '[name]__[local]___[hash:base64:8]'`，开发和构建一致；不手写最终哈希类名。
+- 全局样式仅放 Tailwind 入口、主题变量和必要基础规则。默认不在组件内编写 `style`、`<style>` 或 CSS-in-JS；必要的运行时样式例外须说明原因，不整段关闭检查。
+- CSS Modules 使用 Tailwind 的 `@apply` 或主题引用时，按实际位置 `@reference` 全局入口；例如页面模块可使用 `@reference "../../../app/styles/index.css";`。不重复导入整份 Tailwind。
 
-## 5. 路由与导航
+## 5. 路由与错误处理
 
-- 路由统一使用 **React Router v7**，当前采用 `BrowserRouter + Routes + Route`，从 `react-router` 导入；不混用其他路由库。
-- **所有页面导航统一使用 `NavLink`**。禁止通过 `Link`、`Navigate`、`useNavigate`、`redirect`、原生 `<a>`、`window.location`、History API 或点击按钮修改地址来替代导航。
-- 导航按钮需要按钮外观时，对 `NavLink` 应用样式；提交、展开、确认等不改变页面地址的行为使用普通按钮。
-- ESLint 已拦截常见的替代导航导入、原生锚点与全局跳转写法。当前首页没有导航元素，后续新增导航时直接使用 `NavLink`。
+路由使用 React Router v7 的 **Data Router**：在 `app/router/router.tsx` 创建单一 `createBrowserRouter`，由 App 的 `RouterProvider` 挂载。此调整用于捕获 loader、action 和路由组件渲染期间的异常；不额外嵌套 BrowserRouter。
 
-## 6. 请求与接口边界
+| 路径／场景 | 行为 |
+| --- | --- |
+| `/` | 最简 Home 测试页 |
+| `/about` | 最简 About 测试页 |
+| `/__dev/error` | 仅开发环境：loader 主动抛出全局类型的对象，显示 503 错误页 |
+| 任意未匹配路径 | 显示完整 404 页 |
+| 后续路由抛出异常 | 根 `errorElement` 显示 RouteErrorPage |
 
-- **AJAX 一律使用 Axios**，复用 `src/http.ts` 导出的 `http`，不在组件内另建实例，不直接使用 `fetch` 或原生 `XMLHttpRequest`。实例固定 Axios `xhr` adapter，避免走 fetch adapter；浏览器传输由 Axios 内部管理。
-- 业务端点、DTO、错误信封、幂等与版本规则以[现有接口规范](../../docs/接口规范/接口规范_v0.1.md)为唯一来源。本次不重复定义接口，不添加模拟业务端点。旧文档中的 “typed fetch” 在本前端按 2026-10-26 最新要求使用类型化 Axios 实现。
-- `http` 默认 `baseURL=/api/v1`、`withCredentials=true`、超时 15 秒，保留 Axios 原始响应与错误；后续业务调用同时检查 HTTP 状态与响应中的 `ok/error`，不把 200 或空数据自动当作业务成功。
-- 当前仅接通通用请求配置，没有登录、CSRF 注入或业务请求实现。接入会话接口时按契约取得 `csrf_token` 并与后端核对传递方式；有状态写入必须携带 CSRF、相应动作的 `Idempotency-Key` 和规定版本，重试不自动更换动作 Key，不默认重试写入。
-- 上传使用 Axios 与 `FormData`，不要全局硬编码 `Content-Type: application/json` 或手写 multipart boundary。数量／营养十进制字符串、未知 `null` 等语义沿用契约。
-- W13 SSE 按既有契约使用同源 `EventSource`，仅用于事件订阅，不承担 AJAX 请求；当前未实现 SSE。事件到达后的任务与快照查询仍走 Axios，不引入基于 fetch 的 SSE 客户端。
-- 页面只访问 backend 的用户 `/api/v1`，不直连 MySQL、AgentArts、云模型或带密钥的 OBS 服务。
+所有页面导航统一使用 **NavLink**。不使用 Link、Navigate、useNavigate、redirect、原生锚点、window.location 或 History API 代替导航。提交、展开等操作使用按钮；错误页的“重新尝试”调用 `useRevalidator` 重跑当前路由读取，不进行程序化跳转。
 
-| 环境变量 | 默认值 | 作用 |
+自定义错误接口全局声明在 **`src/types/global.d.ts` 的 `AppRouteError`**。它只描述前端允许展示的路由错误，不重新定义后端 JSON 错误信封。抛出时使用 `satisfies AppRouteError` 做编译检查：
+
+```ts
+throw {
+  kind: 'appRouteError',
+  status: 503,
+  title: '服务暂时不可用',
+  message: '请稍后重试。',
+  retryable: true,
+} satisfies AppRouteError
+```
+
+- `useRouteError()` 的返回值始终按 `unknown` 处理。`shared/utils/routeError.ts` 中的 `isAppRouteError` 验证标记、整数状态码范围、文案、重试标志和可选问题编号，完成运行时收窄；不使用 `as AppRouteError` 跳过校验。
+- 标准路由响应错误使用 React Router 的 `isRouteErrorResponse` 收窄，再映射为可展示文案。未识别的异常统一显示安全的 500 兜底，不输出原生 Error.message、堆栈或原始响应体。
+- 只有刻意构造的 AppRouteError 中的文案可直接展示；调用方应写适合用户阅读的说明，不能把内部异常、SQL、凭据或未经筛选的后端响应放入该对象。
+- 404 提供 NavLink 返回首页；可恢复的错误额外提供重试按钮及忙碌状态。错误区域有标题、键盘焦点、移动端布局和可见焦点样式。
+- 测试抛错路由和首页测试错误链接受 `import.meta.env.DEV` 控制，生产构建移除；生产访问该测试路径显示 404。Home／About 本身仍是测试页面，等待后续业务替换。
+- 错误边界覆盖路由生命周期，不自动捕获事件处理器或独立异步回调中的异常；这些位置需显式处理。SPA 的 404 是界面状态，Nginx 回退的 HTML 请求仍可能返回 HTTP 200，接口 HTTP 状态继续由后端决定。
+
+## 6. public 资源规范
+
+`public/` 仅放需要保持固定 URL、原样公开的静态文件。Vite 在开发时从站点根目录提供这些文件，构建时原样复制到 `dist/`，不会自动加哈希。详细行为见 [Vite 官方资源说明](https://vite.dev/guide/assets#the-public-directory)。
+
+扩展位置约定如下，除现有 favicon 外，其余有实际用途时再创建：
+
+```text
+public/
+├── favicon.svg                    # 已有，index.html 引用 /favicon.svg
+├── robots.txt                     # 按需，明确搜索引擎策略后再增加
+├── manifest.webmanifest           # 按需，真正接入 PWA 后再增加
+└── static/                        # 按需，公共固定路径资源
+    ├── images/<模块名>/           # 图片，例如 images/inventory/empty-fridge.v1.svg
+    ├── icons/                     # 固定路径图标
+    ├── fonts/                     # 可公开分发的字体
+    ├── files/                     # 可公开下载的资料
+    └── media/                     # 音频和视频
+```
+
+- 资源文件与普通资源目录采用小写英文及连字符命名，禁止空格和中文路径；CSS Modules 的 camelCase 规则继续独立适用。
+- 引用时使用 `/static/images/...` 等站点根路径，不写 `/public/...`，不通过 `@/` 导入 public 文件。当前应用部署在域名根路径 `/`；调整子路径部署时需同步调整 base、路由与资源引用。
+- 普通组件使用、需要哈希和构建检查的资源放组件目录或 `src/shared/assets/`，通过 import 引用；public 只用于确需固定 URL 的资源。
+- 不在 public 放 README、源码、测试数据、上传中的用户图片、私有资料、密钥或环境配置。目录内部的文件都可能被原样公开，不用占位文件预建空目录。
+- 不创建 `public/assets/`、`public/index.html` 或与构建产物冲突的文件。`/assets/` 保留给 Vite 的哈希构建资源，固定资源统一使用 `/static/`。
+- public 资源需要缓存更新时修改版本文件名并同步引用，例如 `empty-fridge.v2.svg`。Nginx 对 `/static/` 使用 1 小时缓存；缺失文件直接返回 404，不回退到首页 HTML。
+
+## 7. AJAX 与接口边界
+
+- AJAX 一律使用 **Axios**，复用 `@/shared/api/http` 导出的 `http`；不在组件内另建实例，不直接使用 fetch 或原生 XMLHttpRequest。实例固定 Axios xhr adapter，浏览器传输由 Axios 管理。
+- 端点、DTO、错误码、分页、幂等和版本规则以[接口规范 v0.1](../../docs/接口规范/接口规范_v0.1.md)为准，不添加另一套接口定义。旧文档的 “typed fetch” 按本轮已确认要求使用类型化 Axios 实现。
+- 当前保留 `baseURL=/api/v1`、`withCredentials=true`、超时 15 秒及 Axios 原始响应／错误。接入业务时同时检查 HTTP 状态和 `ok/error`，不能将 200、空数据或按钮 loading 当作业务成功事实。
+- 当前没有登录或 CSRF 注入实现。接入会话后取得 csrf_token 并按后端约定传递；有状态写入携带对应 CSRF、Idempotency-Key 和版本，不默认重试写入或更换同一动作的 Key。
+- 上传使用 Axios + FormData，不全局硬编码 JSON Content-Type 或 multipart boundary；十进制字符串、未知 null 等语义沿用契约。
+- W13 SSE 仍按契约使用同源 EventSource，仅用于事件订阅；收到提示后的任务／快照查询走 Axios。当前未实现 SSE、轮询和业务缓存。
+- 页面只访问 backend 用户 `/api/v1`，不直连 MySQL、AgentArts、云模型或带密钥的存储服务。
+
+| 变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `/api/v1` | 浏览器可见，构建时写入产物；修改后需重启开发服务或重新构建 |
-| `API_PROXY_TARGET` | `http://127.0.0.1:8000` | 仅 Vite 开发代理的后端地址，保留 `/api/v1` 路径 |
+| `VITE_API_BASE_URL` | `/api/v1` | 浏览器可见，构建时写入产物；调整后需重启开发服务或重新构建 |
+| `API_PROXY_TARGET` | `http://127.0.0.1:8000` | 仅 Vite 开发代理的后端地址 |
 
-日常使用相对 `/api/v1` 保持同源：开发由 Vite 转发 `/api`，部署由 Nginx 转发。示例后端地址是本地占位，不代表已部署。Vite 开发代理保留请求 Origin，后端按实际页面来源检查会话与 CSRF。`VITE_*` 会公开到浏览器，绝不能放平台 Key、密码或私有凭据。
+开发由 Vite 转发 `/api`，部署由 Nginx 转发，保留 `/api/v1` 和原始 Origin。示例后端地址仅为占位；`VITE_*` 会公开到浏览器，不能存放凭据。
 
-## 7. Nginx 部署
+## 8. Nginx 部署
 
-配置文件固定在 [`deploy/nginx.conf`](deploy/nginx.conf)。这是放进 Nginx `http {}` 内的 **server 配置片段**，不是完整主配置；不要直接用 `nginx -c deploy/nginx.conf` 启动。
-
-先构建：
+配置固定在 [`deploy/nginx.conf`](deploy/nginx.conf)，它是放入 Nginx **http 上下文的 server 片段**，不能直接以 `nginx -c deploy/nginx.conf` 作为完整主配置启动。
 
 ```powershell
 npm ci
 npm run lint
+npm test
 npm run build
 ```
 
-Linux 同机部署示例（服务器已安装 Nginx，已将 `dist/` 与配置上传到当前目录）：
+Linux 同机部署示例，前提是服务器已安装 Nginx，构建产物与配置已上传到当前目录：
 
 ```bash
 sudo mkdir -p /usr/share/nginx/html
@@ -114,25 +221,23 @@ sudo nginx -t
 sudo nginx -s reload
 ```
 
-部署前核对以下配置：
+部署时主配置需加载 `mime.types`，并在 http 内包含 `/etc/nginx/conf.d/*.conf`。按实际域名设置 server_name，协调已有默认站点；root 指向直接包含 index.html 的构建目录。
 
-- 主配置的 `http {}` 已包含 `/etc/nginx/conf.d/*.conf`，并加载 `mime.types`。若已有占用同一域名／默认站点的配置，先协调该站点的启用配置。
-- `root` 指向构建产物目录，即直接包含 `index.html` 的目录；`server_name` 替换为实际域名。当前按域名根路径 `/` 部署。
-- `proxy_pass http://127.0.0.1:8000` 替换为可达的 FastAPI 地址，**末尾不加 `/`**，保留 `/api/v1/...`。后端在容器中时按实际服务网络修改，不能把 Nginx 容器内的 `127.0.0.1` 当成另一个容器。
-- HTTPS 证书、监听端口与上游入口按真实服务器配置接入，Cookie 的 Secure／SameSite 和允许 Origin 与后端保持一致。此示例只提供 HTTP 站点模板。
-- `client_max_body_size 20m` 给契约规定的最多 3 张、每张 5MB 图片及 multipart 元数据留出空间；后端仍须执行契约规定的格式、单图与总量检查。
+`proxy_pass http://127.0.0.1:8000` 替换为真实可达的 FastAPI 地址，末尾不加 `/`，保留 `/api/v1/...`。容器间访问使用实际服务地址。HTTPS 入口、Secure／SameSite Cookie 和允许 Origin 与后端一致；当前仅提供 HTTP 模板。
 
-使用 Windows Nginx 时，将 `root` 改为如 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/dist`；在 Nginx 主配置的 `http {}` 内加入 `include E:/workingland/huawei_ICT/AgentFridge/apps/frontend/deploy/nginx.conf;`。在该 Nginx 安装目录运行 `nginx.exe -t`，通过后运行 `nginx.exe -s reload`；首次运行使用 `Start-Process .\nginx.exe -WindowStyle Hidden`。
+Windows Nginx 可将 root 改为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/dist`，在主配置 http 内加入 `include E:/workingland/huawei_ICT/AgentFridge/apps/frontend/deploy/nginx.conf;`。在 Nginx 安装目录运行 `nginx.exe -t`，通过后运行 `nginx.exe -s reload`；首次启动使用 `Start-Process .\nginx.exe -WindowStyle Hidden`。
 
-配置已包含 BrowserRouter 深链接回退、哈希静态资源缓存、首页重新验证、API 转发和 SSE 禁用缓冲／读取超时。上线时验证首页、子路由刷新、缺失资源 404、API 路径与 SSE 心跳；后端／SSE 尚未实现时不能将代理模板视为联调通过。Vite `preview` 不使用开发代理，后端同源验证应通过 Nginx。
+配置包含 SPA 深链接回退、`/assets/` 哈希资源长期缓存、`/static/` 固定资源短期缓存、首页重新验证、API 转发和 SSE 关闭缓冲／读取超时。20m 请求体上限为契约的最多 3 张、每张 5MB 图片及 multipart 元数据留出空间，后端继续校验文件与总量。
 
-## 8. 协作与验收
+Vite preview 不使用开发代理，API 同源验证需通过实际 Nginx。上线时验证子路由刷新、缺失静态资源 404、真实 API 路径和 SSE 心跳；配置模板与仓库合并均不等于部署或联调已完成。
 
-- 本模块修改先进入任务分支；本轮 AI 可以准备代码、验证、提交和推送任务分支，**不得创建或提交 PR**。A 的 PR 由真人提交；B/C 按用户授权可以使用 AI 提交 PR。该最新要求优先于旧文档中的一般 PR 操作说明。
-- 仍只有 A 可以合并任何分支／PR；A 自己的修改也需要非作者审查，不启用自动合并。其余协作规则见 [CONTRIBUTING](../../CONTRIBUTING.md)。
-- 交付前执行 `npm run lint`、`npm run typecheck`、`npm run build`，确认 `/` 仍为空白页，源码没有模板 Logo／计数器。业务页面与目录规范等待 A 的后续指令。
-- 本次仅初始化前端，不代表后端、AgentArts、登录、SSE 或生产 Nginx 已联调成功。
+## 9. 协作与验收
 
-2026-10-26 初始化验证：Lint、类型检查、生产构建通过；浏览器首页为空白，无控制台警告或错误；CSS Modules 驼峰导出与 8 位哈希编译结果通过核对；npm 依赖审计为 0 个漏洞。本机未发现 Nginx 可执行程序，`nginx -t` 与真实后端代理／SSE 联调未执行。
+- 修改先提交并推送任务分支；本助手不创建 PR。A 的 PR 由真人提交，B/C 按用户授权可使用 AI 提交 PR。只有 A 可以合并，A 自己的修改仍需非作者审查，不启用自动合并。
+- 不修改全局 README。现有协作规范见 [CONTRIBUTING](../../CONTRIBUTING.md)，本次结构与新增要求的确认记录见[前端确认记录](docs/文件结构规范确认记录_20261026.md)。
+- 交付前运行 lint、typecheck、test 和 build，并验证 Home／About 导航、真实 loader 抛错、错误重试、404 和返回首页。生产构建不包含开发抛错入口。
+- 本次不新增第三方依赖，不实现库存、对话、健康等业务；未完成后端、云端及生产 Nginx 联调。Nginx 实机语法／运行验证未执行。
 
-实现方式参考官方文档：[Vite CSS Modules](https://vite.dev/config/shared-options#css-modules)、[Tailwind v4 Vite 插件](https://tailwindcss.com/docs/installation/using-vite)、[React Router v7](https://reactrouter.com/7.9.6/start/declarative/installation)、[Zustand Immer](https://zustand.docs.pmnd.rs/reference/middlewares/immer)、[Axios](https://axios-http.com/docs/req_config)、[Nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)。
+2026-10-26 实测：Lint、类型检查、7 项错误处理测试、生产构建通过；6 个组件的同名目录与 CSS Module 配对通过核对。浏览器已验证 Home／About、loader 抛错、重试、返回首页及 404；生产预览已验证 About 直接访问与开发抛错路由移除。favicon 原样复制至构建产物，业务目录保持按需创建。
+
+实现依据：[React Router v7 Data Router](https://reactrouter.com/7.18.4/start/data/installation)、[useRouteError 返回 unknown](https://reactrouter.com/7.18.4/api/hooks/useRouteError)、[Vite 别名](https://vite.dev/config/shared-options#resolve-alias)、[Tailwind v4](https://tailwindcss.com/docs/installation/using-vite)。

@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    margin: 0;
+    background: #f7f8f6;
+    color: #23352c;
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+}
