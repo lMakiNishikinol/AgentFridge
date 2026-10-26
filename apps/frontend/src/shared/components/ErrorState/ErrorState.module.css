@@ -1,0 +1,152 @@
+.errorState {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.7fr) minmax(0, 2fr);
+  width: 100%;
+  max-width: 56rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid #dce4dd;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 12px 40px rgb(35 53 44 / 4%);
+}
+
+.identity {
+  padding-right: 2rem;
+  border-right: 1px solid #e5ebe6;
+}
+
+.brand {
+  color: #5e7065;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+
+.status {
+  margin-top: 1rem;
+  color: #356b52;
+  font-size: clamp(3.5rem, 7vw, 5rem);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+
+.content {
+  min-width: 0;
+  padding-left: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+
+.title:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid #356b52;
+  outline-offset: 5px;
+}
+
+.description {
+  max-width: 40ch;
+  margin-top: 1rem;
+  color: #5a6960;
+  line-height: 1.8;
+}
+
+.requestId {
+  margin-top: 1rem;
+  color: #5a6960;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.homeLink,
+.retryButton {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.625rem 1.125rem;
+  border: 1px solid #356b52;
+  border-radius: 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.homeLink {
+  color: #fff;
+  background: #356b52;
+}
+
+.homeLink:hover {
+  background: #29573f;
+}
+
+.retryButton {
+  color: #356b52;
+  background: #fff;
+}
+
+.retryButton:hover:enabled {
+  background: #edf3ee;
+}
+
+.homeLink:focus-visible,
+.retryButton:focus-visible {
+  outline: 3px solid #356b52;
+  outline-offset: 3px;
+}
+
+.homeLink:active,
+.retryButton:active:enabled {
+  transform: scale(0.98);
+}
+
+.retryButton:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.hint {
+  margin-top: 1rem;
+  color: #64736a;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+
+@media (max-width: 640px) {
+  .errorState {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .identity {
+    padding-right: 0;
+    padding-bottom: 1.5rem;
+    border-right: 0;
+    border-bottom: 1px solid #e5ebe6;
+  }
+
+  .content {
+    padding-top: 1.5rem;
+    padding-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .homeLink:active,
+  .retryButton:active:enabled {
+    transform: none;
+  }
+}
