@@ -1,0 +1,9 @@
+.message {
+  margin: 0 0 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.message button {
+  margin-top: 6px;
+}

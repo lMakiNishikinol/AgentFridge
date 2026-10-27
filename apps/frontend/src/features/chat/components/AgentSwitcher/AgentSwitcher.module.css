@@ -1,0 +1,48 @@
+.trigger {
+  height: 36px;
+  padding: 0 9px;
+  gap: 9px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.trigger > svg {
+  color: var(--muted-foreground);
+}
+.menu {
+  z-index: 60;
+  min-width: 255px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--card);
+  box-shadow: 0 8px 30px var(--shadow-color);
+}
+.menuLabel {
+  padding: 8px 10px 11px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 10px;
+  border-radius: 8px;
+  color: var(--foreground);
+  font-size: 12px;
+  text-decoration: none;
+  outline: none;
+}
+.item[data-highlighted] {
+  background: var(--muted);
+}
+.item small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.check {
+  margin-left: auto;
+}

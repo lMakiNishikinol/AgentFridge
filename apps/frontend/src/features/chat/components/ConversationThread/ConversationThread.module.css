@@ -1,0 +1,16 @@
+.thread {
+  width: min(100%, 740px);
+  margin: 0 auto;
+  padding: 24px 30px 30px;
+}
+.conversationTitle {
+  margin-bottom: 23px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  text-align: center;
+}
+@media (orientation: portrait) {
+  .thread {
+    padding: 15px 19px 25px;
+  }
+}
