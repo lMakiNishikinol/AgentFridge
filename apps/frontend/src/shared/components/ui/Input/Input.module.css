@@ -1,0 +1,9 @@
+.input {
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input {
+    transition: none;
+  }
+}

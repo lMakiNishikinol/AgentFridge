@@ -1,0 +1,17 @@
+// scopeId is an opaque identity/session scope supplied by the future session feature.
+// It isolates client caches and never serves as backend authorization.
+const scope = (scopeId: string) => ['sessionScope', scopeId] as const
+const tasks = (scopeId: string) => [...scope(scopeId), 'tasks'] as const
+const proposals = (scopeId: string) => [...scope(scopeId), 'proposals'] as const
+
+export const queryKeys = {
+  session: ['session'] as const,
+  scope,
+  inventory: (scopeId: string) => [...scope(scopeId), 'inventory'] as const,
+  foodEvents: (scopeId: string) => [...scope(scopeId), 'foodEvents'] as const,
+  profile: (scopeId: string) => [...scope(scopeId), 'profile'] as const,
+  tasks,
+  task: (scopeId: string, taskId: string) => [...tasks(scopeId), taskId] as const,
+  proposals,
+  proposal: (scopeId: string, resultRef: string) => [...proposals(scopeId), resultRef] as const,
+}
