@@ -1,0 +1,7 @@
+.loading {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}

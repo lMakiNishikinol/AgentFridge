@@ -141,7 +141,11 @@ class SessionService:
             row = repository.find_session(db, token)
             if row is None:
                 return
-            if not csrf_token or not secrets.compare_digest(row.UserSession.csrf_token, csrf_token):
+            if (
+                not csrf_token
+                or not csrf_token.isascii()
+                or not secrets.compare_digest(row.UserSession.csrf_token, csrf_token)
+            ):
                 raise AppError(403, "FORBIDDEN", "CSRF 校验失败")
             repository.revoke_session(db, token, utcnow())
         logger.info("logout_succeeded")

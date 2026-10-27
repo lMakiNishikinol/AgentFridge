@@ -1,32 +1,125 @@
-import { createBrowserRouter, type RouteObject } from 'react-router'
-import HomePage from '@/pages/home/HomePage/HomePage'
-import AboutPage from '@/pages/about/AboutPage/AboutPage'
+import { createBrowserRouter, type LoaderFunctionArgs, type RouteObject } from 'react-router'
+import AuthEntryLayout from '@/app/layouts/AuthEntryLayout/AuthEntryLayout'
+import ProtectedLayout from '@/app/layouts/ProtectedLayout/ProtectedLayout'
+import { findAgent } from '@/features/chat/config/agents'
+import { isConversationId } from '@/features/chat/utils/conversationId'
 import NotFoundPage from '@/pages/error/NotFoundPage/NotFoundPage'
 import RouteErrorPage from '@/pages/error/RouteErrorPage/RouteErrorPage'
 
+function validateConversationRoute({ params }: LoaderFunctionArgs) {
+  if (!findAgent(params.agent) || !isConversationId(params.id)) {
+    throw {
+      kind: 'appRouteError',
+      status: 404,
+      title: '没有找到这段对话',
+      message: '请检查助手名称和对话地址，或返回入口开始新对话。',
+      retryable: false,
+    } satisfies AppRouteError
+  }
+  return null
+}
+
 const developmentRoutes: RouteObject[] = import.meta.env.DEV
-  ? [{
-      path: '__dev/error',
-      element: <></>,
-      loader: () => {
-        throw {
-          kind: 'appRouteError',
-          status: 503,
-          title: '测试：服务暂时不可用',
-          message: '这是开发环境主动抛出的错误，用于验证错误页面。重试会再次触发相同测试错误。',
-          retryable: true,
-        } satisfies AppRouteError
+  ? [
+      {
+        path: '__dev/error',
+        element: <></>,
+        loader: () => {
+          throw {
+            kind: 'appRouteError',
+            status: 503,
+            title: '测试：服务暂时不可用',
+            message: '这是开发环境主动抛出的错误，用于验证错误页面。重试会再次触发相同测试错误。',
+            retryable: true,
+          } satisfies AppRouteError
+        },
       },
-    }]
+    ]
   : []
 
 export const router = createBrowserRouter([
   {
     path: '/',
+    hydrateFallbackElement: (
+      <main
+        className="grid min-h-dvh place-items-center text-sm text-muted-foreground"
+        role="status"
+      >
+        正在打开家庭空间…
+      </main>
+    ),
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'about', element: <AboutPage /> },
+      {
+        element: <AuthEntryLayout />,
+        children: [
+          {
+            index: true,
+            lazy: () =>
+              import('@/pages/login/LoginPage/LoginPage').then(({ default: Component }) => ({
+                Component,
+              })),
+          },
+          {
+            path: 'login',
+            lazy: () =>
+              import('@/pages/login/LoginPage/LoginPage').then(({ default: Component }) => ({
+                Component,
+              })),
+          },
+        ],
+      },
+      {
+        element: <ProtectedLayout />,
+        children: [
+          {
+            lazy: () =>
+              import('@/app/layouts/AppLayout/AppLayout').then(({ default: Component }) => ({
+                Component,
+              })),
+            children: [
+              {
+                path: 'chat',
+                lazy: () =>
+                  import('@/app/layouts/ChatLayout/ChatLayout').then(({ default: Component }) => ({
+                    Component,
+                  })),
+                children: [
+                  {
+                    index: true,
+                    lazy: () =>
+                      import('@/pages/chat/ChatPage/ChatPage').then(({ default: Component }) => ({
+                        Component,
+                      })),
+                  },
+                  {
+                    path: ':agent/:id',
+                    loader: validateConversationRoute,
+                    lazy: () =>
+                      import('@/pages/chat/ChatPage/ChatPage').then(({ default: Component }) => ({
+                        Component,
+                      })),
+                  },
+                ],
+              },
+              {
+                path: 'profile',
+                lazy: () =>
+                  import('@/pages/profile/ProfilePage/ProfilePage').then(
+                    ({ default: Component }) => ({ Component }),
+                  ),
+              },
+              {
+                path: 'about',
+                lazy: () =>
+                  import('@/pages/about/AboutPage/AboutPage').then(({ default: Component }) => ({
+                    Component,
+                  })),
+              },
+            ],
+          },
+        ],
+      },
       ...developmentRoutes,
       { path: '*', element: <NotFoundPage /> },
     ],

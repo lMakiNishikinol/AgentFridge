@@ -9,6 +9,7 @@ interface ConnectUpdatesOptions {
   onOpen?: () => void
   onStatusChange?: (status: UpdatesConnectionStatus) => void
   onInvalidMessage?: () => void
+  onConnectionIssue?: () => void
   createEventSource?: EventSourceFactory
 }
 
@@ -19,6 +20,7 @@ export function connectUpdates({
   onOpen,
   onStatusChange,
   onInvalidMessage,
+  onConnectionIssue,
   createEventSource = (address, options) => new EventSource(address, options),
 }: ConnectUpdatesOptions): () => void {
   onStatusChange?.('connecting')
@@ -31,15 +33,18 @@ export function connectUpdates({
     onOpen?.()
   }
   const handleError = () => {
-    if (!closed) onStatusChange?.(source.readyState === 2 ? 'closed' : 'reconnecting')
+    if (closed) return
+    onStatusChange?.(source.readyState === 2 ? 'closed' : 'reconnecting')
+    onConnectionIssue?.()
     // EventSource owns reconnection. Never start a parallel connection here.
   }
   const listeners = updatesEventNames.map((type) => {
     const listener = (event: Event) => {
       if (closed) return
-      const update = 'data' in event && typeof event.data === 'string'
-        ? parseUpdatesEvent(type, event.data)
-        : null
+      const update =
+        'data' in event && typeof event.data === 'string'
+          ? parseUpdatesEvent(type, event.data)
+          : null
       if (update) onEvent(update)
       else onInvalidMessage?.()
     }

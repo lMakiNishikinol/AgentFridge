@@ -4,7 +4,7 @@ import { http } from '@/shared/api/http'
 import { subscribeUpdates } from '@/shared/query/subscribeUpdates'
 
 /** Mount once below QueryClientProvider, after W02 has established the identity. */
-export function useUpdatesStream(scopeId: string | null): void {
+export function useUpdatesStream(scopeId: string | null, onConnectionIssue?: () => void): void {
   const queryClient = useQueryClient()
 
   useEffect(() => {
@@ -14,6 +14,7 @@ export function useUpdatesStream(scopeId: string | null): void {
       client: queryClient,
       scopeId,
       url: `${baseUrl}/updates`,
+      onConnectionIssue,
     })
-  }, [queryClient, scopeId])
+  }, [queryClient, scopeId, onConnectionIssue])
 }

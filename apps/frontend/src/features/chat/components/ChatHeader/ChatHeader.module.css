@@ -1,0 +1,45 @@
+.header {
+  display: flex;
+  height: 76px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 27px;
+}
+.agentTag {
+  margin-left: 5px;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  font-size: 9px;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.historyButton {
+  display: none;
+  color: var(--muted-foreground);
+}
+@media (orientation: portrait) {
+  .header {
+    height: 64px;
+    gap: 2px;
+    padding: 0 14px 0 9px;
+  }
+  .historyButton {
+    display: inline-flex;
+    flex: none;
+  }
+  .agentTag {
+    display: none;
+  }
+  .status {
+    font-size: 9px;
+  }
+}

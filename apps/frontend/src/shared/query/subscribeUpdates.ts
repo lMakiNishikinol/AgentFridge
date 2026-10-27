@@ -8,16 +8,28 @@ interface SubscribeUpdatesOptions {
   scopeId: string
   url: string
   createEventSource?: EventSourceFactory
+  onConnectionIssue?: () => void
 }
 
-export function subscribeUpdates({ client, scopeId, url, createEventSource }: SubscribeUpdatesOptions): () => void {
+export function subscribeUpdates({
+  client,
+  scopeId,
+  url,
+  createEventSource,
+  onConnectionIssue,
+}: SubscribeUpdatesOptions): () => void {
   const queryKey = queryKeys.scope(scopeId)
-  const refresh = () => { void client.invalidateQueries({ queryKey }) }
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey })
+  }
   const close = connectUpdates({
     url,
     createEventSource,
+    onConnectionIssue,
     onOpen: refresh,
-    onEvent: (event) => { void invalidateUpdates(client, scopeId, event) },
+    onEvent: (event) => {
+      void invalidateUpdates(client, scopeId, event)
+    },
     // Recover malformed notifications through ordinary, authorized API reads.
     onInvalidMessage: refresh,
   })

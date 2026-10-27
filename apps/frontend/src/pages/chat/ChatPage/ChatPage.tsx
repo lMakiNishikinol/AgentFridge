@@ -1,0 +1,115 @@
+import { Navigate, NavLink, useParams } from 'react-router'
+import { Loader2, MessageSquare } from 'lucide-react'
+import { z } from 'zod'
+import { findAgent } from '@/features/chat/config/agents'
+import { useConversation, useSendMessage } from '@/features/chat/hooks/useChat'
+import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
+import { conversationPath } from '@/features/chat/utils/conversationId'
+import { useSession } from '@/features/session/hooks/useSession'
+import ChatWelcome from '@/features/chat/components/ChatWelcome/ChatWelcome'
+import ChatComposer, {
+  type MessageValues,
+} from '@/features/chat/components/ChatComposer/ChatComposer'
+import ConversationThread from '@/features/chat/components/ConversationThread/ConversationThread'
+import { useAppForm } from '@/shared/forms/useAppForm'
+import { requestErrorMessage } from '@/shared/api/apiResponse'
+import { Button } from '@/shared/components/ui/Button/Button'
+import TaskStatus from '@/features/tasks/components/TaskStatus/TaskStatus'
+import styles from './ChatPage.module.css'
+
+const messageSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, '先写下一点想说的内容吧。')
+    .max(4000, '请将消息控制在 4000 字以内。'),
+})
+
+export default function ChatPage() {
+  const params = useParams<{ agent: string; id: string }>()
+  const draftAgent = useChatDraftStore((state) => state.agent)
+  const activeAgent = findAgent(params.agent ?? draftAgent) ?? findAgent('main')!
+  const conversation = useConversation(activeAgent.slug, params.id)
+  const mutation = useSendMessage()
+  const { session } = useSession()
+  const form = useAppForm(messageSchema, { defaultValues: { message: '' } })
+  const selected = Boolean(params.id)
+  if (!selected && mutation.data)
+    return <Navigate to={conversationPath(mutation.data.agent, mutation.data.id)} replace />
+
+  const send = async ({ message }: MessageValues) => {
+    try {
+      await mutation.mutateAsync({ agent: activeAgent.slug, conversationId: params.id, message })
+      form.reset({ message: '' })
+    } catch {
+      /* Mutation error is displayed next to the composer. */
+    }
+  }
+  const canSend = !selected || Boolean(conversation.data)
+  return (
+    <main className={styles.page}>
+      <title>{`${conversation.data?.title ?? activeAgent.label} · AgentFridge`}</title>
+      <div className={styles.readingArea}>
+        {!selected && (
+          <div className={styles.welcomeArea}>
+            <ChatWelcome
+              agent={activeAgent}
+              onPrompt={(message) => {
+                form.setValue('message', message, { shouldDirty: true })
+                form.setFocus('message')
+              }}
+            />
+          </div>
+        )}
+        {selected && conversation.isPending && (
+          <div className={styles.state} role="status">
+            <Loader2 className={styles.spinner} size={22} />
+            <p>正在打开这段对话…</p>
+          </div>
+        )}
+        {selected && conversation.isError && (
+          <div className={styles.state}>
+            <MessageSquare size={27} />
+            <h1>暂时无法读取这段对话</h1>
+            <p>{requestErrorMessage(conversation.error)}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void conversation.refetch()
+              }}
+            >
+              重新读取
+            </Button>
+          </div>
+        )}
+        {selected && conversation.isSuccess && !conversation.data && (
+          <div className={styles.state}>
+            <MessageSquare size={27} />
+            <h1>这段对话暂时找不到了</h1>
+            <p>记录可能已清除，或不属于这个助手。</p>
+            <NavLink to="/chat">开始一段新对话</NavLink>
+          </div>
+        )}
+        {selected && conversation.data && (
+          <ConversationThread
+            conversation={conversation.data}
+            agent={activeAgent}
+            preview={session.mode === 'preview'}
+          />
+        )}
+      </div>
+      <div className={styles.taskArea}>
+        <TaskStatus taskId={conversation.data?.taskId} />
+      </div>
+      <ChatComposer
+        form={form}
+        agentName={activeAgent.label}
+        preview={session.mode === 'preview'}
+        disabled={!canSend}
+        onSend={send}
+        error={mutation.isError ? requestErrorMessage(mutation.error) : undefined}
+      />
+    </main>
+  )
+}
