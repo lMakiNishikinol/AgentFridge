@@ -1,0 +1,70 @@
+.page {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.taskArea {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding: 0 28px;
+}
+.readingArea {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.welcomeArea {
+  display: grid;
+  min-height: 100%;
+  align-items: center;
+  justify-items: center;
+  padding: 12px 35px 28px;
+}
+.state {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 35px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+.state h1 {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  font-weight: 500;
+}
+.state p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.state a {
+  color: var(--foreground);
+  font-size: 12px;
+}
+.spinner {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (orientation: portrait) {
+  .welcomeArea {
+    padding: 8px 23px 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

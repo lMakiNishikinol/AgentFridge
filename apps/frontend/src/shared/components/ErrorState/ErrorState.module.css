@@ -4,19 +4,19 @@
   width: 100%;
   max-width: 56rem;
   padding: clamp(1.5rem, 4vw, 3rem);
-  border: 1px solid #dce4dd;
+  border: 1px solid var(--border);
   border-radius: 1.25rem;
-  background: #fff;
-  box-shadow: 0 12px 40px rgb(35 53 44 / 4%);
+  background: var(--card);
+  box-shadow: 0 12px 40px var(--shadow-color);
 }
 
 .identity {
   padding-right: 2rem;
-  border-right: 1px solid #e5ebe6;
+  border-right: 1px solid var(--border);
 }
 
 .brand {
-  color: #5e7065;
+  color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: 0.025em;
@@ -24,7 +24,7 @@
 
 .status {
   margin-top: 1rem;
-  color: #356b52;
+  color: var(--foreground);
   font-size: clamp(3.5rem, 7vw, 5rem);
   font-weight: 650;
   line-height: 1;
@@ -46,20 +46,20 @@
 
 .title:focus-visible {
   border-radius: 0.25rem;
-  outline: 2px solid #356b52;
+  outline: 2px solid var(--ring);
   outline-offset: 5px;
 }
 
 .description {
   max-width: 40ch;
   margin-top: 1rem;
-  color: #5a6960;
+  color: var(--foreground);
   line-height: 1.8;
 }
 
 .requestId {
   margin-top: 1rem;
-  color: #5a6960;
+  color: var(--foreground);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
@@ -78,7 +78,7 @@
   align-items: center;
   justify-content: center;
   padding: 0.625rem 1.125rem;
-  border: 1px solid #356b52;
+  border: 1px solid var(--border);
   border-radius: 0.625rem;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -86,26 +86,26 @@
 }
 
 .homeLink {
-  color: #fff;
-  background: #356b52;
+  color: var(--primary-foreground);
+  background: var(--primary);
 }
 
 .homeLink:hover {
-  background: #29573f;
+  background: var(--primary);
 }
 
 .retryButton {
-  color: #356b52;
-  background: #fff;
+  color: var(--foreground);
+  background: var(--card);
 }
 
 .retryButton:hover:enabled {
-  background: #edf3ee;
+  background: var(--muted);
 }
 
 .homeLink:focus-visible,
 .retryButton:focus-visible {
-  outline: 3px solid #356b52;
+  outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
 
@@ -121,7 +121,7 @@
 
 .hint {
   margin-top: 1rem;
-  color: #64736a;
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
   line-height: 1.7;
 }
@@ -135,7 +135,7 @@
     padding-right: 0;
     padding-bottom: 1.5rem;
     border-right: 0;
-    border-bottom: 1px solid #e5ebe6;
+    border-bottom: 1px solid var(--border);
   }
 
   .content {

@@ -1,0 +1,41 @@
+.trigger {
+  width: 32px;
+  height: 32px;
+  color: var(--muted-foreground);
+}
+.trigger:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.menu {
+  z-index: 100;
+  min-width: 160px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 8px 30px var(--shadow-color);
+}
+.label {
+  padding: 7px 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.item {
+  display: flex;
+  min-height: 35px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  outline: none;
+  font-size: 12px;
+  cursor: pointer;
+}
+.item[data-highlighted] {
+  background: var(--accent);
+}
+.checked {
+  margin-left: auto;
+}

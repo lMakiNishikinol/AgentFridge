@@ -1,0 +1,169 @@
+.welcome {
+  width: min(100%, 644px);
+  padding: 30px 6px;
+}
+.mark {
+  position: relative;
+  display: grid;
+  width: 67px;
+  height: 72px;
+  margin-bottom: 28px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  transform: rotate(-6deg);
+}
+.mark > svg {
+  transform: rotate(6deg);
+}
+.sparkle {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  transform: rotate(15deg);
+}
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+.welcome h1 {
+  max-width: 590px;
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(24px, 2.4vw, 33px);
+  font-weight: 450;
+  line-height: 1.55;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.description {
+  margin: 15px 0 32px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.prompts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.prompt {
+  display: flex;
+  min-height: 93px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+.prompt:hover {
+  border-color: var(--border);
+  background: var(--muted);
+}
+.prompt:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.promptIcon {
+  display: grid;
+  width: 32px;
+  height: 35px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.promptText {
+  min-width: 0;
+  font-size: 12px;
+}
+.promptText small {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.promptArrow {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.smallNote {
+  margin: 23px 0 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+@media (orientation: portrait) {
+  .welcome {
+    padding: 24px 7px;
+  }
+  .mark {
+    width: 57px;
+    height: 61px;
+    margin-bottom: 24px;
+    border-radius: 17px;
+  }
+  .welcome h1 {
+    font-size: clamp(25px, 6.5vw, 34px);
+    line-height: 1.65;
+  }
+  .description {
+    max-width: 300px;
+    margin-bottom: 25px;
+    font-size: 11px;
+  }
+  .prompts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .prompt {
+    min-height: 77px;
+  }
+  .smallNote {
+    margin-top: 18px;
+  }
+}
+@media (max-height: 640px) and (orientation: landscape) {
+  .welcome {
+    padding: 12px 5px;
+  }
+  .mark {
+    display: none;
+  }
+  .description {
+    margin-bottom: 18px;
+  }
+  .prompt {
+    min-height: 75px;
+    padding: 12px;
+  }
+  .smallNote {
+    margin-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prompt {
+    transition: none;
+  }
+}
