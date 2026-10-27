@@ -1,0 +1,117 @@
+.page {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 55px 55px 38px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 32px;
+}
+.eyebrow {
+  color: var(--muted-foreground);
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+.header h1 {
+  margin: 12px 0;
+  color: var(--foreground);
+  font-size: 30px;
+  font-weight: 450;
+  letter-spacing: -0.04em;
+}
+.header > div > p:last-child {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.header button {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 24px;
+  padding: 19px 23px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.notice small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 28px 0;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.footer h2 {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+.footer p,
+.version {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.footer a {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.version {
+  margin-top: 22px;
+  font-size: 10px;
+}
+.error {
+  padding: 17px;
+  margin-bottom: 22px;
+  border-radius: 10px;
+  background: var(--destructive-surface);
+  color: var(--destructive);
+  font-size: 12px;
+}
+@media (orientation: portrait) {
+  .page {
+    padding: 30px 22px;
+  }
+  .header {
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .header h1 {
+    font-size: 27px;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .notice {
+    padding: 16px;
+  }
+  .footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+}

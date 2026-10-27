@@ -5,9 +5,14 @@ import './UpdatesProvider.module.css'
 interface UpdatesProviderProps {
   scopeId: string | null
   children: ReactNode
+  onConnectionIssue?: () => void
 }
 
-export default function UpdatesProvider({ scopeId, children }: UpdatesProviderProps) {
-  useUpdatesStream(scopeId)
+export default function UpdatesProvider({
+  scopeId,
+  children,
+  onConnectionIssue,
+}: UpdatesProviderProps) {
+  useUpdatesStream(scopeId, onConnectionIssue)
   return children
 }

@@ -1,9 +1,10 @@
 import { z } from 'zod'
+import { taskStates } from './taskStates.ts'
 
 const taskUpdateSchema = z.object({
   task_id: z.string().min(1),
   request_id: z.string().min(1),
-  state: z.enum(['queued', 'running', 'waiting_user', 'retryable', 'succeeded', 'failed']),
+  state: z.enum(taskStates),
 })
 
 // v0.1 defines snapshot notifications, but not their complete payload fields.

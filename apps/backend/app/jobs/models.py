@@ -14,7 +14,8 @@ class Job(Base):
     __table_args__ = (
         CheckConstraint("attempt >= 0", name="attempt_nonnegative"),
         CheckConstraint(
-            "state IN ('queued','running','waiting_user','retryable','succeeded','failed')",
+            "CAST(state AS BINARY) IN "
+            "('queued','running','waiting_user','retryable','succeeded','failed')",
             name="state_valid",
         ),
         Index("ix_jobs_household_id_updated_at", "household_id", "updated_at"),

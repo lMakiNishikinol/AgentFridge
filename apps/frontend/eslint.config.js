@@ -77,4 +77,21 @@ export default tseslint.config([
       ],
     },
   },
+  {
+    // User-confirmed automatic routing: auth guards and first-message canonical URL.
+    files: [
+      'src/app/layouts/AuthEntryLayout/AuthEntryLayout.tsx',
+      'src/app/layouts/ProtectedLayout/ProtectedLayout.tsx',
+      'src/pages/chat/ChatPage/ChatPage.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: ['react-router', 'react-router-dom', 'react-router/dom'].map((name) => ({
+          name,
+          importNames: restrictedNavigationImports.filter((item) => item !== 'Navigate'),
+          message: '普通导航使用 NavLink，自动跳转仅限已确认的路由容器。',
+        })),
+      }],
+    },
+  },
 ])

@@ -14,4 +14,7 @@ export const queryKeys = {
   task: (scopeId: string, taskId: string) => [...tasks(scopeId), taskId] as const,
   proposals,
   proposal: (scopeId: string, resultRef: string) => [...proposals(scopeId), resultRef] as const,
+  conversations: (scopeId: string) => [...scope(scopeId), 'conversations'] as const,
+  conversation: (scopeId: string, agent: string, id: string) =>
+    [...scope(scopeId), 'conversation', agent, id] as const,
 }

@@ -3,12 +3,15 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.application import create_app
+from app.core.config import BACKEND_ROOT
 from app.core.security import token_digest, utcnow, verify_password
 from app.inventory.models import FoodLot
 from app.jobs.models import Job
@@ -33,7 +36,10 @@ def test_real_migration_and_readiness(mysql_client, database):
     response = mysql_client.get("/readyz")
     assert response.status_code == 200
     with database() as db:
-        assert db.scalar(text("SELECT version_num FROM alembic_version")) == "20261027_0001"
+        expected_head = ScriptDirectory.from_config(
+            Config(str(BACKEND_ROOT / "alembic.ini"))
+        ).get_current_head()
+        assert db.scalar(text("SELECT version_num FROM alembic_version")) == expected_head
         assert db.scalar(text("SELECT @@transaction_isolation")) == "REPEATABLE-READ"
         assert {
             "users",

@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -22,6 +22,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -30,45 +34,58 @@
 
 :root {
   --radius: 0.625rem;
-  --background: #f7f8f6;
-  --foreground: #23352c;
-  --card: #fff;
-  --card-foreground: #23352c;
-  --popover: #fff;
-  --popover-foreground: #23352c;
-  --primary: #256448;
-  --primary-foreground: #fff;
-  --secondary: #e6ece7;
-  --secondary-foreground: #23352c;
-  --muted: #edf1ec;
-  --muted-foreground: #58695e;
-  --accent: #e3eee5;
-  --accent-foreground: #23352c;
-  --destructive: #b42318;
-  --border: #d4ded5;
-  --input: #c7d4cb;
-  --ring: #397558;
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.96 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.94 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --shadow-color: oklch(0 0 0 / 0.08);
+  --destructive-surface: color-mix(in oklab, var(--destructive) 7%, var(--background));
 }
 
 .dark {
-  --background: #18221c;
-  --foreground: #edf3ee;
-  --card: #202c24;
-  --card-foreground: #edf3ee;
-  --popover: #202c24;
-  --popover-foreground: #edf3ee;
-  --primary: #92c7a6;
-  --primary-foreground: #18221c;
-  --secondary: #2b3a30;
-  --secondary-foreground: #edf3ee;
-  --muted: #26332b;
-  --muted-foreground: #afbeb3;
-  --accent: #314538;
-  --accent-foreground: #edf3ee;
-  --destructive: #f08077;
-  --border: #405047;
-  --input: #52685a;
-  --ring: #92c7a6;
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.19 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.225 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 0.12);
+  --input: oklch(1 0 0 / 0.15);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.175 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-border: oklch(1 0 0 / 0.1);
+  --shadow-color: oklch(0 0 0 / 0.35);
 }
 
 @layer base {
@@ -80,7 +97,12 @@
     margin: 0;
     background: var(--background);
     color: var(--foreground);
-    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      'Microsoft YaHei',
+      sans-serif;
   }
 
   button,

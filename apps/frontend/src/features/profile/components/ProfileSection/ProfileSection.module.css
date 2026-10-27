@@ -1,0 +1,42 @@
+.section {
+  min-width: 0;
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--card);
+}
+.icon {
+  display: grid;
+  width: 37px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.section h2 {
+  margin: 17px 0 9px;
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 500;
+}
+.section p {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.section ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0 0;
+  margin: 18px 0 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.section li {
+  line-height: 1.9;
+}
