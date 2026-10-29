@@ -1,0 +1,28 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSession } from '@/features/session/hooks/useSession'
+import { backendRecipesGateway } from '@/features/recipes/api/recipesApi'
+import type { RecordIntakeInput } from '@/features/recipes/types/recipes'
+import { queryKeys } from '@/shared/query/queryKeys'
+
+export function useRecipes() {
+  const { session } = useSession()
+  const preview = import.meta.env.DEV && session.mode === 'preview'
+  const scope = preview ? 'preview' : 'household'
+  const client = useQueryClient()
+  const gateway = async () =>
+    preview
+      ? (await import('@/features/recipes/preview/previewRecipes')).previewRecipesGateway
+      : backendRecipesGateway
+  const records = useQuery({
+    queryKey: queryKeys.recipes(scope),
+    queryFn: async ({ signal }) => (await gateway()).read(signal),
+    enabled: session.authenticated,
+    retry: false,
+  })
+  const recordIntake = useMutation({
+    gcTime: 0,
+    mutationFn: async (input: RecordIntakeInput) => (await gateway()).recordIntake(input),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.recipes(scope) }),
+  })
+  return { records, recordIntake, preview }
+}

@@ -49,6 +49,7 @@ def read_snapshot(session_factory, principal):
         return {
             "inventory_version": household.inventory_version,
             "profile_version": household.profile_version,
+            "recipes_version": household.recipes_version,
             "tasks": {
                 row.id: {
                     "request_id": row.request_id,
@@ -65,6 +66,12 @@ def changed_events(previous, snapshot):
         key = f"{domain}_version"
         if previous is None or previous[key] != snapshot[key]:
             yield ServerSentEvent(event=f"{domain}.updated", data={key: snapshot[key]})
+    if "recipes_version" in snapshot and (
+        previous is None or previous.get("recipes_version") != snapshot["recipes_version"]
+    ):
+        yield ServerSentEvent(
+            event="recipes.updated", data={"recipes_version": snapshot["recipes_version"]}
+        )
     for task_id, task in snapshot["tasks"].items():
         if previous is None or previous["tasks"].get(task_id) != task:
             yield ServerSentEvent(

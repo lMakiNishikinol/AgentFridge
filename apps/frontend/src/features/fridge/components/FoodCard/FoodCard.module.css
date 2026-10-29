@@ -1,0 +1,133 @@
+.card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  transition:
+    border-color 160ms,
+    transform 160ms;
+}
+.card:hover {
+  border-color: var(--ring);
+  transform: translateY(-2px);
+}
+.danger {
+  border-color: color-mix(in oklab, var(--destructive) 50%, var(--border));
+}
+.image {
+  position: relative;
+  height: 155px;
+}
+.category {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 10px;
+}
+.body {
+  flex: 1;
+  padding: 18px;
+}
+.title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.title h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.title > span {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.dangerText {
+  color: var(--destructive);
+}
+.dates {
+  display: grid;
+  gap: 8px;
+  margin: 17px 0;
+  font-size: 10px;
+}
+.dates > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dates dt {
+  color: var(--muted-foreground);
+}
+.dates dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.nutrition {
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.snackNote {
+  min-height: 42px;
+  margin: 17px 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.8;
+}
+.gaps {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.details {
+  margin-top: 13px;
+  font-size: 10px;
+}
+.details summary {
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.details > div {
+  margin-top: 13px;
+}
+.details > p {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  line-height: 1.9;
+}
+.footer {
+  padding: 0 18px 18px;
+}
+.footer button {
+  width: 100%;
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+  .card:hover {
+    transform: none;
+  }
+}

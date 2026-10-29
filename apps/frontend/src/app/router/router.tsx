@@ -103,6 +103,20 @@ export const router = createBrowserRouter([
                 ],
               },
               {
+                path: 'fridge',
+                lazy: () =>
+                  import('@/pages/fridge/FridgePage/FridgePage').then(({ default: Component }) => ({
+                    Component,
+                  })),
+              },
+              {
+                path: 'recipes',
+                lazy: () =>
+                  import('@/pages/recipes/RecipesPage/RecipesPage').then(
+                    ({ default: Component }) => ({ Component }),
+                  ),
+              },
+              {
                 path: 'profile',
                 lazy: () =>
                   import('@/pages/profile/ProfilePage/ProfilePage').then(
