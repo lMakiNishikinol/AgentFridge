@@ -19,6 +19,7 @@ export const foodSchema = z.object({
   openedAt: z.string().nullable(),
   expiresAt: z.string().nullable(),
   longStored: z.boolean(),
+  riskState: z.string().optional(),
   photo: z.string().nullable(),
   illustration: z.boolean(),
   purchasedAt: z.string().nullable(),

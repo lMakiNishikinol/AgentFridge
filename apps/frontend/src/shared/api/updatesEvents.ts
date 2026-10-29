@@ -10,12 +10,12 @@ const taskUpdateSchema = z.object({
 // v0.1 defines snapshot notifications, but not their complete payload fields.
 const snapshotUpdateSchema = z.record(z.string(), z.unknown())
 
-export const updatesEventNames = ['task.updated', 'inventory.updated', 'profile.updated'] as const
+export const updatesEventNames = ['task.updated', 'inventory.updated', 'profile.updated', 'recipes.updated'] as const
 export type UpdatesEventName = (typeof updatesEventNames)[number]
 
 export type UpdatesEvent =
   | { type: 'task.updated'; data: z.infer<typeof taskUpdateSchema> }
-  | { type: 'inventory.updated' | 'profile.updated'; data: Record<string, unknown> }
+  | { type: 'inventory.updated' | 'profile.updated' | 'recipes.updated'; data: Record<string, unknown> }
 
 export function parseUpdatesEvent(type: UpdatesEventName, rawData: string): UpdatesEvent | null {
   let data: unknown

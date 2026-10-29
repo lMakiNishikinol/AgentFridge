@@ -8,8 +8,12 @@ from app.core.config import BACKEND_ROOT
 
 
 class BridgeSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="AF_BRIDGE_", env_file=BACKEND_ROOT / ".env.bridge",
-        extra="ignore", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        env_prefix="AF_BRIDGE_",
+        env_file=BACKEND_ROOT / ".env.bridge",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
     relay_url: str
     installation_id: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")
     household_id: str = Field(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")
@@ -24,11 +28,23 @@ class BridgeSettings(BaseSettings):
     @model_validator(mode="after")
     def validate_bridge(self):
         url = urlsplit(self.relay_url)
-        if not url.hostname or url.path or url.query or url.fragment or url.username or url.password:
+        if (
+            not url.hostname
+            or url.path
+            or url.query
+            or url.fragment
+            or url.username
+            or url.password
+        ):
             raise ValueError("Relay URL must be an origin without credentials or a path")
-        if url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost"}):
+        if url.scheme != "https" and not (
+            url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost"}
+        ):
             raise ValueError("Relay requires HTTPS except for loopback development")
-        if len(self.connector_token.get_secret_value()) < 32 or len(self.coordinator_token.get_secret_value()) < 32:
+        if (
+            len(self.connector_token.get_secret_value()) < 32
+            or len(self.coordinator_token.get_secret_value()) < 32
+        ):
             raise ValueError("Service credentials require at least 32 characters")
         if self.connector_token == self.coordinator_token:
             raise ValueError("Coordinator and connector credentials must differ")

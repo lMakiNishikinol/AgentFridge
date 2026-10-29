@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { readApiData } from '../../../shared/api/apiResponse.ts'
-import { decimalSchema } from '../../../shared/nutrition/nutrition.ts'
+import { decimalSchema, nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
 import type { InventoryPage } from '../types/fridge.ts'
 
 const inventorySchema = z.object({
@@ -19,6 +19,15 @@ const inventorySchema = z.object({
       version: z.number().int().nonnegative(),
       information_gaps: z.array(z.string()),
       risk_state: z.string(),
+      expires_at: z.iso.datetime({ offset: true }).nullable().optional(),
+      long_stored: z.boolean().optional(),
+      purchased_on: z.iso.date().nullable().optional(),
+      cooked_on: z.iso.date().nullable().optional(),
+      opened_on: z.iso.date().nullable().optional(),
+      photo_url: z.string().nullable().optional(),
+      photo_urls: z.array(z.string()).optional(),
+      storage_note: z.string().optional(),
+      nutrition: nutritionSchema.nullable().optional(),
     }),
   ),
 })
@@ -35,18 +44,19 @@ export function readInventory(body: unknown): InventoryPage {
       quantity: item.quantity,
       unit: item.unit,
       storedAt: item.stored_at,
-      cookedAt: item.cooked_at,
-      openedAt: item.opened_at,
+      cookedAt: item.cooked_at ?? item.cooked_on ?? null,
+      openedAt: item.opened_at ?? item.opened_on ?? null,
       version: item.version,
       gaps: item.information_gaps,
-      // Extension fields require an agreed W07 mapping; risk_state never implies an expiry timestamp.
-      expiresAt: null,
-      longStored: false,
-      photo: null,
+      // Preserve explicit W07 facts; a risk hint never invents an expiry timestamp.
+      riskState: item.risk_state,
+      expiresAt: item.expires_at ?? null,
+      longStored: item.long_stored ?? false,
+      photo: item.photo_url ?? item.photo_urls?.[0] ?? null,
       illustration: false,
-      nutrition: null,
-      purchasedAt: null,
-      note: '',
+      nutrition: item.nutrition ?? null,
+      purchasedAt: item.purchased_on ?? null,
+      note: item.storage_note ?? '',
     })),
   }
 }

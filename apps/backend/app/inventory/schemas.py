@@ -1,9 +1,16 @@
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, Field, field_serializer, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    Field,
+    StringConstraints,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from app.core.protocol import DTO
 from app.nutrition.schemas import Nutrition, NutritionInput, Reason, Text, past_date
@@ -60,7 +67,9 @@ class LotCorrection(DTO):
     name: Text | None = None
     category: Literal["fresh", "leftover", "snack", "unknown"] | None = None
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=4)
-    unit: str | None = Field(default=None, min_length=1, max_length=32)
+    unit: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)] | None
+    ) = None
     purchased_on: date | None = None
     cooked_on: date | None = None
     opened_on: date | None = None

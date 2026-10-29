@@ -1,6 +1,12 @@
 import type { Food, InventoryPage } from '../types/fridge.ts'
 
-export function foodStatus(food: Pick<Food, 'expiresAt' | 'longStored'>, now = Date.now()) {
+export function foodStatus(food: Pick<Food, 'expiresAt' | 'longStored' | 'riskState'>, now = Date.now()) {
+  if (food.riskState === 'expired')
+    return { kind: 'expired', label: '已过期', danger: true } as const
+  if (food.riskState === 'expiring')
+    return { kind: 'soon', label: '一天内到期', danger: true } as const
+  if (food.riskState && food.riskState !== 'unknown')
+    return { kind: 'risk', label: '保存风险待核对', danger: true } as const
   const expiry = food.expiresAt === null ? NaN : Date.parse(food.expiresAt)
   if (Number.isFinite(expiry)) {
     const remaining = expiry - now

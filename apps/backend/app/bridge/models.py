@@ -35,7 +35,9 @@ class GrantBinding(Base):
 
 class ToolReceipt(Base):
     __tablename__ = "tool_execution_receipts"
-    __table_args__ = (UniqueConstraint("household_id", "execution_id", name="uq_bridge_receipt_execution"),)
+    __table_args__ = (
+        UniqueConstraint("household_id", "execution_id", name="uq_bridge_receipt_execution"),
+    )
     id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
     execution_id: Mapped[str] = mapped_column(ID_TYPE)
@@ -49,7 +51,9 @@ class ToolReceipt(Base):
 
 class ToolOperation(Base):
     __tablename__ = "bridge_tool_operations"
-    __table_args__ = (UniqueConstraint("household_id", "tool", "operation_id", name="uq_bridge_tool_operation"),)
+    __table_args__ = (
+        UniqueConstraint("household_id", "tool", "operation_id", name="uq_bridge_tool_operation"),
+    )
     id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
     tool: Mapped[str] = mapped_column(String(64))

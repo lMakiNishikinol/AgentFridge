@@ -3,31 +3,69 @@ import json
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StringConstraints,
+    model_validator,
+)
 
 ID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
 RequestID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,128}$")]
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
-ToolName = Literal["fridge_context", "fridge_proposal_create", "fridge_proposal_get",
-    "fridge_proposal_validate", "fridge_review_record", "fridge_nutrition_estimate",
-    "fridge_profile_commit"]
+ToolName = Literal[
+    "fridge_context",
+    "fridge_proposal_create",
+    "fridge_proposal_get",
+    "fridge_proposal_validate",
+    "fridge_review_record",
+    "fridge_nutrition_estimate",
+    "fridge_profile_commit",
+]
 Role = Literal["planner", "reviewer", "night"]
 TOOLS = tuple(ToolName.__args__)
 WRITE_TOOLS = frozenset({"fridge_proposal_create", "fridge_review_record", "fridge_profile_commit"})
 ROLE_TOOLS = {
-    "planner": frozenset({"fridge_context", "fridge_proposal_create", "fridge_proposal_get",
-        "fridge_proposal_validate", "fridge_nutrition_estimate"}),
-    "reviewer": frozenset({"fridge_context", "fridge_proposal_get", "fridge_proposal_validate", "fridge_review_record"}),
-    "night": frozenset({"fridge_context", "fridge_proposal_create", "fridge_proposal_get", "fridge_proposal_validate", "fridge_profile_commit"}),
+    "planner": frozenset(
+        {
+            "fridge_context",
+            "fridge_proposal_create",
+            "fridge_proposal_get",
+            "fridge_proposal_validate",
+            "fridge_nutrition_estimate",
+        }
+    ),
+    "reviewer": frozenset(
+        {
+            "fridge_context",
+            "fridge_proposal_get",
+            "fridge_proposal_validate",
+            "fridge_review_record",
+        }
+    ),
+    "night": frozenset(
+        {
+            "fridge_context",
+            "fridge_proposal_create",
+            "fridge_proposal_get",
+            "fridge_proposal_validate",
+            "fridge_profile_commit",
+        }
+    ),
 }
 
 
 class DTO(BaseModel):
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True, allow_inf_nan=False)
 
 
 def canonical(value) -> str:
-    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return json.dumps(
+        value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    )
 
 
 def digest(value) -> str:
@@ -67,7 +105,9 @@ class GrantRegistration(DTO):
     context_id: ID
     role: Role
     allowed_tools: list[ToolName] = Field(min_length=1, max_length=7)
-    allowed_kinds: list[Literal["meal", "health", "profile_inference"]] = Field(default_factory=list, max_length=3)
+    allowed_kinds: list[Literal["meal", "health", "profile_inference"]] = Field(
+        default_factory=list, max_length=3
+    )
     result_refs: list[ID] = Field(default_factory=list, max_length=20)
     batch_id: ID | None = None
     token_sha256: Digest
@@ -75,7 +115,10 @@ class GrantRegistration(DTO):
 
     @model_validator(mode="after")
     def permitted(self):
-        if len(set(self.allowed_tools)) != len(self.allowed_tools) or not set(self.allowed_tools) <= ROLE_TOOLS[self.role]:
+        if (
+            len(set(self.allowed_tools)) != len(self.allowed_tools)
+            or not set(self.allowed_tools) <= ROLE_TOOLS[self.role]
+        ):
             raise ValueError("Tools exceed the role or contain duplicates")
         self.allowed_tools = sorted(self.allowed_tools)
         self.allowed_kinds = sorted(set(self.allowed_kinds))
@@ -102,15 +145,35 @@ def validate_tool_input(tool: str, value: ToolInput):
         raise ValueError("Write tools require an operation ID; reads must not supply one")
     if tool == "fridge_context" and value.business:
         raise ValueError("Context tool has no model-supplied arguments")
-    forbidden = {"household_id", "device_id", "grant_id", "role", "context_id", "request_id", "task_id", "url", "sql", "shell"}
+    forbidden = {
+        "household_id",
+        "device_id",
+        "grant_id",
+        "role",
+        "context_id",
+        "request_id",
+        "task_id",
+        "url",
+        "sql",
+        "shell",
+    }
     if forbidden.intersection(value.business):
         raise ValueError("Transport authority cannot be supplied as business arguments")
 
 
 def command_hash(grant: GrantRegistration, tool: ToolName, call: ToolInput):
-    return digest({"protocol": "0.1", "grant_id": grant.grant_id,
-        "context_id": grant.context_id, "request_id": grant.request_id, "task_id": grant.task_id,
-        "invocation_id": grant.invocation_id, "tool": tool, **call.model_dump(mode="json")})
+    return digest(
+        {
+            "protocol": "0.1",
+            "grant_id": grant.grant_id,
+            "context_id": grant.context_id,
+            "request_id": grant.request_id,
+            "task_id": grant.task_id,
+            "invocation_id": grant.invocation_id,
+            "tool": tool,
+            **call.model_dump(mode="json"),
+        }
+    )
 
 
 class ClaimInput(DTO):
