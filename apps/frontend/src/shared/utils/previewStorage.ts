@@ -1,5 +1,10 @@
 export const previewSessionKey = 'agentfridge.preview.session'
 export const previewHistoryKey = 'agentfridge.preview.conversations.v1'
+let previewGeneration = 0
+
+export function getPreviewGeneration(): number {
+  return previewGeneration
+}
 
 export function readSessionValue(key: string): string | null {
   try {
@@ -18,7 +23,13 @@ export function writeSessionValue(key: string, value: string): void {
 }
 
 export function clearPreviewWorkspace(): void {
+  previewGeneration += 1
   try {
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index)
+      if (key?.startsWith('agentfridge.preview.')) sessionStorage.removeItem(key)
+    }
+    // Also supports restricted storage implementations without enumeration.
     sessionStorage.removeItem(previewSessionKey)
     sessionStorage.removeItem(previewHistoryKey)
   } catch {

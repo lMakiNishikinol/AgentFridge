@@ -10,6 +10,7 @@ export const queryKeys = {
   inventory: (scopeId: string) => [...scope(scopeId), 'inventory'] as const,
   foodEvents: (scopeId: string) => [...scope(scopeId), 'foodEvents'] as const,
   profile: (scopeId: string) => [...scope(scopeId), 'profile'] as const,
+  recipes: (scopeId: string) => [...scope(scopeId), 'recipes'] as const,
   tasks,
   task: (scopeId: string, taskId: string) => [...tasks(scopeId), taskId] as const,
   proposals,

@@ -1,0 +1,38 @@
+.grid,
+.compact {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 12px;
+  margin: 0;
+}
+.compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.facts dt {
+  margin-bottom: 6px;
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+.facts dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.facts small {
+  margin-left: 5px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  letter-spacing: 0;
+}
+.facts p {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.compact + p span {
+  display: none;
+}

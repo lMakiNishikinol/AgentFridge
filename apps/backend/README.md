@@ -29,13 +29,20 @@ Windows ZIP MySQL 仅在 `.local` 下安装和保存数据，不注册系统服�
 | POST `/api/v1/session` | W01 | 测试账号登录，来源检查与数据库限流，返回 CSRF token |
 | GET `/api/v1/session` | W02 | 有效服务端会话与家庭摘要 |
 | POST `/api/v1/session/logout` | W03 | Origin + CSRF、撤销会话、清理 Cookie，重复退出幂等 |
-| GET `/api/v1/inventory` | W07 | 本家庭库存只读、分页、Decimal 字符串和未知 null |
+| GET `/api/v1/inventory` | W07 | 本家庭库存、全范围名称／分类筛选、到期／营养／图片与精度信息 |
 | GET `/api/v1/tasks/{task_id}` | W09 | 授权任务查询，区分查询与原任务 request_id |
 | GET `/api/v1/updates` | W13 | 原生 SSE，读取 MySQL 已提交状态，有限连接与会话复查 |
+| POST `/api/v1/inventory/{lot_id}/corrections` 及 `/photos` | 页面增量 | 已入库批次资料修正、照片证据、版本／幂等、库存调整流水 |
+| GET `/api/v1/media/{photo_id}` | 页面增量 | Cookie 授权图片；本地适配，生产 OBS 未接入时 503 |
+| GET `/api/v1/profile` | W12 | 家庭画像、默认／个性化、来源、待确认推测与默认参考 |
+| GET `/api/v1/recipes`、`/{recipe_id}`、`/export` | 页面增量 | 真实历史、分页／详情及分页 JSON 导出 |
+| POST `/api/v1/recipes/{recipe_id}/corrections`、`/feedback`、`/deletion` | 页面增量 | 纠错、状态反馈、软删除及审计；不自动计入摄入 |
+| GET／POST `/api/v1/intakes`，GET `/summary`，POST `/{intake_id}/corrections`、`/deletion` | 页面增量 | 实际份量流水、冰箱外补录、全范围精确营养汇总及纠错 |
+| GET `/api/v1/chat/conversations`、`/{agent}/{route_id}`，POST `/{agent}/{route_id}/pin` | 历史协调 | 家庭隔离、助手筛选、八位路由 ID、消息分页与版本置顶 |
 
-这是 **7 个路径、8 个 method/path 操作**。SSE 推送 task.updated/inventory.updated/profile.updated，结果仍按任务/快照查询，不承诺历史补发。
+2026-10-28 当前为 **24 个路径、26 个 method/path 操作**。SSE 推送 task.updated/inventory.updated/profile.updated/recipes.updated，结果仍按任务／快照查询，不承诺历史补发。完整字段及前端接线见[页面接口增量](../../docs/接口规范/前端页面接口增量_20261028.md)。
 
-尚未实现 W04—W06、W08、W10—W12、T/R 云端映射、图片/OBS、库存写账、提案确认、worker 领取/执行及独立 scheduler。这些功能仍属原方案；当前 Job 表和 HTTPX 生命周期资源只是接入基础，没有公开创建假任务或伪审核的接口。
+尚未实现 W04—W06、W08、W10—W11、T/R 云端映射、OBS、完整出入库事件写账、提案确认、worker 领取／执行及独立 scheduler。聊天历史和菜谱历史存储不会凭空生成已接受菜谱或模型回复；没有开放绕过审核的任意创建接口。这些功能仍属原方案，没有公开创建假任务或伪审核的接口。
 
 ## 检查与入口
 
@@ -51,9 +58,11 @@ pytest 的 MySQL 用例清理 **AF_TEST_DATABASE_URL 指向且库名以 `_test` 
 
 [启动与联调](docs/本地启动与联调.md) · [实现与验证记录](docs/后端脚手架实现与验证_20261027.md) · [实现的 OpenAPI](docs/openapi_v0.1.json)
 
-PR3 C01/C02 已在本地修复：当前迁移 head 为 `20261027_0002`，枚举 CHECK 精确比较，非法非 ASCII CSRF 返回 403。[修复、60 项后端测试与前端交接说明](../../docs/pr/PR3_后端对齐修复与前端待办_20261027.md)。已有库执行 upgrade head 后重启自己的 API 进程；基础实现记录保留当时的 42 项结果，不等同于后续修复记录。
+PR3 C01/C02 修复继续保留，0001／0002 历史迁移未改写。当前 head 为 `20261028_0004`，本轮验证和边界见[页面后端实现记录](docs/前端页面后端实现与联调_20261028.md)。已有库执行 upgrade head 后重启自己的 API 进程；此前 42／60 项测试记录保留当时事实。
 
 ## 职责边界（包括后续业务实现）
+
+2026-10-28 用户要求 Agent 完全不在本轮实现，仅保留接口。当前新增 [devices／vision 预留契约](../../docs/接口规范/YOLO与识图模型接口预留_20261028.md)：没有事件 HTTP 路由、YOLO／识图模型调用或后台执行器，不增加已实现的 24 路径／26 操作。方案见[后端实施基线](../../docs/方案/后端实现方案_已确认边界与实施基线_20261028.md)和[中转／MCP 细化建议](../../docs/方案/后端中转服务器与MCP实现细化_建议待确认_20261028.md)；relay、connector、AgentArts 仍未实施。
 
 - 用户、设备与云端工具鉴权；事件、补录、库存、提案、确认、健康与历史 API。
 - Pydantic 校验、Service／Repository、SQLAlchemy 模型、事务、幂等与版本约束。
