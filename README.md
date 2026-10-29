@@ -2,7 +2,7 @@
 
 面向华为 ICT 创新赛第二赛题的三人项目：记录食物进出与库存，连接剩菜利用、菜谱规划、饮食偏好和健康管理。完整 F01—F12 范围见[技术栈与功能摘要](docs/方案/智能冰箱技术栈与功能_精简版.md)，已确认约束见[固定实施方案](docs/方案/智能冰箱项目实施方案_六周.md)。
 
-**状态（2026-10-25）：已建立目录与协作文档，应用代码、可运行 Demo、云端发布及真实联调尚未完成。** 仓库：[lMakiNishikinol/AgentFridge](https://github.com/lMakiNishikinol/AgentFridge)。目录或方案存在不代表功能已经实现。
+**状态（2026-10-29）：已有本地前后端工程，业务 OpenAPI 为 24 路径／26 操作；视觉为契约预留。正式路线已改为 AgentArts 高代码云端部署，MCP 中转／connector、云端发布和全链验收仍需实际证据。** 仓库：[lMakiNishikinol/AgentFridge](https://github.com/lMakiNishikinol/AgentFridge)。目录、草稿或方案存在不代表功能已经实现。
 
 ## 从这里开始
 
@@ -17,12 +17,14 @@ AgentFridge/
 ├── README.md
 ├── CONTRIBUTING.md          # 正式协作规范
 ├── apps/
-│   ├── agents/              # AgentArts 工作流、提示词、映射、样例与发布记录
+│   ├── agents/              # B/C 的云端高代码、图、提示词、映射与发布证据
 │   ├── backend/             # FastAPI、adapter、worker、设备／视觉接入
-│   ├── frontend/            # React / Next.js 页面与 API client
+│   ├── frontend/            # React / Vite 页面与 API client
+│   ├── relay/               # 独立 MCP 中转工程草稿，不承担业务库存权威
 │   ├── rubbish/             # main 仅留说明；试写代码保存在分支，不进入正式交付
 │   ├── sql/                 # MySQL 结构变更、初始化和脱敏测试脚本
 │   └── store/               # 资料、来源索引及允许共享的小样本
+├── packages/bridge-contracts/ # 共享桥接契约草稿
 └── docs/
     ├── README.md            # 唯一文档导航，区分当前文档和历史记录
     ├── 方案/                # 固定方案、功能摘要、待确认建议
@@ -30,7 +32,6 @@ AgentFridge/
     ├── 学习/                # B / C 的 AgentArts 学习与实施路线
     ├── 开发/                # 实施日程与后续实际运行说明
     ├── 接口规范/            # 已确认接口设计基线
-    ├── 调研/                # 平台能力与来源核对
     └── 归档/                # 已完成的检查和历史确认记录，不作为当前操作入口
 ```
 
@@ -53,12 +54,12 @@ AgentFridge/
 | 层次 | 技术／负责人 |
 | --- | --- |
 | 业务后端与数据库 | A：Python FastAPI、Pydantic、SQLAlchemy、Alembic、MySQL |
-| 网页前端 | A：React／Next.js、SSE 状态通知 |
+| 网页前端 | A：React／Vite、SSE 状态通知 |
 | 视觉与设备 | A：Python、OpenCV、轻量 YOLO、ByteTrack；YOLO 与运动／跟踪筛候选，云端视觉识别具体食品 |
-| AgentArts 资产 | B：识图、菜谱、入口与发布；C：知识、健康、夜间记忆、复核与评测 |
+| AgentArts 高代码 | Python＋LangChain／LangGraph，部署 AgentArts 运行时；B：识图、菜谱、入口与发布；C：知识、健康、夜间记忆、复核与评测 |
 | 图片与后台任务 | OBS；独立 worker／scheduler、MySQL 任务表 |
 
-前端只调用用户 API，AgentArts 调用受鉴权业务工具，后端负责事务、权限、版本和用户确认。HTTP/API 为既定接入路线；模型型号和实际运行映射待账号与联调验证。依赖版本、启动和测试命令在代码实际可运行后补齐。
+前端只调用用户 API，AgentArts 经公网 MCP 中转与本地 connector 调用受鉴权 T 工具，业务后端负责事务、权限、版本和用户确认，不实现 Agent。当前路线与部署步骤见[统一指南](docs/开发/AgentArts高代码部署与云地联动.md)；服务器存储、SDK 共同协议、授权和参数仍按 RE01 待确认。运行与测试说明按各工程当前文档读取。
 
 ## 周期与文档状态
 

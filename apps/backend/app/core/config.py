@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     seed_account: str = "demo"
     seed_password: SecretStr | None = None
+    local_media_dir: Path = BACKEND_ROOT / ".local" / "media"
+    health_reference_file: Path = BACKEND_ROOT / "app" / "profile" / "default_reference.json"
+    long_storage_days: dict[
+        Literal["fresh", "leftover", "snack", "unknown"], Annotated[int, Field(ge=1, le=3650)]
+    ] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_deployment(self) -> "Settings":

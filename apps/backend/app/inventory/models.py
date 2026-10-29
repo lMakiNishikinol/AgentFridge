@@ -1,7 +1,17 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, Integer, Numeric, String
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, UTCDateTime
@@ -31,3 +41,26 @@ class FoodLot(Base):
     version: Mapped[int] = mapped_column(Integer, default=0)
     information_gaps: Mapped[list[str]] = mapped_column(JSON, default=list)
     risk_state: Mapped[str] = mapped_column(String(32), default="unknown")
+    purchased_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    cooked_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    opened_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    expiry_source: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    long_stored: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    storage_note: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    nutrition: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class InventoryAdjustment(Base):
+    __tablename__ = "inventory_adjustments"
+    id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    lot_id: Mapped[str] = mapped_column(ForeignKey("food_lots.id"), index=True)
+    actor_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    quantity_before: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    quantity_after: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    unit_before: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    unit_after: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    delta: Mapped[Decimal | None] = mapped_column(Numeric(18, 4), nullable=True)
+    reason: Mapped[str] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())

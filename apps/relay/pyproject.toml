@@ -1,0 +1,39 @@
+[project]
+name = "agentfridge-relay"
+version = "0.1.0"
+description = "Isolated MCP and durable relay server; no inventory authority or Agent runtime"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "agentfridge-bridge-contracts",
+  "alembic>=1.15,<2",
+  "anyio>=4,<5",
+  "fastapi>=0.135,<1",
+  "httpx>=0.28,<1",
+  "mcp>=2,<3",
+  "pydantic-settings>=2.8,<3",
+  "pymysql[rsa]>=1.1,<2",
+  "sqlalchemy>=2.0.40,<3",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10", "ruff>=0.11,<1", "httpx2>=2,<3"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+agentfridge-bridge-contracts = { path = "../../packages/bridge-contracts", editable = true }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["mysql: requires isolated relay MySQL database"]
+filterwarnings = ["error"]

@@ -1,0 +1,48 @@
+.body {
+  display: grid;
+  gap: 24px;
+}
+.description {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.9;
+}
+.body section {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+.body h3 {
+  margin: 0 0 15px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.body ul,
+.body ol {
+  display: grid;
+  gap: 11px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.9;
+}
+.body section > p {
+  margin: 7px 0;
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--muted-foreground);
+}
+.note {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  line-height: 1.9;
+}
+.body footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
