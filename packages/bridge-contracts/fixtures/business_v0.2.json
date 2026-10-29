@@ -1,0 +1,324 @@
+{
+  "contract_version": "business-0.2",
+  "versions": {
+    "inventory_version": 4,
+    "profile_version": 2
+  },
+  "chat": {
+    "agent": "health",
+    "query": "希望调整蛋白质目标",
+    "route_id": null,
+    "thread_id": null,
+    "reply_to_request_id": null
+  },
+  "tool_inputs": {
+    "fridge_context": {},
+    "fridge_proposal_create": {
+      "kind": "meal",
+      "payload": {
+        "options": [
+          {
+            "option_id": "option_1",
+            "mode": "reheat",
+            "title": "加热米饭",
+            "ingredients": [
+              {
+                "lot_id": "lot_1",
+                "name": "米饭",
+                "quantity": "100",
+                "unit": "g"
+              }
+            ],
+            "steps": [
+              "充分加热"
+            ],
+            "additional_ingredients": [],
+            "source_refs": []
+          }
+        ],
+        "recommended_option_id": "option_1",
+        "missing_fields": []
+      },
+      "sources": [],
+      "expected_versions": {
+        "inventory_version": 4,
+        "profile_version": 2
+      }
+    },
+    "fridge_proposal_get": {
+      "result_ref": "proposal_1"
+    },
+    "fridge_proposal_validate": {
+      "result_ref": "proposal_1",
+      "expected_proposal_version": 1,
+      "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913"
+    },
+    "fridge_review_record": {
+      "result_ref": "proposal_1",
+      "expected_proposal_version": 1,
+      "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913",
+      "semantic_ok": true,
+      "issues": []
+    },
+    "fridge_nutrition_estimate": {
+      "items": [
+        {
+          "lot_id": "lot_1",
+          "name": "米饭",
+          "quantity": "100",
+          "unit": "g"
+        }
+      ],
+      "sources": [],
+      "basis": {
+        "kind": "per_100g",
+        "quantity": "100",
+        "unit": "g"
+      }
+    },
+    "fridge_profile_commit": {
+      "batch_id": "batch_1",
+      "result_ref": "inference_1",
+      "expected_proposal_version": 1,
+      "payload_hash": "8034a770bdb523c275d76dd4c05a361d1093bd87c364fff401b4b4be5e057e39",
+      "expected_profile_version": 2
+    }
+  },
+  "health_proposal": {
+    "kind": "health",
+    "payload": {
+      "changes": {
+        "protein_g_target": "60"
+      },
+      "source_text": "蛋白质每天60g",
+      "missing_fields": [],
+      "requires_user_confirmation": true
+    },
+    "sources": [],
+    "expected_versions": {
+      "profile_version": 2
+    }
+  },
+  "night_proposal": {
+    "kind": "profile_inference",
+    "payload": {
+      "summary": "偏好蒸煮",
+      "evidence_ids": [
+        "chat_1"
+      ],
+      "inferred_updates": [
+        {
+          "key": "cooking_preference",
+          "value": "蒸煮",
+          "evidence_ids": [
+            "chat_1"
+          ]
+        }
+      ],
+      "preserve_explicit_restrictions": true
+    },
+    "sources": [
+      {
+        "source_ref": "chat_1",
+        "kind": "conversation",
+        "title": "用户既有对话",
+        "version": "1",
+        "observed_at": "2026-10-29T12:00:00+08:00",
+        "evidence_refs": [
+          "message_1"
+        ]
+      }
+    ],
+    "expected_versions": {
+      "profile_version": 2
+    }
+  },
+  "tool_outputs": {
+    "fridge_context": {
+      "context_id": "context_1",
+      "versions": {
+        "inventory_version": 4,
+        "profile_version": 2
+      },
+      "inventory": [],
+      "profile": {
+        "explicit": null,
+        "inferred": []
+      },
+      "candidates": [],
+      "evidence": [],
+      "missing_fields": []
+    },
+    "fridge_proposal_create": {
+      "result_ref": "proposal_1",
+      "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913",
+      "proposal_version": 1,
+      "state": "draft"
+    },
+    "fridge_proposal_get": {
+      "kind": "meal",
+      "payload": {
+        "options": [
+          {
+            "option_id": "option_1",
+            "mode": "reheat",
+            "title": "加热米饭",
+            "ingredients": [
+              {
+                "lot_id": "lot_1",
+                "name": "米饭",
+                "quantity": "100",
+                "unit": "g"
+              }
+            ],
+            "steps": [
+              "充分加热"
+            ],
+            "additional_ingredients": [],
+            "source_refs": []
+          }
+        ],
+        "recommended_option_id": "option_1",
+        "missing_fields": []
+      },
+      "sources": [],
+      "expected_versions": {
+        "inventory_version": 4,
+        "profile_version": 2
+      },
+      "result_ref": "proposal_1",
+      "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913",
+      "proposal_version": 1,
+      "state": "reviewed",
+      "hard_ok": true,
+      "review_status": "passed",
+      "expires_at": "2030-01-01T00:00:00Z"
+    },
+    "fridge_proposal_validate": {
+      "result_ref": "proposal_1",
+      "proposal_version": 1,
+      "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913",
+      "hard_ok": true,
+      "issues": []
+    },
+    "fridge_review_record": {
+      "result_ref": "proposal_1",
+      "proposal_version": 1,
+      "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913",
+      "review_status": "passed",
+      "issues": []
+    },
+    "fridge_nutrition_estimate": {
+      "nutrients": {
+        "energy_kcal": null,
+        "protein_g": null,
+        "fat_g": null,
+        "carbs_g": null,
+        "sodium_mg": null
+      },
+      "basis": {
+        "kind": "per_100g",
+        "quantity": "100",
+        "unit": "g"
+      },
+      "sources": [],
+      "missing_fields": [
+        "nutrition_source"
+      ],
+      "estimated": true
+    },
+    "fridge_profile_commit": {
+      "result_ref": "inference_1",
+      "batch_id": "batch_1",
+      "outcome": "no_change",
+      "profile_version": 2
+    }
+  },
+  "negative_tool_inputs": [
+    {
+      "tool": "fridge_proposal_create",
+      "business": {
+        "kind": "meal"
+      },
+      "reason": "missing_payload_and_versions"
+    },
+    {
+      "tool": "fridge_proposal_get",
+      "business": {
+        "proposal_ref": "p_1"
+      },
+      "reason": "legacy_reference_rejected"
+    },
+    {
+      "tool": "fridge_proposal_validate",
+      "business": {
+        "result_ref": "p_1"
+      },
+      "reason": "missing_version_hash"
+    },
+    {
+      "tool": "fridge_review_record",
+      "business": {
+        "result_ref": "p_1",
+        "expected_proposal_version": 1,
+        "payload_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "semantic_ok": true,
+        "issues": [
+          {
+            "code": "MISSING",
+            "message": "need input",
+            "field": null,
+            "severity": "missing"
+          }
+        ]
+      },
+      "reason": "passing_with_blocker"
+    },
+    {
+      "tool": "fridge_context",
+      "business": {
+        "household_id": "untrusted"
+      },
+      "reason": "authority_injection"
+    },
+    {
+      "tool": "fridge_profile_commit",
+      "business": {
+        "result_ref": "p_1",
+        "batch_id": "b_1",
+        "expected_profile_version": 1
+      },
+      "reason": "missing_content_binding"
+    }
+  ],
+  "negative_chat_inputs": [
+    {
+      "agent": "other",
+      "query": "q",
+      "route_id": null,
+      "thread_id": null,
+      "reply_to_request_id": null
+    },
+    {
+      "agent": "main",
+      "query": "q",
+      "route_id": "abcd1234",
+      "thread_id": null,
+      "reply_to_request_id": null
+    },
+    {
+      "agent": "main",
+      "query": " ",
+      "route_id": null,
+      "thread_id": null,
+      "reply_to_request_id": null
+    },
+    {
+      "agent": "health",
+      "query": "q",
+      "route_id": null,
+      "thread_id": null,
+      "reply_to_request_id": "previous"
+    }
+  ]
+}

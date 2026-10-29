@@ -1,12 +1,12 @@
 from decimal import Decimal
 from typing import Annotated, Literal
 
+from fridge_bridge.business import Amount
+from fridge_bridge.contracts import DTO
+from fridge_bridge.lifecycle import LabelEvidence
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
-from app.core.protocol import DTO
-from app.devices.contracts import Digest, Identifier
-
-Amount = Annotated[str, StringConstraints(pattern=r"^[0-9]{1,14}(?:\.[0-9]{1,4})?$")]
+from app.devices.contracts import Digest, FoodEvent, Identifier, validate_event_write
 
 
 class RecognitionImage(DTO):
@@ -44,6 +44,7 @@ class RecognizedFood(DTO):
     ) = None
     evidence_frame_ids: list[Identifier] = Field(min_length=1, max_length=3)
     information_gaps: list[str] = Field(default_factory=list, max_length=30)
+    label_evidence: list[LabelEvidence] = Field(default_factory=list, max_length=3)
 
     @model_validator(mode="after")
     def amount_has_unit(self):
@@ -89,4 +90,25 @@ def validate_observation(
     allowed = {image.frame_id for image in request.images}
     if any(set(item.evidence_frame_ids) - allowed for item in observation.items):
         raise ValueError("Recognition evidence must refer to a requested frame")
+    images = {image.frame_id: image for image in request.images}
+    for item in observation.items:
+        for evidence in item.label_evidence:
+            image = images.get(evidence.frame_id)
+            if (
+                image is None
+                or evidence.event_id != request.event_id
+                or evidence.frame_id not in item.evidence_frame_ids
+                or evidence.media_ref != image.media_ref
+                or evidence.sha256 != image.sha256
+            ):
+                raise ValueError("Label evidence must bind the original event and image")
     return observation
+
+
+def validate_observation_write(
+    current: FoodEvent, request: VisionRequest, observation: VisionObservation
+):
+    validate_observation(request, observation)
+    if current.event_id != request.event_id or current.inference_run_id != request.inference_run_id:
+        raise ValueError("INFERENCE_RUN_CONFLICT")
+    validate_event_write(current, expected_version=request.observed_event_version)

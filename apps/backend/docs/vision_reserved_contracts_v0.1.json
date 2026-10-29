@@ -120,7 +120,7 @@
               "type": "string"
             },
             "sha256": {
-              "pattern": "^[a-f0-9]{64}$",
+              "pattern": "^[0-9a-f]{64}$",
               "title": "Sha256",
               "type": "string"
             },
@@ -330,6 +330,70 @@
     },
     "VisionObservation": {
       "$defs": {
+        "LabelEvidence": {
+          "additionalProperties": false,
+          "properties": {
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "evidence_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Evidence Ref",
+              "type": "string"
+            },
+            "frame_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "media_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Media Ref",
+              "type": "string"
+            },
+            "observed_at": {
+              "format": "date-time",
+              "title": "Observed At",
+              "type": "string"
+            },
+            "raw_text": {
+              "anyOf": [
+                {
+                  "maxLength": 16000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Raw Text"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            },
+            "state": {
+              "const": "pending_verification",
+              "default": "pending_verification",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "evidence_ref",
+            "event_id",
+            "frame_id",
+            "media_ref",
+            "sha256",
+            "observed_at"
+          ],
+          "title": "LabelEvidence",
+          "type": "object"
+        },
         "RecognizedFood": {
           "additionalProperties": false,
           "properties": {
@@ -359,6 +423,14 @@
               },
               "maxItems": 30,
               "title": "Information Gaps",
+              "type": "array"
+            },
+            "label_evidence": {
+              "items": {
+                "$ref": "#/$defs/LabelEvidence"
+              },
+              "maxItems": 3,
+              "title": "Label Evidence",
               "type": "array"
             },
             "name": {
@@ -500,7 +572,7 @@
               "type": "string"
             },
             "sha256": {
-              "pattern": "^[a-f0-9]{64}$",
+              "pattern": "^[0-9a-f]{64}$",
               "title": "Sha256",
               "type": "string"
             }

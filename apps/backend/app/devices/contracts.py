@@ -1,13 +1,12 @@
 """Transport-neutral edge event DTOs. Detector labels are evidence, never food identity."""
 
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import AwareDatetime, Field, StringConstraints, model_validator
+from fridge_bridge.business import Ingredient, Name, Version
+from fridge_bridge.contracts import DTO, Digest
+from fridge_bridge.contracts import ID as Identifier
+from pydantic import AwareDatetime, Field, model_validator
 
-from app.core.protocol import DTO
-
-Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
-Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 Zone = Literal["outside", "gate", "inside"]
 
 
@@ -84,3 +83,58 @@ class EventAccepted(DTO):
     event_version: int = Field(ge=0, strict=True)
     task_id: Identifier
     state: Literal["queued"]
+
+
+class EventQuestion(DTO):
+    field: Name
+    question: Name
+    choices: list[Name] = Field(default_factory=list, max_length=20)
+
+
+class EventImage(DTO):
+    frame_id: Identifier
+    media_ref: Identifier
+    sha256: Digest
+
+
+class FoodEvent(DTO):
+    event_id: Identifier
+    event_version: Version
+    state: Literal["queued", "recognizing", "waiting_user", "resolved", "rejected"]
+    direction: Literal["in", "out", "ambiguous"]
+    questions: list[EventQuestion] = Field(max_length=30)
+    items: list[Ingredient] = Field(max_length=100)
+    inference_run_id: Identifier | None
+    resolution_source: Literal["vision", "manual"] | None
+    images: list[EventImage] = Field(default_factory=list, max_length=3)
+
+
+class EventResolution(DTO):
+    expected_event_version: Version
+    direction: Literal["in", "out"]
+    items: list[Ingredient] = Field(min_length=1, max_length=100)
+
+
+class ReshootMetadata(DTO):
+    event_id: Identifier
+    expected_event_version: Version
+    frames: list[FrameManifest] = Field(min_length=1, max_length=3)
+
+    @model_validator(mode="after")
+    def unique_frames(self):
+        if len({f.frame_id for f in self.frames}) != len(self.frames):
+            raise ValueError("Frame IDs must be unique")
+        return self
+
+
+def validate_event_write(current: FoodEvent, *, expected_version: int):
+    if current.event_version != expected_version:
+        raise ValueError("EVENT_VERSION_CONFLICT")
+    if current.state not in {"queued", "recognizing", "waiting_user"}:
+        raise ValueError("EVENT_ALREADY_RESOLVED")
+
+
+def validate_reshoot(current: FoodEvent, metadata: ReshootMetadata):
+    if current.event_id != metadata.event_id:
+        raise ValueError("EVENT_ID_MISMATCH")
+    validate_event_write(current, expected_version=metadata.expected_event_version)
