@@ -29,16 +29,29 @@ class UTCDateTime(TypeDecorator):
 
 
 class Base(DeclarativeBase):
-    metadata = MetaData(naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s",
-        "uq": "uq_%(table_name)s_%(column_0_name)s", "pk": "pk_%(table_name)s",
-        "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s"})
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+        }
+    )
 
 
 def create_database(settings):
     args = {"connect_timeout": 5, "read_timeout": 10, "write_timeout": 10}
     if settings.db_ssl_ca:
         args.update(ssl_ca=settings.db_ssl_ca, ssl_verify_cert=True, ssl_verify_identity=True)
-    engine = create_engine(settings.database_url.get_secret_value(), connect_args=args,
-        pool_size=5, max_overflow=5, pool_timeout=5, pool_pre_ping=True, pool_recycle=1800,
-        hide_parameters=True, isolation_level="READ COMMITTED")
+    engine = create_engine(
+        settings.database_url.get_secret_value(),
+        connect_args=args,
+        pool_size=5,
+        max_overflow=5,
+        pool_timeout=5,
+        pool_pre_ping=True,
+        pool_recycle=1800,
+        hide_parameters=True,
+        isolation_level="READ COMMITTED",
+    )
     return engine, sessionmaker(engine, expire_on_commit=False)

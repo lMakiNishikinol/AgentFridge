@@ -147,11 +147,13 @@ W02 读取家庭摘要和 CSRF，不依赖 user_id；W01 登录成功进入聊�
 
 SessionRuntime 安装统一 Axios 会话拦截器：登录与只读请求不附加 CSRF，其他写请求默认使用当前会话 token，显式提供的请求头不被重写；不做 ASCII 过滤或枚举大小写转换弥补后端问题。受保护 API 返回401时清除认证和业务缓存，由现有路由保护进入登录页；403保留拒绝语义，不强制退出，也不自动重放写入。W01/W02 的401由其自身会话流程处理，避免递归检查。
 
-画像只读 W12 `GET /api/v1/profile`，不附 user_id、不提供用户选择器或任意 household_id。真实接口不可用时显示失败和重试，不使用演示或默认参考填充失败。现有 W12 子模型尚未冻结，适配器保留已返回目标和来源，不猜测确认状态或生成精确指标。家庭记录不能自动作为某个人的完整摄入。
+画像只读 W12 `GET /api/v1/profile`，不附 user_id、不提供用户选择器或任意 household_id。真实接口不可用时显示失败和重试，不使用演示或默认参考填充失败。后端已提供细化字段；当前前端适配器仍保守保留已返回目标和来源，个性化状态与默认参考的细分接线尚未完成，不猜测确认状态或生成精确指标。家庭记录不能自动作为某个人的完整摄入。
 
 W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Decimal 字符串。合并页面必须具有同一 inventory_version；不同版本不拼接，提示刷新。分类、搜索与数量提示只覆盖已加载批次，不按名称合并批次，不冒充全量统计。
 
-`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前抛 PendingContractError，不发请求、不回假成功。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口。待后端明确图片／预计到期／营养扩展、批次修正、历史／摄入接口及画像子模型后，在对应 feature 的 API adapter 中落映射，仍统一使用 Axios。
+2026-10-29 修复读取映射：保留后端明确提供的到期时间、长期存放标记、照片引用、营养、购买／制作／开封日期和备注；精确时刻优先于仅日期，未知仍为 null。已有风险提示独立保留，不被未来到期时间掩盖，也不从风险字符串虚构到期时刻。
+
+`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前仍抛 PendingContractError，不发请求、不回假成功。后端已有[页面接口增量](../../docs/接口规范/前端页面接口增量_20261028.md)，未接线方法按该契约在对应 feature 的 API adapter 中继续实现，仍统一使用 Axios。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口；本次 W07 读取修复不等于上述写入方法已接线。
 
 ChatGateway、W08 传输函数及缺口见[接口协调](docs/聊天历史与助手选择接口协调_待确认_20261027.md)。历史和多助手映射未冻结，真实 adapter 明确报告未接入；不自造 HTTP 路径，不把八位 ID 当 thread_id，不用本地回复冒充服务端结果。
 
@@ -163,7 +165,7 @@ SSE error 会通过 W02 再检查会话，同一时间的重复检查由 Query �
 - 家庭使用 household 命名空间，预览使用 preview，均不依赖用户 ID；命名空间不构成后端授权，退出清理。
 - 查询仅对 Axios 网络/5xx 错误最多重试2次；取消、4xx 和普通程序错误不重试。mutation 默认 retry=false，业务写入的幂等 Key 和版本继续按契约处理。
 - 当前未定义聊天 token 流或完整事件重放，不自造增量协议，也不宣称可靠 Last-Event-ID 补发。
-- 新页面不增加 SSE 连接或事件名；库存和画像继续沿已有通知失效查询，菜谱／摄入的实时更新依赖后续契约。查询范围按 household／preview 隔离，退出清除所有开发演示键但保留主题。
+- 新页面不另建 SSE 连接；补齐后端已实现的 recipes.updated，失效当前身份的菜谱／摄入视图查询。库存和画像继续沿已有通知失效查询。查询范围按 household／preview 隔离，退出清除所有开发演示键但保留主题。
 - 浏览器只访问 W 用户接口，不直连 MySQL、工具域、AgentArts、云模型或私有存储。
 
 W09 的 `features/tasks` 提供类型校验、读取与嵌入式 TaskStatus。HTTP200/ok=true只代表查询成功，任务仍可能failed、waiting_user或retryable；状态不能统一显示为成功。组件分别显示原任务 request_id 和本次查询 request_id，并提供复制/选中。聊天适配器可通过前端会话视图的可选 taskId 提供关联；未给ID不发请求，不新增任务页面或伪造任务。完整聊天历史/任务归档仍待后端接口对齐。
@@ -247,11 +249,11 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 
 ## 10. 协作与验证
 
-本助手仅做授权的本地修改与验证，不操作暂存、提交、推送、上传分支或创建PR，由A自行处理Git交付。B/C授权不作为本助手的推送许可，只有A可合并，A的改动仍需非作者审查。
+本助手按当次用户授权处理 Git 交付；此前本地实现回合未提交或推送，本次 2026-10-29 已获用户明确授权检查、修复并创建 PR。只有 A 可以合并，A 的改动仍需非作者审查。
 
 不修改全局README。交付前检查类型、Lint、测试、构建以及登录入口、默认助手、八位ID、刷新恢复、横竖屏、全屏历史、画像数据边界和退出。真实接口、浏览器模拟和本地预览分开记录，不能互相替代。
 
-当前 41 项测试覆盖退出观察者回归、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、Query 写入不重试、RHF/Zod、到期边界、不同版本分页、Decimal 精度、实际份量及预览清理。[三页面记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)描述最新范围；[路由记录](docs/前端路由布局确认与实现_20261027.md)及[基础配置](docs/组件基础设施配置记录_20261027.md)保留作历史。
+当前 43 项测试覆盖退出观察者回归、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、Query 写入不重试、RHF/Zod、到期边界、不同版本分页、Decimal 精度、实际份量及预览清理，并新增真实库存扩展字段／风险保留、recipes.updated 失效回归。本次 [检查与修复记录](../../docs/开发/feature_backend_更新检查与修复_20261029.md)记录真实登录及双标签同步；[三页面记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)、[路由记录](docs/前端路由布局确认与实现_20261027.md)及[基础配置](docs/组件基础设施配置记录_20261027.md)保留当时状态。
 
 官方参考：[Navigate](https://reactrouter.com/7.18.4/api/components/Navigate)、[Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)、[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)、[shadcn Vite](https://ui.shadcn.com/docs/installation/vite)、[RHF resolver](https://github.com/react-hook-form/resolvers#typescript)。
 

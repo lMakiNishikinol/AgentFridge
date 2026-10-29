@@ -9,6 +9,8 @@ export async function invalidateUpdates(
 ): Promise<void> {
   const keys = event.type === 'task.updated'
     ? [queryKeys.task(scopeId, event.data.task_id), queryKeys.foodEvents(scopeId)]
+    : event.type === 'recipes.updated'
+      ? [queryKeys.recipes(scopeId)]
     : event.type === 'inventory.updated'
       ? [queryKeys.inventory(scopeId), queryKeys.foodEvents(scopeId), queryKeys.proposals(scopeId)]
       : [queryKeys.profile(scopeId), queryKeys.proposals(scopeId)]

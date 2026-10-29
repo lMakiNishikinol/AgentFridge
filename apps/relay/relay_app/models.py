@@ -34,8 +34,10 @@ class Grant(Base):
 
 class Command(Base):
     __tablename__ = "relay_commands"
-    __table_args__ = (UniqueConstraint("installation_id", "execution_id", name="uq_relay_execution"),
-        Index("ix_relay_queue", "installation_id", "delivery_state", "accepted_at"))
+    __table_args__ = (
+        UniqueConstraint("installation_id", "execution_id", name="uq_relay_execution"),
+        Index("ix_relay_queue", "installation_id", "delivery_state", "accepted_at"),
+    )
     id: Mapped[str] = mapped_column(ID, primary_key=True)
     installation_id: Mapped[str] = mapped_column(ForeignKey("relay_installations.id"))
     grant_id: Mapped[str] = mapped_column(ForeignKey("relay_grants.id"))

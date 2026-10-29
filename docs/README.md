@@ -21,13 +21,14 @@
 | 已有冰箱／菜谱／摄入／画像／聊天历史接口 | [页面接口增量](接口规范/前端页面接口增量_20261028.md) |
 | 外部 YOLO／识图的 DTO 与禁用端口 | [视觉预留契约](接口规范/YOLO与识图模型接口预留_20261028.md) |
 | 真实启动、OpenAPI 和本地验证 | [后端运行文档](../apps/backend/docs/README.md)；[前端实现记录](../apps/frontend/docs/菜谱冰箱健康页面_实现与接口预留_20261028.md) |
+| 本次分支检查与缺陷修复 | [feature/backend 更新检查与修复](开发/feature_backend_更新检查与修复_20261029.md)，含测试范围、浏览器实测及中转草稿限制 |
 | A 原一周业务安排 | [一周日程](开发/业务端MVP_一周日程.md)，是原容量内替换，不叠加新任务 |
 
 ## 成员学习与协作
 
 - B/C 先读[高代码学习入口](学习/README.md)，再读[B 的 14 节点](学习/B_AgentArts学习路线_三天节点详版.md)或[C 的 14 节点](学习/C_AgentArts学习路线_三天节点详版.md)。原角色、每周 20h、学习／实现／联调／缓冲预算不变。
 - 正式规则只维护在 [CONTRIBUTING](../CONTRIBUTING.md)；具体 GitHub Desktop／Git CLI 操作见[三人指南](协作/GitHub操作指南_三人协作.md)。
-- PR 正文唯一模板为[本地 PR 模板](../.github/pull_request_template.md)；文件存在不代表已在远端生效。本轮禁止暂存、提交、推送或创建 PR。
+- PR 正文唯一模板为[PR 模板](../.github/pull_request_template.md)。本次检查修复已获用户明确授权提交、推送并创建 PR；仍需非作者审查，只有 A 可以合并。
 
 ## 现状与确认范围
 

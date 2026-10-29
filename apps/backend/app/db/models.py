@@ -1,9 +1,8 @@
 """Explicit metadata registry used by Alembic; never calls create_all on startup."""
 
+# Bridge storage is a draft without approved migrations; keep it out of this registry.
+
 from app.chat.models import Conversation, Message
-from app.bridge.models import (  # noqa: F401 - register bridge metadata
-    BridgeContext, GrantBinding, ToolReceipt, ToolOperation, ServiceAudit, ResultOutbox, ConnectorState,
-)
 from app.db.operations import AuditEntry, Operation
 from app.inventory.models import FoodLot, InventoryAdjustment
 from app.jobs.models import Job

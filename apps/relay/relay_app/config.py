@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="AF_RELAY_", env_file=ROOT / ".env",
-        extra="ignore", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        env_prefix="AF_RELAY_", env_file=ROOT / ".env", extra="ignore", hide_input_in_errors=True
+    )
     env: Literal["local", "test", "production"] = "local"
     database_url: SecretStr
     test_database_url: SecretStr | None = None
@@ -33,17 +34,31 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def boundaries(self):
         url = make_url(self.database_url.get_secret_value())
-        if url.drivername != "mysql+pymysql" or not (url.database or "").endswith(("_relay", "_relay_test")):
-            raise ValueError("Relay requires its own MySQL database ending in _relay or _relay_test")
+        if url.drivername != "mysql+pymysql" or not (url.database or "").endswith(
+            ("_relay", "_relay_test")
+        ):
+            raise ValueError(
+                "Relay requires its own MySQL database ending in _relay or _relay_test"
+            )
         if self.env == "test" and not url.database.endswith("_relay_test"):
             raise ValueError("Tests require a _relay_test database")
-        if self.current_key_id not in self.lease_keys or any(len(v.get_secret_value()) < 32 for v in self.lease_keys.values()):
+        if self.current_key_id not in self.lease_keys or any(
+            len(v.get_secret_value()) < 32 for v in self.lease_keys.values()
+        ):
             raise ValueError("An active lease key and at least 32 characters per key are required")
         if not self.allowed_hosts or any("*" in h or "://" in h for h in self.allowed_hosts):
             raise ValueError("Explicit hostnames are required")
         for origin in self.allowed_origins:
             parsed = urlsplit(origin)
-            if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.path or parsed.query or parsed.fragment or parsed.username or "*" in origin:
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.path
+                or parsed.query
+                or parsed.fragment
+                or parsed.username
+                or "*" in origin
+            ):
                 raise ValueError("Origins must be exact scheme://host[:port] values")
             if self.env == "production" and parsed.scheme != "https":
                 raise ValueError("Production origins require HTTPS")

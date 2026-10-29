@@ -39,7 +39,9 @@ class RecognizedFood(DTO):
     ) = None
     category: Literal["fresh", "leftover", "snack", "unknown"]
     quantity: Amount | None = None
-    unit: str | None = Field(default=None, min_length=1, max_length=32)
+    unit: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)] | None
+    ) = None
     evidence_frame_ids: list[Identifier] = Field(min_length=1, max_length=3)
     information_gaps: list[str] = Field(default_factory=list, max_length=30)
 
