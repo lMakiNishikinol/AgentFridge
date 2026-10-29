@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app.chat.router import router as chat_router
 from app.core.config import BACKEND_ROOT, Settings
 from app.core.errors import AppError, register_error_handlers
 from app.core.logging import configure_logging
@@ -16,6 +17,10 @@ from app.db.session import create_database
 from app.inventory.router import router as inventory_router
 from app.jobs.router import router as tasks_router
 from app.jobs.updates import router as updates_router
+from app.media.router import router as media_router
+from app.profile.router import router as profile_router
+from app.profile.schemas import DefaultReference
+from app.recipes.router import router as recipes_router
 from app.sessions.router import router as sessions_router
 from app.sessions.service import SessionService
 
@@ -53,7 +58,7 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
         openapi_url="/openapi.json" if settings.env != "production" else None,
         responses={
             status: {"model": Envelope[None], "description": "v0.1 error envelope"}
-            for status in (400, 401, 403, 404, 405, 413, 422, 429, 500, 503)
+            for status in (400, 401, 403, 404, 405, 409, 413, 415, 422, 429, 500, 503)
         },
     )
     app.state.settings = settings
@@ -61,11 +66,18 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
     app.state.session_factory = session_factory
     app.state.sessions = SessionService(session_factory, settings)
     app.state.active_streams = 0
+    app.state.health_reference = DefaultReference.model_validate_json(
+        settings.health_reference_file.read_text(encoding="utf-8")
+    )
     register_error_handlers(app)
     app.include_router(sessions_router)
     app.include_router(inventory_router)
     app.include_router(tasks_router)
     app.include_router(updates_router)
+    app.include_router(media_router)
+    app.include_router(profile_router)
+    app.include_router(recipes_router)
+    app.include_router(chat_router)
 
     @app.get("/healthz", tags=["operations"], response_model=Envelope[dict[str, str]])
     def health(request: Request):

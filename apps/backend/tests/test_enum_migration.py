@@ -7,13 +7,33 @@ from unittest.mock import patch
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import delete, inspect, text
+from alembic.script import ScriptDirectory
+from sqlalchemy import MetaData, Table, delete, inspect, text
 
 from app.core.config import BACKEND_ROOT
 from app.inventory.models import FoodLot
 from app.jobs.models import Job
 
 pytestmark = pytest.mark.mysql
+
+
+def add_legacy(db, row):
+    # Historical schemas intentionally lack newly mapped columns. Write only their own fields.
+    if isinstance(row, FoodLot):
+        table = Table("food_lots", MetaData(), autoload_with=db.bind)
+        db.execute(
+            table.insert().values(
+                id=row.id,
+                household_id=row.household_id,
+                name=row.name,
+                category=row.category,
+                version=0,
+                information_gaps=[],
+                risk_state="unknown",
+            )
+        )
+    else:
+        db.add(row)
 
 
 @contextmanager
@@ -33,7 +53,10 @@ def test_empty_isolated_database_upgrades_through_both_revisions(database, mysql
                 assert "food_lots" not in inspect(db.bind).get_table_names()
             command.upgrade(config, "head")
             with database() as db:
-                assert db.scalar(text("SELECT version_num FROM alembic_version")) == "20261027_0002"
+                assert (
+                    db.scalar(text("SELECT version_num FROM alembic_version"))
+                    == ScriptDirectory.from_config(config).get_current_head()
+                )
                 assert "jobs" in inspect(db.bind).get_table_names()
         finally:
             command.upgrade(config, "head")
@@ -47,13 +70,14 @@ def test_valid_existing_rows_survive_upgrade_and_constraint_only_downgrade(
         try:
             command.downgrade(config, "20261027_0001")
             with database.begin() as db:
-                db.add(
+                add_legacy(
+                    db,
                     FoodLot(
                         id=lot_id,
                         household_id=identities["first"],
                         name="原有未登记食品",
                         category="snack",
-                    )
+                    ),
                 )
                 db.add(
                     Job(
@@ -100,12 +124,15 @@ def test_noncanonical_legacy_rows_stop_upgrade_before_either_constraint_changes(
                     state="RUNNING",
                 )
             with database.begin() as db:
-                db.add(row)
+                add_legacy(db, row)
             with pytest.raises(RuntimeError, match="noncanonical row"):
                 command.upgrade(config, "head")
             with database() as db:
                 assert db.scalar(text("SELECT version_num FROM alembic_version")) == "20261027_0001"
-                assert getattr(db.get(type(row), row.id), kind) in {"FRESH", "RUNNING"}
+                table = "food_lots" if kind == "category" else "jobs"
+                assert db.scalar(
+                    text(f"SELECT {kind} FROM {table} WHERE id=:id"), {"id": row.id}
+                ) in {"FRESH", "RUNNING"}
                 constraints = db.scalars(
                     text(
                         "SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS "

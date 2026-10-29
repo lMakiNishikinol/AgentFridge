@@ -1,0 +1,125 @@
+.needs {
+  padding: 10px 0;
+}
+.heading > span {
+  color: var(--muted-foreground);
+  font-family: monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+.heading h2 {
+  margin: 13px 0 10px;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+.heading > p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.9;
+}
+.targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.targets h3 {
+  margin: 0 0 13px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.targets section > div {
+  font-size: 42px;
+  letter-spacing: -0.05em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.targets small {
+  margin-left: 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.targets .pending {
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+.targets p {
+  margin: 14px 0 0;
+  color: var(--muted-foreground);
+  font-size: 9px;
+  line-height: 1.8;
+}
+.list {
+  display: grid;
+  gap: 25px;
+  margin: 27px 0;
+}
+.list section {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+}
+.list h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.list h3 small {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.list p {
+  margin: 9px 0 7px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.9;
+}
+.list section > div > span {
+  color: var(--muted-foreground);
+  font-size: 9px;
+  line-height: 1.8;
+}
+.chat {
+  width: 100%;
+  justify-content: space-between;
+}
+.note {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.9;
+}
+@media (max-width: 400px) {
+  .targets {
+    gap: 12px;
+  }
+  .targets section > div {
+    font-size: 32px;
+  }
+}

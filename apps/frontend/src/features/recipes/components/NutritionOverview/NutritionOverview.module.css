@@ -1,0 +1,107 @@
+.overview {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  overflow: hidden;
+  margin-bottom: 32px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.energy {
+  padding: 26px 30px;
+}
+.energy p {
+  margin: 0 0 15px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.energy > div {
+  font-size: 58px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.energy > div > span {
+  margin-left: 9px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.energy > small {
+  display: block;
+  margin-top: 13px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: 18px;
+  padding: 30px;
+  border-left: 1px solid var(--border);
+}
+.macros > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.macros span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.macros span:last-child {
+  font-size: 9px;
+}
+.macros strong {
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+.macros small {
+  margin-left: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+}
+.overview footer {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 13px 26px;
+  border-top: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.8;
+}
+.overview a {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  color: var(--foreground);
+  text-decoration: none;
+}
+@media (max-width: 740px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .energy {
+    padding: 23px;
+  }
+  .macros {
+    padding: 22px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .overview footer {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 22px;
+  }
+}

@@ -1,39 +1,29 @@
-import { NavLink } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowUpRight, Database, RefreshCw } from 'lucide-react'
-import { getProfile } from '@/features/profile/api/profileApi'
+import { RefreshCw } from 'lucide-react'
+import { useHealthProfile } from '@/features/profile/hooks/useHealthProfile'
 import ProfileSection from '@/features/profile/components/ProfileSection/ProfileSection'
-import { useSession } from '@/features/session/hooks/useSession'
-import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
-import { queryKeys } from '@/shared/query/queryKeys'
-import { requestErrorMessage } from '@/shared/api/apiResponse'
+import HumanFigure from '@/features/profile/components/HumanFigure/HumanFigure'
+import HealthNeeds from '@/features/profile/components/HealthNeeds/HealthNeeds'
+import PageHeader from '@/shared/components/PageHeader/PageHeader'
+import DataNotice from '@/shared/components/DataNotice/DataNotice'
+import DataState from '@/shared/components/DataState/DataState'
 import { Button } from '@/shared/components/ui/Button/Button'
+import { cn } from '@/shared/utils/cn'
 import styles from './ProfilePage.module.css'
 
 export default function ProfilePage() {
-  const { session } = useSession()
-  const resetDraft = useChatDraftStore((state) => state.reset)
-  const preview = session.mode === 'preview'
-  const profile = useQuery({
-    queryKey: queryKeys.profile('household'),
-    queryFn: ({ signal }) => getProfile(signal),
-    enabled: !preview,
-    retry: false,
-  })
-  const loaded = Boolean(profile.data)
+  const { profile, preview, scenario, setScenario } = useHealthProfile()
   return (
     <main className={styles.page}>
-      <title>健康画像 · AgentFridge</title>
-      <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>属于这个家庭的饮食记忆</p>
-          <h1>健康画像</h1>
-          <p>了解偏好，记住限制。让每一次选择，都更贴合日常。</p>
-        </div>
+      <title>个人健康 · AgentFridge</title>
+      <PageHeader
+        eyebrow="HEALTH PROFILE / 需求与依据"
+        title="了解自己，从日常开始。"
+        description="把目标、偏好与对话线索放在一起，也把不确定的信息说清楚。"
+      >
         <Button
           variant="outline"
           size="sm"
-          disabled={preview || profile.isFetching}
+          disabled={profile.isFetching}
           onClick={() => {
             void profile.refetch()
           }}
@@ -41,71 +31,80 @@ export default function ProfilePage() {
           <RefreshCw size={14} />
           刷新
         </Button>
-      </header>
+      </PageHeader>
+      <DataNotice preview={preview}>
+        {preview
+          ? '人体与需求均用于界面演示；个性化目标为虚构示例，不是实际健康建议。'
+          : '资料由当前家庭服务提供；读取失败时不会替换为默认资料。'}
+      </DataNotice>
       {preview && (
-        <div className={styles.notice}>
-          <Database size={18} />
-          <span>
-            尚未连接家庭健康资料
-            <small>这里仅展示页面结构，所有画像内容将在连接后从家庭服务读取。</small>
-          </span>
+        <div className={styles.scenarios} aria-label="健康演示场景">
+          <span>审查演示状态</span>
+          {(['default', 'personalized'] as const).map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              aria-pressed={scenario === entry}
+              className={cn(scenario === entry && styles.active)}
+              onClick={() => setScenario(entry)}
+            >
+              {entry === 'default' ? '默认参考' : '个性化示例'}
+            </button>
+          ))}
         </div>
       )}
-      {!preview && profile.isPending && (
-        <div className={styles.notice} role="status">
-          正在读取家庭健康资料…
+      <div className={styles.hero}>
+        <HumanFigure defaultMode={profile.data?.mode === 'default' && !profile.isError} />
+        <div className={styles.content}>
+          {profile.isPending ? (
+            <DataState kind="loading" title="正在读取健康资料…" />
+          ) : profile.isError ? (
+            <DataState
+              kind="error"
+              title="健康资料暂不可用"
+              error={profile.error}
+              onRetry={() => {
+                void profile.refetch()
+              }}
+            />
+          ) : (
+            <HealthNeeds view={profile.data} />
+          )}
         </div>
-      )}
-      {profile.isError && (
-        <div className={styles.error} role="alert">
-          {requestErrorMessage(profile.error)} 你可以使用上方按钮重新读取。
-        </div>
-      )}
-      <div className={styles.grid}>
-        <ProfileSection
-          title="明确偏好"
-          description="由家庭成员明确表达的口味与饮食习惯。"
-          kind="preferences"
-          value={profile.data?.explicit_preferences}
-          loaded={loaded}
-        />
-        <ProfileSection
-          title="饮食限制"
-          description="需要认真对待的排除食材与饮食约束。"
-          kind="restrictions"
-          value={profile.data?.restrictions}
-          loaded={loaded}
-        />
-        <ProfileSection
-          title="健康目标"
-          description="仅展示已记录的目标，不自动填入参考值。"
-          kind="targets"
-          value={profile.data?.targets}
-          loaded={loaded}
-        />
-        <ProfileSection
-          title="推断与待确认信息"
-          description="与明确偏好分开保留，方便后续核对来源。"
-          kind="inferred"
-          value={profile.data?.inferred}
-          loaded={loaded}
-        />
       </div>
-      <footer className={styles.footer}>
-        <div>
-          <h2>有新的偏好想告诉我们？</h2>
-          <p>和健康助手聊一聊，再审阅需要确认的修改。</p>
-        </div>
-        <Button asChild variant="outline">
-          <NavLink to="/chat" onClick={() => resetDraft('health')}>
-            与健康助手聊聊 <ArrowUpRight size={15} />
-          </NavLink>
-        </Button>
-      </footer>
-      <p className={styles.version}>
-        {loaded
-          ? `画像版本 ${profile.data?.profile_version} · 数据来自当前家庭服务`
-          : '家庭健康资料 · 尚未获取数据'}
+      {profile.data && !profile.isError && (
+        <>
+          <div className={styles.sections}>
+            <ProfileSection
+              title="明确偏好"
+              description="明确表达的设置，与推测分别保留。"
+              kind="preferences"
+              value={profile.data.explicit}
+              loaded
+            />
+            <ProfileSection
+              title="饮食限制"
+              description="已有的明确限制优先，未提供不代表没有限制。"
+              kind="restrictions"
+              value={profile.data.restrictions}
+              loaded
+            />
+          </div>
+          <details className={styles.sources}>
+            <summary>查看资料来源与版本</summary>
+            {profile.data.sources.map((source, index) => (
+              <p key={index}>{source}</p>
+            ))}
+            <p>
+              {profile.data.version === null
+                ? '默认参考 · 未加载真实画像版本'
+                : `画像版本 ${profile.data.version}${preview ? '（演示）' : ''}`}
+            </p>
+          </details>
+        </>
+      )}
+      <p className={styles.footnote}>
+        当前页面展示后端授权范围内的资料，不通过 URL 指定用户。人体示意不代表某一位成员的诊断结果。
       </p>
     </main>
   )

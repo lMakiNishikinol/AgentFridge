@@ -1,0 +1,568 @@
+{
+  "contract_version": "vision-reservation-0.1",
+  "http_routes_registered": false,
+  "reserved_http_binding": {
+    "content_type": "multipart/form-data",
+    "files": "1-3 images matched by frame_id",
+    "metadata": "EdgeEventMetadata JSON",
+    "method": "POST",
+    "path": "/api/v1/food-events"
+  },
+  "schemas": {
+    "EdgeEventMetadata": {
+      "$defs": {
+        "DetectionEvidence": {
+          "additionalProperties": false,
+          "properties": {
+            "box": {
+              "$ref": "#/$defs/NormalizedBox"
+            },
+            "class_id": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Class Id"
+            },
+            "confidence": {
+              "anyOf": [
+                {
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Confidence"
+            },
+            "detector_label": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Detector Label"
+            },
+            "track_id": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Track Id"
+            }
+          },
+          "required": [
+            "box"
+          ],
+          "title": "DetectionEvidence",
+          "type": "object"
+        },
+        "FrameManifest": {
+          "additionalProperties": false,
+          "properties": {
+            "byte_size": {
+              "exclusiveMinimum": 0,
+              "maximum": 5242880,
+              "title": "Byte Size",
+              "type": "integer"
+            },
+            "captured_at": {
+              "format": "date-time",
+              "title": "Captured At",
+              "type": "string"
+            },
+            "detections": {
+              "items": {
+                "$ref": "#/$defs/DetectionEvidence"
+              },
+              "maxItems": 100,
+              "title": "Detections",
+              "type": "array"
+            },
+            "frame_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "height": {
+              "exclusiveMinimum": 0,
+              "maximum": 16384,
+              "title": "Height",
+              "type": "integer"
+            },
+            "media_type": {
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ],
+              "title": "Media Type",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            },
+            "width": {
+              "exclusiveMinimum": 0,
+              "maximum": 16384,
+              "title": "Width",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "frame_id",
+            "captured_at",
+            "width",
+            "height",
+            "media_type",
+            "byte_size",
+            "sha256"
+          ],
+          "title": "FrameManifest",
+          "type": "object"
+        },
+        "MotionEvidence": {
+          "additionalProperties": false,
+          "properties": {
+            "detector_version": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Detector Version"
+            },
+            "motion_observed": {
+              "title": "Motion Observed",
+              "type": "boolean"
+            },
+            "tracker_version": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Tracker Version"
+            },
+            "zones": {
+              "items": {
+                "enum": [
+                  "outside",
+                  "gate",
+                  "inside"
+                ],
+                "type": "string"
+              },
+              "maxItems": 64,
+              "title": "Zones",
+              "type": "array"
+            }
+          },
+          "required": [
+            "motion_observed"
+          ],
+          "title": "MotionEvidence",
+          "type": "object"
+        },
+        "NormalizedBox": {
+          "additionalProperties": false,
+          "description": "xyxy normalized against the unletterboxed original frame, not the inference tensor.",
+          "properties": {
+            "x1": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "X1",
+              "type": "number"
+            },
+            "x2": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "X2",
+              "type": "number"
+            },
+            "y1": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Y1",
+              "type": "number"
+            },
+            "y2": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Y2",
+              "type": "number"
+            }
+          },
+          "required": [
+            "x1",
+            "y1",
+            "x2",
+            "y2"
+          ],
+          "title": "NormalizedBox",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Reserved W04 multipart metadata; files are separate and receiver-side verified.",
+      "properties": {
+        "contract_version": {
+          "const": "vision-reservation-0.1",
+          "default": "vision-reservation-0.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out",
+            "ambiguous"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "direction_state": {
+          "enum": [
+            "confirmed",
+            "ambiguous"
+          ],
+          "title": "Direction State",
+          "type": "string"
+        },
+        "event_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/MotionEvidence"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/FrameManifest"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Frames",
+          "type": "array"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "occurred_at",
+        "direction",
+        "direction_state",
+        "evidence",
+        "frames"
+      ],
+      "title": "EdgeEventMetadata",
+      "type": "object"
+    },
+    "EventAccepted": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_version": {
+          "minimum": 0,
+          "title": "Event Version",
+          "type": "integer"
+        },
+        "state": {
+          "const": "queued",
+          "title": "State",
+          "type": "string"
+        },
+        "task_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "event_version",
+        "task_id",
+        "state"
+      ],
+      "title": "EventAccepted",
+      "type": "object"
+    },
+    "VisionObservation": {
+      "$defs": {
+        "RecognizedFood": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "enum": [
+                "fresh",
+                "leftover",
+                "snack",
+                "unknown"
+              ],
+              "title": "Category",
+              "type": "string"
+            },
+            "evidence_frame_ids": {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "title": "Evidence Frame Ids",
+              "type": "array"
+            },
+            "information_gaps": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 30,
+              "title": "Information Gaps",
+              "type": "array"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "quantity": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,14}(?:\\.[0-9]{1,4})?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Quantity"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Unit"
+            }
+          },
+          "required": [
+            "category",
+            "evidence_frame_ids"
+          ],
+          "title": "RecognizedFood",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        },
+        "event_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "inference_run_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Inference Run Id",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/RecognizedFood"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "missing_fields": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "observed_event_version": {
+          "minimum": 0,
+          "title": "Observed Event Version",
+          "type": "integer"
+        },
+        "provider_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Provider Ref",
+          "type": "string"
+        },
+        "provider_version": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Provider Version",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "identified",
+            "needs_input",
+            "no_food_evidence"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "observed_event_version",
+        "inference_run_id",
+        "state",
+        "provider_ref",
+        "provider_version",
+        "completed_at"
+      ],
+      "title": "VisionObservation",
+      "type": "object"
+    },
+    "VisionRequest": {
+      "$defs": {
+        "RecognitionImage": {
+          "additionalProperties": false,
+          "description": "Trusted private media reference; signed cloud URL is resolved only by a future adapter.",
+          "properties": {
+            "frame_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "media_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Media Ref",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[a-f0-9]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "frame_id",
+            "media_ref",
+            "sha256"
+          ],
+          "title": "RecognitionImage",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "images": {
+          "items": {
+            "$ref": "#/$defs/RecognitionImage"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Images",
+          "type": "array"
+        },
+        "inference_run_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Inference Run Id",
+          "type": "string"
+        },
+        "observed_event_version": {
+          "minimum": 0,
+          "title": "Observed Event Version",
+          "type": "integer"
+        },
+        "request_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "task_id",
+        "event_id",
+        "observed_event_version",
+        "inference_run_id",
+        "images"
+      ],
+      "title": "VisionRequest",
+      "type": "object"
+    }
+  },
+  "status": "reserved_not_enabled"
+}

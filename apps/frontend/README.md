@@ -6,6 +6,8 @@
 
 2026-10-27 用户重新确定登录、聊天路由和横竖屏布局，已完成对应前端。此前部分页面路由建议已被替代，当前不创建独立事件、任务或提案页面；这些功能未因此从固定需求中取消。确认范围见[实现记录](docs/前端路由布局确认与实现_20261027.md)，协议缺口见[接口协调待确认](docs/聊天历史与助手选择接口协调_待确认_20261027.md)。
 
+2026-10-28 用户确认新增菜谱、冰箱及人体健康界面，已完成前端与开发演示。新页面范围、验证及接口预留见[三页面实现记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)。真实写入、菜谱历史／摄入查询、到期与营养数据扩展仍需后端契约，不将演示视为业务联调完成。
+
 ## 1. 启动与预览
 
 Node.js `22.13+（22.x）` 或 `24+`，npm `>=10`。依赖以 package-lock.json 为准，不混用包管理器或锁文件。
@@ -17,14 +19,16 @@ npm ci
 npm run dev
 ```
 
-默认地址 `http://localhost:5173`。`/` 和 `/login` 均显示登录页；已登录则进入 `/chat`。开发环境可点击“进入界面预览”，无需后端账号，查看带明确标识的示例对话。预览不建立真实会话、不调用云端助手、不生成健康画像；历史仅在本标签页 sessionStorage 保存，刷新恢复，退出清理。生产始终关闭预览入口，不能通过环境变量开启。
+默认地址 `http://localhost:5173`。`/` 和 `/login` 均显示登录页；已登录则进入 `/chat`。开发环境可点击“进入界面预览”，无需后端账号，查看带明确标识的对话、冰箱、菜谱及健康参考示例。预览不建立真实会话、不调用云端助手、不生成真实画像；示例历史、食材修改和摄入记录仅在本标签页 sessionStorage 保存，刷新恢复、退出清理。存储不可用时保留当前内存演示，退出也会清除。生产始终关闭预览入口，不能通过环境变量开启。
+
+预览路径：点击“冰箱”筛选分类、展开营养、打开任一卡片修改文字或选择照片；点击“菜谱”切换今日／近七天、打开详情并记录实际食用或补录饮食；点击“个人健康”切换默认参考／个性化示例。演示照片仅使用临时 object URL，不上传、不持久保存，移除或关闭后释放。健康场景仅为客户端交互选项，不是服务器画像。
 
 | 命令 | 用途 |
 | --- | --- |
 | `npm run dev` | 开发服务 |
 | `npm run typecheck` | 应用及构建配置类型检查 |
 | `npm run lint` | ESLint，警告视为失败 |
-| `npm test` | Node 测试：错误、SSE、Query、表单、会话与聊天 ID |
+| `npm test` | Node 测试：错误、SSE、Query、表单、会话、聊天 ID、库存与摄入口径 |
 | `npm run build` | 类型检查并生成 dist |
 | `npm run preview` | 构建预览；不作为生产服务器，不使用开发 API 代理 |
 
@@ -40,7 +44,9 @@ npm run dev
 | `/chat` | 新对话，初始默认 main；显式选择助手后使用所选助手，首次发送前不建历史 URL |
 | `/chat/main/:id` | 主助手历史，id 为八位小写十六进制 |
 | `/chat/health/:id` | 健康助手历史，同样使用八位 ID |
-| `/profile` | 当前家庭只读画像，无 user_id 参数 |
+| `/fridge` | 冰箱批次卡片、临期提示、资料与修改弹窗 |
+| `/recipes` | 菜谱历史、确认摄入与营养概览、偏好及食用记录 |
+| `/profile` | 大幅人体与健康需求、明确偏好／限制、默认／个性化演示；无 user_id 参数 |
 | `/about` | 项目与助手说明 |
 | `/__dev/error` | 仅开发环境主动 throw，验证完整错误页 |
 | `*`、非法助手或 ID | 404；实际记录缺失时显示聊天资源状态 |
@@ -56,6 +62,7 @@ npm run dev
 - 横屏：应用导航在左侧；聊天区域额外并排放历史栏。历史按助手分组，采用缩进、截断标题、选中状态，支持前端预览搜索、折叠和置顶。
 - 竖屏：应用导航置顶；聊天页左上角按钮打开占满屏幕的历史面板。Radix Dialog 提供焦点约束，选中记录后导航并关闭，关闭按钮和 Esc 可退出。
 - 主切换使用 CSS `orientation: portrait`，兼容竖屏平板；窄横屏缩窄历史栏。视口使用 100dvh，内容独立滚动。
+- 竖屏主导航横向滚动，主题与退出固定可达；普通业务页不使用聊天历史布局。健康页横屏人体左／需求右，竖屏上下排列。
 - Enter 发送、Shift + Enter 换行，中文输入法组合输入不触发发送。
 
 ## 4. 目录与组件规范
@@ -70,15 +77,19 @@ src/
 │   ├── components/AppNavigation/
 │   ├── providers/                # Query、会话和 SSE 装配
 │   └── styles/index.css
-├── pages/                       # login、chat、profile、about、error
+├── pages/                       # login、chat、fridge、recipes、profile、about、error
 ├── features/
 │   ├── session/                 # Cookie 会话 API、读取与登录/退出
 │   ├── chat/                    # 助手配置、历史适配器、组件与草稿交互
-│   └── profile/                 # 只读画像 API、展示与格式化
+│   ├── fridge/                  # 库存 DTO／适配器、批次卡片、编辑表单及独立演示
+│   ├── recipes/                 # 历史／摄入视图、接口预留、表单及独立演示
+│   ├── profile/                 # W12、健康视图适配、人体及默认／个性化演示
+│   └── tasks/                   # W09 与嵌入式任务状态
 ├── shared/
 │   ├── api/                     # Axios、JSON 信封、SSE 及校验
 │   ├── query/                   # QueryClient、查询键、失效与退出缓存处理
 │   ├── forms/useAppForm.ts
+│   ├── nutrition/               # 营养展示模型；演示精确加法不用于生产计算
 │   ├── hooks/useUpdatesStream.ts
 │   ├── store/createAppStore.ts
 │   ├── components/              # BrandMark、ErrorState、ui/<Component>/
@@ -110,7 +121,7 @@ ChatComposer/
 - 表单提供 label、htmlFor、aria-describedby、aria-invalid，使用 FieldError。异步提交返回/await mutateAsync；提交按钮显式 type=submit，普通 Button 默认 type=button。
 - 422 按实际 details 映射字段，409 重新读取后审阅；数量保留十进制字符串，不用 valueAsNumber 或 coerce.number 隐式转换计量。
 - Tailwind v4 负责布局与通用样式，复杂局部规则写 CSS Modules；不在组件内写 style、style 标签或 CSS-in-JS。全局 CSS 只放主题、Tailwind 入口与基础规则。
-- 组件颜色统一引用 background/foreground、card、muted、accent、border、primary、destructive 等语义变量，禁止另写固定的浅色背景或绿色文字。登录页、侧栏、弹层和错误页都随主题切换；红色仅用于错误状态。
+- 组件颜色统一引用 background/foreground、card、muted、accent、border、primary、destructive 等语义变量，禁止另写固定的浅色背景或绿色文字。登录页、侧栏、弹层和错误页都随主题切换；红色用于错误、临期、过期及明确风险，不将全部剩菜或长期存放统一标红。
 - 模块类名全部 camelCase；Vite 固定 `localsConvention: 'camelCaseOnly'`、`generateScopedName: '[name]__[local]___[hash:base64:8]'`。使用 @apply 时按实际位置 @reference 全局入口，不重复引入整份 Tailwind。
 
 shadcn/ui 使用 TypeScript、非 RSC、new-york、Tailwind v4 与语义主题变量。基础组件为 Button、Input、Label、Textarea、Field、FieldDescription、FieldError，类名合并用 cn。[源码来源与 MIT 许可](src/shared/components/ui/README.md)随组件保存。
@@ -136,7 +147,11 @@ W02 读取家庭摘要和 CSRF，不依赖 user_id；W01 登录成功进入聊�
 
 SessionRuntime 安装统一 Axios 会话拦截器：登录与只读请求不附加 CSRF，其他写请求默认使用当前会话 token，显式提供的请求头不被重写；不做 ASCII 过滤或枚举大小写转换弥补后端问题。受保护 API 返回401时清除认证和业务缓存，由现有路由保护进入登录页；403保留拒绝语义，不强制退出，也不自动重放写入。W01/W02 的401由其自身会话流程处理，避免递归检查。
 
-画像只读 W12 `GET /api/v1/profile`，不附 user_id、不提供用户选择器或任意 household_id。预览不生成画像，真实接口不可用时显示失败和重试。
+画像只读 W12 `GET /api/v1/profile`，不附 user_id、不提供用户选择器或任意 household_id。真实接口不可用时显示失败和重试，不使用演示或默认参考填充失败。现有 W12 子模型尚未冻结，适配器保留已返回目标和来源，不猜测确认状态或生成精确指标。家庭记录不能自动作为某个人的完整摄入。
+
+W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Decimal 字符串。合并页面必须具有同一 inventory_version；不同版本不拼接，提示刷新。分类、搜索与数量提示只覆盖已加载批次，不按名称合并批次，不冒充全量统计。
+
+`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前抛 PendingContractError，不发请求、不回假成功。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口。待后端明确图片／预计到期／营养扩展、批次修正、历史／摄入接口及画像子模型后，在对应 feature 的 API adapter 中落映射，仍统一使用 Axios。
 
 ChatGateway、W08 传输函数及缺口见[接口协调](docs/聊天历史与助手选择接口协调_待确认_20261027.md)。历史和多助手映射未冻结，真实 adapter 明确报告未接入；不自造 HTTP 路径，不把八位 ID 当 thread_id，不用本地回复冒充服务端结果。
 
@@ -148,9 +163,19 @@ SSE error 会通过 W02 再检查会话，同一时间的重复检查由 Query �
 - 家庭使用 household 命名空间，预览使用 preview，均不依赖用户 ID；命名空间不构成后端授权，退出清理。
 - 查询仅对 Axios 网络/5xx 错误最多重试2次；取消、4xx 和普通程序错误不重试。mutation 默认 retry=false，业务写入的幂等 Key 和版本继续按契约处理。
 - 当前未定义聊天 token 流或完整事件重放，不自造增量协议，也不宣称可靠 Last-Event-ID 补发。
+- 新页面不增加 SSE 连接或事件名；库存和画像继续沿已有通知失效查询，菜谱／摄入的实时更新依赖后续契约。查询范围按 household／preview 隔离，退出清除所有开发演示键但保留主题。
 - 浏览器只访问 W 用户接口，不直连 MySQL、工具域、AgentArts、云模型或私有存储。
 
 W09 的 `features/tasks` 提供类型校验、读取与嵌入式 TaskStatus。HTTP200/ok=true只代表查询成功，任务仍可能failed、waiting_user或retryable；状态不能统一显示为成功。组件分别显示原任务 request_id 和本次查询 request_id，并提供复制/选中。聊天适配器可通过前端会话视图的可选 taskId 提供关联；未给ID不发请求，不新增任务页面或伪造任务。完整聊天历史/任务归档仍待后端接口对齐。
+
+### 食物、摄入和健康展示规则
+
+- 预计到期由后端提供。前端仅按有效时刻区分 `0 < 剩余时间 <= 24h` 临期、`<= 0` 已过期；存放较久须有后端标记，不设置前端任意天数。未知到期不等于安全或过期。
+- 零食卡片不显示进入和预计过期时间，保留营养及资料修改入口；如有明确风险仍显示警示。新鲜食材、剩菜和未知食材按用户要求展示日期，缺值待补充。
+- 每张卡片均可打开资料弹窗。照片和文字可分别或组合输入；沿事件设计限制为 JPEG／PNG／WebP、最多三张、每张 5MB，服务端仍需验证真实格式及总大小。热量须有每份／每 100g 等基准，日期、数量和缺值不隐式猜测。
+- 接受菜谱、制作、取出与实际食用分开；摄入须有食用日期与实际份量。营养留空是未知，不用整份菜谱自动补齐，不从当前一页合计全天。当前精确小数求和只服务开发演示，生产汇总和营养计算由后端提供。
+- 健康默认参考标注“默认，未个性化”，由后端定义适用范围、来源和版本；开发样例不给统一个体默认数值。虚构个性化目标明确标注演示，对话推测待确认，不能覆盖明确目标或限制。人体是本地 SVG 信息示意，不表示诊断。
+- 弹窗具有标题、说明、焦点约束、关闭／Esc、未保存修改确认和字段错误。提交失败就近提示，不显示保存成功；普通 API 错误保留可选中的 request_id。
 
 基线与已落地字段见[接口规范 v0.1](../../docs/接口规范/接口规范_v0.1.md)。历史 typed fetch 按用户要求使用 Axios。
 
@@ -189,6 +214,8 @@ public/
 
 不放源码、README、真实测试数据、上传图片、健康资料或密钥。不建 public/assets、public/index.html，/assets 保留给 Vite 哈希资源。固定资源更新用版本文件名，缺失资源返回404而非回退HTML。
 
+当前 `public/static/images/fridge/demo-*.svg` 是六张本地黑白食品示意图，界面标注“示意图”，没有外部图片请求；不能当作真实库存照片。人体 SVG 为独立 HumanFigure 组件，样式仍在其 CSS Module。用户照片不写入 public。
+
 ## 9. 局域网与 Nginx
 
 配置为 [deploy/nginx.conf](deploy/nginx.conf)，是置于 http 上下文的 server 片段，不能作为完整主配置直接运行。先检查并构建，再部署 dist，由同源 /api 转发后端。
@@ -224,7 +251,7 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 
 不修改全局README。交付前检查类型、Lint、测试、构建以及登录入口、默认助手、八位ID、刷新恢复、横竖屏、全屏历史、画像数据边界和退出。真实接口、浏览器模拟和本地预览分开记录，不能互相替代。
 
-本轮测试覆盖退出观察者回归、ID碰撞、预览续聊、错误收窄、SSE与缓存隔离、Query写入不重试及RHF/Zod。[实现记录](docs/前端路由布局确认与实现_20261027.md)描述当前范围；[原基础配置](docs/组件基础设施配置记录_20261027.md)保留作历史。
+当前 41 项测试覆盖退出观察者回归、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、Query 写入不重试、RHF/Zod、到期边界、不同版本分页、Decimal 精度、实际份量及预览清理。[三页面记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)描述最新范围；[路由记录](docs/前端路由布局确认与实现_20261027.md)及[基础配置](docs/组件基础设施配置记录_20261027.md)保留作历史。
 
 官方参考：[Navigate](https://reactrouter.com/7.18.4/api/components/Navigate)、[Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)、[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)、[shadcn Vite](https://ui.shadcn.com/docs/installation/vite)、[RHF resolver](https://github.com/react-hook-form/resolvers#typescript)。
 
