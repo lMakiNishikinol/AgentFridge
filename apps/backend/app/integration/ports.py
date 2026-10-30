@@ -8,6 +8,7 @@ from fridge_bridge.business import (
 from fridge_bridge.contracts import BusinessResult, ToolInput, ToolName
 from fridge_bridge.runtime import (
     CloudImageGrant,
+    EntryResponse,
     NightRequest,
     PlannerRequest,
     ReviewerRequest,
@@ -19,7 +20,7 @@ from app.core.errors import AppError
 
 
 class CloudRuntimePort(Protocol):
-    async def plan(self, request: PlannerRequest) -> RuntimeResponse: ...
+    async def plan(self, request: PlannerRequest) -> EntryResponse: ...
     async def review(self, request: ReviewerRequest) -> RuntimeResponse: ...
     async def night(self, request: NightRequest) -> RuntimeResponse: ...
 
@@ -59,7 +60,7 @@ def unavailable():
 
 
 class DisabledCloudRuntime:
-    async def plan(self, request: PlannerRequest) -> RuntimeResponse:
+    async def plan(self, request: PlannerRequest) -> EntryResponse:
         raise unavailable()
 
     async def review(self, request: ReviewerRequest) -> RuntimeResponse:

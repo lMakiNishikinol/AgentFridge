@@ -1,8 +1,8 @@
 # agents：AgentArts 智能体资产
 
-保存团队部署到华为云 AgentArts 的 Python 高代码源码、LangChain／LangGraph 编排、提示词、工具包装与字段映射、知识处理说明、依赖锁、脱敏样例和发布证据。当前只有本说明，尚无本目录下的 Agent Python 源码或已发布资产；不能把平台 SDK 示例当作已完成接口。
+保存团队部署到华为云 AgentArts 的 Python 高代码源码、LangChain／LangGraph 编排、提示词、工具包装与字段映射、知识处理说明、依赖锁、脱敏样例和发布证据。当前有本说明和 scripts/check_handoff.py 离线契约检查，尚无 Agent 图／模型编排源码或已发布资产；不能把平台 SDK 示例当作已完成接口。
 
-2026-10-29 已确认高代码云端路线，具体部署与对接入口见[统一指南](../../docs/开发/AgentArts高代码部署与云地联动.md)；当前接口覆盖与缺口见[对接审查](../../docs/开发/业务接口对接覆盖审查_20261029.md)。新增 Schema／字段补齐方案仍为待确认建议，不由本 README 自动采纳。
+2026-10-29 已确认高代码云端路线，具体部署与对接入口见[统一指南](../../docs/开发/AgentArts高代码部署与云地联动.md)；当前接口覆盖与缺口见[对接审查](../../docs/开发/业务接口对接覆盖审查_20261029.md)。API01—API08 已确认；R01=视觉、R02=对话入口，review／night 独立。不要从旧错误目录映射开发。
 
 | 负责人 | 资产范围 |
 | --- | --- |
@@ -15,6 +15,10 @@
 核心编排运行在 AgentArts，云端应用自身的调用入口属于本目录交付。业务 adapter、业务鉴权、事务及 MySQL 写入由 [backend](../backend/README.md) 实现，不在 backend 或手机另复制一套本地 Agent 服务。契约见 [接口规范](../../docs/接口规范/接口规范_v0.1.md)。
 
 云端改动也要同步为分支中的记录并创建 PR；B/C 可以互审，**仅 A 可以合并分支／PR**。Git 合并与 AgentArts 发布分别留证，未发布、未联调不能写成已完成。完整规则见 [CONTRIBUTING](../../CONTRIBUTING.md)。
+
+## B/C 开工与 MCP 声明
+
+**本项目使用 AgentArts 高代码＋MCP＋公网 relay＋本地 connector，区别于云端直接请求手机 REST API；后端不实现 Agent。** 当前可独立进行契约和云端模块开发，真实工具链尚未启用。先读[BC 开发交接与 MCP 接入说明](../../docs/协作/BC开发交接与MCP接入说明.md)，按文档安装共享包、分别运行 `--role B`／`--role C`；不需要安装 backend 或数据库。
 
 ## 已确认的接入契约
 

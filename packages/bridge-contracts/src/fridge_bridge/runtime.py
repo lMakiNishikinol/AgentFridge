@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, Field, HttpUrl, StringConstraints, model_val
 
 from fridge_bridge.business import Name, ProposalBinding, ReviewStatus, Text, Version
 from fridge_bridge.contracts import DTO, ID, Digest, ErrorBody, RequestID
+from fridge_bridge.vision import VisionObservation, VisionRequest
 
 RouteID = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{8}$")]
 Agent = Literal["main", "health"]
@@ -104,6 +105,35 @@ class RuntimeResponse(DTO):
         if self.state == "succeeded" and self.missing_fields:
             raise ValueError("A completed response cannot need more input")
         return self
+
+
+class EntryResponse(RuntimeResponse):
+    """R02 entry terminal output, including the existing task display fields."""
+
+    domain: Name
+    stage: Name
+
+    @model_validator(mode="after")
+    def entry_reply(self):
+        if self.state != "failed" and self.reply is None:
+            raise ValueError("A completed entry or follow-up needs a reply")
+        return self
+
+
+# Stable design IDs: R01 is vision, R02 is the entry. Review is a separate invocation.
+# These are model registries, never endpoint URLs or enabled runtime registrations.
+RUNTIME_INPUTS = {
+    "R01": VisionRequest,
+    "R02": PlannerRequest,
+    "review": ReviewerRequest,
+    "night": NightRequest,
+}
+RUNTIME_OUTPUTS = {
+    "R01": VisionObservation,
+    "R02": EntryResponse,
+    "review": RuntimeResponse,
+    "night": RuntimeResponse,
+}
 
 
 class CloudImageGrant(DTO):

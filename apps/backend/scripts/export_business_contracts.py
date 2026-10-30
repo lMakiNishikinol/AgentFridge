@@ -3,12 +3,11 @@
 import argparse
 import json
 
-from fridge_bridge import business, lifecycle, runtime
+from fridge_bridge import business, lifecycle, runtime, vision
+from fridge_bridge import edge as devices
 from fridge_bridge.contracts import DTO
 
 from app.core.config import BACKEND_ROOT
-from app.devices import contracts as devices
-from app.vision import contracts as vision
 
 
 def contract_document():
@@ -72,11 +71,8 @@ def contract_document():
             }
             for method, path, auth, request, response in bindings
         ],
-        "runtime_bindings": {
-            "R01": "PlannerRequest",
-            "R02": "ReviewerRequest",
-            "night": "NightRequest",
-        },
+        "runtime_bindings": {key: model.__name__ for key, model in runtime.RUNTIME_INPUTS.items()},
+        "runtime_outputs": {key: model.__name__ for key, model in runtime.RUNTIME_OUTPUTS.items()},
     }
 
 

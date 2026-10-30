@@ -117,9 +117,16 @@
     }
   ],
   "runtime_bindings": {
-    "R01": "PlannerRequest",
-    "R02": "ReviewerRequest",
-    "night": "NightRequest"
+    "R01": "VisionRequest",
+    "R02": "PlannerRequest",
+    "night": "NightRequest",
+    "review": "ReviewerRequest"
+  },
+  "runtime_outputs": {
+    "R01": "VisionObservation",
+    "R02": "EntryResponse",
+    "night": "RuntimeResponse",
+    "review": "RuntimeResponse"
   },
   "schemas": {
     "Candidate": {
@@ -2220,6 +2227,156 @@
       "additionalProperties": false,
       "properties": {},
       "title": "Empty",
+      "type": "object"
+    },
+    "EntryResponse": {
+      "$defs": {
+        "ErrorBody": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "details": {
+              "anyOf": [
+                {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/JsonValue"
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Details"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "ErrorBody",
+          "type": "object"
+        },
+        "JsonValue": {}
+      },
+      "additionalProperties": false,
+      "description": "R02 entry terminal output, including the existing task display fields.",
+      "properties": {
+        "domain": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorBody"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "invocation_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Invocation Id",
+          "type": "string"
+        },
+        "missing_fields": {
+          "items": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 30,
+          "title": "Missing Fields",
+          "type": "array"
+        },
+        "reply": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reply"
+        },
+        "request_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "result_ref": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result Ref"
+        },
+        "review_status": {
+          "enum": [
+            "not_required",
+            "passed",
+            "blocked",
+            "need_input",
+            "failed"
+          ],
+          "title": "Review Status",
+          "type": "string"
+        },
+        "stage": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Stage",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "succeeded",
+            "needs_input",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "task_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "task_id",
+        "invocation_id",
+        "state",
+        "reply",
+        "result_ref",
+        "review_status",
+        "missing_fields",
+        "error",
+        "domain",
+        "stage"
+      ],
+      "title": "EntryResponse",
       "type": "object"
     },
     "EventAccepted": {
