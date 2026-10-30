@@ -11,3 +11,7 @@
 `contracts.py` 保留 bridge 0.1；`business.py`、`runtime.py`、`lifecycle.py` 为 business-0.2。显式 `migrate_proposal_ref` 仅用于旧数据迁移；在线 v0.2 拒绝 proposal_ref。新增 Web 路由、Agent、完整 connector 和真实云地联调尚未启用。
 
 从 apps/backend 导出／检查：`uv run --locked python -m scripts.export_business_contracts [--check]`。业务契约快照与已实现 Web OpenAPI 独立，不可把 reserved 路由当作可调用端点。
+
+B/C 首次接手请读[交接与 MCP 说明](../../docs/协作/BC开发交接与MCP接入说明.md)。纯视觉／设备 DTO 已在 `fridge_bridge.vision`／`fridge_bridge.edge`，无需导入 backend；后端旧模块兼容导出同一类型。`runtime.RUNTIME_INPUTS/OUTPUTS` 冻结 R01=VisionRequest/VisionObservation、R02=PlannerRequest/EntryResponse；review 和 night 独立，不新造 R03 活动路由。R02 终态包含既有 domain/stage 字段。
+
+[运行时正反映射样例](fixtures/handoff_v0.2.json)配合 `apps/agents/scripts/check_handoff.py --role B|C|all` 检查。仅安装共享包和 Pydantic 即可；仓库内 fixture 与 Schema 不随普通 wheel 分发，开发复验需完整 checkout。发行包版本0.1.0、business-0.2和bridge0.1是不同版本轴，交接以 PR 最新提交及各自锁文件记录为准。
