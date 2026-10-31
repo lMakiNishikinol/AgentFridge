@@ -1,0 +1,132 @@
+{
+  "mode": "fixture_only",
+  "runtime": {
+    "R01": {
+      "request": {
+        "request_id": "request_vision",
+        "task_id": "task_vision",
+        "event_id": "event_1",
+        "observed_event_version": 1,
+        "inference_run_id": "infer_1",
+        "images": [
+          {
+            "frame_id": "frame_1",
+            "media_ref": "media_1",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        ]
+      },
+      "response": {
+        "event_id": "event_1",
+        "observed_event_version": 1,
+        "inference_run_id": "infer_1",
+        "state": "needs_input",
+        "items": [
+          {
+            "name": null,
+            "category": "unknown",
+            "quantity": null,
+            "unit": null,
+            "evidence_frame_ids": [
+              "frame_1"
+            ],
+            "information_gaps": [
+              "name"
+            ],
+            "label_evidence": []
+          }
+        ],
+        "missing_fields": [
+          "name"
+        ],
+        "provider_ref": "fixture_only",
+        "provider_version": "fixture-1",
+        "completed_at": "2026-10-30T09:00:01+08:00"
+      }
+    },
+    "R02": {
+      "request": {
+        "request_id": "request_1",
+        "task_id": "task_1",
+        "invocation_id": "planner_1",
+        "context_id": "context_1",
+        "execution_not_after": "2026-10-30T09:00:20+08:00",
+        "reply_deadline_at": "2026-10-30T09:00:25+08:00",
+        "agent": "health",
+        "route_id": "1234abcd",
+        "thread_id": "thread_1",
+        "checkpoint_id": "checkpoint_planner",
+        "query": "希望调整蛋白质目标",
+        "reply_to_request_id": null
+      },
+      "response": {
+        "request_id": "request_1",
+        "task_id": "task_1",
+        "invocation_id": "planner_1",
+        "state": "needs_input",
+        "reply": "fixture: 请补充目标值",
+        "result_ref": null,
+        "review_status": "need_input",
+        "missing_fields": [
+          "target"
+        ],
+        "error": null,
+        "domain": "health",
+        "stage": "needs_input"
+      }
+    },
+    "review": {
+      "request": {
+        "request_id": "request_1",
+        "task_id": "task_1",
+        "invocation_id": "reviewer_1",
+        "context_id": "context_1",
+        "execution_not_after": "2026-10-30T09:00:20+08:00",
+        "reply_deadline_at": "2026-10-30T09:00:25+08:00",
+        "result_ref": "proposal_1",
+        "expected_proposal_version": 1,
+        "payload_hash": "268b77ebe12196b875dd892aee637042f970c505cb56b09ef1c47616ac32f913",
+        "planner_invocation_id": "planner_1",
+        "checkpoint_id": "checkpoint_reviewer"
+      },
+      "response": {
+        "request_id": "request_1",
+        "task_id": "task_1",
+        "invocation_id": "reviewer_1",
+        "state": "succeeded",
+        "reply": "fixture only",
+        "result_ref": "proposal_1",
+        "review_status": "passed",
+        "missing_fields": [],
+        "error": null
+      }
+    },
+    "night": {
+      "request": {
+        "request_id": "request_1",
+        "task_id": "task_1",
+        "invocation_id": "night_1",
+        "context_id": "context_1",
+        "execution_not_after": "2026-10-30T09:00:20+08:00",
+        "reply_deadline_at": "2026-10-30T09:00:25+08:00",
+        "batch_id": "batch_1",
+        "expected_profile_version": 2,
+        "evidence_refs": [
+          "chat_1"
+        ],
+        "checkpoint_id": "checkpoint_night"
+      },
+      "response": {
+        "request_id": "request_1",
+        "task_id": "task_1",
+        "invocation_id": "night_1",
+        "state": "succeeded",
+        "reply": "fixture only",
+        "result_ref": "inference_1",
+        "review_status": "not_required",
+        "missing_fields": [],
+        "error": null
+      }
+    }
+  }
+}

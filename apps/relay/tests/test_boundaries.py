@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fridge_bridge.contracts import Renewal, ToolInput
 from pydantic import ValidationError
+
 from relay_app.application import BoundaryMiddleware, create_app
 from relay_app.config import Settings
 from relay_app.errors import RelayError
