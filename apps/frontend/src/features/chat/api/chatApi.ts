@@ -3,19 +3,14 @@ import { http } from '@/shared/api/http'
 import { PendingContractError, readApiData } from '@/shared/api/apiResponse'
 import type { ChatGateway } from '@/features/chat/types/chat'
 
-const acceptedSchema = z.object({
-  request_id: z.string(),
-  thread_id: z.string(),
-  task_id: z.string(),
-  state: z.string(),
-})
+import { acceptedSchema, chatRequestSchema } from './chatProtocol'
 
-// W08 transport is ready; mapping an agent and an 8-character UI ID needs an agreed server contract.
+// W08 business-0.2 reservation; backend route and cloud execution remain disabled.
 export async function submitChatRequest(
-  input: { query: string; thread_id: string | null; reply_to_request_id: string | null },
+  input: z.infer<typeof chatRequestSchema>,
   options: { csrfToken: string; idempotencyKey: string },
 ) {
-  const response = await http.post<unknown>('/chat/requests', input, {
+  const response = await http.post<unknown>('/chat/requests', chatRequestSchema.parse(input), {
     headers: { 'X-CSRF-Token': options.csrfToken, 'Idempotency-Key': options.idempotencyKey },
   })
   return readApiData(response.data, acceptedSchema)

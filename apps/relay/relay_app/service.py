@@ -3,6 +3,7 @@ import hmac
 import uuid
 from datetime import timedelta
 
+from fridge_bridge.business import validate_business_result, validate_result_binding
 from fridge_bridge.contracts import (
     ClaimInput,
     Delivery,
@@ -221,11 +222,14 @@ class RelayService:
             raise RelayError(403, "PURPOSE_FORBIDDEN", "Proposal kind is outside the grant")
         if (
             tool in {"fridge_proposal_get", "fridge_proposal_validate", "fridge_review_record"}
-            and args.get("proposal_ref") not in grant.result_refs
+            and args.get("result_ref") not in grant.result_refs
         ):
             raise RelayError(403, "REFERENCE_FORBIDDEN", "Proposal reference is outside the grant")
-        if tool == "fridge_profile_commit" and args.get("batch_id") != grant.batch_id:
-            raise RelayError(403, "BATCH_FORBIDDEN", "Batch is outside the grant")
+        if tool == "fridge_profile_commit":
+            if args.get("batch_id") != grant.batch_id:
+                raise RelayError(403, "BATCH_FORBIDDEN", "Batch is outside the grant")
+            if args.get("result_ref") not in grant.result_refs:
+                raise RelayError(403, "REFERENCE_FORBIDDEN", "Inference is outside the grant")
 
     def _token(self, delivery):
         key = self.settings.lease_keys.get(delivery.key_id)
@@ -421,6 +425,20 @@ class RelayService:
         with self.sessions.begin() as db:
             command, delivery = self._owned(db, installation_id, command_id, request)
             grant = db.get(Grant, command.grant_id)
+            try:
+                validated = validate_business_result(
+                    command.tool,
+                    request.business_result.model_dump(mode="json"),
+                    request_id=grant.registration["request_id"],
+                )
+                validate_result_binding(
+                    command.tool,
+                    ToolInput.model_validate(command.call),
+                    validated,
+                    context_id=grant.registration["context_id"],
+                )
+            except ValueError:
+                raise RelayError(422, "TOOL_RESULT_INVALID", "Invalid business result") from None
             if (
                 command.payload_hash != request.payload_hash
                 or request.business_result.request_id != grant.registration["request_id"]

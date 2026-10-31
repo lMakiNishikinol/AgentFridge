@@ -141,6 +141,10 @@ class ToolInput(DTO):
 
 
 def validate_tool_input(tool: str, value: ToolInput):
+    from fridge_bridge.business import BUSINESS_INPUTS
+
+    if tool not in BUSINESS_INPUTS:
+        raise ValueError("Unknown tool")
     if (tool in WRITE_TOOLS) != (value.operation_id is not None):
         raise ValueError("Write tools require an operation ID; reads must not supply one")
     if tool == "fridge_context" and value.business:
@@ -159,6 +163,7 @@ def validate_tool_input(tool: str, value: ToolInput):
     }
     if forbidden.intersection(value.business):
         raise ValueError("Transport authority cannot be supplied as business arguments")
+    value.business = BUSINESS_INPUTS[tool].model_validate(value.business).model_dump(mode="json")
 
 
 def command_hash(grant: GrantRegistration, tool: ToolName, call: ToolInput):

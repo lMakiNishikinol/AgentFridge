@@ -3,6 +3,12 @@ import json
 from functools import partial
 
 import anyio
+from fridge_bridge.business import (
+    WIRE_INPUTS,
+    WIRE_OUTPUTS,
+    validate_business_result,
+    validate_result_binding,
+)
 from fridge_bridge.contracts import BusinessResult, ErrorBody, ToolInput
 from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
@@ -13,7 +19,7 @@ from relay_app.db import now
 from relay_app.errors import RelayError
 
 
-def create_mcp_app(service, settings):
+def create_mcp_app(service, settings, *, json_response=True):
     async def run(function, *args, **kwargs):
         return await anyio.to_thread.run_sync(partial(function, *args, **kwargs))
 
@@ -28,8 +34,8 @@ def create_mcp_app(service, settings):
                         "Access an authorized phone tool. Transport IDs must be "
                         "supplied by a trusted caller wrapper."
                     ),
-                    input_schema=ToolInput.model_json_schema(),
-                    output_schema=BusinessResult.model_json_schema(),
+                    input_schema=WIRE_INPUTS[name].model_json_schema(),
+                    output_schema=WIRE_OUTPUTS[name].model_json_schema(),
                 )
                 for name in names
             ]
@@ -42,13 +48,24 @@ def create_mcp_app(service, settings):
         call = None
         enqueued = False
         try:
-            call = ToolInput.model_validate(params.arguments or {})
+            if params.name not in WIRE_INPUTS:
+                raise RelayError(404, "TOOL_NOT_FOUND", "Unknown business tool")
+            wire = WIRE_INPUTS[params.name].model_validate(params.arguments or {})
+            call = ToolInput.model_validate(wire.model_dump(mode="json"))
             await run(service.enqueue, grant_id, params.name, call)
             enqueued = True
             while True:
                 state = await run(service.grant_status, grant_id, call.execution_id)
                 if state["business_result"] is not None and state["mode"] == "active":
-                    result = BusinessResult.model_validate(state["business_result"])
+                    try:
+                        result = validate_business_result(
+                            params.name, state["business_result"], request_id=request_id
+                        )
+                        validate_result_binding(params.name, call, result)
+                    except ValueError:
+                        raise RelayError(
+                            502, "TOOL_RESULT_INVALID", "Invalid tool result"
+                        ) from None
                     delivered = True
                     break
                 if now().isoformat() >= state["reply_deadline_at"]:
@@ -94,12 +111,14 @@ def create_mcp_app(service, settings):
         version="0.1.0",
         on_list_tools=list_tools,
         on_call_tool=call_tool,
-        get_tool_input_schema=lambda name: ToolInput.model_json_schema(),
+        get_tool_input_schema=lambda name: (
+            WIRE_INPUTS[name].model_json_schema() if name in WIRE_INPUTS else None
+        ),
     )
     return server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
-        json_response=True,
+        json_response=json_response,
         max_request_body_size=settings.max_request_bytes,
         transport_security=TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
