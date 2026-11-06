@@ -43,7 +43,7 @@
 2. Desktop 路线安装并登录 [GitHub Desktop](https://desktop.github.com/)；CLI 路线安装 [Git](https://git-scm.com/install/)。准备 VS Code 等编辑器。
 3. Desktop 路线在 `File → Clone repository → URL` 填真实仓库地址，选择新的本地位置并 Clone。CLI 路线按第 8.1 节克隆。已经拥有正确 Git 副本的成员直接打开，不重复克隆。
 4. 首次提交前，检查自己的 Git 提交姓名与邮箱；Desktop 在设置中配置，CLI 在第 8.1 节配置。提交作者信息与 GitHub 登录权限是两件事。
-5. 三人共同阅读 README、正式协作规范和本指南。A 查[主方案](../方案/智能冰箱项目实施方案_六周.md)第 11 节，B/C 分别查 [B 路线](../学习/B_AgentArts学习路线_三天节点详版.md)、[C 路线](../学习/C_AgentArts学习路线_三天节点详版.md)。
+5. 三人共同阅读 README、正式协作规范和本指南，并按[智能体功能需求](../方案/智能体功能需求.md)核对分工。
 
 若 Desktop 提示创建 Fork，先检查是否登录错账号、邀请未接受或缺少写权限，再由 A 核对权限；团队直接在同一仓库建分支，不要求每人先 Fork。Clone 的官方操作见 [GitHub Desktop 克隆说明](https://docs.github.com/en/desktop/adding-and-cloning-repositories/cloning-and-forking-repositories-from-github-desktop)。
 
@@ -71,7 +71,7 @@
 
 在 Desktop 确认 `Current Repository` 是团队的 AgentFridge，`Current Branch` 是 `main`。在无未提交改动时点 `Fetch origin`；如出现 `Pull origin`，继续点击完成同步。
 
-通过 `Current Branch → New Branch` 建立 `docs/12-b-vision-handoff`，确认从最新 `main` 建立。以后正式功能可用 `feat/12-b-vision-unknown`。每个任务重新建分支，不使用同一个分支做完六周全部任务。
+通过 `Current Branch → New Branch` 建立 `docs/12-b-vision-handoff`，确认从最新 `main` 建立。以后正式功能可用 `feat/12-b-vision-unknown`。每个独立任务使用单独的分支。
 
 创建／发布分支的按钮说明见 [GitHub Desktop 分支管理](https://docs.github.com/en/desktop/making-changes-in-a-branch/managing-branches-in-github-desktop?platform=windows)。
 
@@ -87,7 +87,7 @@
 - 运行方式：平台预览还是已发布 API；日期、Trace 引用和脱敏证据。
 - 依赖的接口、未完成部分，以及队友重跑所需的步骤。
 
-B/C 在 AgentArts 控制台操作后，要把提示词、节点映射和版本说明同步进文件。若平台暂不能导出，就手写可复现节点表并补必要截图。仅修改云端而未提交记录，队友无法审查这次变化。
+成员在 AgentArts 控制台操作后，要把提示词、节点映射和版本说明同步进文件。若平台暂不能导出，就手写可复现节点表并补必要截图。仅修改云端而未提交记录，队友无法审查这次变化。
 
 需要 A 的工具但尚未就绪时，可先用明确标记的模拟响应排错，同时在 Issue 记录依赖；最终验收前改用真实工具，并分别记录结果。
 
@@ -465,8 +465,8 @@ gh pr merge 34 --squash
 | --- | --- |
 | 不知道项目要做什么 | [README](../../README.md) |
 | 不知道任务怎样拆、谁审查、何时算完成 | [正式协作规范](../../CONTRIBUTING.md) |
-| 不知道自己的 AgentArts 学习和实现顺序 | [B 路线](../学习/B_AgentArts学习路线_三天节点详版.md)、[C 路线](../学习/C_AgentArts学习路线_三天节点详版.md) |
-| 不清楚字段、工作流或验收口径 | [主方案](../方案/智能冰箱项目实施方案_六周.md)第 9、12、13 节 |
-| 想提出新功能、换路线或改变范围 | 先建提案 Issue，将新想法单列文档；获得用户确认后再更新固定方案和[确认记录](../归档/2026-10-25/智能冰箱方案与协作确认记录.md) |
+| 查各成员的 AgentArts 开发范围 | [各角色功能需求](../方案/智能体功能需求.md#agent-roles) |
+| 不清楚字段或工作流 | [跨业务通信契约 v0.2](../接口规范/跨业务通信契约_v0.2.md) · [智能体功能需求](../方案/智能体功能需求.md) |
+| 想提出新功能、换路线或改变范围 | 先建提案 Issue，将新想法单列文档；获得用户确认后再更新固定方案 |
 
 本指南中的命令与界面操作参考 Git、GitHub 官方文档（核对日期 2026-10-23）；按钮名称可能随界面语言与版本变化。Desktop 与 CLI 均执行已经确认的正式协作规范。
