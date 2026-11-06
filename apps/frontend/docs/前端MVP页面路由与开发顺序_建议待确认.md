@@ -9,7 +9,6 @@
 ## 1. 依据与已确认边界
 
 - [接口规范 v0.1](../../../docs/接口规范/接口规范_v0.1.md)：已确认的设计基线；端点可用性、完整子模型及 AgentArts 运行映射仍需实际联调确认，本文不将其视为已实现。
-- [业务端 MVP 一周日程](../../../docs/开发/业务端MVP_一周日程.md)：沿用 N06 的业务端基础闭环；一周增量不等于前三周全部功能已经完成。
 - [前端 README](../README.md)与[文件结构确认记录](文件结构规范确认记录_20261026.md)：沿用 React 19、TypeScript、Vite、Tailwind v4、React Router v7、Zustand + Immer、Axios、NavLink 和组件同名目录规范。
 
 接口及旧日程中的 `typed fetch`、Next.js 字样与后续已确认技术栈存在历史差异；本规划按用户最新要求使用 **Vite SPA 与统一 Axios**，不据此切换框架或请求方式。本轮不修改这些历史文档。
