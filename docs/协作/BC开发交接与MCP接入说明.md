@@ -1,32 +1,33 @@
-# B/C 开发交接与 MCP 接入说明
+# A/B/C 开发交接与 MCP 接入说明
 
-> 2026-10-30，交接给 B、C 的当前入口。沿用已批准 API01—API08、高代码云端路线、角色与原工时。字段以[跨业务通信 v0.2](../接口规范/跨业务通信契约_v0.2.md)及共享包为准，历史低代码截图不作为开发操作说明。
+> 2026-11-06 更新。A 开发主智能体、多智能体协作图并规划单体编排。B/C 实现各自子图。B 负责①②，C 负责③④⑤。成员按[功能需求](../方案/智能体功能需求.md#agent-roles)自行安排，接口以[跨业务通信 v0.2](../接口规范/跨业务通信契约_v0.2.md)及共享包为准。
 
-**给 B、C：本项目采用 AgentArts 高代码＋LangChain／LangGraph＋MCP（Model Context Protocol）＋公网中转＋本地 connector，开发方式与直接调用普通 REST 接口不同。当前交付包含共享契约、离线样例及 MCP SDK 本地测试；不代表公网 MCP、手机 connector 和云端应用已经打通。后端不实现 Agent。**
+项目以 AgentArts 高代码运行 LangGraph，受限业务工具经公网 MCP 中转和本地 connector 执行。已有可用于开发的共享契约、离线样例和 MCP SDK 本地测试记录。真实云端、中转和本地执行链按环境逐项验证。
 
 ## 1. 能否直接开始
 
 | 工作 | 当前判断 | 从哪里开始／谁还需补齐 |
 | --- | --- | --- |
-| B 的视觉输入／观察、菜谱提案、入口映射 | 可以按契约开始离线开发 | 从共享包导入 vision／runtime／business，运行本页开工检查 |
-| C 的健康草稿、知识来源、独立复核、夜间批次 | 可以按契约开始离线开发 | health／profile_inference 以及 review／night fixture；知识与模型权限由 C 实际核实 |
-| 云端 Agent 工程与发布 | 需要 B/C 在 apps/agents 实现 | 当前无 Agent 图、平台 SDK 入口、容器或云端依赖锁；本页脚本只做契约校验 |
-| 云端经 MCP 操作真实库存／提案 | 当前不能当作现成接口使用 | A 补业务 T 服务、持久执行回执、relay 迁移／配置和 connector；B/C 提供共同版本的真实客户端证据 |
+| A 的主入口、状态与协作图 | 可以按契约和 fixture 开发 | 主图接 meal／health、独立 review 和终态，维护角色契约卡 |
+| B 的识图观察、食品分析 | 可以按契约开始离线开发 | 从共享包导入 vision／runtime／business，运行本页开工检查 |
+| C 的健康及菜谱草稿、知识来源、独立复核、夜间批次 | 可以按契约开始离线开发 | health／profile_inference 以及 review／night fixture；知识与模型权限由 C 实际核实 |
+| 云端 Agent 工程与发布 | A/B/C 在 apps/agents 开发，B 负责发布 | A 交主图与入口映射，B/C 交各自子图和样例。实际运行时、镜像、依赖锁和 Trace 随发布留证 |
+| 云端经 MCP 操作真实库存／提案 | 先使用 fixture，按实际就绪情况接线 | A 补业务 T 服务、持久执行回执、relay 迁移／配置和 connector。B 随发布记录共同协议版本与实际客户端调用 |
 | 网页对话、设备识图与用户确认闭环 | 当前不能直接端到端验收 | W04—W06、W08、W10—W11 的执行链仍预留；不是访问文档 URL 就能得到成功 |
 
 结论是“可开始共享契约及各自云端模块开发”，不能描述为“拉下代码就能跑真实全链路”。下列命令不需要数据库、手机、云账号、模型或公网 MCP。
 
 ## 2. 领取正确版本并独立复验
 
-PR #5 未合并时，main 不含这套新增契约。新建只读复验副本可使用：
+从最新 main 或负责人指定的任务分支获取完整仓库。新建复验副本可使用：
 
 ```powershell
-git clone --branch feat/api-contracts-20261029 https://github.com/lMakiNishikinol/AgentFridge.git AgentFridge
+git clone https://github.com/lMakiNishikinol/AgentFridge.git AgentFridge
 cd AgentFridge
 git rev-parse HEAD
 ```
 
-已有工作副本先保留自己的未提交内容，Fetch 后核对 PR 的最新 head；遇到分叉或需要引入别的分支请 A 处理，不使用 reset --hard／强推替换个人工作。正式开发在 A 确认的任务分支进行；A 合并后再按协作规则从最新 main 开始。不要直接往他人的 PR 分支写代码。
+已有工作副本先保留自己的未提交内容，Fetch 后核对 PR 的最新 head；遇到分叉或需要引入别的分支请 A 处理，不使用 reset --hard／强推替换个人工作。正式开发在 A 确认的任务分支进行；每项新任务按协作规则从最新 main 建分支。不要直接往他人的 PR 分支写代码。
 
 前置工具：Git、Python **3.12**、uv。共享包的 Python 范围是 >=3.12,<3.13；这不是宣称整个 AgentArts 云端兼容组合已冻结。在仓库根目录执行：
 
@@ -37,20 +38,20 @@ apps/agents/.venv/Scripts/python.exe apps/agents/scripts/check_handoff.py --role
 apps/agents/.venv/Scripts/python.exe apps/agents/scripts/check_handoff.py --role C
 ```
 
-Linux／容器开发机将解释器路径改为 `apps/agents/.venv/bin/python`。首次安装会获取 Pydantic 和构建依赖；**安装完成后的检查不联网**。不必运行 backend、relay、MySQL 或 frontend。全团队检查使用 `--role all`。
+Linux／容器开发机将解释器路径改为 `apps/agents/.venv/bin/python`。首次安装会获取 Pydantic 和构建依赖。安装完成后的检查离线运行。A 复验公共契约使用 `--role all`，B 和 C 使用上面的对应参数。
 
 正常结果包含 `mode=offline_contract_check`、`contract_ready=true`、`cloud_e2e_ready=false`、`external_requests=0`。B 检查 R01／R02 和 planner 五工具；C 检查 R02／review／night 和共享七工具。它们是模拟包验证，没有执行真实工具或业务写入；C 可检查所有 Schema 不表示任意一份授权都能调用七工具。
 
 不要只把 apps/agents 单独复制出去：检查脚本还需要 packages/bridge-contracts 下的 fixtures 和 Schema。完整仓库用于开发；构建云镜像时从仓库根目录作为 build context，将共享包一并安装。普通 wheel 提供 Python 契约代码，fixture／完整目录快照仍随仓库管理，不声称它们已打入 wheel。
 
-`apps/agents/scripts` 只有本次交接检查工具，**不是 Agent 源码已经完成**。B/C 后续为云端工程选择并锁定 AgentArts／LangChain／LangGraph／MCP 客户端依赖，在自身环境核对兼容，不把这些依赖装入 backend，也不据现有 relay SDK 锁文件推断云端兼容。
+本地交接检查与 B 的 R01 离线练习分别验证契约。远端 PR #9 包含 R01 练习脚本，真实模型与云端发布另需实际证据。A/B/C 为云端工程选择并锁定 AgentArts／LangChain／LangGraph／MCP 客户端依赖，在自身环境核对兼容，不把这些依赖装入 backend，也不据现有 relay SDK 锁文件推断云端兼容。
 
 ## 3. 三个环境与普通 REST 开发的区别
 
 ```text
 浏览器 → 本地业务 API → MySQL（业务权威）
                     ↓ 后续 worker，事务外调用
-              AgentArts 高代码应用（B/C）
+              AgentArts 高代码应用（A 主图，B/C 子图）
                     ↓ 出站 MCP 客户端
               公网 relay／MCP 服务（A）
                     ↑ 本地 connector 主动领取、执行、回传（A）
@@ -74,7 +75,7 @@ Linux／容器开发机将解释器路径改为 `apps/agents/.venv/bin/python`�
 | 设计映射 | 请求／响应 | 负责人和用途 |
 | --- | --- | --- |
 | **R01** | fridge_bridge.vision.VisionRequest → VisionObservation | B：WF_VISION；event/version/inference_run/原帧证据关联 |
-| **R02** | fridge_bridge.runtime.PlannerRequest → EntryResponse | B 入口统筹，C 健康模块：main／health 对话入口；不是独立 reviewer 的编号 |
+| **R02** | fridge_bridge.runtime.PlannerRequest → EntryResponse | A 统筹主入口，C 接 meal／health。review 仍独立 |
 | **review** | ReviewerRequest → RuntimeResponse | C：独立复核调用；planner_invocation_id 必须与当前 invocation 不同 |
 | **night** | NightRequest → RuntimeResponse | C：固定 batch、画像版本与证据；不是用户任意画像 patch，也不声明新的 R03 活动路由 |
 
@@ -96,26 +97,26 @@ from fridge_bridge.business import BUSINESS_INPUTS, prepare_tool_call, validate_
 
 | 运行角色 | 工具范围 | 必须单独保证 |
 | --- | --- | --- |
-| planner | context、proposal_create/get/validate、nutrition_estimate | kind 受 grant 限制；B 的 meal 与 C 的 health 都是规划行为，不因成员名字赋权 |
+| planner | context、proposal_create/get/validate、nutrition_estimate | kind 受 grant 限制；meal 与 health 都由 C 交付，权限按调用身份及提案种类区分，不因成员名字赋权 |
 | reviewer | context、proposal_get/validate、review_record | 仅被授权 result_refs；独立调用，不得 self-review 或提交其他提案 hash |
 | night | context、proposal_create/get/validate、profile_commit | 仅 profile_inference、固定 batch 和画像版本；不可修改明确禁忌／已确认目标 |
 
 完整名称均带 `fridge_` 前缀，见[七工具目录](../../packages/bridge-contracts/schemas/business_v0.2.json)。**C 不是永远使用 reviewer 身份**：健康规划、独立复核、夜间分别使用对应角色和独立授权。
 
-模型输入不含 execution_id、operation_id、grant、家庭／设备 ID 或任意 URL。只有可信包装器调用 prepare_tool_call，并在首次网络发送前原子保存 ToolCheckpoint；共享函数不替 B/C 保存 checkpoint、不调用 MCP，也不生成 ID。写工具需 operation_id，读工具省略或 null；所有工具均需 execution_id。result_ref 统一命名，旧 proposal_ref 不允许在线混用。
+模型输入不含 execution_id、operation_id、grant、家庭／设备 ID 或任意 URL。可信包装器调用 prepare_tool_call，并在首次网络发送前原子保存 ToolCheckpoint。checkpoint、MCP 调用和 ID 生成由工程侧实现。写工具需 operation_id，读工具省略或 null。所有工具均需 execution_id。在线契约统一使用 result_ref。
 
-401／403 停止使用失效授权，409 读取新状态或核对旧操作；OUTCOME_UNKNOWN、断开、迟到与 ACK 丢失不能解释为“没写入”。旧租约代次或已撤销请求只对账，不重新送回原图。具体错误与超时关系见通信规范；RE01 的 SDK 共同组合、授权实现与生产参数仍需实际核实，不由本页整体批准。
+401／403 停止使用失效授权，409 读取新状态或核对旧操作；OUTCOME_UNKNOWN、断开、迟到与 ACK 丢失不能解释为“没写入”。旧租约代次或已撤销请求只对账，不重新送回原图。具体错误与超时关系见通信规范；中转 SDK 共同组合、授权实现与生产参数仍需实际核实，不由本页整体批准。
 
-## 6. 各自开始做什么，以及交给下一位什么
+<a name="handoff-by-role"></a>
 
-B 先复验 `--role B`，按 handoff_v0.2.json 的 R01 处理未知食品／零食／黑袋与帧证据，再以 business_v0.2.json 的 meal 提案和 R02 main／health 入口开发图和可信工具包装；发布时交源码、依赖锁、镜像 digest、运行时入口、脱敏输入输出、版本和 Trace。没有真实工具时明确 fixture 模式，不把失败填成空库存。
+## 6. 按角色交接功能
 
-C 先复验 `--role C`，按 health_proposal／night_proposal 和 review／night 请求开发有来源的健康草稿、独立审核与夜间总结。核对 source_ref、missing_fields、版本/hash 和独立身份；画像推断不覆盖显式限制。知识检索、模型调用和图属于云端代码，后端只做确定性守卫。
+- **A** 交主智能体的请求分流、终态及独立复核调用。与 B、C 对齐各能力的输入输出和权限。
+- **B** 交①的 R01 观察及②的食品分析结果，样例包含可见证据、未知项、计算口径和来源。
+- **C** 交③健康草稿、④菜谱草稿和独立复核、⑤夜间整合。meal／health 与 reviewer 按独立权限调用。⑤接收 A 的本地调度从 MySQL 读取的增量记录，输出关联证据批的偏好推测，通过 T07 校验后写回 MySQL。AgentArts 记忆库可选用于对话记忆。详见[⑤功能需求](../方案/智能体功能需求.md#night-requirements)。
 
-A 提供可用的 T 服务、业务／确认事务、worker、relay／迁移、connector、受限授权和媒体 adapter，再由 B/C 用真实平台版本接线。当前这些执行端未完成，不能要求 B/C 对着未启用 URL 联调。可先并行写契约／云端逻辑；真实联调必须等依赖就绪，不能勾选验收替代。
-
-每人交源码／依赖锁／schema／fixture 与真实模式区别／失败样例；真实发布再补镜像／模型／知识版本、endpoint 与鉴权种类、Trace 和一次受限真实工具调用。字段或 Schema 变化在同一 PR 更新共享模型、机器快照和样例；所有内容先任务分支推送再 PR，B/C 可互审，**仅 A 可合并**。
+实际接口字段以 v0.2 为准。现有检查脚本的 `--role B`、`--role C` 为旧样例分组，跨模块核对用 `--role all`。分组名称仅用于选择 fixture。
 
 ## 7. 本次交接状态
 
-开工前检查与本轮实际结果见[BC 交付前检查](../开发/BC交付前检查_20261030.md)。原三天节点、每人每周20h与团队六周360h不变；本页是既有联调交接材料，不另加一套免费工时或默认 B/C 已完成学习。
+历史契约检查结果见[2026-10-30 B/C 交付前检查](../开发/开发与联调记录.md#bc-validation)。当前两周阶段按功能和接口依赖推进，联调结果按实际证据更新。

@@ -4,7 +4,7 @@
 
 | 目录 | 放什么 | 负责人 |
 | --- | --- | --- |
-| [agents](agents/README.md) | AgentArts 工作流、提示词、字段映射、脱敏样例和发布记录 | B／C，A 核对接口 |
+| [agents](agents/README.md) | AgentArts 工作流、提示词、字段映射、脱敏样例和发布记录 | A 负责主入口、协作图及单体规划，B/C 交付子图 |
 | [backend](backend/README.md) | FastAPI 业务服务、平台 adapter、worker／scheduler、设备与视觉采集代码 | A |
 | [frontend](frontend/README.md) | React／Next.js 页面、API client、类型、SSE 与前端测试 | A |
 | [rubbish](rubbish/README.md) | 在分支保存的废弃、试写、无意义或不进入正式交付的内容 | 产生内容的成员 |

@@ -40,7 +40,7 @@ Windows ZIP MySQL 仅在 `.local` 下安装和保存数据，不注册系统服�
 | GET／POST `/api/v1/intakes`，GET `/summary`，POST `/{intake_id}/corrections`、`/deletion` | 页面增量 | 实际份量流水、冰箱外补录、全范围精确营养汇总及纠错 |
 | GET `/api/v1/chat/conversations`、`/{agent}/{route_id}`，POST `/{agent}/{route_id}/pin` | 历史协调 | 家庭隔离、助手筛选、八位路由 ID、消息分页与版本置顶 |
 
-2026-10-28 当前为 **24 个路径、26 个 method/path 操作**。SSE 推送 task.updated/inventory.updated/profile.updated/recipes.updated，结果仍按任务／快照查询，不承诺历史补发。完整字段及前端接线见[页面接口增量](../../docs/接口规范/前端页面接口增量_20261028.md)。
+2026-10-28 当前为 **24 个路径、26 个 method/path 操作**。SSE 推送 task.updated/inventory.updated/profile.updated/recipes.updated，结果仍按任务／快照查询，不承诺历史补发。完整字段及前端接线见[页面接口增量](../../docs/接口规范/接口规范_v0.1.md#web-pages)。
 
 尚未实现 W04—W06、W08、W10—W11、T/R 云端映射、OBS、完整出入库事件写账、提案确认、worker 领取／执行及独立 scheduler。聊天历史和菜谱历史存储不会凭空生成已接受菜谱或模型回复；没有开放绕过审核的任意创建接口。这些功能仍属原方案，没有公开创建假任务或伪审核的接口。
 
@@ -62,7 +62,7 @@ PR3 C01/C02 修复继续保留，0001／0002 历史迁移未改写。当前 head
 
 ## 职责边界（包括后续业务实现）
 
-2026-10-28 用户要求 Agent 完全不在本轮实现，仅保留接口。当前新增 [devices／vision 预留契约](../../docs/接口规范/YOLO与识图模型接口预留_20261028.md)：没有事件 HTTP 路由、YOLO／识图模型调用或后台执行器，不增加已实现的 24 路径／26 操作。方案见[后端实施基线](../../docs/方案/后端实现方案_已确认边界与实施基线_20261028.md)和[中转／MCP 细化建议](../../docs/方案/后端中转服务器与MCP实现细化_建议待确认_20261028.md)；relay、connector、AgentArts 仍未实施。
+2026-10-28 用户要求 Agent 完全不在本轮实现，仅保留接口。当前新增 [devices／vision 预留契约](../../docs/接口规范/跨业务通信契约_v0.2.md#vision-reservation)：没有事件 HTTP 路由、YOLO／识图模型调用或后台执行器，不增加已实现的 24 路径／26 操作。方案见[后端实施基线](../../docs/开发/AgentArts高代码部署与云地联动.md#backend-boundary)和[中转／MCP 细化建议](../../docs/方案/智能冰箱技术路线与创新建议_待确认.md#relay-options)；relay、connector、AgentArts 仍未实施。
 
 - 用户、设备与云端工具鉴权；事件、补录、库存、提案、确认、健康与历史 API。
 - Pydantic 校验、Service／Repository、SQLAlchemy 模型、事务、幂等与版本约束。
@@ -75,6 +75,6 @@ PR3 C01/C02 修复继续保留，0001／0002 历史迁移未改写。当前 head
 
 ## 实现与交付
 
-沿既定 MySQL + FastAPI 路线实现，前端只调用用户 API，AgentArts 访问受鉴权工具，模型不直接执行 SQL。接口依据为 [v0.1](../../docs/接口规范/接口规范_v0.1.md)，本周顺序见 [一周日程](../../docs/开发/业务端MVP_一周日程.md)。此前搭建回合仅本地保存；本次 2026-10-29 用户已明确授权检查、修复、提交推送并创建 PR，见[更新检查记录](../../docs/开发/feature_backend_更新检查与修复_20261029.md)。正式元数据只登记已有迁移的业务表，不自动登记桥接草稿表；当前业务 head 仍为 `20261028_0004`。
+沿既定 MySQL + FastAPI 路线实现，前端只调用用户 API，AgentArts 访问受鉴权工具，模型不直接执行 SQL。接口依据为 [v0.1](../../docs/接口规范/接口规范_v0.1.md)。此前搭建回合仅本地保存；本次 2026-10-29 用户已明确授权检查、修复、提交推送并创建 PR，见[更新检查记录](../../docs/开发/开发与联调记录.md#backend-validation)。正式元数据只登记已有迁移的业务表，不自动登记桥接草稿表；当前业务 head 仍为 `20261028_0004`。
 
 所有测试版、个人实现、实验及正式变更先推送任务分支再 PR；**只有 A 可以合并任何分支／PR**。A 的改动仍由 B 或 C 作为非作者复现和审查。云凭据、真实用户资料、数据库备份和私有图片链接不提交。详见 [CONTRIBUTING](../../CONTRIBUTING.md)。
