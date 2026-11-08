@@ -1,0 +1,10 @@
+{
+  "request_id": "local_rag_cooked_chicken_1",
+  "food_name": "鸡胸肉",
+  "food_state": "cooked",
+  "question": "熟鸡胸肉在 4℃ 冰箱里应该如何保存？请给出资料依据，不推算具体到期日期。",
+  "weight_g": null,
+  "storage": "fridge",
+  "temperature_c": "4",
+  "opened": true
+}
