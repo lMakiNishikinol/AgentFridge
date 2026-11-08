@@ -16,6 +16,7 @@ from fridge_agents.analysis.schemas import (
 from fridge_agents.analysis.tools import AnalysisTools
 from fridge_agents.analysis.rag.chain import FoodRagService, query_from_analysis
 from fridge_agents.errors import AgentError
+from fridge_agents.analysis.leftovers import assess_leftovers
 
 
 class AnalysisState(TypedDict, total=False):
@@ -106,6 +107,15 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
 
     def advise_storage(state: AnalysisState):
         value, result = state["input"], state["result"].model_copy(deep=True)
+        if value.confirmed_leftover:
+            result.leftover_advice = assess_leftovers(value)
+            advice = result.leftover_advice
+            if advice.missing_fields:
+                result.missing_fields.extend(advice.missing_fields)
+            result.missing_fields = sorted(set(result.missing_fields))
+            result.status = "needs_input" if result.missing_fields else "ready"
+            # 剩菜专用规则与原来的按名称查表互斥，避免两套期限相互矛盾。
+            return {"result": result, "trace": [*state["trace"], "leftover_storage_guidance"]}
         advice = StorageAdvice(label_expiry_date=value.label_expiry_date)
         if value.label_source is not None:
             advice.sources.append(value.label_source)
@@ -170,7 +180,8 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
                                 {"stop": END, "next": "storage"})
     if rag_service is not None:
         graph.add_node("rag", retrieve_guidance)
-        graph.add_conditional_edges("storage", lambda s: "stop" if s["result"].error else "next",
+        graph.add_conditional_edges("storage", lambda s: "stop" if (s["result"].error or
+            s["result"].leftover_advice is not None and s["result"].leftover_advice.decision != "conditional_storage") else "next",
                                     {"stop": END, "next": "rag"})
         graph.add_edge("rag", END)
     else:
