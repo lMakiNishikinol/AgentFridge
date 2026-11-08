@@ -17,6 +17,7 @@ def parser() -> argparse.ArgumentParser:
     vision.add_argument("--image", type=Path, required=True)
     vision.add_argument("--request", type=Path, help="正式调用方提供的 R01 请求；不填则创建本地静态练习 ID")
     vision.add_argument("--model", default="qwen3.8-flash")
+    vision.add_argument("--confirmed-leftover", action="store_true", help="调用方确认本次图片中的熟菜属于剩菜")
     vision.add_argument("--replay-response", type=Path)
     vision.add_argument("--metadata", type=Path)
     vision.add_argument("--output", type=Path, required=True)
@@ -62,7 +63,8 @@ def run_vision(args, workspace):
     provider = (ReplayProvider(workspace, args.replay_response, args.metadata) if args.replay_response
                 else BailianCLIProvider(workspace, model=args.model))
     # 单图首版明确拒绝多帧，不构造重复图像映射。
-    value = VisionInput(request=request, local_images={request.images[0].media_ref: image})
+    value = VisionInput(request=request, local_images={request.images[0].media_ref: image},
+                        confirmed_leftover=True if args.confirmed_leftover else None)
     state = build_vision_agent(provider, workspace).invoke({"input": value})
     return {"agent": "vision", "local_static_ids": not bool(args.request),
             "request": request.model_dump(mode="json"),

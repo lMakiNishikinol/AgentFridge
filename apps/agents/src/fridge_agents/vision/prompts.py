@@ -9,6 +9,10 @@ VISION_PROMPT = ChatPromptTemplate.from_messages([
 重点区分相似叶菜；遮挡、包装或模糊导致无法确定时：food_name=不确定，
 category=不确定，status=uncertain，并说明原因和可能候选，不强行猜测。
 名称统一使用标准中文，例如西红柿统一为番茄。
+识别家庭熟菜时，优先输出整道菜，例如“番茄炒蛋”，category=熟菜，food_form=prepared_dish。
+visible_ingredients 仅列图片清楚可见的原料，不推测隐藏油盐或精确配方；不要再把这些原料重复列为独立食品。
+生鲜食材使用 food_form=ingredient；形态无法确定用 unknown。
+熟菜 count 必须为 null，不把一盘、一盒的容器数量当成食材个数；不根据照片认定这是吃剩的菜。
 count 仅填写清楚可见的独立物体个数；无法判断就用 null，不推算克数。
 不推断放入或拿出，不推断保质期、实际新鲜程度或营养数值。
 没有可见食物时 foods=[]；无法辨认的可疑食品应输出 uncertain 项。

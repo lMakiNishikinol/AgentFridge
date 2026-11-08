@@ -73,6 +73,10 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
             for food in batch.foods:
                 if food.food_name == "西红柿":
                     food.food_name = "番茄"
+                if food.food_name in {"西红柿炒鸡蛋", "番茄炒鸡蛋", "西红柿炒蛋"}:
+                    food.food_name = "番茄炒蛋"
+                food.visible_ingredients = list(dict.fromkeys("番茄" if name == "西红柿" else name
+                                                              for name in food.visible_ingredients))
             return {"reply": reply, "batch": batch,
                     "trace": [*state["trace"], "recognize_and_validate"]}
         except AgentFailure as exc:
@@ -91,8 +95,13 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
             known = food.status == "identified"
             category = ({"蔬菜": "fresh", "水果": "fresh", "零食": "snack"}
                         .get(food.category, "unknown") if known else "unknown")
+            dish = known and food.food_form == "prepared_dish"
+            if dish:
+                category = "leftover" if state["input"].confirmed_leftover is True else "unknown"
             # fresh 是现有库存分类枚举，不表示已判定食物新鲜或安全。
             gaps = (["name"] if not known else [])
+            if dish and state["input"].confirmed_leftover is not True:
+                gaps.append("leftover_confirmation")
             if category == "unknown":
                 gaps.append("category")
             if food.count is None:

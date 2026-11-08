@@ -86,6 +86,8 @@ class AnalysisInput(Model):
     question: str | None = Field(default=None, min_length=1, max_length=2000)
     product_sku: str | None = Field(default=None, min_length=1, max_length=255)
     food_state: Literal["raw", "cooked", "packaged"] | None = None
+    confirmed_leftover: bool = Field(default=False, strict=True)
+    leftover_history: "LeftoverHistory | None" = None
     weight_g: Positive | None = None
     nutrition_record_id: str | None = None
     storage: Literal["fridge", "freezer", "room"] | None = None
@@ -106,7 +108,44 @@ class AnalysisInput(Model):
             raise ValueError("放入/开封时间不能晚于本次分析时间")
         if self.opened is False and self.opened_at is not None:
             raise ValueError("未开封食品不能带有开封时间")
+        if self.leftover_history is not None:
+            if not self.confirmed_leftover:
+                raise ValueError("保存历史只用于已确认的剩菜")
+            if self.leftover_history.cooked_at and self.leftover_history.cooked_at > self.as_of:
+                raise ValueError("烹调时间不能晚于分析时间")
+            if (self.stored_at and self.leftover_history.cooked_at
+                    and self.stored_at < self.leftover_history.cooked_at):
+                raise ValueError("剩菜放入时间不能早于烹调时间")
+            if self.leftover_history.cooked_at and self.leftover_history.room_minutes is not None:
+                elapsed = (self.as_of - self.leftover_history.cooked_at).total_seconds() / 60
+                if self.leftover_history.room_minutes > elapsed:
+                    raise ValueError("累计室温时长不能超过烹调后总时长")
         return self
+
+
+class LeftoverHistory(Model):
+    cooked_at: AwareDatetime | None = None
+    room_minutes: int | None = Field(default=None, ge=0, le=1000000, strict=True)
+    ambient_max_c: Decimal | None = Field(default=None, allow_inf_nan=False)
+    # 调用方确认已覆盖所有取出/回放冰箱的历史，非模型猜测。
+    history_complete: bool | None = Field(default=None, strict=True)
+    cold_chain_confirmed: bool | None = Field(default=None, strict=True)
+    fully_cooked_confirmed: bool | None = Field(default=None, strict=True)
+    ordinary_cooked_dish_confirmed: bool | None = Field(default=None, strict=True)
+    spoilage_reported: bool | None = Field(default=None, strict=True)
+    handling_pattern: Literal["fresh_or_refrigerated", "other"] | None = None
+
+
+class LeftoverAdvice(Model):
+    decision: Literal["conditional_storage", "do_not_store", "needs_input"]
+    reasons: list[str] = Field(default_factory=list)
+    missing_fields: list[str] = Field(default_factory=list)
+    recommended_use_by_min: AwareDatetime | None = None
+    recommended_use_by_max: AwareDatetime | None = None
+    remaining_hours_max: Nonnegative | None = None
+    sources: list[Source] = Field(default_factory=list)
+    policy_version: str = "household-leftovers-1"
+    notice: str = "依据调用方确认的保存历史给出条件化建议，不能通过照片证明实际安全；重新入冰箱或复热不重置计时。"
 
 
 class StorageAdvice(Model):
@@ -134,3 +173,7 @@ class AnalysisResult(Model):
     nutrition_candidates: list[str] = Field(default_factory=list)
     error: AgentError | None = None
     rag: RagResult | None = None
+    leftover_advice: LeftoverAdvice | None = None
+
+
+AnalysisInput.model_rebuild()
