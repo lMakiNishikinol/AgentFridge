@@ -1,0 +1,5 @@
+{
+  "request_id": "fixture_analysis_1", "food_name": "茄子", "food_state": "raw",
+  "weight_g": "250", "storage": "fridge", "temperature_c": "4", "opened": false,
+  "stored_at": "2026-11-08T09:00:00+08:00", "as_of": "2026-11-08T10:00:00+08:00"
+}

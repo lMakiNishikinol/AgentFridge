@@ -1,0 +1,178 @@
+"""② 的内部图：校验 → 查询工具 → 计算 → 保存规则 → 汇总。
+
+营养数值由可追溯资料与确定性计算产生。首版不让大模型自由生成营养数字。
+"""
+
+from datetime import timedelta
+from decimal import Decimal, DecimalException, ROUND_HALF_UP, localcontext
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
+
+from fridge_agents.analysis.schemas import (
+    AnalysisInput, AnalysisResult, Nutrients, NutritionRecord, StorageAdvice, StorageRule,
+)
+from fridge_agents.analysis.tools import AnalysisTools
+from fridge_agents.analysis.rag.chain import FoodRagService, query_from_analysis
+from fridge_agents.errors import AgentError
+
+
+class AnalysisState(TypedDict, total=False):
+    input: AnalysisInput | dict
+    nutrition_records: list[NutritionRecord]
+    storage_rules: list[StorageRule]
+    result: AnalysisResult
+    trace: list[str]
+
+
+def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | None = None):
+    """独立子图；工具可替换为未来团队提供的 LangChain/MCP 查询工具。"""
+    if rag_service is not None and rag_service.mode != tools.mode:
+        raise ValueError("不能混用真实资料与 fixture 索引")
+    def check_input(state: AnalysisState):
+        try:
+            value = AnalysisInput.model_validate(state.get("input"))
+            return {"input": value, "trace": ["check_input"]}
+        except ValidationError:
+            return {"result": AnalysisResult(mode=tools.mode, status="error",
+                                              error=AgentError(code="INVALID_INPUT", message="食品分析输入字段或时间校验失败")),
+                    "trace": ["check_input"]}
+
+    def lookup(state: AnalysisState):
+        value = state["input"]
+        try:
+            # 调用的确实是 LangChain StructuredTool，不是普通函数伪装的工具名。
+            nutrition = tools.nutrition_lookup.invoke({"food_name": value.food_name})
+            storage = tools.storage_lookup.invoke({"food_name": value.food_name})
+            records = [NutritionRecord.model_validate(item) for item in nutrition]
+            rules = [StorageRule.model_validate(item) for item in storage]
+            if any(value.food_name not in [item.food_name, *item.aliases] for item in records):
+                raise ValueError("工具返回其他食品的营养资料")
+            if any(item.food_name != value.food_name for item in rules):
+                raise ValueError("工具返回其他食品的保存规则")
+            return {"nutrition_records": records, "storage_rules": rules,
+                    "trace": [*state["trace"], "lookup_sources"]}
+        except Exception:
+            # 工具异常不转换成“没有资料”，也不将第三方异常原文暴露到输出。
+            return {"result": AnalysisResult(request_id=value.request_id, food_name=value.food_name,
+                                              mode=tools.mode, status="error",
+                                              error=AgentError(code="SOURCE_TOOL_FAILED", message="资料查询工具失败或返回了无效数据")),
+                    "trace": [*state["trace"], "lookup_sources"]}
+
+    def calculate(state: AnalysisState):
+        value = state["input"]
+        missing = []
+        if value.food_state is None:
+            missing.append("food_state")
+        if value.weight_g is None:
+            missing.append("weight_g")
+        candidates = [item for item in state["nutrition_records"]
+                      if value.food_state is not None and item.food_state == value.food_state]
+        if value.nutrition_record_id:
+            candidates = [item for item in candidates if item.record_id == value.nutrition_record_id]
+        result = AnalysisResult(request_id=value.request_id, food_name=value.food_name,
+                                mode=tools.mode, status="needs_input", weight_g=value.weight_g,
+                                nutrition_candidates=[item.record_id for item in candidates])
+        if len(candidates) != 1:
+            missing.append("nutrition_record_id" if len(candidates) > 1 else "nutrition_reference")
+        else:
+            record = candidates[0]
+            result.nutrition_record_id = record.record_id
+            result.nutrition_per_100g = record.nutrients
+            result.nutrition_sources = [record.source]
+            # 缺失字段逐项保留 null；有明确依据的 0 则保留 0。
+            for key, number in record.nutrients.model_dump().items():
+                if number is None:
+                    missing.append(f"nutrition.{key}")
+            if value.weight_g is not None:
+                try:
+                    # 不受其他子智能体修改线程 Decimal 精度的影响。
+                    with localcontext() as context:
+                        context.prec = 50
+                        calculated = {
+                            key: None if number is None else
+                            (number * value.weight_g / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                            for key, number in record.nutrients.model_dump().items()
+                        }
+                except DecimalException:
+                    result.status = "error"
+                    result.error = AgentError(code="INVALID_NUTRITION_CALCULATION", message="营养参考值与重量超出可计算范围")
+                    result.missing_fields = missing
+                    return {"result": result, "trace": [*state["trace"], "calculate_nutrition"]}
+                result.nutrition_for_weight = Nutrients.model_validate(calculated)
+        result.missing_fields = missing
+        return {"result": result, "trace": [*state["trace"], "calculate_nutrition"]}
+
+    def advise_storage(state: AnalysisState):
+        value, result = state["input"], state["result"].model_copy(deep=True)
+        advice = StorageAdvice(label_expiry_date=value.label_expiry_date)
+        if value.label_source is not None:
+            advice.sources.append(value.label_source)
+        missing = result.missing_fields
+        for field in ["food_state", "storage", "temperature_c", "opened"]:
+            if getattr(value, field) is None:
+                missing.append(field)
+        rules = [rule for rule in state["storage_rules"]
+                 if value.food_state == rule.food_state and value.storage == rule.storage
+                 and value.opened is not None and value.opened == rule.opened
+                 and value.temperature_c is not None
+                 and rule.min_temperature_c <= value.temperature_c <= rule.max_temperature_c]
+        if len(rules) != 1:
+            missing.append("storage_rule_selection" if len(rules) > 1 else "storage_reference")
+        else:
+            rule = rules[0]
+            anchor = getattr(value, rule.anchor)
+            if anchor is None:
+                missing.append(rule.anchor)
+            else:
+                try:
+                    earliest = anchor + timedelta(days=rule.min_days)
+                    latest = anchor + timedelta(days=rule.max_days)
+                except OverflowError:
+                    result.status = "error"
+                    result.error = AgentError(code="INVALID_STORAGE_WINDOW", message="保存规则与起算时间超出可表示的日期范围")
+                    result.storage_advice = advice
+                    result.missing_fields = sorted(set(missing))
+                    return {"result": result, "trace": [*state["trace"], "storage_guidance"]}
+                advice.rule_id = rule.rule_id
+                advice.recommended_use_by_min = earliest
+                advice.recommended_use_by_max = latest
+                advice.sources.append(rule.source)
+        result.storage_advice = advice
+        result.missing_fields = sorted(set(missing))
+        result.status = "needs_input" if result.missing_fields else "ready"
+        return {"result": result, "trace": [*state["trace"], "storage_guidance"]}
+
+    def retrieve_guidance(state: AnalysisState):
+        value, result = state["input"], state["result"].model_copy(deep=True)
+        query = query_from_analysis(value)
+        result.rag = rag_service.invoke(query)
+        if result.rag.error:
+            result.status, result.error = "error", result.rag.error
+        elif result.rag.status != "answered":
+            result.status = "needs_input"
+            result.missing_fields = sorted(set(result.missing_fields +
+                [f"rag.{field}" for field in (result.rag.missing_fields or ["document_evidence"])]))
+        # 文档解释不自动变成可计算的保存规则，不抹去原有缺失项。
+        return {"result": result, "trace": [*state["trace"], "retrieve_and_cite_guidance"]}
+
+    graph = StateGraph(AnalysisState)
+    for name, node in [("check_input", check_input), ("lookup", lookup),
+                       ("calculate", calculate), ("storage", advise_storage)]:
+        graph.add_node(name, node)
+    graph.add_edge(START, "check_input")
+    graph.add_conditional_edges("check_input", lambda s: "stop" if "result" in s else "next",
+                                {"stop": END, "next": "lookup"})
+    graph.add_conditional_edges("lookup", lambda s: "stop" if "result" in s else "next",
+                                {"stop": END, "next": "calculate"})
+    graph.add_conditional_edges("calculate", lambda s: "stop" if s["result"].error else "next",
+                                {"stop": END, "next": "storage"})
+    if rag_service is not None:
+        graph.add_node("rag", retrieve_guidance)
+        graph.add_conditional_edges("storage", lambda s: "stop" if s["result"].error else "next",
+                                    {"stop": END, "next": "rag"})
+        graph.add_edge("rag", END)
+    else:
+        graph.add_edge("storage", END)
+    return graph.compile(name="food_analysis_agent")
