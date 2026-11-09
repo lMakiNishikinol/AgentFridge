@@ -1,0 +1,41 @@
+{
+  "mode": "reference",
+  "sections": [
+    {
+      "section_id": "poultry_raw_fridge", "title": "生鸡肉冷藏保存参考",
+      "text": "FoodSafety.gov 的冷藏表列出：生鸡肉整只或切块，在 4℃ 或以下冷藏的参考保存时间为 1～2 天。此为通用保存指导，不能证明某件食品实际安全；冷冻条件不能套用这个冷藏时间。",
+      "conditions": {"food_names": ["鸡肉", "鸡胸肉", "鸡腿", "鸡翅"], "food_state": "raw", "storage": "fridge", "min_temperature_c": "0", "max_temperature_c": "4"},
+      "source": {"source_id": "foodsafety_cold_chart", "title": "FoodSafety.gov — Cold Food Storage Chart（中文摘要）", "url": "https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts", "version": "reviewed 2023-09-19; Chinese summary 2026-11-08 v1", "locator": "Fresh poultry / Chicken or turkey, whole; pieces / Refrigerator"}
+    },
+    {
+      "section_id": "poultry_cooked_fridge", "title": "熟鸡肉剩菜冷藏保存参考",
+      "text": "FoodSafety.gov 的剩菜条目列出：熟肉或熟禽肉在 4℃ 或以下冷藏的参考保存时间为 3～4 天。生禽肉与熟禽肉的条件不同，不能互换保存时间；具体日期还需要烹调及保存时间等信息。",
+      "conditions": {"food_names": ["鸡肉", "鸡胸肉", "鸡腿", "鸡翅"], "food_state": "cooked", "storage": "fridge", "min_temperature_c": "0", "max_temperature_c": "4"},
+      "source": {"source_id": "foodsafety_cold_chart", "title": "FoodSafety.gov — Cold Food Storage Chart（中文摘要）", "url": "https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts", "version": "reviewed 2023-09-19; Chinese summary 2026-11-08 v1", "locator": "Leftovers / Cooked meat or poultry / Refrigerator"}
+    },
+    {
+      "section_id": "hotdog_opened", "title": "热狗肠开封后冷藏参考",
+      "text": "FoodSafety.gov 的热狗肠条目区分开封状态：开封包装在 4℃ 或以下冷藏的参考时间为 1 周。不能将此条目当作其他香肠或特定品牌包装的保证期限。",
+      "conditions": {"food_names": ["热狗肠"], "food_state": "packaged", "storage": "fridge", "opened": true, "min_temperature_c": "0", "max_temperature_c": "4"},
+      "source": {"source_id": "foodsafety_cold_chart", "title": "FoodSafety.gov — Cold Food Storage Chart（中文摘要）", "url": "https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts", "version": "reviewed 2023-09-19; Chinese summary 2026-11-08 v1", "locator": "Hot dogs / Opened package / Refrigerator"}
+    },
+    {
+      "section_id": "hotdog_unopened", "title": "热狗肠未开封冷藏参考",
+      "text": "FoodSafety.gov 的热狗肠条目列出：未开封包装在 4℃ 或以下冷藏的参考时间为 2 周。开封后不能继续套用未开封条件；还应核对具体产品的包装说明。",
+      "conditions": {"food_names": ["热狗肠"], "food_state": "packaged", "storage": "fridge", "opened": false, "min_temperature_c": "0", "max_temperature_c": "4"},
+      "source": {"source_id": "foodsafety_cold_chart", "title": "FoodSafety.gov — Cold Food Storage Chart（中文摘要）", "url": "https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts", "version": "reviewed 2023-09-19; Chinese summary 2026-11-08 v1", "locator": "Hot dogs / Unopened package / Refrigerator"}
+    },
+    {
+      "section_id": "label_and_appearance", "title": "包装条件与外观判断的边界",
+      "text": "FDA 建议查看食品标签的保存说明。有些食品即使外观、气味或味道没有明显异常，也可能含有致病微生物，因此不能仅凭图片或外观确定实际安全性。",
+      "conditions": {},
+      "source": {"source_id": "fda_storage", "title": "FDA — Are You Storing Food Safely?（中文摘要）", "url": "https://www.fda.gov/consumers/consumer-updates/are-you-storing-food-safely", "version": "retrieved 2026-11-08; Chinese summary v1", "locator": "Storage Basics / Check storage directions on labels; Be aware that food can make you very sick"}
+    },
+    {
+      "section_id": "separate_raw_cooked", "title": "生食与熟食分开保存",
+      "text": "FoodSafety.gov 建议将生肉、禽肉和海鲜放在容器或密封防漏袋中，与其他食品分开，以减少交叉污染。生食与熟食使用的餐具、盘子也应分开处理。",
+      "conditions": {"food_names": ["鸡肉", "鸡胸肉", "鸡腿", "鸡翅", "猪肉", "牛肉", "鱼", "虾"]},
+      "source": {"source_id": "foodsafety_four_steps", "title": "FoodSafety.gov — 4 Steps to Food Safety（中文摘要）", "url": "https://www.foodsafety.gov/keep-food-safe/4-steps-to-food-safety", "version": "reviewed 2023-09-18; Chinese summary 2026-11-08 v1", "locator": "Separate / Keep certain types of food separate"}
+    }
+  ]
+}

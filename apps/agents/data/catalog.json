@@ -1,0 +1,23 @@
+{
+  "mode": "reference",
+  "nutrition": [
+    {
+      "record_id": "usda_fdc_169228",
+      "food_name": "茄子",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "25", "protein_g": "0.98", "fat_g": "0.18",
+        "carbohydrate_g": "5.88", "fiber_g": "3", "sodium_mg": "2"
+      },
+      "source": {
+        "source_id": "usda_fdc_169228",
+        "title": "USDA FoodData Central — Eggplant, raw",
+        "url": "https://fdc.nal.usda.gov/food-details/169228/nutrients",
+        "version": "SR Legacy; published 2019-04-01; retrieved 2026-11-08"
+      }
+    }
+  ],
+  "storage": []
+}
