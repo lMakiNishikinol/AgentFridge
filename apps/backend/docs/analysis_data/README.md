@@ -1,5 +1,30 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 后续内部兼容批次：2026-11-09
+
+PR #15 已合并，公共DTO经PR #16交付。本批从 main 完整 SHA e5f13ce85c228bd95034f8e601324fe448867010 新建 feat/b-analysis-data-dto-compat，工作区 F:/smart_yolo/AgentFridge-b-analysis-data-dto-compat，原已合并分支及其他草稿保留。以下原首批记录保留作历史。
+
+本批修改仅内部schemas/service、专项离线测试及说明：
+
+- Binding和Policies直接使用 A 的AnalysisBinding/CalculationPolicies；ManifestRef继承RecordReference，完整记录和v2清单复用公共验证规则。食品序号、策略组合、版本非空/长度、来源必填、基准和条目上限均与已交付DTO对齐，不修改公共源码。
+- v1直接委托A的legacy结构校验，保留原JSON、扩展元数据和摘要；不额外用v2条件重新解释旧记录。
+- 原始provided_fields使用公共点分路径类型，检查所声明路径确实存在于raw_input，不根据归一化null补造字段。
+- AuthorityDecision新增实际核验的authority_revision。缺失时阻断；计算/发布实际版本与预期不一致时阻断。实时视图资格回显该实际版本，不拿预期字段伪装核验结果。
+- 补充22项公共兼容测试及3项授权回执测试；原75项保留。当前100 passed：95项纯单元/状态替身，5项SQL构造/编译。Ruff、差异空白检查通过。
+
+复验（backend目录，禁止数据库连接）：
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:TEMP='F:/smart_yolo/.review-tmp'
+$env:TMP=$env:TEMP
+.venv/Scripts/python.exe -m pytest tests/analysis_data -p no:cacheprovider --basetemp=F:/smart_yolo/.review-tmp/analysis-data-dto-tests-03
+```
+
+真实数据库、并发、事务回滚、正式接线均未验证。本批没有模型/DDL更改、正式注册、迁移或数据库连接。AuthorityGateway和CandidateAssessor仍是注入端口，默认阻断；公共DTO校验通过不证明运行时授权通过。
+
+A仍需交付真实verify/verify_creation/complete_task及适用性适配、注册/迁移与环境授权。公共请求/回执的最终业务转换和事务提交后返回由A控制，未把本地内部结果宣称为已提交的公共发布回执。
+
 ## 基线、范围和接入状态
 
 - 分支 feat/b-analysis-data-pg；严格基于 A 指定的 main 提交 cacd0244a7eeaf11aa0a86412f40ce067d4867d6。A 完整答复从交接提交 257ec38 阅读，没有把该提交或其他分支合入。
