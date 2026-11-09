@@ -14,8 +14,7 @@ class Job(Base):
     __table_args__ = (
         CheckConstraint("attempt >= 0", name="attempt_nonnegative"),
         CheckConstraint(
-            "CAST(state AS BINARY) IN "
-            "('queued','running','waiting_user','retryable','succeeded','failed')",
+            "state IN ('queued','running','waiting_user','retryable','succeeded','failed')",
             name="state_valid",
         ),
         Index("ix_jobs_household_id_updated_at", "household_id", "updated_at"),
@@ -25,7 +24,7 @@ class Job(Base):
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
     request_id: Mapped[str] = mapped_column(String(128))
     kind: Mapped[str] = mapped_column(String(64))
-    dedupe_key: Mapped[str] = mapped_column(String(191, collation="utf8mb4_bin"), unique=True)
+    dedupe_key: Mapped[str] = mapped_column(String(191, collation="C"), unique=True)
     state: Mapped[str] = mapped_column(String(16), default="queued")
     attempt: Mapped[int] = mapped_column(Integer, default=0)
     payload_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)

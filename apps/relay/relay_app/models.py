@@ -5,7 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from relay_app.db import Base, UTCDateTime
 
-ID = String(64, collation="utf8mb4_bin")
+ID = String(64, collation="C")
 
 
 class Installation(Base):

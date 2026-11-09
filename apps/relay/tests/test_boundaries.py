@@ -20,7 +20,7 @@ def settings():
     return Settings(
         _env_file=None,
         env="test",
-        database_url="mysql+pymysql://unused:unused@127.0.0.1:1/boundary_relay_test",
+        database_url="postgresql+psycopg://unused:unused@127.0.0.1:1/boundary_relay_test",
         lease_keys={"local-1": "isolated-boundary-test-key-value-2026"},
         allowed_hosts=["testserver"],
         allowed_origins=["http://testserver"],

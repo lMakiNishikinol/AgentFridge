@@ -9,8 +9,9 @@
 | 工作 | 当前判断 | 从哪里开始／谁还需补齐 |
 | --- | --- | --- |
 | A 的主入口、状态与协作图 | 可以按契约和 fixture 开发 | 主图接 meal／health、独立 review 和终态，维护角色契约卡 |
+| A 的 RAG 知识库 | 按④、②、③的顺序接入 | 资料范围和维护见[RAG 需求](../方案/智能体功能需求.md#rag-knowledge) |
 | B 的识图观察、食品分析 | 可以按契约开始离线开发 | 从共享包导入 vision／runtime／business，运行本页开工检查 |
-| C 的健康及菜谱草稿、知识来源、独立复核、夜间批次 | 可以按契约开始离线开发 | health／profile_inference 以及 review／night fixture；知识与模型权限由 C 实际核实 |
+| C 的健康及菜谱草稿、独立复核、夜间批次 | 可以按契约开始离线开发 | health／profile_inference 以及 review／night fixture，相关模型权限由 C 实际核实 |
 | 云端 Agent 工程与发布 | A/B/C 在 apps/agents 开发，B 负责发布 | A 交主图与入口映射，B/C 交各自子图和样例。实际运行时、镜像、依赖锁和 Trace 随发布留证 |
 | 云端经 MCP 操作真实库存／提案 | 先使用 fixture，按实际就绪情况接线 | A 补业务 T 服务、持久执行回执、relay 迁移／配置和 connector。B 随发布记录共同协议版本与实际客户端调用 |
 | 网页对话、设备识图与用户确认闭环 | 当前不能直接端到端验收 | W04—W06、W08、W10—W11 的执行链仍预留；不是访问文档 URL 就能得到成功 |
@@ -49,7 +50,7 @@ Linux／容器开发机将解释器路径改为 `apps/agents/.venv/bin/python`�
 ## 3. 三个环境与普通 REST 开发的区别
 
 ```text
-浏览器 → 本地业务 API → MySQL（业务权威）
+浏览器 → 本地业务 API → PostgreSQL（业务权威）
                     ↓ 后续 worker，事务外调用
               AgentArts 高代码应用（A 主图，B/C 子图）
                     ↓ 出站 MCP 客户端
@@ -58,7 +59,7 @@ Linux／容器开发机将解释器路径改为 `apps/agents/.venv/bin/python`�
                本地确定性 T 服务／业务回执
 ```
 
-这是设计链路，虚拟样例通过不表示这些进程已部署。云端不能访问手机的 localhost 或局域网 IP，不能直连 MySQL；浏览器不使用 MCP，也不持有平台／服务凭据。视觉帧经受控私有媒体引用进入 R01，不把视频装进 MCP 命令队列。
+这是设计链路，虚拟样例通过不表示这些进程已部署。云端不能访问手机的 localhost 或局域网 IP，不能直连 PostgreSQL；浏览器不使用 MCP，也不持有平台／服务凭据。视觉帧经受控私有媒体引用进入 R01，不把视频装进 MCP 命令队列。
 
 | 常见误用 | 本项目必须这样处理 |
 | --- | --- |
@@ -113,7 +114,7 @@ from fridge_bridge.business import BUSINESS_INPUTS, prepare_tool_call, validate_
 
 - **A** 交主智能体的请求分流、终态及独立复核调用。与 B、C 对齐各能力的输入输出和权限。
 - **B** 交①的 R01 观察及②的食品分析结果，样例包含可见证据、未知项、计算口径和来源。
-- **C** 交③健康草稿、④菜谱草稿和独立复核、⑤夜间整合。meal／health 与 reviewer 按独立权限调用。⑤接收 A 的本地调度从 MySQL 读取的增量记录，输出关联证据批的偏好推测，通过 T07 校验后写回 MySQL。AgentArts 记忆库可选用于对话记忆。详见[⑤功能需求](../方案/智能体功能需求.md#night-requirements)。
+- **C** 交③健康草稿、④菜谱草稿和独立复核、⑤夜间整合。meal／health 与 reviewer 按独立权限调用。⑤接收 A 的本地调度从 PostgreSQL 读取的增量记录，输出关联证据批的偏好推测，通过 T07 校验后写回 PostgreSQL。AgentArts 记忆库可选用于对话记忆。详见[⑤功能需求](../方案/智能体功能需求.md#night-requirements)。
 
 实际接口字段以 v0.2 为准。现有检查脚本的 `--role B`、`--role C` 为旧样例分组，跨模块核对用 `--role all`。分组名称仅用于选择 fixture。
 

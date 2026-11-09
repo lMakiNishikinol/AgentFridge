@@ -30,7 +30,7 @@ def fixture_settings():
     return Settings(
         _env_file=None,
         env="test",
-        database_url="mysql+pymysql://unused:unused@127.0.0.1:1/contracts_relay_test",
+        database_url="postgresql+psycopg://unused:unused@127.0.0.1:1/contracts_relay_test",
         lease_keys={"local-1": "fixture-isolated-lease-key-2026-0001"},
         allowed_hosts=["testserver"],
         allowed_origins=["http://testserver"],

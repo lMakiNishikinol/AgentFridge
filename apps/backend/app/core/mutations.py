@@ -45,6 +45,9 @@ def mutate(session_factory, principal, key, action, payload, handler):
         f"{principal.household_id}\0{principal.user_id}\0{action}\0{key}".encode()
     ).hexdigest()
     with session_factory.begin() as db:
+        # Locking writes use READ COMMITTED; readers retain REPEATABLE READ snapshots.
+        # This avoids replaying handlers that may also persist local photo files.
+        db.connection(execution_options={"isolation_level": "READ COMMITTED"})
         # One lock order for every writer: household, operation, domain rows.
         home = db.scalar(
             select(Household).where(Household.id == principal.household_id).with_for_update()

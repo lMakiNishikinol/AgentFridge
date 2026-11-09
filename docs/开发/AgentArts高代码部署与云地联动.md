@@ -15,7 +15,7 @@ Agent 代码使用 Python、LangChain／LangGraph 组织，由 A/B/C 在 `apps/a
 ```mermaid
 flowchart LR
     UI[局域网 React 页面] --> API[本地业务 FastAPI]
-    API --> DB[(本地 MySQL)]
+    API --> DB[(本地 PostgreSQL)]
     EDGE[相机与外部视觉程序] -.事件与关键帧.-> API
     JOB[后续独立业务 worker] -.外部能力接口.-> AG[AgentArts 高代码应用]
     AG -.MCP 工具请求.-> RELAY[公网 MCP 与持久中转]
@@ -23,11 +23,13 @@ flowchart LR
     CON -.受控 T 服务.-> DB
 ```
 
-虚线是待接入或待验证的链路，不代表已部署。浏览器不调用 MCP、不持有云凭据；Agent 不直连 MySQL；模型提出的草稿仍需本地规则、版本守卫和必要用户确认。
+虚线是待接入或待验证的链路，不代表已部署。浏览器不调用 MCP、不持有云凭据；Agent 不直连 PostgreSQL；模型提出的草稿仍需本地规则、版本守卫和必要用户确认。
 
 ## 2. 为什么高代码仍属于 AgentArts 平台部署
 
 LangGraph 承担团队编写的状态图与编排，AgentArts 承担云端托管运行及其接口。两者位于同一条云端实现路线，不把核心编排移到本地 FastAPI。官方 SDK 支持 LangChain／LangGraph 等高代码框架。[华为 SDK 介绍](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_037.html)、[LangGraph 概览](https://docs.langchain.com/oss/python/langgraph/overview)
+
+RAG 检索调用同样使用高代码实现。代码式模型连接器与检索客户端由 Agent 图调用，云端向量存储可独立配置。当前方案核验、上线缺口及 pgvector 候选选型见 [RAG 开发目录](../../RAG/README.md)。
 
 平台运行时可通过 REST API 调用，请求和响应 JSON 由 Agent 代码定义。外部入口包括 `POST /runtimes/{runtime_name}/invocations`，容器 SDK 内部入口与外部网关地址要区分；不沿用低代码 `inputs` 封装、画布变量类型或 HTTP 节点 50s 限制作为高代码固定规则。[运行时调用概述](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_130.html)
 
@@ -87,8 +89,8 @@ MCP 2026-07-28 的 Streamable HTTP 已移除旧 GET stream 和协议级 session�
 
 - 采集、YOLO／运动／跟踪、方向和高清选帧在本地；未知移动候选不能因类别不匹配而丢失。
 - W04 原事件／图片 → 本地 job → OBS 受限图片引用 → R01 高代码视觉 → 本地版本守卫。视频不经 MCP；补拍复用原事件，人工补录优先于旧结果。
-- 库存、历史、画像和用户确认以现有 MySQL 为准。AgentArts 记忆库可选用于对话记忆。
-- 近期三小时候选和回收站 24h 由本地调度。夜间调度读取 MySQL 增量业务记录，⑤生成带证据的偏好推测，经受限 T07 校验后写回 MySQL。取出与实际食用分别记录，恢复候选只恢复关联。
+- 库存、历史、画像和用户确认以现有 PostgreSQL 为准。AgentArts 记忆库可选用于对话记忆。
+- 近期三小时候选和回收站 24h 由本地调度。夜间调度读取 PostgreSQL 增量业务记录，⑤生成带证据的偏好推测，经受限 T07 校验后写回 PostgreSQL。取出与实际食用分别记录，恢复候选只恢复关联。
 - F01—F12、独立复核及一次修订规则不变；新增协议不自动补齐尚缺的事件、提案、回收和执行器。
 - 断网、过期租约和 MCP 超时不能证明未执行。按 execution_id／operation_id 查回执，迟到结果只核对；不可换动作 ID 重做。
 - 同机 >720p、采集 ≥12 FPS、YOLO 尽量实时及受控 8h 仍需真机联合负载测试，不引用平台连通替代性能结果。
@@ -103,7 +105,7 @@ MCP 2026-07-28 的 Streamable HTTP 已移除旧 GET stream 和协议级 session�
 | --- | --- | --- |
 | [设备到页面](../方案/智能体功能需求.md#start-vision) | 实际 W04 受理与持久任务 → B 的 R01 → A 的本地版本守卫 → B 的食品分析及本地业务处理 → W13 通知及 W09／W07 重读 | 原事件、原帧及识图 Trace 可关联。未知、迟到结果、补录和页面断线均可复验。 |
 | [饮食建议到用户确认](../方案/智能体功能需求.md#start-meal) | A 的 R02 主图、C 的 meal 子图及独立 review → 先接真实 T01 → 再接草稿、规则与复核工具 → W10／W11 | MCP、relay、connector 及本地 T 服务逐段留证。规划与复核的 invocation、版本及 hash 能与用户确认回执对应。 |
-| [夜间整合](../方案/智能体功能需求.md#night-requirements) | A 的本地调度从 MySQL 取增量记录 → C 的 night 输出偏好推测 → T07 校验后写回 MySQL | 触发记录、batch_id、画像版本、证据引用、去重及显式限制保留。 |
+| [夜间整合](../方案/智能体功能需求.md#night-requirements) | A 的本地调度从 PostgreSQL 取增量记录 → C 的 night 输出偏好推测 → T07 校验后写回 PostgreSQL | 触发记录、batch_id、画像版本、证据引用、去重及显式限制保留。 |
 
 真实工具联动依赖兼容协议、本地执行器、受限授权和回执恢复。已取得的 OpenAPI、契约与离线回归证据按日期查[开发与联调记录](开发与联调记录.md)。实际部署、页面联调和真机性能分别验收。
 

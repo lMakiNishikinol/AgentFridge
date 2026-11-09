@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from app.application import create_app
 from app.core.config import BACKEND_ROOT
 from app.core.security import token_digest, utcnow, verify_password
+from app.db.transactions import run_transaction
 from app.inventory.models import FoodLot
 from app.jobs.models import Job
 from app.jobs.updates import read_snapshot
@@ -21,7 +22,7 @@ from app.sessions.repository import increment_bucket
 from scripts.seed import seed
 from tests.conftest import ORIGIN
 
-pytestmark = pytest.mark.mysql
+pytestmark = pytest.mark.postgres
 
 
 def login(client, credentials, account="alice"):
@@ -32,15 +33,15 @@ def login(client, credentials, account="alice"):
     )
 
 
-def test_real_migration_and_readiness(mysql_client, database):
-    response = mysql_client.get("/readyz")
+def test_real_migration_and_readiness(postgres_client, database):
+    response = postgres_client.get("/readyz")
     assert response.status_code == 200
     with database() as db:
         expected_head = ScriptDirectory.from_config(
             Config(str(BACKEND_ROOT / "alembic.ini"))
         ).get_current_head()
         assert db.scalar(text("SELECT version_num FROM alembic_version")) == expected_head
-        assert db.scalar(text("SELECT @@transaction_isolation")) == "REPEATABLE-READ"
+        assert db.scalar(text("SHOW transaction_isolation")) == "repeatable read"
         assert {
             "users",
             "households",
@@ -65,16 +66,16 @@ def test_cookie_hash_and_server_side_session(logged_in, database):
         assert user.password_hash.startswith("$argon2id$")
 
 
-def test_login_sets_cookie_attributes(mysql_client, credentials):
-    response = login(mysql_client, credentials)
+def test_login_sets_cookie_attributes(postgres_client, credentials):
+    response = login(postgres_client, credentials)
     cookie = response.headers["set-cookie"].lower()
     assert response.status_code == 201
     assert "httponly" in cookie and "samesite=lax" in cookie and "path=/api/v1" in cookie
     assert "secure" not in cookie  # local HTTP only; production is tested separately
 
 
-def test_production_secure_cookie(mysql_settings, identities, credentials):
-    settings = mysql_settings.model_copy(
+def test_production_secure_cookie(postgres_settings, identities, credentials):
+    settings = postgres_settings.model_copy(
         update={
             "env": "production",
             "cookie_secure": True,
@@ -95,9 +96,9 @@ def test_production_secure_cookie(mysql_settings, identities, credentials):
         assert c.get("/docs").status_code == 404
 
 
-def test_invalid_credentials_are_indistinguishable(mysql_client):
+def test_invalid_credentials_are_indistinguishable(postgres_client):
     responses = [
-        mysql_client.post(
+        postgres_client.post(
             "/api/v1/session",
             headers={"Origin": ORIGIN},
             json={"account": account, "password": "wrong-password"},
@@ -129,11 +130,11 @@ def test_logout_checks_origin_csrf_and_revokes_replayed_cookie(logged_in, databa
         assert db.scalar(select(UserSession)).revoked_at is not None
 
 
-def test_new_login_rotates_existing_session(mysql_client, credentials, database):
-    assert login(mysql_client, credentials).status_code == 201
-    old = mysql_client.cookies.get("agentfridge_session")
-    assert login(mysql_client, credentials).status_code == 201
-    new = mysql_client.cookies.get("agentfridge_session")
+def test_new_login_rotates_existing_session(postgres_client, credentials, database):
+    assert login(postgres_client, credentials).status_code == 201
+    old = postgres_client.cookies.get("agentfridge_session")
+    assert login(postgres_client, credentials).status_code == 201
+    new = postgres_client.cookies.get("agentfridge_session")
     assert new != old
     with database() as db:
         row = db.scalar(select(UserSession).where(UserSession.token_digest == token_digest(old)))
@@ -152,8 +153,8 @@ def test_expired_or_disabled_sessions_denied(logged_in, database, change):
     assert client.get("/api/v1/inventory").status_code == 401
 
 
-def test_login_limits_persist_between_api_instances(mysql_settings, identities):
-    settings = mysql_settings.model_copy(update={"login_account_limit": 2})
+def test_login_limits_persist_between_api_instances(postgres_settings, identities):
+    settings = postgres_settings.model_copy(update={"login_account_limit": 2})
     for _ in range(2):
         with TestClient(create_app(settings, configure_logs=False)) as c:
             response = c.post(
@@ -175,8 +176,9 @@ def test_atomic_rate_limit_counter_under_concurrency(database):
     now = utcnow()
 
     def increment(_):
-        with database.begin() as db:
-            return increment_bucket(db, "account", "concurrent", now, 300)
+        return run_transaction(
+            database, lambda db: increment_bucket(db, "account", "concurrent", now, 300)
+        )
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         counts = list(executor.map(increment, range(8)))
@@ -233,6 +235,25 @@ def test_inventory_scope_pagination_decimal_and_null(logged_in, identities, data
     )
 
 
+def test_inventory_search_remains_case_insensitive_and_escapes_wildcards(
+    logged_in, identities, database
+):
+    client, _ = logged_in
+    with database.begin() as db:
+        db.add(
+            FoodLot(
+                id="lot_search",
+                household_id=identities["first"],
+                name="Apple_snack100%",
+                category="snack",
+            )
+        )
+    response = client.get("/api/v1/inventory", params={"q": "apple_"})
+    assert response.status_code == 200
+    assert [row["lot_id"] for row in response.json()["data"]["items"]] == ["lot_search"]
+    assert client.get("/api/v1/inventory", params={"q": "apple%"}).json()["data"]["items"] == []
+
+
 def test_task_authorization_and_original_request_id(logged_in, identities, database):
     client, _ = logged_in
     with database.begin() as db:
@@ -264,7 +285,7 @@ def test_task_authorization_and_original_request_id(logged_in, identities, datab
     assert client.get("/api/v1/tasks/job_missing").status_code == 404
 
 
-def test_mysql_negative_quantity_rollback(database, identities):
+def test_postgres_negative_quantity_rollback(database, identities):
     with pytest.raises(DBAPIError) as error, database.begin() as db:
         db.add(
             FoodLot(
@@ -276,7 +297,7 @@ def test_mysql_negative_quantity_rollback(database, identities):
                 unit="g",
             )
         )
-    assert error.value.orig.args[0] == 3819  # MySQL CHECK violation, not a driver class assumption
+    assert error.value.orig.sqlstate == "23514"  # PostgreSQL CHECK violation
     with database() as db:
         assert db.get(FoodLot, "lot_invalid") is None
 
@@ -297,8 +318,8 @@ def test_job_dedupe_unique_constraint(database, identities):
         assert db.scalars(select(Job)).all() == []
 
 
-def test_seed_is_idempotent_and_explicit_reset_revokes_sessions(mysql_settings, database):
-    settings = mysql_settings.model_copy(
+def test_seed_is_idempotent_and_explicit_reset_revokes_sessions(postgres_settings, database):
+    settings = postgres_settings.model_copy(
         update={
             "seed_account": "seed_demo",
             "seed_password": SecretStr("test-password-12"),
