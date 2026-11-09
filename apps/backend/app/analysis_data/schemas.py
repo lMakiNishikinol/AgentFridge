@@ -7,6 +7,16 @@ import re
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
+from fridge_bridge.analysis import (
+    AnalysisBinding,
+    AnalysisManifestV1,
+    AnalysisManifestV2,
+    CalculationPolicies,
+    FieldPath,
+    FrozenRecord,
+    RecordReference,
+    ViewEligibility,
+)
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 ID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
@@ -74,20 +84,7 @@ def validate_nutrient_values(value):
             raise ValueError("Nutrients must preserve nonnegative decimal strings, zero or null")
 
 
-class Binding(InternalDTO):
-    household_id: ID
-    subject_user_id: ID
-    task_id: ID
-    analysis_attempt_id: ID
-    event_id: ID
-    event_version: Version
-    inference_run_id: ID
-    observation_ref: ID
-    observation_version: Version
-    observation_digest: Digest
-    food_index: Version
-    input_version: Version
-    confirmation_version: Version
+Binding = AnalysisBinding
 
 
 class ExpectedVersions(InternalDTO):
@@ -97,19 +94,26 @@ class ExpectedVersions(InternalDTO):
     authority_revision: Version
 
 
-class Policies(InternalDTO):
-    calculation_version: str = Field(min_length=1, max_length=128)
-    rounding_version: str = Field(min_length=1, max_length=128)
-    display_version: str = Field(min_length=1, max_length=128)
+Policies = CalculationPolicies
 
 
 class CandidateEligibility(InternalDTO):
     """candidate.eligibility is a string; this object is the complete candidate assessment."""
 
     eligibility: Literal["eligible", "needs_input", "ineligible"]
-    missing_fields: list[str] = Field(default_factory=list)
+    missing_fields: list[FieldPath] = Field(default_factory=list, max_length=100)
     reasons: list[str] = Field(default_factory=list)
     assessment_version: str = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if len(set(self.missing_fields)) != len(self.missing_fields):
+            raise ValueError("Duplicate candidate missing fields")
+        if self.eligibility == "eligible" and self.missing_fields:
+            raise ValueError("Eligible candidate cannot require missing fields")
+        if self.eligibility == "needs_input" and not self.missing_fields:
+            raise ValueError("Candidate needing input must identify missing fields")
+        return self
 
 
 class PublicationState(InternalDTO):
@@ -125,6 +129,7 @@ class PublicationState(InternalDTO):
 
     @model_validator(mode="after")
     def no_false_grant(self):
+        ViewEligibility.model_validate(self.model_dump(mode="json"))
         if self.can_publish != (self.status == "eligible"):
             raise ValueError("Only eligible publication state may permit publication")
         if self.can_publish and (
@@ -134,15 +139,7 @@ class PublicationState(InternalDTO):
         return self
 
 
-class ManifestRef(InternalDTO):
-    kind: Kind
-    id: ID
-    version: (
-        Annotated[int, Field(strict=True, ge=0)]
-        | Annotated[str, StringConstraints(strict=True, min_length=1, max_length=255)]
-    )
-    content_digest: Digest
-
+class ManifestRef(RecordReference):
     def key(self):
         return self.kind, self.id, version_key(self.version)
 
@@ -177,6 +174,7 @@ class InternalRecord(InternalDTO):
         expected = canonical_digest(self.record)
         if expected != self.ref.content_digest:
             raise ValueError("Record content digest mismatch")
+        FrozenRecord.model_validate(self.model_dump(mode="json"))
         return self
 
     @property
@@ -203,8 +201,8 @@ class InternalManifest(InternalDTO):
     expires_at: AwareDatetime
     nutrition_records: list[InternalRecord] = Field(max_length=100)
     storage_rules: list[InternalRecord] = Field(max_length=100)
-    source_versions: list[InternalRecord] = Field(max_length=500)
-    references: list[ManifestRef] = Field(max_length=700)
+    source_versions: list[InternalRecord] = Field(max_length=100)
+    references: list[ManifestRef] = Field(max_length=300)
 
     @model_validator(mode="after")
     def closed(self):
@@ -239,6 +237,7 @@ class InternalManifest(InternalDTO):
         projected = [record.ref for record in self.records]
         if [r.model_dump() for r in self.references] != [r.model_dump() for r in projected]:
             raise ValueError("references is not the exact ordered projection of groups")
+        AnalysisManifestV2.model_validate(self.model_dump(mode="json"))
         return self
 
     @property
@@ -270,44 +269,7 @@ class ParsedManifest:
         else:
             # v1 has direct complete nutrition/rule objects and partial source references.
             # Read its own structure. Do not invent v2 kinds, hashes or full source bodies.
-            allowed = {
-                "schema_version",
-                "binding",
-                "nutrition_records",
-                "storage_rules",
-                "source_versions",
-                "policies",
-                "created_at",
-                "expires_at",
-            }
-            if set(raw) != allowed:
-                raise ValueError("Invalid v1 manifest structure")
-            Binding.model_validate(raw["binding"])
-            Policies.model_validate(raw["policies"])
-            sources = set()
-            for group, identity, ver in (
-                ("nutrition_records", "record_ref", "record_version"),
-                ("storage_rules", "rule_ref", "rule_version"),
-                ("source_versions", "source_ref", "source_version"),
-            ):
-                if not isinstance(raw[group], list):
-                    raise ValueError("Invalid v1 record group")
-                seen = set()
-                for record in raw[group]:
-                    key = (record[identity], version_key(record[ver]))
-                    if key in seen:
-                        raise ValueError("Duplicate v1 reference")
-                    seen.add(key)
-                    if group == "source_versions":
-                        sources.add(record[identity])
-                        if not isinstance(record.get("content_digest"), str):
-                            raise ValueError("Missing v1 source digest")
-            for record in [*raw["nutrition_records"], *raw["storage_rules"]]:
-                if any(
-                    not isinstance(ref, str) or ref not in sources
-                    for ref in record.get("source_refs", [])
-                ):
-                    raise ValueError("Invalid v1 source dependency")
+            AnalysisManifestV1.model_validate(raw)
             self.typed = None
         self.binding = Binding.model_validate(raw["binding"])
         self.policies = Policies.model_validate(raw["policies"])
@@ -337,7 +299,7 @@ class ParsedManifest:
 
 class FrozenInput(InternalDTO):
     raw_input: dict[str, Any]
-    provided_fields: list[str] | None
+    provided_fields: list[FieldPath] | None
     effective_input: dict[str, Any]
     as_of: AwareDatetime
     raw_provenance: Literal["ingress_capture", "normalized_legacy"]
@@ -353,6 +315,12 @@ class FrozenInput(InternalDTO):
                 raise ValueError("Duplicate provided field")
             if any(not field or field.startswith("/") for field in self.provided_fields):
                 raise ValueError("Expected A's dot paths, not JSON pointers")
+            for path in self.provided_fields:
+                item = self.raw_input
+                for component in path.split("."):
+                    if not isinstance(item, dict) or component not in item:
+                        raise ValueError("PROVIDED_FIELD_NOT_IN_PAYLOAD")
+                    item = item[component]
         if self.raw_provenance == "normalized_legacy" and self.provided_fields is not None:
             raise ValueError("Legacy normalized input cannot fabricate provided_fields")
         if self.raw_provenance == "ingress_capture" and self.provided_fields is None:

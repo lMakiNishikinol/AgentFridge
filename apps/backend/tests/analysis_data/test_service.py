@@ -34,6 +34,7 @@ class OfflineRepo:
         self.views = {
             "view": SimpleNamespace(
                 id="view",
+                revision=0,
                 manifest=deepcopy(view["manifest"]),
                 manifest_digest=view["manifest_digest"],
                 expected=expected.model_dump(),
@@ -124,7 +125,10 @@ class OfflineAuthority:
     def verify(self, db, identity, binding, expected, purpose):
         reasons = self.denied.get(purpose, ())
         return AuthorityDecision(
-            not reasons, reasons, datetime.fromisoformat("2026-11-09T08:10:00+00:00")
+            not reasons,
+            reasons,
+            datetime.fromisoformat("2026-11-09T08:10:00+00:00"),
+            authority_revision=expected.authority_revision,
         )
 
     def complete_task(self, *args):
@@ -218,7 +222,11 @@ def test_same_operation_different_complete_content_conflicts(setup, change):
         raw["payload"]["nutrition_for_weight"]["fiber_g"] = "0"
         raw["payload_digest"] = canonical_digest(raw["payload"])
     elif change == "policy":
-        raw["policies"]["display_version"] = "other"
+        raw["policies"] = {
+            "calculation_version": "t06-decimal28-v1",
+            "rounding_version": "t06-4dp-half-even-v1",
+            "display_version": "t06-display-4dp-v1",
+        }
     elif change == "reference":
         raw["selected_refs"][0]["version"] = "1"
     else:
@@ -351,3 +359,33 @@ def test_boolean_nutrient_is_not_a_real_zero(setup):
     raw["payload_digest"] = canonical_digest(raw["payload"])
     with pytest.raises(ValidationError):
         ResultSubmission.model_validate(raw)
+
+
+def test_live_data_view_matches_public_dto_and_uses_actual_verified_revision(setup):
+    from fridge_bridge.analysis import AnalysisDataView
+
+    view = setup.service.get_data_view(setup.identity, "view", setup.request.manifest_digest)
+    public = AnalysisDataView.model_validate(view)
+    assert public.eligibility.authority_revision == setup.request.expected.authority_revision
+    assert public.eligibility.can_publish is True
+
+
+def test_missing_authoritative_revision_is_not_filled_from_expected_input(setup):
+    setup.authority.verify = lambda *args: AuthorityDecision(
+        True, (), datetime.fromisoformat("2026-11-09T08:10:00+00:00")
+    )
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
+
+
+def test_changed_authority_revision_blocks_even_if_adapter_returns_allowed(setup):
+    setup.authority.verify = lambda *args: AuthorityDecision(
+        True,
+        (),
+        datetime.fromisoformat("2026-11-09T08:10:00+00:00"),
+        authority_revision=setup.request.expected.authority_revision + 1,
+    )
+    with pytest.raises(BlockedOperation, match="VERSION_CONFLICT"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
