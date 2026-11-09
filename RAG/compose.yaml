@@ -1,0 +1,71 @@
+name: agentfridge-rag
+
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.25
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+      ETCD_SNAPSHOT_COUNT: "50000"
+    command:
+      - etcd
+      - --advertise-client-urls=http://etcd:2379
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --data-dir=/etcd
+    volumes:
+      - etcd_data:/etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  minio:
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z
+    environment:
+      MINIO_ROOT_USER: ${RAG_MINIO_ACCESS_KEY:?Run python init_env.py first}
+      MINIO_ROOT_PASSWORD: ${RAG_MINIO_SECRET_KEY:?Run python init_env.py first}
+    command: ["minio", "server", "/minio_data"]
+    volumes:
+      - minio_data:/minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  milvus:
+    image: milvusdb/milvus:v2.6.26
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_REGION: us-east-1
+      MINIO_ACCESS_KEY_ID: ${RAG_MINIO_ACCESS_KEY:?Run python init_env.py first}
+      MINIO_SECRET_ACCESS_KEY: ${RAG_MINIO_SECRET_KEY:?Run python init_env.py first}
+      COMMON_SECURITY_DEFAULTROOTPASSWORD: ${RAG_MILVUS_ROOT_PASSWORD:?Run python init_env.py first}
+    volumes:
+      - milvus_data:/var/lib/milvus
+      - ./milvus.yaml:/milvus/configs/user.yaml:ro
+    ports:
+      - "127.0.0.1:${RAG_MILVUS_PORT:-19530}:19530"
+      - "127.0.0.1:${RAG_MILVUS_MONITOR_PORT:-9091}:9091"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 10s
+      timeout: 5s
+      start_period: 90s
+      retries: 18
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+volumes:
+  etcd_data:
+  minio_data:
+  milvus_data:

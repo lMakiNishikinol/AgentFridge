@@ -3,7 +3,7 @@ import pytest
 from app.chat.models import Conversation, Message
 from tests.test_food_workspace import headers
 
-pytestmark = pytest.mark.mysql
+pytestmark = pytest.mark.postgres
 
 
 @pytest.fixture

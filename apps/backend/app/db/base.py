@@ -1,29 +1,29 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, MetaData
-from sqlalchemy.dialects.mysql import DATETIME
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.types import TypeDecorator
 
 
 class UTCDateTime(TypeDecorator):
-    """Persist UTC as MySQL DATETIME(6); always expose aware Python datetimes."""
+    """Persist instants as TIMESTAMPTZ; reject naive input and expose aware UTC."""
 
     impl = DateTime
     cache_ok = True
 
     def load_dialect_impl(self, dialect):
-        return dialect.type_descriptor(DATETIME(fsp=6))
+        return dialect.type_descriptor(TIMESTAMP(timezone=True, precision=6))
 
     def process_bind_param(self, value: datetime | None, dialect):
         if value is None:
             return None
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("An aware datetime is required")
-        return value.astimezone(UTC).replace(tzinfo=None)
+        return value.astimezone(UTC)
 
     def process_result_value(self, value: datetime | None, dialect):
-        return value.replace(tzinfo=UTC) if value is not None else None
+        return value.astimezone(UTC) if value is not None else None
 
 
 class Base(DeclarativeBase):

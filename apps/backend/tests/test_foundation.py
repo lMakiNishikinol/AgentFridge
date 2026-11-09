@@ -36,7 +36,7 @@ def test_required_database_config_and_errors_hide_secrets():
 )
 def test_unsafe_deployment_settings_rejected(overrides):
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, database_url="mysql+pymysql://u:p@localhost/db", **overrides)
+        Settings(_env_file=None, database_url="postgresql+psycopg://u:p@localhost/db", **overrides)
 
 
 def test_health_without_database_and_request_id(unit_client):

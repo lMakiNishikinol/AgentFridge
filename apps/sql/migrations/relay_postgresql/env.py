@@ -1,13 +1,23 @@
 from alembic import context
+
 from relay_app import models  # noqa: F401
 from relay_app.config import Settings
-from relay_app.db import Base, create_database
+from relay_app.db import Base, UTCDateTime, create_database
+
+
+def render_item(type_, obj, autogen_context):
+    if type_ == "type" and isinstance(obj, UTCDateTime):
+        autogen_context.imports.add("from sqlalchemy.dialects import postgresql")
+        return "postgresql.TIMESTAMP(timezone=True, precision=6)"
+    return False
+
 
 settings = Settings()
 options = {
     "target_metadata": Base.metadata,
     "compare_type": True,
     "version_table": "relay_alembic_version",
+    "render_item": render_item,
 }
 if context.is_offline_mode():
     context.configure(

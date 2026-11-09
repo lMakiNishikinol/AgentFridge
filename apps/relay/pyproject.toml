@@ -11,7 +11,7 @@ dependencies = [
   "httpx>=0.28,<1",
   "mcp>=2,<3",
   "pydantic-settings>=2.8,<3",
-  "pymysql[rsa]>=1.1,<2",
+  "psycopg[binary]>=3.2,<4",
   "sqlalchemy>=2.0.40,<3",
   "uvicorn[standard]>=0.34,<1",
 ]
@@ -33,7 +33,8 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["mysql: requires isolated relay MySQL database"]
+markers = ["postgres: requires isolated relay PostgreSQL database"]
 filterwarnings = ["error"]

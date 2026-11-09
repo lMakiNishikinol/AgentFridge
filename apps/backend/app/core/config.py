@@ -52,9 +52,9 @@ class Settings(BaseSettings):
         try:
             database = make_url(self.database_url.get_secret_value())
         except Exception as exc:
-            raise ValueError("AF_DATABASE_URL must be a valid MySQL URL") from exc
-        if database.drivername != "mysql+pymysql" or not database.database:
-            raise ValueError("AF_DATABASE_URL must use mysql+pymysql and name a database")
+            raise ValueError("AF_DATABASE_URL must be a valid PostgreSQL URL") from exc
+        if database.drivername != "postgresql+psycopg" or not database.database:
+            raise ValueError("AF_DATABASE_URL must use postgresql+psycopg and name a database")
         if not self.allowed_hosts or any("*" in host for host in self.allowed_hosts):
             raise ValueError("AF_ALLOWED_HOSTS must contain explicit hostnames")
         if not self.allowed_origins:

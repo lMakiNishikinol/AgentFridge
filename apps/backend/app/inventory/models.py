@@ -24,7 +24,7 @@ class FoodLot(Base):
         CheckConstraint("quantity IS NULL OR quantity >= 0", name="quantity_nonnegative"),
         CheckConstraint("version >= 0", name="version_nonnegative"),
         CheckConstraint(
-            "CAST(category AS BINARY) IN ('fresh','leftover','snack','unknown')",
+            "category IN ('fresh','leftover','snack','unknown')",
             name="category_valid",
         ),
         Index("ix_food_lots_household_id_id", "household_id", "id"),
