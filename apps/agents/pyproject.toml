@@ -1,0 +1,28 @@
+[project]
+name = "agentfridge-subagents"
+version = "0.1.0"
+description = "B 的食品识图与食品分析子智能体（LangChain + LangGraph）"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "agentfridge-bridge-contracts>=0.1,<0.2",
+  "langchain>=1,<2",
+  "langgraph>=1,<2",
+  "pillow>=11,<13",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[project.scripts]
+fridge-agents = "fridge_agents.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fridge_agents"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

@@ -1,0 +1,56 @@
+{
+  "source": "USDA FoodData Central",
+  "fdc_id": 169228,
+  "description": "Eggplant, raw",
+  "data_type": "SR Legacy",
+  "publication_date": "4/1/2019",
+  "retrieved_at": "2026-11-08T01:59:41.502649+00:00",
+  "public_api_endpoint": "https://api.nal.usda.gov/fdc/v1/food/169228",
+  "source_url": "https://fdc.nal.usda.gov/food-details/169228/nutrients",
+  "local_raw_snapshot_sha256": "7a1b38659f4db89b2aa47143c5198f00820a1459cf569e2f20987464cd8599c7",
+  "basis": "per 100 g edible portion; source reference, not measurement of user image",
+  "fields": [
+    {
+      "field": "energy_kcal",
+      "nutrient_id": 1008,
+      "source_name": "Energy",
+      "amount": "25.0",
+      "unit": "kcal"
+    },
+    {
+      "field": "protein_g",
+      "nutrient_id": 1003,
+      "source_name": "Protein",
+      "amount": "0.98",
+      "unit": "g"
+    },
+    {
+      "field": "fat_g",
+      "nutrient_id": 1004,
+      "source_name": "Total lipid (fat)",
+      "amount": "0.18",
+      "unit": "g"
+    },
+    {
+      "field": "carbohydrate_g",
+      "nutrient_id": 1005,
+      "source_name": "Carbohydrate, by difference",
+      "amount": "5.88",
+      "unit": "g"
+    },
+    {
+      "field": "fiber_g",
+      "nutrient_id": 1079,
+      "source_name": "Fiber, total dietary",
+      "amount": "3.0",
+      "unit": "g"
+    },
+    {
+      "field": "sodium_mg",
+      "nutrient_id": 1093,
+      "source_name": "Sodium, Na",
+      "amount": "2.0",
+      "unit": "mg"
+    }
+  ]
+}
