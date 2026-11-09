@@ -1,0 +1,313 @@
+# ②数据库 PostgreSQL 内部实现
+
+## 基线、范围和接入状态
+
+- 分支 feat/b-analysis-data-pg；严格基于 A 指定的 main 提交 cacd0244a7eeaf11aa0a86412f40ce067d4867d6。A 完整答复从交接提交 257ec38 阅读，没有把该提交或其他分支合入。
+- 工作区 F:/smart_yolo/AgentFridge-b-analysis-data-pg。原 analysis-data、food-catalog-persistence、①②工作区均保留，不复制或清理其内容。
+- 修改范围仅 app/analysis_data/、tests/analysis_data/、本专项文档。未修改公共 DTO、Base、模型注册、jobs、入口、路由、工具白名单、依赖声明或锁文件。
+- 新模块继承共同 PostgreSQL Base，保持未注册。仅单独导入用于内部实现及离线编译，不由应用/Alembic注册入口导入。
+- 没有数据库连接、DDL/DML、create_all、迁移或真实数据导入。下面的 SQL 是离线编译得到的 Markdown 草案，不是正式 revision。
+- 不承担食品目录、营养算法或 RAG。算术复用②维护的 packages/nutrition-core，本模块只原样记录三项策略版本并核对冻结组合。
+
+## 文件与已实现内容
+
+| 文件 | 内容 |
+| --- | --- |
+| schemas.py | 本地输入、版本/摘要、完整 v2 manifest 验证、v1 原样读取、原始输入存在性、完整结果快照 |
+| models.py | 10个未注册ORM：尝试、观察、逐项确认、事实证据、业务授权、三类资料版本、视图、结果、当前指针、服务操作回执 |
+| repository.py | 注入 Session；显式范围查询、锁、不可变记录重复检查、数据库 clock_timestamp、指针条件写语句 |
+| service.py | 固定视图/读取、独立归档、发布状态机、原操作恢复、授权事实存储门禁；默认拒绝未实现的权威校验 |
+| tests/analysis_data/ | 纯单元、状态机替身、SQL构造/编译；自动阻断 Engine.connect 和 psycopg.connect |
+
+analysis_source_versions 是三类资料的统一物理版本仓储，通过 kind/id/version_key 区分 nutrition_record、storage_rule、source_version；身份和版本不混用。version 列使用JSONB保留整数/字符串，version_key 为该值的 canonical JSON 字符串，整数1和字符串"1"有不同主键。摄像头图片不存二进制，不保存签名URL或凭据。
+
+观察载荷保留 items 原始顺序和完整摘要；确认、事实分别保留观察版本和 food_index。provided_fields 保存 A 入口捕获的点分路径，不根据补过默认值的 raw_request 重建；normalized_legacy 不得冒充拥有原始字段存在性。事实存储本身不证明用户已确认或创建有权限。
+
+## 固定视图、版本和字段冻结
+
+已按《B_候选资格与资料清单_字段冻结补充.md》实施，旧提案及最终决定见 INTERFACE_FREEZE.md。
+
+- candidate.eligibility 是字符串，missing_fields 独立；data_view.eligibility 是实时对象。营养字段为null不等于参考不适用。
+- 新视图 schema_version=analysis-data-view-v2。nutrition_records、storage_rules、source_versions 为 ref+record；references 从三组ref按该顺序投影，组内保留冻结顺序。
+- ref与record身份/版本严格一致；每条content_digest只对完整record计算；所有来源引用必须在同一manifest精确存在。重复、同版本不同摘要、同摘要不同完整内容、投影遗漏/多项/乱序均拒绝。
+- freeze_data_view 一次读取显式所选营养、规则及全部来源闭包，固定完整内容。只按精确版本取记录，不查询latest；后续增加资料必须新尝试/新视图。
+- 服务对所选精确记录采用确定性排序再冻结，形成稳定组内顺序；读取已保存manifest时绝不重新排序。A样例和其他合法生成者的原组内顺序同样保留。
+- 整体摘要直接针对原JSON计算，保留version类型、数组顺序、时间字符串形式及十进制词法。读回验证后仍返回原JSON，不能通过Pydantic默认值/时间归一化改变旧摘要。
+- v1按原结构、原摘要读取，不伪造缺失来源正文，不转换旧kind。用v1重新发布/分析需要A显式适配；当前服务对此阻断。未知版本返回 UNSUPPORTED_MANIFEST_VERSION。没有自动v1→v2转换。
+- 当前冻结实现未创建全文/向量索引；资料索引和视图manifest都在同一调用方事务内保存。版本主键查询不会把数值版本变成字符串版本。
+
+视图额外的可信 expected、固定as_of、输入摘要保存在内部视图行，不擅自加进A冻结的manifest结构。有效期取任务、授权、业务租约及资料期限的最早值。无独立资料期限时仍受任务/授权/租约限制。资格投影不进入逐条或整体摘要。
+
+## Session、权威端口和返回语义
+
+四个内部函数为 freeze_data_view、get_data_view、publish_analysis_result、archive_analysis_result。它们接收A开启事务后的 db Session；Repository要求事务已存在，不创建engine、不begin、不commit或rollback。调用方使用共同事务工具处理回滚/序列化重试。服务回执在调用方commit前仅是事务内拟提交结果，入口不能提前对外确认成功。
+
+AuthorityGateway、CandidateAssessor是注入端口，不是已经交付的真实核验。缺省Authority始终UNVERIFIABLE；不存在“为了演示先返回passed”的产品实现。离线测试里的OfflineAuthority/OfflineRepo仅存在于测试目录。
+
+A须提供：
+
+- verify：最新家庭/主体/任务、观察和条目、输入与逐项确认、业务授权目的及撤销版本、当前执行/租约代次及期限、策略组合；同一事务内持锁核验。旧摘要不是权威证明。
+- verify_creation：检查拟写入的实际观察、确认、事实、授权内容及来源创建权限；不能只确认调用方有某个通用字符串purpose。
+- complete_task：同一事务内更新任务终态，冲突必须抛异常，由外层回滚全部结果/指针/回执。
+- assessor：消费冻结输入与精确资料，返回适用性资格；显式选ID仍调用，不因ID存在就eligible。没有适配器时明确阻断。
+
+成功发布要求完整结果中的candidate.eligibility=eligible、所选参考适用、视图有效及A权威核验通过。显式记录成员和摘要、策略组合、固定as_of、输入快照均再次核对。
+
+锁顺序遵循A的 household→receipt→job→attempt→authority→按来源ID排序的资料→view→pointer。最终指针SQL含clock_timestamp截止和版本条件；任务完成、结果和回执使用同一调用方事务。A还须使撤回、撤销和代次推进遵循同一协议。源码和SQL编译不证明真实锁/隔离级别/并发已经正确。
+
+原操作按家庭、服务身份、操作ID及action绑定，摘要覆盖完整输入、结果、依赖和三项策略版本。同操作不同内容拒绝。重放仍检查当前读取权限，只返回原操作回执，不重推指针；原回执published_current=true不表示当前仍有效。
+
+归档与发布分开：archive_analysis_result必须显式传入独立archive_authority，并核验analysis:archive；不隐式复用发布授权。归档保留原观察/输入/资料，不改变任务发布成功状态或当前指针。授权均无效时不保留结果载荷，也不声称存在独立审计授权。
+
+阻断以BlockedOperation(reason_codes)或StorageConflict抛出，A内部适配负责转成正式blocked回执。异常后调用方必须回滚，不能捕获后继续提交；尤其是指针或任务条件更新失败时。未实现公共错误映射、HTTP/MCP响应或后台重试接线。
+
+当前发布指针仅是槽位记录，外部读取不能只凭其存在返回“当前有效”。get_data_view重新生成资料视图资格；完整结果的当前性读取和权威撤销接线仍由A完成。不同attempt/授权的代次比较语义及正式约束由A集成时复核，不能绕过权威端口。
+
+## 离线验证与未验证项
+
+执行环境：本工作区独立.venv，uv sync --frozen使用既有锁，缓存/临时文件均在F:/smart_yolo；没有修改共享Conda或editable源码指向。测试断言实际app和fridge_bridge源码路径属于本工作区。
+
+运行命令（backend目录）：
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:TEMP='F:/smart_yolo/.review-tmp'
+$env:TMP=$env:TEMP
+.venv/Scripts/python.exe -m pytest tests/analysis_data -p no:cacheprovider --basetemp=F:/smart_yolo/.review-tmp/analysis-data-pg-tests-06
+```
+
+最新结果：75 passed。其中70项纯单元/离线状态机替身，5项SQL构造/编译（10表CREATE TABLE编译、指针INSERT/UPDATE编译、两种版本类型的精确查询构造）。Ruff通过。
+
+A提供的v1和v2人工样例已复核其原manifest_digest。反例覆盖资格独立、跨组kind、旧kind拒绝、清单遗漏/增加/乱序、重复、同版本不同摘要、修改record、缺来源、投影不一致、严格版本类型、v1原样读取和未知版本拒绝。
+
+真实PostgreSQL验证：0项，未连接数据库。没有执行查询、DDL/DML、迁移、事务回滚、锁竞争或撤销并发测试，不以mock/SQL编译通过代替这些证据。
+
+后续由A：发布公共DTO/权威适配，注册模型，分配正式revision，核对跨家庭jobs/users绑定及当前指针约束，安排隔离库迁移/事务/并发验证，再做正式接线。数据从既有MySQL草稿或其他分支迁移不属于本交付。
+
+## Markdown DDL草案（不执行）
+
+以下由当前未注册ORM离线编译，仅供A审核。不是正式Alembic revision，不自动发现或执行。没有生产升级/降级保证；不得据此运行create_all。A应补充角色权限或不可变性保护、核对历史行策略及实际PostgreSQL约束/索引。跨已有users/jobs的家庭一致性目前依赖A权威核验，不能把单列FK解释成已实现复合家庭约束。
+
+<!-- OFFLINE_DDL_DRAFT -->
+
+### analysis_observations
+
+```sql
+CREATE TABLE analysis_observations (
+	version INTEGER NOT NULL,
+	event_id VARCHAR(64) COLLATE "C" NOT NULL,
+	event_version INTEGER NOT NULL,
+	inference_run_id VARCHAR(64) COLLATE "C" NOT NULL,
+	content_digest VARCHAR(64) NOT NULL,
+	item_count INTEGER NOT NULL,
+	payload JSONB NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_observations PRIMARY KEY (version, household_id, id),
+	CONSTRAINT ck_analysis_observations_versions CHECK (version >= 0 AND event_version >= 0 AND item_count >= 0),
+	CONSTRAINT fk_analysis_observations_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_item_confirmations
+
+```sql
+CREATE TABLE analysis_item_confirmations (
+	version INTEGER NOT NULL,
+	observation_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	observation_version INTEGER NOT NULL,
+	food_index INTEGER NOT NULL,
+	raw_request JSONB NOT NULL,
+	provided_fields JSONB,
+	evidence_refs JSONB NOT NULL,
+	actor_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_item_confirmations PRIMARY KEY (version, household_id, id),
+	CONSTRAINT fk_analysis_item_confirmations_household_id_analysis_ob_4cc4 FOREIGN KEY(household_id, observation_ref, observation_version) REFERENCES analysis_observations (household_id, id, version),
+	CONSTRAINT ck_analysis_item_confirmations_versions CHECK (version >= 0 AND food_index >= 0),
+	CONSTRAINT fk_analysis_item_confirmations_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_fact_evidence
+
+```sql
+CREATE TABLE analysis_fact_evidence (
+	version INTEGER NOT NULL,
+	observation_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	observation_version INTEGER NOT NULL,
+	food_index INTEGER NOT NULL,
+	field_path VARCHAR(255) NOT NULL,
+	value JSONB NOT NULL,
+	source_kind VARCHAR(64) NOT NULL,
+	source_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	source_version VARCHAR(255) NOT NULL,
+	actor_ref VARCHAR(64) COLLATE "C",
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_fact_evidence PRIMARY KEY (version, household_id, id),
+	CONSTRAINT fk_analysis_fact_evidence_household_id_analysis_observations FOREIGN KEY(household_id, observation_ref, observation_version) REFERENCES analysis_observations (household_id, id, version),
+	CONSTRAINT ck_analysis_fact_evidence_versions CHECK (version >= 0 AND food_index >= 0),
+	CONSTRAINT fk_analysis_fact_evidence_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_attempts
+
+```sql
+CREATE TABLE analysis_attempts (
+	task_id VARCHAR(64) COLLATE "C" NOT NULL,
+	subject_user_id VARCHAR(64) COLLATE "C" NOT NULL,
+	observation_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	observation_version INTEGER NOT NULL,
+	food_index INTEGER NOT NULL,
+	input_version INTEGER NOT NULL,
+	confirmation_version INTEGER NOT NULL,
+	execution_generation INTEGER NOT NULL,
+	lease_generation INTEGER NOT NULL,
+	lease_until TIMESTAMP WITH TIME ZONE NOT NULL,
+	execution_not_after TIMESTAMP WITH TIME ZONE NOT NULL,
+	state VARCHAR(16) NOT NULL,
+	binding JSONB NOT NULL,
+	frozen_input JSONB NOT NULL,
+	input_digest VARCHAR(64) NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_attempts PRIMARY KEY (household_id, id),
+	CONSTRAINT fk_analysis_attempts_household_id_analysis_observations FOREIGN KEY(household_id, observation_ref, observation_version) REFERENCES analysis_observations (household_id, id, version),
+	CONSTRAINT ck_analysis_attempts_versions CHECK (input_version >= 0 AND confirmation_version >= 0 AND food_index >= 0 AND execution_generation >= 0 AND lease_generation >= 0),
+	CONSTRAINT ck_analysis_attempts_state CHECK (state IN ('active','cancelled','superseded','completed')),
+	CONSTRAINT fk_analysis_attempts_task_id_jobs FOREIGN KEY(task_id) REFERENCES jobs (id),
+	CONSTRAINT fk_analysis_attempts_subject_user_id_users FOREIGN KEY(subject_user_id) REFERENCES users (id),
+	CONSTRAINT fk_analysis_attempts_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_authorities
+
+```sql
+CREATE TABLE analysis_authorities (
+	revision INTEGER NOT NULL,
+	analysis_attempt_id VARCHAR(64) COLLATE "C" NOT NULL,
+	service_identity VARCHAR(64) COLLATE "C" NOT NULL,
+	purposes JSONB NOT NULL,
+	scope JSONB NOT NULL,
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	revoked_at TIMESTAMP WITH TIME ZONE,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_authorities PRIMARY KEY (revision, household_id, id),
+	CONSTRAINT fk_analysis_authorities_household_id_analysis_attempts FOREIGN KEY(household_id, analysis_attempt_id) REFERENCES analysis_attempts (household_id, id),
+	CONSTRAINT ck_analysis_authorities_revision CHECK (revision >= 0),
+	CONSTRAINT fk_analysis_authorities_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_source_versions
+
+```sql
+CREATE TABLE analysis_source_versions (
+	kind VARCHAR(32) NOT NULL,
+	version_key VARCHAR(1024) COLLATE "C" NOT NULL,
+	version JSONB NOT NULL,
+	content_digest VARCHAR(64) NOT NULL,
+	payload JSONB NOT NULL,
+	source_refs JSONB NOT NULL,
+	state_revision INTEGER NOT NULL,
+	valid_until TIMESTAMP WITH TIME ZONE,
+	withdrawn_at TIMESTAMP WITH TIME ZONE,
+	superseded_at TIMESTAMP WITH TIME ZONE,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_source_versions PRIMARY KEY (kind, version_key, household_id, id),
+	CONSTRAINT ck_analysis_source_versions_kind CHECK (kind IN ('nutrition_record','storage_rule','source_version')),
+	CONSTRAINT ck_analysis_source_versions_state_revision CHECK (state_revision >= 0),
+	CONSTRAINT fk_analysis_source_versions_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_data_views
+
+```sql
+CREATE TABLE analysis_data_views (
+	analysis_attempt_id VARCHAR(64) COLLATE "C" NOT NULL,
+	revision INTEGER NOT NULL,
+	manifest JSONB NOT NULL,
+	manifest_digest VARCHAR(64) NOT NULL,
+	expected JSONB NOT NULL,
+	as_of TIMESTAMP WITH TIME ZONE NOT NULL,
+	frozen_input_digest VARCHAR(64) NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_data_views PRIMARY KEY (household_id, id),
+	CONSTRAINT fk_analysis_data_views_household_id_analysis_attempts FOREIGN KEY(household_id, analysis_attempt_id) REFERENCES analysis_attempts (household_id, id),
+	CONSTRAINT ck_analysis_data_views_validity CHECK (expires_at > created_at AND revision >= 0),
+	CONSTRAINT fk_analysis_data_views_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_results
+
+```sql
+CREATE TABLE analysis_results (
+	analysis_attempt_id VARCHAR(64) COLLATE "C" NOT NULL,
+	data_view_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	request_digest VARCHAR(64) NOT NULL,
+	payload_digest VARCHAR(64) NOT NULL,
+	snapshot JSONB NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_results PRIMARY KEY (household_id, id),
+	CONSTRAINT fk_analysis_results_household_id_analysis_attempts FOREIGN KEY(household_id, analysis_attempt_id) REFERENCES analysis_attempts (household_id, id),
+	CONSTRAINT fk_analysis_results_household_id_analysis_data_views FOREIGN KEY(household_id, data_view_ref) REFERENCES analysis_data_views (household_id, id),
+	CONSTRAINT fk_analysis_results_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
+
+### analysis_current_publications
+
+```sql
+CREATE TABLE analysis_current_publications (
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	subject_user_id VARCHAR(64) COLLATE "C" NOT NULL,
+	event_id VARCHAR(64) COLLATE "C" NOT NULL,
+	food_index INTEGER NOT NULL,
+	result_ref VARCHAR(64) COLLATE "C" NOT NULL,
+	pointer_version INTEGER NOT NULL,
+	input_version INTEGER NOT NULL,
+	execution_generation INTEGER NOT NULL,
+	authority_revision INTEGER NOT NULL,
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	CONSTRAINT pk_analysis_current_publications PRIMARY KEY (household_id, subject_user_id, event_id, food_index),
+	CONSTRAINT fk_analysis_current_publications_household_id_analysis_results FOREIGN KEY(household_id, result_ref) REFERENCES analysis_results (household_id, id),
+	CONSTRAINT ck_analysis_current_publications_versions CHECK (pointer_version >= 1 AND input_version >= 0 AND execution_generation >= 0 AND authority_revision >= 0),
+	CONSTRAINT fk_analysis_current_publications_household_id_households FOREIGN KEY(household_id) REFERENCES households (id),
+	CONSTRAINT fk_analysis_current_publications_subject_user_id_users FOREIGN KEY(subject_user_id) REFERENCES users (id)
+);
+```
+
+### analysis_operation_receipts
+
+```sql
+CREATE TABLE analysis_operation_receipts (
+	service_identity VARCHAR(64) COLLATE "C" NOT NULL,
+	operation_id VARCHAR(64) COLLATE "C" NOT NULL,
+	action VARCHAR(16) NOT NULL,
+	request_digest VARCHAR(64) NOT NULL,
+	original_receipt JSONB NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	household_id VARCHAR(64) COLLATE "C" NOT NULL,
+	id VARCHAR(64) COLLATE "C" NOT NULL,
+	CONSTRAINT pk_analysis_operation_receipts PRIMARY KEY (household_id, id),
+	CONSTRAINT uq_analysis_operation_identity UNIQUE (household_id, service_identity, operation_id, action),
+	CONSTRAINT ck_analysis_operation_receipts_action CHECK (action IN ('freeze','publish','archive')),
+	CONSTRAINT fk_analysis_operation_receipts_household_id_households FOREIGN KEY(household_id) REFERENCES households (id)
+);
+```
