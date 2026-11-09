@@ -8,10 +8,11 @@
 | [backend](backend/README.md) | FastAPI 业务服务、平台 adapter、worker／scheduler、设备与视觉采集代码 | A |
 | [frontend](frontend/README.md) | React／Next.js 页面、API client、类型、SSE 与前端测试 | A |
 | [rubbish](rubbish/README.md) | 在分支保存的废弃、试写、无意义或不进入正式交付的内容 | 产生内容的成员 |
-| [sql](sql/README.md) | MySQL 结构变更、初始化、脱敏种子数据与数据库脚本 | A |
+| [sql](sql/README.md) | PostgreSQL 结构变更、初始化、脱敏种子数据与数据库脚本 | A |
+| [relay](relay/README.md) | 独立 MCP 中转后端、持久队列与租约；独立数据库和迁移 | A |
 | [store](store/README.md) | 项目资料、参考附件及脱敏小样本的来源索引 | 按资料归属维护 |
 
-`agents` 沿既定 AgentArts 云端编排路线保存资产；业务 API 和运行时 adapter 属于 `backend`。`sql` 保存数据库相关源码，不保存运行中的数据库文件；`store` 保存资料，不替代 MySQL 或 OBS。
+`agents` 沿既定 AgentArts 云端编排路线保存资产；业务 API 和运行时 adapter 属于 `backend`。`sql` 保存数据库相关源码，不保存运行中的数据库文件；`store` 保存资料，不替代 PostgreSQL 或 OBS。
 
 所有测试版本、个人开发、实验、文档和 rubbish 内容都先提交并推送任务分支，再建 PR；**只有 A（项目负责人、仓库所有者）可以合并任何分支／PR**。rubbish 代码留在分支，通过 Draft PR 记录，不进入 main 的正式实现。规则详见 [CONTRIBUTING](../CONTRIBUTING.md)。
 

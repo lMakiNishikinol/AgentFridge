@@ -1,7 +1,7 @@
 from datetime import timedelta
 
-from sqlalchemy import func, select, update
-from sqlalchemy.dialects.mysql import insert
+from sqlalchemy import case, select, update
+from sqlalchemy.dialects.postgresql import insert
 
 from app.core.security import token_digest
 from app.sessions.models import Household, LoginBucket, User, UserSession
@@ -37,15 +37,13 @@ def increment_bucket(db, scope: str, value: str, now, window_seconds: int):
     key = token_digest(f"{scope}:{value}")
     expires = now + timedelta(seconds=window_seconds)
     statement = insert(LoginBucket).values(key_digest=key, attempts=1, expires_at=expires)
-    # Assignment order matters: evaluate the old expires_at before changing it.
-    statement = statement.on_duplicate_key_update(
-        [
-            ("attempts", func.if_(LoginBucket.expires_at <= now, 1, LoginBucket.attempts + 1)),
-            (
-                "expires_at",
-                func.if_(LoginBucket.expires_at <= now, expires, LoginBucket.expires_at),
+    statement = statement.on_conflict_do_update(
+        index_elements=[LoginBucket.key_digest],
+        set_={
+            "attempts": case((LoginBucket.expires_at <= now, 1), else_=LoginBucket.attempts + 1),
+            "expires_at": case(
+                (LoginBucket.expires_at <= now, expires), else_=LoginBucket.expires_at
             ),
-        ]
-    )
-    db.execute(statement)
-    return db.scalar(select(LoginBucket.attempts).where(LoginBucket.key_digest == key))
+        },
+    ).returning(LoginBucket.attempts)
+    return db.scalar(statement)

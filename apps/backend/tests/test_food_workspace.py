@@ -1,4 +1,4 @@
-"""New page contracts against real MySQL; no browser preview data or cloud mocks."""
+"""New page contracts against real PostgreSQL; no browser preview data or cloud mocks."""
 
 import io
 import json
@@ -23,7 +23,7 @@ from app.sessions.models import Household
 from tests.conftest import ORIGIN
 from tests.test_http_live import live_server as live_server
 
-pytestmark = pytest.mark.mysql
+pytestmark = pytest.mark.postgres
 
 
 def headers(session, key="action_01"):

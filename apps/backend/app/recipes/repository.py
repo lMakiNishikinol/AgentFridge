@@ -25,7 +25,7 @@ def recipes_query(household_id, query):
         RecipeHistory.household_id == household_id, RecipeHistory.deleted_at.is_(None)
     )
     if query.q is not None:
-        stmt = stmt.where(RecipeHistory.name.contains(query.q, autoescape=True))
+        stmt = stmt.where(RecipeHistory.name.icontains(query.q, autoescape=True))
     if query.status is not None:
         stmt = stmt.where(RecipeHistory.status == query.status)
     return stmt

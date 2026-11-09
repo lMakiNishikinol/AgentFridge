@@ -12,6 +12,7 @@ from app.core.security import (
     utcnow,
     verify_password,
 )
+from app.db.transactions import run_transaction
 from app.sessions import repository
 from app.sessions.models import UserSession
 from app.sessions.schemas import HouseholdSummary, SessionData
@@ -43,16 +44,20 @@ class SessionService:
 
     def enforce_login_limit(self, account: str, peer: str) -> None:
         now = utcnow()
-        with self.sessions.begin() as db:
-            ip_count = repository.increment_bucket(
+        ip_count = run_transaction(
+            self.sessions,
+            lambda db: repository.increment_bucket(
                 db, "ip", peer, now, self.settings.login_window_seconds
-            )
+            ),
+        )
         if ip_count > self.settings.login_ip_limit:
             raise self.rate_limited()
-        with self.sessions.begin() as db:
-            account_count = repository.increment_bucket(
+        account_count = run_transaction(
+            self.sessions,
+            lambda db: repository.increment_bucket(
                 db, "account", account, now, self.settings.login_window_seconds
-            )
+            ),
+        )
         if account_count > self.settings.login_account_limit:
             raise self.rate_limited()
 

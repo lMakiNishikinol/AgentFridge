@@ -42,7 +42,7 @@ def list_conversations(session_factory, household_id, query):
         if query.agent:
             stmt = stmt.where(Conversation.agent == query.agent)
         if query.q:
-            stmt = stmt.where(Conversation.title.contains(query.q, autoescape=True))
+            stmt = stmt.where(Conversation.title.icontains(query.q, autoescape=True))
         if after:
             stmt = stmt.where(Conversation.id > after)
         rows = db.scalars(stmt.order_by(Conversation.id).limit(query.limit + 1)).all()

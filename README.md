@@ -22,7 +22,7 @@ AgentFridge/
 │   ├── frontend/            # React / Vite 页面与 API client
 │   ├── relay/               # 独立 MCP 中转工程草稿，不承担业务库存权威
 │   ├── rubbish/             # main 仅留说明；试写代码保存在分支，不进入正式交付
-│   ├── sql/                 # MySQL 结构变更、初始化和脱敏测试脚本
+│   ├── sql/                 # PostgreSQL 结构变更、初始化和脱敏测试脚本
 │   └── store/               # 资料、来源索引及允许共享的小样本
 ├── packages/bridge-contracts/ # 共享桥接契约草稿
 └── docs/
@@ -35,7 +35,7 @@ AgentFridge/
     └── 归档/                # 固定 Git 提交的原稿索引
 ```
 
-`agents` 保存既定云端 AgentArts 资产；业务服务和平台 adapter 在 backend，不增加一套独立 Agent Web 服务。`sql` 保存数据库相关源码，`store` 保存资料，运行中的业务数据与图片仍使用 MySQL／OBS。
+`agents` 保存既定云端 AgentArts 资产；业务服务和平台 adapter 在 backend，不增加一套独立 Agent Web 服务。`sql` 保存数据库相关源码，`store` 保存资料，运行中的业务数据与图片仍使用 PostgreSQL／OBS。
 
 ## 提交、审查与合并
 
@@ -53,10 +53,10 @@ AgentFridge/
 
 | 层次 | 技术／负责人 |
 | --- | --- |
-| 业务后端与数据库 | A：Python FastAPI、Pydantic、SQLAlchemy、Alembic、MySQL |
+| 业务后端与数据库 | A：Python FastAPI、Pydantic、SQLAlchemy、Alembic、PostgreSQL |
 | 网页前端 | A：React／Vite、SSE 状态通知 |
 | 视觉与设备 | A：Python、OpenCV、轻量 YOLO、ByteTrack；YOLO 与运动／跟踪筛候选，云端视觉识别具体食品 |
 | AgentArts 高代码 | Python＋LangChain／LangGraph，部署 AgentArts 运行时；A：主入口、协作开发与单体编排规划；B：①图像识别、②食品分析；C：③健康画像、④饮食建议、⑤夜间整合及独立复核 |
-| 图片与后台任务 | OBS；独立 worker／scheduler、MySQL 任务表 |
+| 图片与后台任务 | OBS；独立 worker／scheduler、PostgreSQL 任务表 |
 
 前端只调用用户 API，AgentArts 经公网 MCP 中转与本地 connector 调用受鉴权 T 工具，业务后端负责事务、权限、版本和用户确认，不实现 Agent。当前路线与部署步骤见[统一指南](docs/开发/AgentArts高代码部署与云地联动.md)；服务器存储、SDK 共同协议、授权和参数仍待确认。运行与测试说明按各工程当前文档读取。

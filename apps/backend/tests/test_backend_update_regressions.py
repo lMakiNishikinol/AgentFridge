@@ -13,14 +13,14 @@ from app.vision.contracts import RecognizedFood
 from tests.conftest import ORIGIN
 
 
-@pytest.mark.mysql
+@pytest.mark.postgres
 def test_business_metadata_matches_the_migrated_schema(database):
     with database() as db:
         migrated = set(inspect(db.bind).get_table_names()) - {"alembic_version"}
     assert set(Base.metadata.tables) == migrated
 
 
-@pytest.mark.mysql
+@pytest.mark.postgres
 def test_blank_unit_cannot_replace_a_known_quantity(logged_in, database, identities):
     client, session = logged_in
     with database.begin() as db:
