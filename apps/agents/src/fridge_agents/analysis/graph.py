@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
 from fridge_agents.analysis.schemas import (
-    AnalysisInput, AnalysisResult, Nutrients, NutritionRecord, StorageAdvice, StorageRule,
+    AnalysisInput, AnalysisResult, LeftoverAdvice, Nutrients, NutritionRecord, StorageAdvice, StorageRule,
 )
 from fridge_agents.analysis.tools import AnalysisTools
 from fridge_agents.analysis.rag.chain import FoodRagService, query_from_analysis
@@ -23,6 +23,7 @@ class AnalysisState(TypedDict, total=False):
     input: AnalysisInput | dict
     nutrition_records: list[NutritionRecord]
     storage_rules: list[StorageRule]
+    leftover_assessment: LeftoverAdvice | None
     result: AnalysisResult
     trace: list[str]
 
@@ -31,10 +32,28 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
     """独立子图；工具可替换为未来团队提供的 LangChain/MCP 查询工具。"""
     if rag_service is not None and rag_service.mode != tools.mode:
         raise ValueError("不能混用真实资料与 fixture 索引")
+
+    def new_result(state: AnalysisState, status: str, **fields) -> AnalysisResult:
+        """各成功/失败分支保留已校验的包装证据与独立保存判断。"""
+        value = state["input"]
+        label = StorageAdvice(label_expiry_date=value.label_expiry_date,
+                              sources=[value.label_source] if value.label_source is not None else [])
+        if value.confirmed_leftover:
+            label.notice += " 包装日期按原样保留；与剩菜建议窗口分别展示，不自动合成或延长任何适用期限。"
+        assessment = state["leftover_assessment"]
+        return AnalysisResult(request_id=value.request_id, food_name=value.food_name,
+                              mode=tools.mode, status=status, weight_g=value.weight_g,
+                              storage_advice=label,
+                              leftover_advice=assessment.model_copy(deep=True) if assessment is not None else None,
+                              **fields)
+
     def check_input(state: AnalysisState):
         try:
             value = AnalysisInput.model_validate(state.get("input"))
-            return {"input": value, "trace": ["check_input"]}
+            # 在依赖资料工具之前计算独立判断；工具/营养失败不能抹去已知不利事实。
+            return {"input": value,
+                    "leftover_assessment": assess_leftovers(value) if value.confirmed_leftover else None,
+                    "trace": ["check_input"]}
         except ValidationError:
             return {"result": AnalysisResult(mode=tools.mode, status="error",
                                               error=AgentError(code="INVALID_INPUT", message="食品分析输入字段或时间校验失败")),
@@ -56,9 +75,8 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
                     "trace": [*state["trace"], "lookup_sources"]}
         except Exception:
             # 工具异常不转换成“没有资料”，也不将第三方异常原文暴露到输出。
-            return {"result": AnalysisResult(request_id=value.request_id, food_name=value.food_name,
-                                              mode=tools.mode, status="error",
-                                              error=AgentError(code="SOURCE_TOOL_FAILED", message="资料查询工具失败或返回了无效数据")),
+            return {"result": new_result(state, "error",
+                                         error=AgentError(code="SOURCE_TOOL_FAILED", message="资料查询工具失败或返回了无效数据")),
                     "trace": [*state["trace"], "lookup_sources"]}
 
     def calculate(state: AnalysisState):
@@ -72,9 +90,8 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
                       if value.food_state is not None and item.food_state == value.food_state]
         if value.nutrition_record_id:
             candidates = [item for item in candidates if item.record_id == value.nutrition_record_id]
-        result = AnalysisResult(request_id=value.request_id, food_name=value.food_name,
-                                mode=tools.mode, status="needs_input", weight_g=value.weight_g,
-                                nutrition_candidates=[item.record_id for item in candidates])
+        result = new_result(state, "needs_input",
+                            nutrition_candidates=[item.record_id for item in candidates])
         if len(candidates) != 1:
             missing.append("nutrition_record_id" if len(candidates) > 1 else "nutrition_reference")
         else:
@@ -108,7 +125,6 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
     def advise_storage(state: AnalysisState):
         value, result = state["input"], state["result"].model_copy(deep=True)
         if value.confirmed_leftover:
-            result.leftover_advice = assess_leftovers(value)
             advice = result.leftover_advice
             if advice.missing_fields:
                 result.missing_fields.extend(advice.missing_fields)

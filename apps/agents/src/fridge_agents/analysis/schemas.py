@@ -144,7 +144,7 @@ class LeftoverAdvice(Model):
     recommended_use_by_max: AwareDatetime | None = None
     remaining_hours_max: Nonnegative | None = None
     sources: list[Source] = Field(default_factory=list)
-    policy_version: str = "household-leftovers-1"
+    policy_version: str = "household-leftovers-2"
     notice: str = "依据调用方确认的保存历史给出条件化建议，不能通过照片证明实际安全；重新入冰箱或复热不重置计时。"
 
 
@@ -162,7 +162,8 @@ class AnalysisResult(Model):
     request_id: str | None = None
     food_name: str | None = None
     mode: Literal["reference", "fixture"]
-    status: Literal["ready", "needs_input", "error"]
+    status: Literal["ready", "needs_input", "error"] = Field(
+        description="整体处理完成度，不是安全结论；即使 error/needs_input 也须优先读取 leftover_advice 的拒绝判断")
     nutrition_record_id: str | None = None
     nutrition_per_100g: Nutrients | None = None
     nutrition_for_weight: Nutrients | None = None
