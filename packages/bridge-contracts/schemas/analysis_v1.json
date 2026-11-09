@@ -1,0 +1,1943 @@
+{
+  "models": {
+    "authority": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        },
+        "AnalysisVerification": {
+          "additionalProperties": false,
+          "properties": {
+            "checked_at": {
+              "maxLength": 64,
+              "title": "Checked At",
+              "type": "string"
+            },
+            "execution_generation": {
+              "minimum": 0,
+              "title": "Execution Generation",
+              "type": "integer"
+            },
+            "execution_not_after": {
+              "maxLength": 64,
+              "title": "Execution Not After",
+              "type": "string"
+            },
+            "grant": {
+              "enum": [
+                "active",
+                "expired",
+                "revoked",
+                "unverifiable"
+              ],
+              "title": "Grant",
+              "type": "string"
+            },
+            "grant_expires_at": {
+              "maxLength": 64,
+              "title": "Grant Expires At",
+              "type": "string"
+            },
+            "grant_ref": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grant Ref"
+            },
+            "grant_revision": {
+              "minimum": 0,
+              "title": "Grant Revision",
+              "type": "integer"
+            },
+            "input_version": {
+              "enum": [
+                "passed",
+                "failed",
+                "unverifiable"
+              ],
+              "title": "Input Version",
+              "type": "string"
+            },
+            "item_confirmation": {
+              "enum": [
+                "passed",
+                "needs_input",
+                "failed",
+                "unverifiable"
+              ],
+              "title": "Item Confirmation",
+              "type": "string"
+            },
+            "lease_generation": {
+              "minimum": 0,
+              "title": "Lease Generation",
+              "type": "integer"
+            },
+            "lease_status": {
+              "enum": [
+                "valid",
+                "expired",
+                "stale",
+                "unverifiable"
+              ],
+              "title": "Lease Status",
+              "type": "string"
+            },
+            "lease_until": {
+              "maxLength": 64,
+              "title": "Lease Until",
+              "type": "string"
+            },
+            "purposes": {
+              "items": {
+                "enum": [
+                  "analysis:compute",
+                  "analysis:publish",
+                  "analysis:archive"
+                ],
+                "type": "string"
+              },
+              "maxItems": 3,
+              "title": "Purposes",
+              "type": "array"
+            },
+            "revoked_at": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revoked At"
+            },
+            "scope": {
+              "enum": [
+                "passed",
+                "failed",
+                "unverifiable"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "input_version",
+            "item_confirmation",
+            "grant",
+            "grant_ref",
+            "grant_revision",
+            "purposes",
+            "execution_generation",
+            "lease_generation",
+            "lease_status",
+            "execution_not_after",
+            "lease_until",
+            "checked_at",
+            "grant_expires_at",
+            "revoked_at"
+          ],
+          "title": "AnalysisVerification",
+          "type": "object"
+        },
+        "FieldEvidence": {
+          "additionalProperties": false,
+          "properties": {
+            "confirmation_version": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Confirmation Version"
+            },
+            "confirmed_by": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Confirmed By"
+            },
+            "evidence_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Evidence Ref",
+              "type": "string"
+            },
+            "evidence_version": {
+              "minimum": 0,
+              "title": "Evidence Version",
+              "type": "integer"
+            },
+            "field": {
+              "maxLength": 255,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+              "title": "Field",
+              "type": "string"
+            },
+            "source_kind": {
+              "enum": [
+                "user_explicit",
+                "scale_measurement",
+                "vision_observation",
+                "reference"
+              ],
+              "title": "Source Kind",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/JsonValue"
+            }
+          },
+          "required": [
+            "field",
+            "value",
+            "source_kind",
+            "evidence_ref",
+            "evidence_version"
+          ],
+          "title": "FieldEvidence",
+          "type": "object"
+        },
+        "JsonValue": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/AnalysisBinding"
+        },
+        "example_only": {
+          "default": false,
+          "title": "Example Only",
+          "type": "boolean"
+        },
+        "field_evidence": {
+          "items": {
+            "$ref": "#/$defs/FieldEvidence"
+          },
+          "maxItems": 200,
+          "title": "Field Evidence",
+          "type": "array"
+        },
+        "provided_fields": {
+          "items": {
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Provided Fields",
+          "type": "array"
+        },
+        "raw_request": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Raw Request",
+          "type": "object"
+        },
+        "schema_version": {
+          "const": "analysis-authority-v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "verification": {
+          "$ref": "#/$defs/AnalysisVerification"
+        }
+      },
+      "required": [
+        "schema_version",
+        "binding",
+        "raw_request",
+        "provided_fields",
+        "field_evidence",
+        "verification"
+      ],
+      "title": "AnalysisAuthorityContext",
+      "type": "object"
+    },
+    "candidate": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/AnalysisBinding"
+        },
+        "eligibility": {
+          "enum": [
+            "eligible",
+            "needs_input",
+            "ineligible"
+          ],
+          "title": "Eligibility",
+          "type": "string"
+        },
+        "missing_fields": {
+          "items": {
+            "maxLength": 255,
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Missing Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "binding",
+        "eligibility",
+        "missing_fields"
+      ],
+      "title": "AnalysisCandidate",
+      "type": "object"
+    },
+    "data_view": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        },
+        "AnalysisManifestV1": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "description": "Read legacy snapshots without rewriting their payload or hash.",
+          "title": "AnalysisManifestV1",
+          "type": "object"
+        },
+        "AnalysisManifestV2": {
+          "additionalProperties": false,
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/AnalysisBinding"
+            },
+            "created_at": {
+              "maxLength": 64,
+              "title": "Created At",
+              "type": "string"
+            },
+            "expires_at": {
+              "maxLength": 64,
+              "title": "Expires At",
+              "type": "string"
+            },
+            "nutrition_records": {
+              "items": {
+                "$ref": "#/$defs/FrozenRecord"
+              },
+              "maxItems": 100,
+              "title": "Nutrition Records",
+              "type": "array"
+            },
+            "policies": {
+              "$ref": "#/$defs/CalculationPolicies"
+            },
+            "references": {
+              "items": {
+                "$ref": "#/$defs/RecordReference"
+              },
+              "maxItems": 300,
+              "title": "References",
+              "type": "array"
+            },
+            "schema_version": {
+              "const": "analysis-data-view-v2",
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "source_versions": {
+              "items": {
+                "$ref": "#/$defs/FrozenRecord"
+              },
+              "maxItems": 100,
+              "title": "Source Versions",
+              "type": "array"
+            },
+            "storage_rules": {
+              "items": {
+                "$ref": "#/$defs/FrozenRecord"
+              },
+              "maxItems": 100,
+              "title": "Storage Rules",
+              "type": "array"
+            }
+          },
+          "required": [
+            "schema_version",
+            "binding",
+            "nutrition_records",
+            "storage_rules",
+            "source_versions",
+            "references",
+            "policies",
+            "created_at",
+            "expires_at"
+          ],
+          "title": "AnalysisManifestV2",
+          "type": "object"
+        },
+        "CalculationPolicies": {
+          "additionalProperties": false,
+          "properties": {
+            "calculation_version": {
+              "enum": [
+                "t06-decimal28-v1",
+                "nutrition-decimal50-v1"
+              ],
+              "title": "Calculation Version",
+              "type": "string"
+            },
+            "display_version": {
+              "enum": [
+                "t06-display-4dp-v1",
+                "nutrition-display-2dp-v1"
+              ],
+              "title": "Display Version",
+              "type": "string"
+            },
+            "rounding_version": {
+              "enum": [
+                "t06-4dp-half-even-v1",
+                "nutrition-2dp-half-up-v1"
+              ],
+              "title": "Rounding Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "calculation_version",
+            "rounding_version",
+            "display_version"
+          ],
+          "title": "CalculationPolicies",
+          "type": "object"
+        },
+        "FrozenRecord": {
+          "additionalProperties": false,
+          "properties": {
+            "record": {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "minProperties": 1,
+              "title": "Record",
+              "type": "object"
+            },
+            "ref": {
+              "$ref": "#/$defs/RecordReference"
+            }
+          },
+          "required": [
+            "ref",
+            "record"
+          ],
+          "title": "FrozenRecord",
+          "type": "object"
+        },
+        "JsonValue": {},
+        "RecordReference": {
+          "additionalProperties": false,
+          "properties": {
+            "content_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Content Digest",
+              "type": "string"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "nutrition_record",
+                "storage_rule",
+                "source_version"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "version",
+            "content_digest"
+          ],
+          "title": "RecordReference",
+          "type": "object"
+        },
+        "ViewEligibility": {
+          "additionalProperties": false,
+          "properties": {
+            "authority_revision": {
+              "minimum": 0,
+              "title": "Authority Revision",
+              "type": "integer"
+            },
+            "can_publish": {
+              "title": "Can Publish",
+              "type": "boolean"
+            },
+            "checked_at": {
+              "maxLength": 64,
+              "title": "Checked At",
+              "type": "string"
+            },
+            "reason_codes": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Reason Codes",
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "eligible",
+                "expired",
+                "withdrawn",
+                "revoked",
+                "superseded",
+                "unverifiable"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "valid_until": {
+              "maxLength": 64,
+              "title": "Valid Until",
+              "type": "string"
+            },
+            "view_revision": {
+              "minimum": 0,
+              "title": "View Revision",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status",
+            "can_publish",
+            "reason_codes",
+            "view_revision",
+            "authority_revision",
+            "checked_at",
+            "valid_until"
+          ],
+          "title": "ViewEligibility",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "data_view_ref": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Data View Ref",
+          "type": "string"
+        },
+        "eligibility": {
+          "$ref": "#/$defs/ViewEligibility"
+        },
+        "example_only": {
+          "default": false,
+          "title": "Example Only",
+          "type": "boolean"
+        },
+        "manifest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisManifestV2"
+            },
+            {
+              "$ref": "#/$defs/AnalysisManifestV1"
+            }
+          ],
+          "title": "Manifest"
+        },
+        "manifest_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data_view_ref",
+        "manifest_digest",
+        "manifest",
+        "eligibility"
+      ],
+      "title": "AnalysisDataView",
+      "type": "object"
+    },
+    "handoff": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        },
+        "AnalysisCandidate": {
+          "additionalProperties": false,
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/AnalysisBinding"
+            },
+            "eligibility": {
+              "enum": [
+                "eligible",
+                "needs_input",
+                "ineligible"
+              ],
+              "title": "Eligibility",
+              "type": "string"
+            },
+            "missing_fields": {
+              "items": {
+                "maxLength": 255,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Missing Fields",
+              "type": "array"
+            }
+          },
+          "required": [
+            "binding",
+            "eligibility",
+            "missing_fields"
+          ],
+          "title": "AnalysisCandidate",
+          "type": "object"
+        },
+        "AnalysisDataView": {
+          "additionalProperties": false,
+          "properties": {
+            "data_view_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Data View Ref",
+              "type": "string"
+            },
+            "eligibility": {
+              "$ref": "#/$defs/ViewEligibility"
+            },
+            "example_only": {
+              "default": false,
+              "title": "Example Only",
+              "type": "boolean"
+            },
+            "manifest": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnalysisManifestV2"
+                },
+                {
+                  "$ref": "#/$defs/AnalysisManifestV1"
+                }
+              ],
+              "title": "Manifest"
+            },
+            "manifest_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Manifest Digest",
+              "type": "string"
+            }
+          },
+          "required": [
+            "data_view_ref",
+            "manifest_digest",
+            "manifest",
+            "eligibility"
+          ],
+          "title": "AnalysisDataView",
+          "type": "object"
+        },
+        "AnalysisManifestV1": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "description": "Read legacy snapshots without rewriting their payload or hash.",
+          "title": "AnalysisManifestV1",
+          "type": "object"
+        },
+        "AnalysisManifestV2": {
+          "additionalProperties": false,
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/AnalysisBinding"
+            },
+            "created_at": {
+              "maxLength": 64,
+              "title": "Created At",
+              "type": "string"
+            },
+            "expires_at": {
+              "maxLength": 64,
+              "title": "Expires At",
+              "type": "string"
+            },
+            "nutrition_records": {
+              "items": {
+                "$ref": "#/$defs/FrozenRecord"
+              },
+              "maxItems": 100,
+              "title": "Nutrition Records",
+              "type": "array"
+            },
+            "policies": {
+              "$ref": "#/$defs/CalculationPolicies"
+            },
+            "references": {
+              "items": {
+                "$ref": "#/$defs/RecordReference"
+              },
+              "maxItems": 300,
+              "title": "References",
+              "type": "array"
+            },
+            "schema_version": {
+              "const": "analysis-data-view-v2",
+              "title": "Schema Version",
+              "type": "string"
+            },
+            "source_versions": {
+              "items": {
+                "$ref": "#/$defs/FrozenRecord"
+              },
+              "maxItems": 100,
+              "title": "Source Versions",
+              "type": "array"
+            },
+            "storage_rules": {
+              "items": {
+                "$ref": "#/$defs/FrozenRecord"
+              },
+              "maxItems": 100,
+              "title": "Storage Rules",
+              "type": "array"
+            }
+          },
+          "required": [
+            "schema_version",
+            "binding",
+            "nutrition_records",
+            "storage_rules",
+            "source_versions",
+            "references",
+            "policies",
+            "created_at",
+            "expires_at"
+          ],
+          "title": "AnalysisManifestV2",
+          "type": "object"
+        },
+        "CalculationPolicies": {
+          "additionalProperties": false,
+          "properties": {
+            "calculation_version": {
+              "enum": [
+                "t06-decimal28-v1",
+                "nutrition-decimal50-v1"
+              ],
+              "title": "Calculation Version",
+              "type": "string"
+            },
+            "display_version": {
+              "enum": [
+                "t06-display-4dp-v1",
+                "nutrition-display-2dp-v1"
+              ],
+              "title": "Display Version",
+              "type": "string"
+            },
+            "rounding_version": {
+              "enum": [
+                "t06-4dp-half-even-v1",
+                "nutrition-2dp-half-up-v1"
+              ],
+              "title": "Rounding Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "calculation_version",
+            "rounding_version",
+            "display_version"
+          ],
+          "title": "CalculationPolicies",
+          "type": "object"
+        },
+        "FrozenRecord": {
+          "additionalProperties": false,
+          "properties": {
+            "record": {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "minProperties": 1,
+              "title": "Record",
+              "type": "object"
+            },
+            "ref": {
+              "$ref": "#/$defs/RecordReference"
+            }
+          },
+          "required": [
+            "ref",
+            "record"
+          ],
+          "title": "FrozenRecord",
+          "type": "object"
+        },
+        "JsonValue": {},
+        "RecordReference": {
+          "additionalProperties": false,
+          "properties": {
+            "content_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Content Digest",
+              "type": "string"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "nutrition_record",
+                "storage_rule",
+                "source_version"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "version",
+            "content_digest"
+          ],
+          "title": "RecordReference",
+          "type": "object"
+        },
+        "ViewEligibility": {
+          "additionalProperties": false,
+          "properties": {
+            "authority_revision": {
+              "minimum": 0,
+              "title": "Authority Revision",
+              "type": "integer"
+            },
+            "can_publish": {
+              "title": "Can Publish",
+              "type": "boolean"
+            },
+            "checked_at": {
+              "maxLength": 64,
+              "title": "Checked At",
+              "type": "string"
+            },
+            "reason_codes": {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 100,
+              "title": "Reason Codes",
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "eligible",
+                "expired",
+                "withdrawn",
+                "revoked",
+                "superseded",
+                "unverifiable"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "valid_until": {
+              "maxLength": 64,
+              "title": "Valid Until",
+              "type": "string"
+            },
+            "view_revision": {
+              "minimum": 0,
+              "title": "View Revision",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "status",
+            "can_publish",
+            "reason_codes",
+            "view_revision",
+            "authority_revision",
+            "checked_at",
+            "valid_until"
+          ],
+          "title": "ViewEligibility",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/AnalysisCandidate"
+        },
+        "data_view": {
+          "$ref": "#/$defs/AnalysisDataView"
+        },
+        "example_only": {
+          "default": false,
+          "title": "Example Only",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "candidate",
+        "data_view"
+      ],
+      "title": "AnalysisHandoff",
+      "type": "object"
+    },
+    "manifest_v2": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        },
+        "CalculationPolicies": {
+          "additionalProperties": false,
+          "properties": {
+            "calculation_version": {
+              "enum": [
+                "t06-decimal28-v1",
+                "nutrition-decimal50-v1"
+              ],
+              "title": "Calculation Version",
+              "type": "string"
+            },
+            "display_version": {
+              "enum": [
+                "t06-display-4dp-v1",
+                "nutrition-display-2dp-v1"
+              ],
+              "title": "Display Version",
+              "type": "string"
+            },
+            "rounding_version": {
+              "enum": [
+                "t06-4dp-half-even-v1",
+                "nutrition-2dp-half-up-v1"
+              ],
+              "title": "Rounding Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "calculation_version",
+            "rounding_version",
+            "display_version"
+          ],
+          "title": "CalculationPolicies",
+          "type": "object"
+        },
+        "FrozenRecord": {
+          "additionalProperties": false,
+          "properties": {
+            "record": {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "minProperties": 1,
+              "title": "Record",
+              "type": "object"
+            },
+            "ref": {
+              "$ref": "#/$defs/RecordReference"
+            }
+          },
+          "required": [
+            "ref",
+            "record"
+          ],
+          "title": "FrozenRecord",
+          "type": "object"
+        },
+        "JsonValue": {},
+        "RecordReference": {
+          "additionalProperties": false,
+          "properties": {
+            "content_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Content Digest",
+              "type": "string"
+            },
+            "id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Id",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "nutrition_record",
+                "storage_rule",
+                "source_version"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "version": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "version",
+            "content_digest"
+          ],
+          "title": "RecordReference",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/AnalysisBinding"
+        },
+        "created_at": {
+          "maxLength": 64,
+          "title": "Created At",
+          "type": "string"
+        },
+        "expires_at": {
+          "maxLength": 64,
+          "title": "Expires At",
+          "type": "string"
+        },
+        "nutrition_records": {
+          "items": {
+            "$ref": "#/$defs/FrozenRecord"
+          },
+          "maxItems": 100,
+          "title": "Nutrition Records",
+          "type": "array"
+        },
+        "policies": {
+          "$ref": "#/$defs/CalculationPolicies"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/RecordReference"
+          },
+          "maxItems": 300,
+          "title": "References",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "analysis-data-view-v2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_versions": {
+          "items": {
+            "$ref": "#/$defs/FrozenRecord"
+          },
+          "maxItems": 100,
+          "title": "Source Versions",
+          "type": "array"
+        },
+        "storage_rules": {
+          "items": {
+            "$ref": "#/$defs/FrozenRecord"
+          },
+          "maxItems": 100,
+          "title": "Storage Rules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "binding",
+        "nutrition_records",
+        "storage_rules",
+        "source_versions",
+        "references",
+        "policies",
+        "created_at",
+        "expires_at"
+      ],
+      "title": "AnalysisManifestV2",
+      "type": "object"
+    },
+    "publication_receipt": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/AnalysisBinding"
+        },
+        "current_pointer_version": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Current Pointer Version"
+        },
+        "operation_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "published",
+            "blocked",
+            "archived",
+            "rejected"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 100,
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "receipt_ref": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Receipt Ref",
+          "type": "string"
+        },
+        "recorded_at": {
+          "maxLength": 64,
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "result_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Digest",
+          "type": "string"
+        },
+        "result_ref": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Result Ref"
+        }
+      },
+      "required": [
+        "operation_id",
+        "binding",
+        "receipt_ref",
+        "outcome",
+        "result_ref",
+        "result_digest",
+        "current_pointer_version",
+        "reason_codes",
+        "recorded_at"
+      ],
+      "title": "AnalysisPublicationReceipt",
+      "type": "object"
+    },
+    "publication_request": {
+      "$defs": {
+        "AnalysisBinding": {
+          "additionalProperties": false,
+          "properties": {
+            "analysis_attempt_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Analysis Attempt Id",
+              "type": "string"
+            },
+            "confirmation_version": {
+              "minimum": 0,
+              "title": "Confirmation Version",
+              "type": "integer"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "food_index": {
+              "exclusiveMaximum": 100,
+              "minimum": 0,
+              "title": "Food Index",
+              "type": "integer"
+            },
+            "household_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Household Id",
+              "type": "string"
+            },
+            "inference_run_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Inference Run Id",
+              "type": "string"
+            },
+            "input_version": {
+              "minimum": 0,
+              "title": "Input Version",
+              "type": "integer"
+            },
+            "observation_digest": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Observation Digest",
+              "type": "string"
+            },
+            "observation_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Observation Ref",
+              "type": "string"
+            },
+            "observation_version": {
+              "minimum": 0,
+              "title": "Observation Version",
+              "type": "integer"
+            },
+            "subject_user_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Subject User Id",
+              "type": "string"
+            },
+            "task_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "household_id",
+            "subject_user_id",
+            "task_id",
+            "analysis_attempt_id",
+            "event_id",
+            "event_version",
+            "inference_run_id",
+            "observation_ref",
+            "observation_version",
+            "observation_digest",
+            "food_index",
+            "input_version",
+            "confirmation_version"
+          ],
+          "title": "AnalysisBinding",
+          "type": "object"
+        },
+        "CalculationPolicies": {
+          "additionalProperties": false,
+          "properties": {
+            "calculation_version": {
+              "enum": [
+                "t06-decimal28-v1",
+                "nutrition-decimal50-v1"
+              ],
+              "title": "Calculation Version",
+              "type": "string"
+            },
+            "display_version": {
+              "enum": [
+                "t06-display-4dp-v1",
+                "nutrition-display-2dp-v1"
+              ],
+              "title": "Display Version",
+              "type": "string"
+            },
+            "rounding_version": {
+              "enum": [
+                "t06-4dp-half-even-v1",
+                "nutrition-2dp-half-up-v1"
+              ],
+              "title": "Rounding Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "calculation_version",
+            "rounding_version",
+            "display_version"
+          ],
+          "title": "CalculationPolicies",
+          "type": "object"
+        },
+        "JsonValue": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/AnalysisBinding"
+        },
+        "data_view_ref": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Data View Ref",
+          "type": "string"
+        },
+        "expected_authority_revision": {
+          "minimum": 0,
+          "title": "Expected Authority Revision",
+          "type": "integer"
+        },
+        "expected_current_pointer_version": {
+          "minimum": 0,
+          "title": "Expected Current Pointer Version",
+          "type": "integer"
+        },
+        "expected_execution_generation": {
+          "minimum": 0,
+          "title": "Expected Execution Generation",
+          "type": "integer"
+        },
+        "expected_lease_generation": {
+          "minimum": 0,
+          "title": "Expected Lease Generation",
+          "type": "integer"
+        },
+        "manifest_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Manifest Digest",
+          "type": "string"
+        },
+        "operation_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "policies": {
+          "$ref": "#/$defs/CalculationPolicies"
+        },
+        "result": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "minProperties": 1,
+          "title": "Result",
+          "type": "object"
+        },
+        "result_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Result Digest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id",
+        "binding",
+        "expected_execution_generation",
+        "expected_lease_generation",
+        "expected_authority_revision",
+        "expected_current_pointer_version",
+        "data_view_ref",
+        "manifest_digest",
+        "policies",
+        "result",
+        "result_digest"
+      ],
+      "title": "AnalysisPublicationRequest",
+      "type": "object"
+    }
+  },
+  "schema_version": "analysis-contracts-v1"
+}
