@@ -1,0 +1,91 @@
+{
+  "example_only": true,
+  "data_view_ref": "data_view_example",
+  "manifest_digest": "e1e9b605294678102431bf1aed3bb61e650d7d7c9d2658a3a03c0f92cadaa688",
+  "manifest": {
+    "schema_version": "analysis-data-view-v1",
+    "binding": {
+      "household_id": "hh_example",
+      "subject_user_id": "user_example",
+      "task_id": "task_example",
+      "analysis_attempt_id": "attempt_example",
+      "event_id": "event_example",
+      "event_version": 4,
+      "inference_run_id": "vision_run_example",
+      "observation_ref": "observation_example",
+      "observation_version": 1,
+      "observation_digest": "2066c594bcd5d6080dd754c1b643271856da2a035859dc10a2134f37a83b3fe8",
+      "food_index": 0,
+      "input_version": 3,
+      "confirmation_version": 2
+    },
+    "nutrition_records": [
+      {
+        "record_ref": "nutrition_example",
+        "record_version": 1,
+        "food_name": "示例食品",
+        "food_state": "raw",
+        "basis": {
+          "kind": "per_100g",
+          "quantity": "100",
+          "unit": "g"
+        },
+        "nutrients": {
+          "energy_kcal": "25.0000",
+          "protein_g": null,
+          "fat_g": null,
+          "carbs_g": null,
+          "sodium_mg": null
+        },
+        "source_refs": [
+          "nutrition_reference_example"
+        ]
+      }
+    ],
+    "storage_rules": [
+      {
+        "rule_ref": "storage_rule_example",
+        "rule_version": 1,
+        "kind": "fixture_only",
+        "conditions": {
+          "food_state": "raw",
+          "opened": false
+        },
+        "reference_duration": null,
+        "source_refs": [
+          "storage_reference_example"
+        ]
+      }
+    ],
+    "source_versions": [
+      {
+        "source_ref": "nutrition_reference_example",
+        "source_version": 7,
+        "content_digest": "c79922a4169eaa9355e68995eea8def0a0b25196c9df2794a8787e1d026f8025"
+      },
+      {
+        "source_ref": "storage_reference_example",
+        "source_version": 2,
+        "content_digest": "0dd91ac60f40b92a08fdb06bb22c3c108ab73383fff41ced837cf2c7fbc67003"
+      }
+    ],
+    "policies": {
+      "calculation_version": "nutrition-decimal50-v1",
+      "rounding_version": "nutrition-2dp-half-up-v1",
+      "display_version": "nutrition-display-2dp-v1"
+    },
+    "created_at": "2026-11-09T08:00:00Z",
+    "expires_at": "2026-11-09T08:02:00Z"
+  },
+  "eligibility": {
+    "status": "unverifiable",
+    "can_publish": false,
+    "reason_codes": [
+      "UNVERIFIABLE"
+    ],
+    "view_revision": 1,
+    "authority_revision": 6,
+    "checked_at": "2026-11-09T08:01:00Z",
+    "valid_until": "2026-11-09T08:02:00Z"
+  }
+}
