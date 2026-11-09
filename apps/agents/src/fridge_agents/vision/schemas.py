@@ -1,4 +1,5 @@
 from pathlib import Path
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -70,7 +71,7 @@ class ObservedFood(Food):
 
 class ReviewIssue(StrictModel):
     code: Literal["item_separation", "leftover_confirmation_scope"]
-    food_indices: list[int] = Field(min_length=1, max_length=100)
+    food_indices: list[Annotated[int, Field(strict=True, ge=0)]] = Field(min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=1000)
 
 
@@ -107,4 +108,46 @@ class VisionResult(StrictModel):
             raise ValueError("识图结果必须且只能包含一个 response 或 error")
         if self.error is not None and (self.foods or self.review_issues):
             raise ValueError("失败结果不能同时包含成功观察")
+        if self.response is None:
+            return self
+        items = self.response.items
+        if len(self.foods) != len(items):
+            raise ValueError("foods 与 R01 items 必须同序且等长")
+        review_codes = {"item_separation", "leftover_confirmation_scope"}
+        indexed_codes = [set() for _ in items]
+        for issue in self.review_issues:
+            for index in issue.food_indices:
+                if index >= len(items):
+                    raise ValueError("复核问题下标超出本次观察范围")
+                indexed_codes[index].add(issue.code)
+        all_gaps = set()
+        for index, (food, item) in enumerate(zip(self.foods, items, strict=True)):
+            gaps = set(item.information_gaps)
+            if food.status == "identified":
+                if food.standard_name is None or item.name != food.standard_name:
+                    raise ValueError("同位置食品的规范名称与 R01 名称不一致")
+                if "name" in gaps:
+                    raise ValueError("已识别食品不能同时声明名称未知")
+            elif food.standard_name is not None or item.name is not None or "name" not in gaps:
+                raise ValueError("未知食品必须保留空名称与名称缺口")
+            if item.category == "unknown" and "category" not in gaps:
+                raise ValueError("未知分类必须声明分类缺口")
+            if gaps & review_codes != indexed_codes[index]:
+                raise ValueError("逐项复核缺口与复核问题定位不一致")
+            if item.quantity is None:
+                if item.unit is not None or "quantity" not in gaps:
+                    raise ValueError("未知业务数量必须单位为空并保留数量缺口")
+            else:
+                if (food.count is None or Decimal(item.quantity) != food.count
+                        or item.unit != "piece" or "quantity" in gaps):
+                    raise ValueError("业务数量与本次观察的可见个数不一致")
+                if "item_separation" in indexed_codes[index]:
+                    raise ValueError("待分离食品不能输出可应用的业务数量")
+            all_gaps.update(gaps)
+        if set(self.response.missing_fields) != all_gaps:
+            raise ValueError("整体信息缺口与逐项信息缺口不一致")
+        expected_state = ("no_food_evidence" if not items else
+                          "needs_input" if all_gaps else "identified")
+        if self.response.state != expected_state:
+            raise ValueError("R01 整体状态与本次逐项观察不一致")
         return self

@@ -234,3 +234,110 @@ def test_evaluation_does_not_average_different_prompt_versions(run_case, workspa
     report = evaluate_saved(EvaluationManifest(version="variants", data_kind="fixture", cases=cases), workspace)
     assert report["summaries"][0]["mixed_versions"] is True
     assert report["summaries"][0]["names_exact_rate"] is None
+
+
+@pytest.mark.parametrize("change", ["short_foods", "short_items", "swapped_items", "swapped_foods"])
+def test_result_rejects_broken_position_pairing(run_case, change):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food(), food(food_name="苹果", category="水果", count=1)])
+    values = result.model_dump(mode="json")
+    if change == "short_foods":
+        values["foods"].pop()
+    elif change == "short_items":
+        values["response"]["items"].pop()
+    elif change == "swapped_items":
+        values["response"]["items"].reverse()
+    else:
+        values["foods"].reverse()
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+@pytest.mark.parametrize("index", [-1, 2, True, "0", 0.0])
+def test_result_rejects_invalid_review_position(run_case, index):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food(), food(food_name="苹果", category="水果")])
+    values = result.model_dump(mode="json")
+    values["review_issues"] = [{"code": "item_separation", "food_indices": [index], "message": "测试"}]
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+@pytest.mark.parametrize("change", ["named_unknown", "missing_name_gap", "missing_category_gap", "wrong_state", "top_gap"])
+def test_unknown_item_cannot_be_upgraded_or_lose_gaps(run_case, change):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food(food_name="不确定", category="不确定", status="uncertain", count=None)])
+    values = result.model_dump(mode="json")
+    item = values["response"]["items"][0]
+    if change == "named_unknown":
+        item["name"] = "菠菜"
+    elif change == "missing_name_gap":
+        item["information_gaps"].remove("name")
+    elif change == "missing_category_gap":
+        item["information_gaps"].remove("category")
+    elif change == "wrong_state":
+        values["response"]["state"] = "identified"
+    else:
+        values["response"]["missing_fields"] = []
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+@pytest.mark.parametrize("change", ["review_missing", "wrong_index", "quantity_restored", "wrong_count", "wrong_unit"])
+def test_review_pairing_and_conservative_quantity_cannot_be_bypassed(run_case, change):
+    from fridge_agents.vision.schemas import VisionResult
+    dish = food(food_name="番茄炒蛋", category="熟菜", food_form="prepared_dish", count=None,
+                visible_ingredients=["番茄"])
+    result, _, _ = run_case([dish, food()], confirmed=True)
+    values = result.model_dump(mode="json")
+    if change == "review_missing":
+        values["review_issues"] = []
+    elif change == "wrong_index":
+        values["review_issues"][0]["food_indices"] = [0]
+    elif change == "quantity_restored":
+        item = values["response"]["items"][1]
+        item.update(quantity="2", unit="piece")
+        item["information_gaps"].remove("quantity")
+    else:
+        # 非冲突的已识别食品也不得随意修改观察个数或单位。
+        result, _, _ = run_case([food()])
+        values = result.model_dump(mode="json")
+        values["response"]["items"][0]["quantity" if change == "wrong_count" else "unit"] = (
+            "3" if change == "wrong_count" else "g")
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+def test_valid_empty_unknown_and_conservative_observations_roundtrip(run_case):
+    from fridge_agents.vision.schemas import VisionResult
+    for foods in [[], [food(count=None)], [food(food_name="不确定", category="不确定",
+            status="uncertain", count=None)], [food(), food(food_name="苹果", category="水果")]]:
+        result, _, _ = run_case(foods)
+        assert result.error is None
+        assert VisionResult.model_validate_json(result.model_dump_json()) == result
+    result, _, _ = run_case([food()])
+    values = result.model_dump(mode="json")
+    values["response"]["items"][0].update(quantity=None, unit=None, information_gaps=["quantity"])
+    values["response"].update(state="needs_input", missing_fields=["quantity"])
+    assert VisionResult.model_validate(values).foods[0].count == 2
+
+
+def test_graph_turns_result_consistency_failure_into_structured_error(run_case, monkeypatch):
+    from fridge_agents.vision.mapping import map_observation
+    def swapped(*args):
+        observation, issues = map_observation(*args)
+        observation.items.reverse()
+        return observation, issues
+    monkeypatch.setattr("fridge_agents.vision.graph.map_observation", swapped)
+    result, _, _ = run_case([food(), food(food_name="苹果", category="水果")])
+    assert result.error.code == "INVALID_R01_MAPPING"
+    assert result.response is None
+
+
+def test_same_name_is_not_physical_identity_verification(run_case):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food(), food()])
+    values = result.model_dump(mode="json")
+    values["response"]["items"].reverse()
+    # 同名同结构项无法靠这些约束区分，固定产物与物理关联仍由后端核验。
+    assert VisionResult.model_validate(values).response.state == "identified"
