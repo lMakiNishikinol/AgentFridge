@@ -51,6 +51,7 @@ class AuthorityDecision:
     allowed: bool
     reason_codes: tuple[str, ...] = ("UNVERIFIABLE",)
     valid_until: datetime | None = None
+    authority_revision: int | None = None
 
 
 class AuthorityGateway(Protocol):
@@ -105,10 +106,19 @@ class AnalysisDataService:
         if binding.household_id != identity.household_id:
             raise BlockedOperation("SCOPE_MISMATCH")
         decision = self.authority.verify(self.repo.db, identity, binding, expected, purpose)
+        if not isinstance(decision, AuthorityDecision) or type(decision.allowed) is not bool:
+            raise BlockedOperation("UNVERIFIABLE")
         if not decision.allowed or decision.reason_codes:
             raise BlockedOperation(*decision.reason_codes)
         if decision.valid_until is None or self.repo.now() >= decision.valid_until:
             raise BlockedOperation("LEASE_EXPIRED")
+        if type(decision.authority_revision) is not int or decision.authority_revision < 0:
+            # The request's expected revision is not a verified current revision.
+            raise BlockedOperation("UNVERIFIABLE")
+        if purpose in {"analysis:compute", "analysis:publish"} and (
+            decision.authority_revision != expected.authority_revision
+        ):
+            raise BlockedOperation("VERSION_CONFLICT")
         return decision
 
     def _replay(self, identity, binding, expected, operation_id, action, digest):
@@ -281,6 +291,8 @@ class AnalysisDataService:
                 status="unverifiable",
                 can_publish=False,
                 reason_codes=["PUBLICATION_RECHECK_REQUIRED"],
+                view_revision=0,
+                authority_revision=decision.authority_revision,
                 checked_at=now,
                 valid_until=expires_at,
             ).model_dump(mode="json"),
@@ -320,7 +332,12 @@ class AnalysisDataService:
             if now >= deadline:
                 raise BlockedOperation("VIEW_EXPIRED")
             state = PublicationState(
-                status="eligible", can_publish=True, checked_at=now, valid_until=deadline
+                status="eligible",
+                can_publish=True,
+                checked_at=now,
+                valid_until=deadline,
+                view_revision=row.revision,
+                authority_revision=decision.authority_revision,
             )
         except BlockedOperation as exc:
             now = self.repo.now()
