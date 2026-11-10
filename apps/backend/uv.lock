@@ -8,6 +8,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "agentfridge-bridge-contracts" },
+    { name = "agentfridge-nutrition-core" },
     { name = "alembic" },
     { name = "anyio" },
     { name = "cryptography" },
@@ -35,6 +36,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "agentfridge-bridge-contracts", editable = "../../packages/bridge-contracts" },
+    { name = "agentfridge-nutrition-core", directory = "../../packages/nutrition-core" },
     { name = "alembic", specifier = ">=1.15,<2" },
     { name = "anyio", specifier = ">=4,<5" },
     { name = "cryptography", specifier = ">=46,<51" },
@@ -69,6 +71,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "pydantic", specifier = ">=2.11,<3" }]
+
+[[package]]
+name = "agentfridge-nutrition-core"
+version = "0.1.0"
+source = { directory = "../../packages/nutrition-core" }
 
 [[package]]
 name = "alembic"

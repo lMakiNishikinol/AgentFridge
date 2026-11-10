@@ -1,0 +1,27 @@
+# nutrition-core 0.1.0
+
+标准库纯算术发行包，Python 3.12，hatchling构建，wheel导入fridge_nutrition。
+REGISTERED_POLICIES只登记两个已冻结的完整版本组合；resolve/verify_versions拒绝未知和混搭。
+不登记新的公共契约版本，不依赖数据库或模型。双策略及边界详见tests/README.md。
+
+本批同时提供backend正式本地依赖、uv.lock和app/integration/nutrition.py内部T06包装。
+estimate_portions接受原始Item列表及SourceRef，按LEGACY计算最终份量；
+返回public_result（旧NutritionResult）和calculation（完整核心结果，保留fiber_g）。
+输入保持旧14整数/4小数域；最终公共输出也验证旧Amount范围。
+已是actual_portion基准时按其明确份量比例，不自动再次按每100g乘算。
+无资料查询、路由注册、数据库或发布行为；包装器的业务错误映射仍由调用入口承接。
+
+构建/安装验证位于F:\smart_yolo\.local\nutrition-packaging：
+三个wheel（core、固定公共DTO、agents）安装于全新venv，未设置PYTHONPATH，
+所有导入来自site-packages；消费201项加核心96项，共297 passed。
+agents锁定快照在该环境按requirements.lock.txt实际安装验证；不改变共享Conda环境。
+backend另用UV_PROJECT_ENVIRONMENT指定backend-venv，uv sync --locked成功；
+uv.lock仅增加本地core依赖及目录包，不更新其他版本。backend为virtual项目，
+从应用根运行python -m pytest，应用正常按自身入口目录导入，不注入PYTHONPATH。
+T06专属测试使用--confcutdir=tests/nutrition_core，避免加载数据库fixture；
+不连接数据库、不执行迁移。wheel、环境、下载缓存和测试输出均在F盘，不提交。
+
+依赖分支：core与backend配置/T06在feat/b-nutrition-core；
+agents配置/锁及安装消费测试在feat/b-analysis-consumption-20261110。
+A统一整合两个分支，不把本地路径依赖可解析误认为分支已经合并。
+公共lifecycle.kj_to_kcal未修改，仍由A维护兼容导出。
