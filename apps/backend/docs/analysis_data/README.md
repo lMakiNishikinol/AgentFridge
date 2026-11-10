@@ -1,5 +1,34 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-10 内部加固与发布请求适配
+
+继续在本地 feat/b-analysis-data-dto-compat 开发；只修改内部schemas/service、专项测试及说明，不整合其他分支。远端公共DTO分支已只读核实为99fcf8461dfd825eb766033631bdabc7cb937d03，与本工作区继承的公共文件相同。
+
+已完成：
+
+- ResultSubmission的嵌套candidate复用公共AnalysisCandidate校验，拒绝eligible仍缺信息、needs_input无缺项、重复或非法字段路径及绑定矛盾。发布/归档入口重新校验快照副本，修改过的Pydantic对象不能绕过摘要和业务字段校验。
+- adapt_publication_request是内部纯适配函数：读取A已交付的发布请求、handoff、上下文快照、固定输入和显式选定引用，转换为内部ResultSubmission。校验作用域、视图、策略、原始输入/字段存在性及引用成员，不运行授权或SQL，也不选择第一条参考。
+- 公共result/result_digest原样保存，候选及field_evidence另放元数据，不往result中补字段改变摘要。事实证据在结果快照中留存不等于创建了权威事实记录；权威创建仍通过A的verify_creation。
+- 保留example_only标记；示例数据即使遇到放行的离线权威替身也不能发布。显式候选与结果内嵌候选矛盾时拒绝，不静默覆盖。
+- 新增可选元数据字段没有提供时不进入旧格式request_digest，旧格式摘要及原操作恢复保持兼容；新请求显式元数据参与完整请求摘要。结果、依赖、证据和显式元数据变化仍触发冲突。
+- 摘要及版本键JSON编码复用共享contracts函数，没有复制或修改公共DTO。保存十进制字符串、真实零、null和版本类型的行为保持。
+- 权威verify/complete_task/verify_creation方法缺失或NotImplemented时明确UNVERIFIABLE。非布尔决定、未知授权版本、无时区或缺失截止时间不作为核验通过；数据库异常仍抛给调用方事务处理，不转换为成功。
+
+发布请求适配不调用validate_analysis_publication来宣称运行时通过，不把上下文中verification='passed'等陈述转换成AuthorityDecision；发布仍需A注入真实权威端口并在同一事务核验。公共回执的提交时点转换、当前性读取、HTTP/MCP接线仍由A管理，内部事务内回执不冒充已提交的公共回执。
+
+离线验证：118 passed，其中113项纯单元/状态替身，5项SQL构造/编译；Ruff与差异空白检查通过。测试运行时禁止Engine.connect和psycopg.connect。真实PostgreSQL、事务回滚/并发及正式接线均未验证，没有迁移或数据库操作。
+
+复验命令（backend目录）：
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:TEMP='F:/smart_yolo/.review-tmp'
+$env:TMP=$env:TEMP
+.venv/Scripts/python.exe -m pytest tests/analysis_data -p no:cacheprovider --basetemp=F:/smart_yolo/.review-tmp/analysis-data-hardening-02
+```
+
+尚依赖A的真实能力：可信身份/观察/确认核验、业务授权与撤销/代次/租约核验、适用性适配和任务终态更新；注册、正式revision及真实环境授权。缺失时默认阻断，不影响内部模块及离线测试继续开发。
+
 ## 后续内部兼容批次：2026-11-09
 
 PR #15 已合并，公共DTO经PR #16交付。本批从 main 完整 SHA e5f13ce85c228bd95034f8e601324fe448867010 新建 feat/b-analysis-data-dto-compat，工作区 F:/smart_yolo/AgentFridge-b-analysis-data-dto-compat，原已合并分支及其他草稿保留。以下原首批记录保留作历史。
