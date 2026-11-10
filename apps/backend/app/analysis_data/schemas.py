@@ -21,6 +21,9 @@ from fridge_bridge.analysis import (
     RecordReference,
     ViewEligibility,
 )
+from fridge_bridge.analysis import (
+    AnalysisDataView as PublicDataView,
+)
 from fridge_bridge.contracts import canonical as bridge_canonical
 from fridge_bridge.contracts import digest as bridge_digest
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -375,7 +378,72 @@ class ResultSubmission(InternalDTO):
             raise ValueError("Result payload digest mismatch")
         if len({r.key() for r in self.selected_refs}) != len(self.selected_refs):
             raise ValueError("Duplicate selected reference")
+        self._validate_analysis_metadata()
         return self
+
+    def _validate_analysis_metadata(self):
+        """Check ②'s frozen output statements without treating them as live verification."""
+        versions = self.payload.get("calculation_versions")
+        if versions is not None and Policies.model_validate(versions) != self.policies:
+            raise ValueError("CALCULATION_VERSION_MISMATCH")
+        snapshot = self.payload.get("input_snapshot")
+        if snapshot is None:
+            return  # Legacy/error output may have no consumer snapshot. Never fabricate one.
+        if not isinstance(snapshot, dict):
+            raise ValueError("Analysis input_snapshot must be an object or null")
+        for name in ("raw_input", "provided_fields", "effective_input"):
+            if name not in snapshot or canonical_digest(snapshot[name]) != canonical_digest(
+                getattr(self.frozen_input, name)
+            ):
+                raise ValueError(f"ANALYSIS_INPUT_SNAPSHOT_MISMATCH:{name}")
+        captured = FrozenInput(
+            raw_input=snapshot["raw_input"],
+            provided_fields=snapshot["provided_fields"],
+            effective_input=snapshot["effective_input"],
+            as_of=snapshot.get("as_of"),
+            raw_provenance=self.frozen_input.raw_provenance,
+        )
+        if captured.as_of != self.frozen_input.as_of:
+            raise ValueError("ANALYSIS_AS_OF_MISMATCH")
+        if Binding.model_validate(snapshot.get("binding")) != self.binding:
+            raise ValueError("ANALYSIS_BINDING_MISMATCH")
+        view = PublicDataView.model_validate(snapshot.get("data_view"))
+        if (view.data_view_ref, view.manifest_digest) != (self.data_view_ref, self.manifest_digest):
+            raise ValueError("ANALYSIS_DATA_VIEW_MISMATCH")
+        manifest = read_manifest(view.manifest.model_dump(mode="json"), view.manifest_digest)
+        if (
+            canonical_digest(snapshot.get("manifest")) != view.manifest_digest
+            or manifest.binding != self.binding
+            or manifest.policies != self.policies
+        ):
+            raise ValueError("ANALYSIS_MANIFEST_MISMATCH")
+        available = {record.ref.key(): record.ref for record in manifest.records}
+        for ref in self.selected_refs:
+            if available.get(ref.key()) != ref:
+                raise ValueError("ANALYSIS_REFERENCE_MISMATCH")
+        storage = self.payload.get("storage_advice")
+        if storage is not None and not isinstance(storage, dict):
+            raise ValueError("Analysis storage_advice must be an object or null")
+        for kind, identifier in (
+            ("nutrition_record", self.payload.get("nutrition_record_id")),
+            ("storage_rule", (storage or {}).get("rule_id")),
+        ):
+            if identifier is not None and not any(
+                ref.kind == kind and ref.id == identifier for ref in self.selected_refs
+            ):
+                raise ValueError("ANALYSIS_SELECTED_REFERENCE_MISMATCH")
+        queries = self.payload.get("reference_queries", {})
+        if not isinstance(queries, dict):
+            raise ValueError("Analysis reference_queries must be an object")
+        for query in queries.values():
+            if not isinstance(query, dict) or not isinstance(query.get("candidates", []), list):
+                raise ValueError("Invalid analysis reference query")
+            for candidate in query.get("candidates", []):
+                if not isinstance(candidate, dict):
+                    raise ValueError("Invalid analysis reference candidate")
+                ref = ManifestRef.model_validate(candidate.get("ref"))
+                if available.get(ref.key()) != ref:
+                    raise ValueError("ANALYSIS_QUERY_REFERENCE_MISMATCH")
 
     def request_digest(self):
         return canonical_digest(self.snapshot_payload())

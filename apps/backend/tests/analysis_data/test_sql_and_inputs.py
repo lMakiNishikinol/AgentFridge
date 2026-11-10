@@ -64,6 +64,18 @@ def test_repository_requires_caller_owned_transaction():
     db.begin.assert_not_called()
 
 
+def test_historical_result_query_is_household_scoped_without_sql_execution():
+    db = Mock()
+    db.in_transaction.return_value = True
+    Repository(db).result("home", "snapshot")
+    statement = db.scalar.call_args.args[0]
+    compiled = statement.compile(dialect=dialect())
+    assert "analysis_results.household_id =" in str(compiled)
+    assert "analysis_results.id =" in str(compiled)
+    assert set(compiled.params.values()) == {"home", "snapshot"}
+    db.commit.assert_not_called()
+
+
 def test_internal_module_never_owns_transactions_or_database_connections():
     root = Path(__file__).resolve().parents[2] / "app/analysis_data"
     forbidden = {"commit", "rollback", "begin", "begin_nested", "create_engine", "create_all"}

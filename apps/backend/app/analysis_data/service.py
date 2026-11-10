@@ -430,6 +430,30 @@ class AnalysisDataService:
         receipt["result_ref"] = ref
         return ref
 
+    def read_analysis_snapshot(self, identity, result_ref, *, read_authority=None):
+        if not isinstance(read_authority, ExpectedVersions):
+            raise BlockedOperation("UNVERIFIABLE")
+        self.repo.lock_home(identity.household_id)
+        row = self.repo.result(identity.household_id, result_ref)
+        if row is None or row.household_id != identity.household_id:
+            raise BlockedOperation("SCOPE_MISMATCH")
+        submission = ResultSubmission.model_validate(deepcopy(row.snapshot))
+        self._guard(identity, submission.binding, read_authority, "analysis:read")
+        if (
+            submission.request_digest() != row.request_digest
+            or submission.payload_digest != row.payload_digest
+            or submission.binding.analysis_attempt_id != row.analysis_attempt_id
+            or submission.data_view_ref != row.data_view_ref
+        ):
+            raise BlockedOperation("VERSION_CONFLICT")
+        return {
+            "result_ref": row.id,
+            "snapshot": submission.snapshot_payload(),
+            "request_digest": row.request_digest,
+            "result_digest": row.payload_digest,
+            "currentness_checked": False,
+        }
+
     def archive_analysis_result(
         self, identity, submission: ResultSubmission, *, archive_authority=None
     ):
@@ -611,5 +635,11 @@ def publish_analysis_result(db, *args, authority=None, assessor=None, **kwargs):
 
 def archive_analysis_result(db, *args, authority=None, **kwargs):
     return AnalysisDataService(Repository(db), authority=authority).archive_analysis_result(
+        *args, **kwargs
+    )
+
+
+def read_analysis_snapshot(db, *args, authority=None, **kwargs):
+    return AnalysisDataService(Repository(db), authority=authority).read_analysis_snapshot(
         *args, **kwargs
     )
