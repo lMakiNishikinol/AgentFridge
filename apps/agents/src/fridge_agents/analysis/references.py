@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from fridge_bridge.analysis import FrozenRecord
 from fridge_bridge.contracts import canonical
@@ -19,6 +19,51 @@ class Selection:
     selected: FrozenRecord | None = None
     candidates: list[dict] = field(default_factory=list)
     missing_fields: list[str] = field(default_factory=list)
+
+
+def _storage_conditions(record: dict, value: AnalysisInput, missing: list, reasons: list):
+    """先筛选保存条件；其他缺项不能掩盖已知不匹配，不改变规则温区。"""
+    conditions = record.get("conditions")
+    if conditions is None:
+        conditions = {}
+    if not isinstance(conditions, dict):
+        raise ConsumptionError("INVALID_STORAGE_RULE")
+    for name in ("storage", "opened"):
+        expected, actual = conditions.get(name), getattr(value, name)
+        if expected is None:
+            missing.append(f"storage_rule.conditions.{name}")
+        elif ((name == "opened" and type(expected) is not bool)
+              or (name == "storage" and (not isinstance(expected, str)
+                                          or expected not in {"fridge", "freezer", "room"}))):
+            raise ConsumptionError("INVALID_STORAGE_RULE")
+        elif actual is not None and expected != actual:
+            reasons.append(f"CONDITION_MISMATCH:{name}")
+        if actual is None:
+            missing.append(name)
+    bounds = {}
+    for name in ("min_temperature_c", "max_temperature_c"):
+        raw = conditions.get(name)
+        if raw is None:
+            missing.append(f"storage_rule.conditions.{name}")
+            continue
+        # JSON数值不经float重新解释；内部规则温度允许整数或原始定点字符串。
+        if type(raw) not in {str, int}:
+            raise ConsumptionError("INVALID_STORAGE_RULE")
+        try:
+            number = Decimal(raw)
+        except (InvalidOperation, ValueError) as exc:
+            raise ConsumptionError("INVALID_STORAGE_RULE") from exc
+        if not number.is_finite():
+            raise ConsumptionError("INVALID_STORAGE_RULE")
+        bounds[name] = number
+    low, high = bounds.get("min_temperature_c"), bounds.get("max_temperature_c")
+    if low is not None and high is not None and low > high:
+        raise ConsumptionError("INVALID_STORAGE_RULE")
+    temperature = value.temperature_c
+    if temperature is None:
+        missing.append("temperature_c")
+    elif (low is not None and temperature < low) or (high is not None and temperature > high):
+        reasons.append("CONDITION_MISMATCH:temperature_c")
 
 
 def select_records(context: AnalysisContext, value: AnalysisInput, kind: str) -> Selection:
@@ -51,10 +96,12 @@ def select_records(context: AnalysisContext, value: AnalysisInput, kind: str) ->
                 missing.append(name if actual is None else f"reference.applicability.{name}")
             elif canonical(expected) != canonical(actual):
                 reasons.append(f"CONDITION_MISMATCH:{name}")
+        if kind == "storage":
+            _storage_conditions(record, value, missing, reasons)
         status = "ineligible" if reasons else "needs_input" if missing else "eligible"
         result.candidates.append({"ref": item.ref.model_dump(mode="json"), "eligibility": status,
                                   "missing_fields": missing, "reasons": reasons,
-                                  "assessment_version": "analysis-reference-selection-v1"})
+                                  "assessment_version": "analysis-reference-selection-v2"})
         if status == "eligible":
             eligible.append(item)
         elif status == "needs_input":

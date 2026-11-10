@@ -205,3 +205,112 @@ def test_core_alias_collision_structured():
     from fridge_agents.analysis.nutrition import calculate_portion
     result=calculate_portion({'carbohydrate_g':'1','carbs_g':'1'},'100',item_ref='x',food_ref='food')
     assert result.error.code=='DUPLICATE_NUTRIENT_MAPPING'
+
+
+def storage_selection(payload, conditions, **inputs):
+    from fridge_agents.analysis.references import select_records
+    from fridge_agents.analysis.schemas import AnalysisInput
+    records = payload['handoff']['data_view']['manifest']['storage_rules']
+    template = deepcopy(records[0])
+    records.clear()
+    for index, condition in enumerate(conditions):
+        entry = deepcopy(template)
+        entry['ref']['id'] = entry['record']['rule_ref'] = f'storage-{index}'
+        entry['record']['conditions'] = condition
+        records.append(entry)
+    payload['effective_input'].update(storage='fridge', opened=False, temperature_c='4')
+    payload['effective_input'].update(inputs)
+    rehash(payload)
+    return select_records(AnalysisContext.model_validate(payload),
+                          AnalysisInput.model_validate(payload['effective_input']), 'storage')
+
+
+def condition(**changes):
+    return dict(storage='fridge', opened=False, min_temperature_c='0', max_temperature_c='4') | changes
+
+
+@pytest.mark.parametrize('opened', [False, True])
+def test_storage_selection_opening_state(payload, opened):
+    selection = storage_selection(payload, [condition(opened=False), condition(opened=True)], opened=opened)
+    assert selection.status == 'matched'
+    assert selection.selected.ref.id == f'storage-{int(opened)}'
+    assert [c['eligibility'] for c in selection.candidates] == (
+        ['eligible', 'ineligible'] if not opened else ['ineligible', 'eligible'])
+
+
+@pytest.mark.parametrize('storage,temperature,index', [('fridge','4',0), ('freezer','-18',1)])
+def test_storage_selection_fridge_freezer(payload, storage, temperature, index):
+    selection = storage_selection(payload, [condition(), condition(storage='freezer',
+        min_temperature_c='-25',max_temperature_c='-18')], storage=storage,temperature_c=temperature)
+    assert selection.status == 'matched'
+    assert selection.selected.ref.id == f'storage-{index}'
+
+
+@pytest.mark.parametrize('temperature,index', [('0',0),('4',0),('8',1),('12',1)])
+def test_storage_selection_disjoint_temperature_ranges(payload, temperature, index):
+    selection = storage_selection(payload, [condition(),condition(min_temperature_c='8',max_temperature_c='12')],
+                                  temperature_c=temperature)
+    assert selection.status == 'matched'
+    assert selection.selected.ref.id == f'storage-{index}'
+
+
+def test_storage_selection_truly_identical_conditions_ambiguous(payload):
+    selection = storage_selection(payload,[condition(),condition()])
+    assert selection.status == 'ambiguous'
+    assert all(c['eligibility']=='eligible' for c in selection.candidates)
+
+
+@pytest.mark.parametrize('field', ['storage','opened','temperature_c'])
+def test_storage_selection_missing_input_needs_input(payload,field):
+    selection = storage_selection(payload,[condition()],**{field:None})
+    assert selection.status == 'missing'
+    assert selection.candidates[0]['eligibility'] == 'needs_input'
+    assert field in selection.missing_fields
+
+
+@pytest.mark.parametrize('field', ['storage','opened','min_temperature_c','max_temperature_c'])
+def test_storage_selection_missing_rule_condition_needs_input(payload,field):
+    rule = condition(); del rule[field]
+    selection = storage_selection(payload,[rule])
+    assert selection.candidates[0]['eligibility'] == 'needs_input'
+    assert f'storage_rule.conditions.{field}' in selection.missing_fields
+
+
+def test_storage_mismatch_not_hidden_by_missing_temperature(payload):
+    selection=storage_selection(payload,[condition(opened=True)],temperature_c=None)
+    assert selection.candidates[0]['eligibility']=='ineligible'
+    assert 'CONDITION_MISMATCH:opened' in selection.candidates[0]['reasons']
+
+
+def test_storage_explicit_selection_cannot_bypass_condition(payload):
+    selection=storage_selection(payload,[condition(opened=True)],storage_rule_id='storage-0')
+    assert selection.status=='missing'
+    assert selection.selected is None
+    assert selection.candidates[0]['eligibility']=='ineligible'
+
+
+def test_storage_overlapping_boundary_is_real_ambiguity(payload):
+    selection=storage_selection(payload,[condition(),condition(min_temperature_c='4',max_temperature_c='8')])
+    assert selection.status=='ambiguous'  # 两个闭区间都包含4℃
+
+
+@pytest.mark.parametrize('changes', [dict(opened='false'),dict(storage=[]),
+    dict(min_temperature_c='NaN'),dict(max_temperature_c=True),dict(min_temperature_c='5')])
+def test_storage_invalid_conditions_are_errors(payload,changes):
+    with pytest.raises(ConsumptionError,match='INVALID_STORAGE_RULE'):
+        storage_selection(payload,[condition(**changes)])
+
+
+def test_graph_uses_unique_applicable_storage_rule(payload):
+    storage_selection(payload,[condition(opened=False),condition(opened=True)],
+                      stored_at='2026-11-09T08:00:00Z')
+    for entry in payload['handoff']['data_view']['manifest']['storage_rules']:
+        entry['record'].update(anchor='stored_at',min_days=1,max_days=2)
+    rehash(payload)
+    payload['authority']['raw_request']=deepcopy(payload['effective_input'])
+    payload['authority']['provided_fields']=bridge.capture_provided_fields(payload['authority']['raw_request'])
+    evidence(payload)
+    result=run(payload)
+    assert result.reference_queries['storage']['status']=='matched'
+    assert result.storage_advice.rule_id=='storage-0'
+    assert result.storage_advice.recommended_use_by_max.isoformat()=='2026-11-11T08:00:00+00:00'
