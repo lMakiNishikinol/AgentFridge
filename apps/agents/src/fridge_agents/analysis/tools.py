@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from langchain.tools import tool
 from langchain_core.tools import BaseTool
@@ -9,12 +10,34 @@ from langchain_core.tools import BaseTool
 from fridge_agents.analysis.schemas import Catalog
 from fridge_agents.config import Workspace
 
+if TYPE_CHECKING:
+    from .handoff import AnalysisContext
+
 
 @dataclass(frozen=True)
 class AnalysisTools:
     nutrition_lookup: BaseTool
     storage_lookup: BaseTool
     mode: str
+    context: "AnalysisContext | None" = None
+
+
+def build_view_tools(context: "AnalysisContext") -> AnalysisTools:
+    """绑定后端返回的固定资料视图；仅本地只读工具，不证明真实服务已接通。"""
+    from .handoff import AnalysisContext
+    context = AnalysisContext.model_validate(context.model_dump(mode="json"))
+
+    @tool
+    def nutrition_lookup(food_name: str) -> list[dict]:
+        """读取本次冻结视图的营养记录，不访问latest或按名称生成身份。"""
+        return [item.model_dump(mode="json") for item in context.handoff.data_view.manifest.nutrition_records]
+
+    @tool
+    def storage_lookup(food_name: str) -> list[dict]:
+        """读取本次冻结视图的保存规则，不执行库存或快照写入。"""
+        return [item.model_dump(mode="json") for item in context.handoff.data_view.manifest.storage_rules]
+
+    return AnalysisTools(nutrition_lookup, storage_lookup, "reference", context)
 
 
 def load_catalog(workspace: Workspace, path: Path, *, allow_fixture: bool = False) -> Catalog:

@@ -85,6 +85,12 @@ class AnalysisInput(Model):
     food_name: str = Field(min_length=1)
     question: str | None = Field(default=None, min_length=1, max_length=2000)
     product_sku: str | None = Field(default=None, min_length=1, max_length=255)
+    food_id: str | None = Field(default=None, min_length=1)
+    brand: str | None = Field(default=None, min_length=1)
+    recipe_id: str | None = Field(default=None, min_length=1)
+    food_part: str | None = Field(default=None, min_length=1)
+    edible_portion: str | None = Field(default=None, min_length=1)
+    storage_rule_id: str | None = Field(default=None, min_length=1)
     food_state: Literal["raw", "cooked", "packaged"] | None = None
     confirmed_leftover: bool = Field(default=False, strict=True)
     leftover_history: "LeftoverHistory | None" = None
@@ -175,6 +181,12 @@ class AnalysisResult(Model):
     error: AgentError | None = None
     rag: RagResult | None = None
     leftover_advice: LeftoverAdvice | None = None
+    # 完整独立契约，不向公共DTO添加字段；本地计算不生成发布回执。
+    input_snapshot: dict | None = None
+    reference_queries: dict = Field(default_factory=dict)
+    calculation_versions: dict | None = None
+    calculation_error: dict | None = None
+    confirmation_status: str | None = None
 
 
 AnalysisInput.model_rebuild()
