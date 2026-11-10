@@ -1,0 +1,30 @@
+[project]
+name = "agentfridge-rag"
+version = "0.1.0"
+description = "Recipe collection, DeepSeek normalization, Bailian embeddings and local Milvus retrieval"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "agentfridge-bridge-contracts",
+    "pydantic==2.14.3",
+    "pymilvus==3.0.2",
+    "milvus-lite==3.2.2",
+    "beautifulsoup4>=4.13,<5",
+    "markdown-it-py>=3,<5",
+    "httpx>=0.28,<0.29",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+agentfridge-bridge-contracts = { path = "../packages/bridge-contracts", editable = true }

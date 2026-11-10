@@ -1,4 +1,4 @@
-"""Permanent regressions for PR3 C01/C02, against migrated MySQL and real HTTP."""
+"""Permanent regressions for PR3 C01/C02, against migrated PostgreSQL and real HTTP."""
 
 import httpx
 import pytest
@@ -10,7 +10,7 @@ from app.jobs.models import Job
 from tests.conftest import ORIGIN
 from tests.test_http_live import live_server as live_server
 
-pytestmark = pytest.mark.mysql
+pytestmark = pytest.mark.postgres
 
 
 def make_row(kind, household_id, value, suffix="probe"):
@@ -46,7 +46,7 @@ def test_noncanonical_enum_insert_is_rejected(database, identities, kind, value)
     row = make_row(kind, identities["first"], value)
     with pytest.raises(DBAPIError) as error, database.begin() as db:
         db.add(row)
-    assert error.value.orig.args[0] == 3819
+    assert error.value.orig.sqlstate == "23514"
     with database() as db:
         assert db.get(type(row), row.id) is None
 
@@ -67,7 +67,7 @@ def test_noncanonical_enum_update_rolls_back_and_remains_readable(
         db.add(row)
     with pytest.raises(DBAPIError) as error, database.begin() as db:
         db.execute(update(type(row)).where(type(row).id == row.id).values({kind: invalid}))
-    assert error.value.orig.args[0] == 3819
+    assert error.value.orig.sqlstate == "23514"
     with database() as db:
         assert getattr(db.get(type(row), row.id), kind) == initial
     path = "/api/v1/inventory" if kind == "category" else f"/api/v1/tasks/{row.id}"

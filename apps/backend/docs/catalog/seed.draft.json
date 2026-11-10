@@ -1,0 +1,18 @@
+{
+  "example_only": true,
+  "source_ref": "synthetic-catalog-review-draft",
+  "source_version": "2026-11-10.1",
+  "normalizer_version": "nfkc-casefold-space-1",
+  "locale": "zh-CN",
+  "categories": [{"category_id": "cat_vegetable", "name": "蔬菜", "version": 1}],
+  "foods": [
+    {"food_id": "food_tomato", "name": "番茄", "category_id": "cat_vegetable", "version": 1},
+    {"food_id": "food_pakchoi", "name": "小白菜", "category_id": "cat_vegetable", "version": 1},
+    {"food_id": "food_bokchoy", "name": "上海青", "category_id": "cat_vegetable", "version": 1}
+  ],
+  "aliases": [
+    {"alias_id": "alias_tomato", "name": "西红柿", "food_id": "food_tomato", "version": 1},
+    {"alias_id": "alias_qingcai_a", "name": "青菜", "food_id": "food_pakchoi", "version": 1},
+    {"alias_id": "alias_qingcai_b", "name": "青菜", "food_id": "food_bokchoy", "version": 1}
+  ]
+}

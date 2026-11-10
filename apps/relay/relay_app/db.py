@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, MetaData, create_engine
-from sqlalchemy.dialects.mysql import DATETIME
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
@@ -15,17 +15,17 @@ class UTCDateTime(TypeDecorator):
     cache_ok = True
 
     def load_dialect_impl(self, dialect):
-        return dialect.type_descriptor(DATETIME(fsp=6))
+        return dialect.type_descriptor(TIMESTAMP(timezone=True, precision=6))
 
     def process_bind_param(self, value, dialect):
         if value is None:
             return None
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("An aware timestamp is required")
-        return value.astimezone(UTC).replace(tzinfo=None)
+        return value.astimezone(UTC)
 
     def process_result_value(self, value, dialect):
-        return value.replace(tzinfo=UTC) if value is not None else None
+        return value.astimezone(UTC) if value is not None else None
 
 
 class Base(DeclarativeBase):
@@ -40,9 +40,12 @@ class Base(DeclarativeBase):
 
 
 def create_database(settings):
-    args = {"connect_timeout": 5, "read_timeout": 10, "write_timeout": 10}
+    args = {
+        "connect_timeout": 5,
+        "options": "-c timezone=UTC -c statement_timeout=10000 -c lock_timeout=5000",
+    }
     if settings.db_ssl_ca:
-        args.update(ssl_ca=settings.db_ssl_ca, ssl_verify_cert=True, ssl_verify_identity=True)
+        args.update(sslrootcert=settings.db_ssl_ca, sslmode="verify-full")
     engine = create_engine(
         settings.database_url.get_secret_value(),
         connect_args=args,

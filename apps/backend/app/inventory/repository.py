@@ -10,7 +10,7 @@ def read_inventory(db, household_id: str, after: str | None, limit: int, categor
     if category is not None:
         query = query.where(FoodLot.category == category)
     if q is not None:
-        query = query.where(FoodLot.name.contains(q, autoescape=True))
+        query = query.where(FoodLot.name.icontains(q, autoescape=True))
     if after is not None:
         query = query.where(FoodLot.id > after)
     return version, db.scalars(query.order_by(FoodLot.id).limit(limit + 1)).all()

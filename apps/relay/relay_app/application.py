@@ -200,7 +200,7 @@ def create_app(settings=None):
         with engine.connect() as db:
             if (
                 db.scalar(text("SELECT version_num FROM relay_alembic_version"))
-                != "20261029_relay_0001"
+                != "20261109_relay_pg_0001"
             ):
                 raise RelayError(
                     503, "MIGRATION_REQUIRED", "Apply relay migrations before starting"

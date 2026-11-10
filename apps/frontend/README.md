@@ -153,7 +153,7 @@ W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Dec
 
 2026-10-29 修复读取映射：保留后端明确提供的到期时间、长期存放标记、照片引用、营养、购买／制作／开封日期和备注；精确时刻优先于仅日期，未知仍为 null。已有风险提示独立保留，不被未来到期时间掩盖，也不从风险字符串虚构到期时刻。
 
-`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前仍抛 PendingContractError，不发请求、不回假成功。后端已有[页面接口增量](../../docs/接口规范/前端页面接口增量_20261028.md)，未接线方法按该契约在对应 feature 的 API adapter 中继续实现，仍统一使用 Axios。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口；本次 W07 读取修复不等于上述写入方法已接线。
+`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前仍抛 PendingContractError，不发请求、不回假成功。后端已有[页面接口增量](../../docs/接口规范/接口规范_v0.1.md#web-pages)，未接线方法按该契约在对应 feature 的 API adapter 中继续实现，仍统一使用 Axios。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口；本次 W07 读取修复不等于上述写入方法已接线。
 
 ChatGateway、W08 传输函数及缺口见[接口协调](docs/聊天历史与助手选择接口协调_待确认_20261027.md)。历史和多助手映射未冻结，真实 adapter 明确报告未接入；不自造 HTTP 路径，不把八位 ID 当 thread_id，不用本地回复冒充服务端结果。
 
@@ -253,7 +253,7 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 
 不修改全局README。交付前检查类型、Lint、测试、构建以及登录入口、默认助手、八位ID、刷新恢复、横竖屏、全屏历史、画像数据边界和退出。真实接口、浏览器模拟和本地预览分开记录，不能互相替代。
 
-当前 43 项测试覆盖退出观察者回归、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、Query 写入不重试、RHF/Zod、到期边界、不同版本分页、Decimal 精度、实际份量及预览清理，并新增真实库存扩展字段／风险保留、recipes.updated 失效回归。本次 [检查与修复记录](../../docs/开发/feature_backend_更新检查与修复_20261029.md)记录真实登录及双标签同步；[三页面记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)、[路由记录](docs/前端路由布局确认与实现_20261027.md)及[基础配置](docs/组件基础设施配置记录_20261027.md)保留当时状态。
+当前 43 项测试覆盖退出观察者回归、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、Query 写入不重试、RHF/Zod、到期边界、不同版本分页、Decimal 精度、实际份量及预览清理，并新增真实库存扩展字段／风险保留、recipes.updated 失效回归。本次 [检查与修复记录](../../docs/开发/开发与联调记录.md#backend-validation)记录真实登录及双标签同步；[三页面记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)、[路由记录](docs/前端路由布局确认与实现_20261027.md)及[基础配置](docs/组件基础设施配置记录_20261027.md)保留当时状态。
 
 官方参考：[Navigate](https://reactrouter.com/7.18.4/api/components/Navigate)、[Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)、[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)、[shadcn Vite](https://ui.shadcn.com/docs/installation/vite)、[RHF resolver](https://github.com/react-hook-form/resolvers#typescript)。
 

@@ -1,0 +1,183 @@
+{
+  "example_only": true,
+  "candidate": {
+    "binding": {
+      "household_id": "hh_example",
+      "subject_user_id": "user_example",
+      "task_id": "task_example",
+      "analysis_attempt_id": "attempt_example",
+      "event_id": "event_example",
+      "event_version": 4,
+      "inference_run_id": "vision_run_example",
+      "observation_ref": "observation_example",
+      "observation_version": 1,
+      "observation_digest": "2066c594bcd5d6080dd754c1b643271856da2a035859dc10a2134f37a83b3fe8",
+      "food_index": 0,
+      "input_version": 3,
+      "confirmation_version": 2
+    },
+    "eligibility": "needs_input",
+    "missing_fields": [
+      "weight_g"
+    ]
+  },
+  "data_view": {
+    "data_view_ref": "data_view_v2_example",
+    "manifest_digest": "d0b5ad05269588ad5752179394491bd8220a8e22d85ea6c59a991259cc8ae583",
+    "manifest": {
+      "schema_version": "analysis-data-view-v2",
+      "binding": {
+        "household_id": "hh_example",
+        "subject_user_id": "user_example",
+        "task_id": "task_example",
+        "analysis_attempt_id": "attempt_example",
+        "event_id": "event_example",
+        "event_version": 4,
+        "inference_run_id": "vision_run_example",
+        "observation_ref": "observation_example",
+        "observation_version": 1,
+        "observation_digest": "2066c594bcd5d6080dd754c1b643271856da2a035859dc10a2134f37a83b3fe8",
+        "food_index": 0,
+        "input_version": 3,
+        "confirmation_version": 2
+      },
+      "nutrition_records": [
+        {
+          "ref": {
+            "kind": "nutrition_record",
+            "id": "nutrition_demo",
+            "version": 1,
+            "content_digest": "48cf6848fb722bed5bd2fef405beaf61ff93367b7aecd71ce0b6795aff3a7340"
+          },
+          "record": {
+            "record_ref": "nutrition_demo",
+            "record_version": 1,
+            "food_name": "示例食品",
+            "food_state": "raw",
+            "basis": {
+              "kind": "per_100g",
+              "quantity": "100",
+              "unit": "g"
+            },
+            "nutrients": {
+              "energy_kcal": "25.0000",
+              "protein_g": null,
+              "fat_g": null,
+              "carbs_g": null,
+              "sodium_mg": null
+            },
+            "source_refs": [
+              {
+                "kind": "source_version",
+                "id": "source_nutrition_demo",
+                "version": 1,
+                "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+              }
+            ]
+          }
+        }
+      ],
+      "storage_rules": [
+        {
+          "ref": {
+            "kind": "storage_rule",
+            "id": "storage_demo",
+            "version": 1,
+            "content_digest": "657da15c681b647a9be3f0ffb2e8104d54b7de21e177a43b9bcf30330f502b9c"
+          },
+          "record": {
+            "rule_ref": "storage_demo",
+            "rule_version": 1,
+            "conditions": {
+              "food_state": "raw",
+              "opened": false
+            },
+            "reference_duration": null,
+            "source_refs": [
+              {
+                "kind": "source_version",
+                "id": "source_storage_demo",
+                "version": 1,
+                "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+              }
+            ]
+          }
+        }
+      ],
+      "source_versions": [
+        {
+          "ref": {
+            "kind": "source_version",
+            "id": "source_nutrition_demo",
+            "version": 1,
+            "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+          },
+          "record": {
+            "source_ref": "source_nutrition_demo",
+            "source_version": 1,
+            "title": "人工营养结构样例",
+            "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+          }
+        },
+        {
+          "ref": {
+            "kind": "source_version",
+            "id": "source_storage_demo",
+            "version": 1,
+            "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+          },
+          "record": {
+            "source_ref": "source_storage_demo",
+            "source_version": 1,
+            "title": "人工保存规则结构样例",
+            "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+          }
+        }
+      ],
+      "references": [
+        {
+          "kind": "nutrition_record",
+          "id": "nutrition_demo",
+          "version": 1,
+          "content_digest": "48cf6848fb722bed5bd2fef405beaf61ff93367b7aecd71ce0b6795aff3a7340"
+        },
+        {
+          "kind": "storage_rule",
+          "id": "storage_demo",
+          "version": 1,
+          "content_digest": "657da15c681b647a9be3f0ffb2e8104d54b7de21e177a43b9bcf30330f502b9c"
+        },
+        {
+          "kind": "source_version",
+          "id": "source_nutrition_demo",
+          "version": 1,
+          "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+        },
+        {
+          "kind": "source_version",
+          "id": "source_storage_demo",
+          "version": 1,
+          "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+        }
+      ],
+      "policies": {
+        "calculation_version": "nutrition-decimal50-v1",
+        "rounding_version": "nutrition-2dp-half-up-v1",
+        "display_version": "nutrition-display-2dp-v1"
+      },
+      "created_at": "2026-11-09T08:00:00Z",
+      "expires_at": "2026-11-09T08:02:00Z"
+    },
+    "eligibility": {
+      "status": "unverifiable",
+      "can_publish": false,
+      "reason_codes": [
+        "UNVERIFIABLE"
+      ],
+      "view_revision": 1,
+      "authority_revision": 0,
+      "checked_at": "2026-11-09T08:01:00Z",
+      "valid_until": "2026-11-09T08:02:00Z"
+    }
+  }
+}

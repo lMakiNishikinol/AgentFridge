@@ -5,6 +5,7 @@ description = "AgentFridge modular FastAPI backend"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "agentfridge-bridge-contracts",
+    "agentfridge-nutrition-core>=0.1,<0.2",
     "cryptography>=46,<51",
     "alembic>=1.15,<2",
     "anyio>=4,<5",
@@ -12,8 +13,9 @@ dependencies = [
     "httpx>=0.28,<1",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.8,<3",
-    "pymysql[rsa]>=1.1,<2",
+    "psycopg[binary]>=3.2,<4",
     "python-multipart>=0.0.20",
+    "python-dotenv>=1,<2",
     "pwdlib[argon2]>=0.2,<1",
     "sqlalchemy>=2.0.40,<3",
     "uvicorn[standard]>=0.34,<1",
@@ -33,6 +35,7 @@ package = false
 
 [tool.uv.sources]
 agentfridge-bridge-contracts = { path = "../../packages/bridge-contracts", editable = true }
+agentfridge-nutrition-core = { path = "../../packages/nutrition-core" }
 
 [tool.ruff]
 target-version = "py312"
@@ -44,5 +47,5 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["mysql: requires the isolated MySQL test database"]
+markers = ["postgres: requires the isolated PostgreSQL test database"]
 filterwarnings = ["error"]

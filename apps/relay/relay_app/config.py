@@ -34,11 +34,11 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def boundaries(self):
         url = make_url(self.database_url.get_secret_value())
-        if url.drivername != "mysql+pymysql" or not (url.database or "").endswith(
+        if url.drivername != "postgresql+psycopg" or not (url.database or "").endswith(
             ("_relay", "_relay_test")
         ):
             raise ValueError(
-                "Relay requires its own MySQL database ending in _relay or _relay_test"
+                "Relay requires its own PostgreSQL database ending in _relay or _relay_test"
             )
         if self.env == "test" and not url.database.endswith("_relay_test"):
             raise ValueError("Tests require a _relay_test database")
@@ -65,5 +65,5 @@ class Settings(BaseSettings):
         if self.reply_seconds <= self.execution_seconds:
             raise ValueError("The reply deadline must exceed the execution deadline")
         if self.env == "production" and not self.db_ssl_ca:
-            raise ValueError("Production relay MySQL requires a trusted CA")
+            raise ValueError("Production relay PostgreSQL requires a trusted CA")
         return self

@@ -7,14 +7,12 @@ from app.core.config import Settings
 def create_database(settings: Settings):
     connect_args = {
         "connect_timeout": settings.db_connect_timeout,
-        "read_timeout": 10,
-        "write_timeout": 10,
+        "options": "-c timezone=UTC -c statement_timeout=10000 -c lock_timeout=5000",
     }
     if settings.db_ssl_ca:
         connect_args.update(
-            ssl_ca=settings.db_ssl_ca,
-            ssl_verify_cert=True,
-            ssl_verify_identity=True,
+            sslrootcert=settings.db_ssl_ca,
+            sslmode="verify-full",
         )
     engine = create_engine(
         settings.database_url.get_secret_value(),

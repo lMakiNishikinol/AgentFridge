@@ -1,4 +1,4 @@
-"""Real TCP/Uvicorn + MySQL regression for streams; no TestClient buffering assumptions."""
+"""Real TCP/Uvicorn + PostgreSQL regression for streams; no TestClient buffering assumptions."""
 
 import json
 import os
@@ -17,17 +17,17 @@ from app.core.security import new_id
 from app.jobs.models import Job
 from tests.conftest import ORIGIN
 
-pytestmark = pytest.mark.mysql
+pytestmark = pytest.mark.postgres
 
 
 @pytest.fixture
-def live_server(mysql_settings, identities):
+def live_server(postgres_settings, identities):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     environment = {
         **os.environ,
-        "AF_DATABASE_URL": mysql_settings.database_url.get_secret_value(),
+        "AF_DATABASE_URL": postgres_settings.database_url.get_secret_value(),
         "AF_ENV": "test",
         "AF_SSE_POLL_SECONDS": "0.1",
         "AF_SSE_MAX_CONNECTION_SECONDS": "3",

@@ -1,0 +1,236 @@
+from datetime import UTC, datetime
+import hashlib
+import json
+from pathlib import Path
+import os
+import uuid
+
+from bs4 import BeautifulSoup
+from fastapi.testclient import TestClient
+import httpx
+from markdown_it import MarkdownIt
+from pydantic import SecretStr, ValidationError
+import pytest
+
+from recipe_rag.api import create_app
+from recipe_rag.config import Settings
+from recipe_rag.crawler import PublicPages, canonical_url, crawl, extract_recipe, markdown_materials, SITES
+from recipe_rag.migration import export_snapshot, import_snapshot, validate_snapshot
+from recipe_rag.models import Recipe, RecipeDocument, RagError, SearchData, SearchRequest, digest
+from recipe_rag.providers import Embeddings, Summarizer, validate_vector
+from recipe_rag.store import RecipeStore
+
+
+MARKDOWN = """# 蒜香土豆的做法
+
+蒜香、清淡。
+
+## 必备原料和工具
+* 土豆
+* 蒜
+
+## 计算
+按 1 人份：
+* 土豆 200 克
+* 蒜 2 瓣
+
+## 操作
+1. 土豆切块，蒜切末。
+2. 加热 10 分钟。
+   * 保留此处备注。
+
+## 附加内容
+* 不要烧焦。
+"""
+
+
+@pytest.fixture
+def raw():
+    return extract_recipe("howtocook", "https://raw.githubusercontent.com/Anduin2017/HowToCook/master/dishes/test.md",
+                          BeautifulSoup(MarkdownIt().render(MARKDOWN), "html.parser"))
+
+
+@pytest.fixture
+def document(raw):
+    recipe = Recipe.model_validate({**raw.recipe.model_dump(), "preference": ["garlicky", "mild"]})
+    return RecipeDocument(recipe_id=raw.recipe_id, source=raw.source, recipe=recipe, summary_model="deepseek-flash",
+                          summarized_at=datetime.now(UTC), content_hash=digest(recipe.model_dump(mode="json")))
+
+
+def test_markdown_preserves_quantities_notes_and_public_five_keys(raw):
+    assert set(raw.recipe.model_dump()) == {"cuisine", "name", "materials", "step", "preference"}
+    assert raw.recipe.name == "蒜香土豆"
+    assert raw.recipe.materials[0].model_dump() == {"name": "土豆", "amount": "200 克"}
+    assert "10 分钟" in raw.recipe.step[-1]
+    assert "保留此处备注" in raw.recipe.step[-1]
+    assert raw.recipe.cuisine is None
+    assert raw.recipe_id == hashlib.sha256(str(raw.source.url).encode()).hexdigest()
+    assert canonical_url("https://raw.githubusercontent.com/a/蒜.md?raw=1#x").endswith("/%E8%92%9C.md")
+
+
+def test_grouped_ingredients_and_chinese_quantities():
+    rows = markdown_materials(["包菜 半 颗", "盐 2 g、生抽 15 ml、老抽 10 ml", "葱 半 根、蒜瓣 2 片、干辣椒 5 根", "大蒜四五瓣、小米辣一两根"])
+    assert [(r.name, r.amount) for r in rows] == [("包菜", "半 颗"), ("盐", "2 g"), ("生抽", "15 ml"), ("老抽", "10 ml"), ("葱", "半 根"), ("蒜瓣", "2 片"), ("干辣椒", "5 根"), ("大蒜", "四五瓣"), ("小米辣", "一两根")]
+    rows = markdown_materials(["调一个灵魂料汁儿 生抽 5g 蚝油 5g 盐、糖 5g"])
+    assert [(r.name, r.amount) for r in rows] == [("生抽", "5g"), ("蚝油", "5g"), ("盐、糖", "5g")]
+
+
+def test_recipe_contract_rejects_new_labels_duplicates_extra_keys(raw):
+    value = raw.recipe.model_dump()
+    for changed in ({"preference": ["healthy"]}, {"preference": ["mild", "mild"]}, {"calories": 10}):
+        with pytest.raises(ValidationError):
+            Recipe.model_validate({**value, **changed})
+    with pytest.raises(ValidationError):
+        SearchRequest(query="x", top_k=True)
+
+
+def test_jsonld_and_site_adapters_keep_materials_steps():
+    html = '<script type="application/ld+json">' + json.dumps({"@graph": [{"@type": "Recipe", "name": "汤", "recipeCuisine": "家常菜", "recipeIngredient": ["水 100ml"], "recipeInstructions": {"@type": "HowToStep", "text": "煮 10 分钟"}}]}, ensure_ascii=False) + "</script>"
+    raw = extract_recipe("douguo", "https://www.douguo.com/cookbook/1.html", BeautifulSoup(html, "html.parser"))
+    assert raw.recipe.step == ["煮 10 分钟"]
+    assert raw.recipe.cuisine == "家常菜"
+    html = '<h1>炒蛋</h1><div class="particulars"><ul class="recipeCategory_sub_R"><li><span class="category_s1">鸡蛋</span><span class="category_s2">2个</span></li></ul></div><div class="recipeStep_word">2个鸡蛋炒熟</div>'
+    raw = extract_recipe("meishichina", "https://home.meishichina.com/recipe-1.html", BeautifulSoup(html, "html.parser"))
+    assert raw.recipe.materials[0].amount == "2个"
+    assert raw.recipe.step == ["2个鸡蛋炒熟"]
+
+
+def test_robots_denies_before_recipe_fetch_and_rejects_foreign_hosts():
+    seen = []
+    def respond(request):
+        seen.append(request.url.path)
+        return httpx.Response(200, text="User-agent: *\nDisallow: /cookbook/", request=request)
+    pages = PublicPages(httpx.Client(transport=httpx.MockTransport(respond)))
+    try:
+        with pytest.raises(RagError, match="exclude"):
+            pages.get("https://www.douguo.com/cookbook/1.html")
+        assert seen == ["/robots.txt"]
+        with pytest.raises(RagError, match="outside"):
+            pages.get("https://example.com/recipe")
+    finally:
+        pages.close()
+
+
+def test_crawl_stops_site_when_blocked(tmp_path):
+    class Pages:
+        calls = []
+        def get(self, url):
+            self.calls.append(url)
+            if url == SITES["douguo"][0]:
+                return BeautifulSoup(''.join(f'<a href="/cookbook/{i}.html">recipe</a>' for i in range(5)), "html.parser")
+            raise RagError("SOURCE_ACCESS_BLOCKED", "blocked")
+        def close(self):
+            pass
+    pages = Pages()
+    report = crawl(["douguo"], 3, tmp_path / "raw.jsonl", pages=pages)
+    assert report["collected"] == 0
+    assert len(pages.calls) == 2
+    assert not (tmp_path / "raw.jsonl").exists()
+
+
+def test_summary_rejects_changed_source_facts(raw, tmp_path):
+    calls = []
+    def respond(request):
+        calls.append(request)
+        altered = raw.recipe.model_dump(mode="json")
+        altered["step"] = ["煮 1 分钟"]
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(altered)}}]})
+    provider = Summarizer(Settings(data_dir=tmp_path, deepseek_api_key=SecretStr("test")), httpx.Client(transport=httpx.MockTransport(respond)))
+    try:
+        with pytest.raises(RagError, match="source-fact"):
+            provider.summarize(raw)
+        assert len(calls) == 2
+    finally:
+        provider.close()
+
+
+def test_embeddings_reorders_cache_and_checks_finite_dimensions(tmp_path):
+    calls = []
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(200, json={"data": [{"index": 1, "embedding": [0., 1., 0.]}, {"index": 0, "embedding": [1., 0., 0.]}]})
+    provider = Embeddings(Settings(data_dir=tmp_path, embedding_dim=3, bailian_api_key=SecretStr("test")), httpx.Client(transport=httpx.MockTransport(respond)))
+    try:
+        expected = [[1., 0., 0.], [0., 1., 0.]]
+        assert provider.encode(["one", "two"]) == expected
+        assert provider.encode(["one", "two"]) == expected
+        assert len(calls) == 1
+        for vector in ([0., 0., 0.], [True, 1., 0.], [float("nan"), 1., 0.], [1., 0.]):
+            with pytest.raises(RagError):
+                validate_vector(vector, 3)
+    finally:
+        provider.close()
+
+
+def test_auth_error_envelope_and_typed_agent2_client(tmp_path):
+    from recipe_rag.agent2 import RecipeRagClient
+    class Service:
+        calls = 0
+        def __init__(self, settings):
+            self.settings = settings
+        def close(self):
+            pass
+        def ready(self):
+            return {"rows": 0}
+        def search(self, request):
+            Service.calls += 1
+            return SearchData(items=[], embedding_model="text-embedding-v4", embedding_profile=self.settings.embedding_profile)
+    settings = Settings(data_dir=tmp_path, api_token=SecretStr("a" * 32))
+    with TestClient(create_app(settings, Service)) as client:
+        assert client.get("/health/live").status_code == 200
+        response = client.post("/v1/recipes/search", json={"query": "secret-input"})
+        assert response.status_code == 401 and Service.calls == 0
+        assert response.json()["error"]["code"] == "UNAUTHORIZED"
+        headers = {"Authorization": "Bearer " + "a" * 32}
+        response = client.post("/v1/recipes/search", json={"query": "secret-input", "top_k": 999}, headers=headers)
+        assert response.status_code == 422 and "secret-input" not in response.text
+        adapter = RecipeRagClient("http://testserver", "a" * 32, client=client)
+        assert adapter.search("蒜香土豆", preference=["garlicky"]).items == []
+        assert Service.calls == 1
+
+
+def test_real_milvus_persistence_filters_profile_guard_and_snapshot(tmp_path, document):
+    settings = Settings(data_dir=tmp_path, milvus_uri=str(tmp_path / "source.db"), embedding_dim=3)
+    store = RecipeStore(settings)
+    try:
+        store.upsert(document, [1., 0., 0.])
+        store.upsert(document, [1., 0., 0.])
+        assert store.count() == 1
+    finally:
+        store.close()
+    store = RecipeStore(settings)
+    try:
+        assert store.count() == 1
+        found = store.search(SearchRequest(query="蒜香", preference=["garlicky", "mild"], preference_match="all"), [1., 0., 0.])
+        assert len(found.items) == 1 and found.items[0].recipe == document.recipe
+        assert store.search(SearchRequest(query="辣", preference=["spicy"]), [1., 0., 0.]).items == []
+        assert store.search(SearchRequest(query="x", cuisine='" or recipe_id != "'), [1., 0., 0.]).items == []
+    finally:
+        store.close()
+    with pytest.raises(RagError, match="profile"):
+        RecipeStore(settings.model_copy(update={"embedding_revision": "changed"}))
+    snapshot = tmp_path / "snapshot.jsonl"
+    assert export_snapshot(settings, snapshot)["exported"] == 1
+    target = settings.model_copy(update={"milvus_uri": str(tmp_path / "target.db")})
+    assert import_snapshot(target, snapshot)["rows"] == 1
+    assert import_snapshot(target, snapshot)["rows"] == 1
+    truncated = tmp_path / "truncated.jsonl"
+    truncated.write_text('\n'.join(snapshot.read_text(encoding="utf-8").splitlines()[:-1])+'\n', encoding="utf-8")
+    with truncated.open(encoding="utf-8") as stream, pytest.raises(RagError, match="incomplete"):
+        validate_snapshot(settings, stream)
+
+
+@pytest.mark.skipif(os.getenv("RAG_RUN_SERVER_TESTS") != "1", reason="Explicit local Docker Milvus test")
+def test_standalone_server_roundtrip_and_snapshot(tmp_path, document):
+    settings = Settings.from_env().model_copy(update={"data_dir": tmp_path, "database": "agentfridge_rag_validation", "collection": "test_recipe_" + uuid.uuid4().hex, "embedding_dim": 3})
+    store = RecipeStore(settings)
+    try:
+        store.upsert(document, [1., 0., 0.])
+        assert store.count() == 1
+        assert len(store.search(SearchRequest(query="蒜香", preference=["mild", "garlicky"], preference_match="all"), [1., 0., 0.]).items) == 1
+        snapshot = tmp_path / "server.jsonl"
+        assert export_snapshot(settings, snapshot)["exported"] == 1
+        assert import_snapshot(settings, snapshot)["rows"] == 1
+    finally:
+        store.client.drop_collection(settings.collection)
+        store.close()

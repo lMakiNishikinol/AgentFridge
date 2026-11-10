@@ -13,9 +13,7 @@ class RecipeHistory(Base):
 
     __tablename__ = "recipe_history"
     __table_args__ = (
-        CheckConstraint(
-            "CAST(status AS BINARY) IN ('accepted','prepared','eaten')", name="status_valid"
-        ),
+        CheckConstraint("status IN ('accepted','prepared','eaten')", name="status_valid"),
         CheckConstraint("version >= 0", name="version_nonnegative"),
         Index("ix_recipe_history_household_id_id", "household_id", "id"),
     )
@@ -40,7 +38,7 @@ class RecipeHistory(Base):
 class Intake(Base):
     __tablename__ = "intakes"
     __table_args__ = (
-        CheckConstraint("CAST(origin AS BINARY) IN ('recipe','outside')", name="origin_valid"),
+        CheckConstraint("origin IN ('recipe','outside')", name="origin_valid"),
         CheckConstraint("version >= 0", name="version_nonnegative"),
         Index("ix_intakes_household_id_consumed_on", "household_id", "consumed_on"),
     )
