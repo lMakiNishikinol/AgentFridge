@@ -1,0 +1,68 @@
+import os
+from pathlib import Path
+
+from pydantic import ConfigDict, Field, HttpUrl, SecretStr, model_validator
+
+from .models import Model, digest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Settings(Model):
+    model_config = ConfigDict(validate_default=True)
+
+    data_dir: Path = ROOT / "data"
+    milvus_uri: str = "http://127.0.0.1:19530"
+    milvus_password: SecretStr = SecretStr("")
+    database: str = Field(default="agentfridge_rag", pattern=r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")
+    collection: str = Field(default="af_recipes_v1", pattern=r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")
+    deepseek_base_url: HttpUrl = "https://api.deepseek.com/v1"
+    deepseek_api_key: SecretStr = SecretStr("")
+    summary_model: str = "deepseek-flash"
+    bailian_base_url: HttpUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    bailian_api_key: SecretStr = SecretStr("")
+    embedding_model: str = "text-embedding-v4"
+    embedding_revision: str = "bailian-v4-recipe-v1"
+    embedding_dim: int = Field(default=1024, ge=2, le=2048)
+    api_token: SecretStr = SecretStr("")
+
+    @model_validator(mode="after")
+    def official_endpoints(self):
+        if not self.data_dir.is_absolute():
+            self.data_dir = (ROOT / self.data_dir).resolve()
+        for url in (self.deepseek_base_url, self.bailian_base_url):
+            if url.scheme != "https" or url.username or url.password or url.query or url.fragment:
+                raise ValueError("Model endpoint must be an HTTPS base URL without credentials or query")
+        if self.deepseek_base_url.host != "api.deepseek.com":
+            raise ValueError("DeepSeek credentials are restricted to the official API host")
+        host = self.bailian_base_url.host
+        if host not in {"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com"} and not host.endswith(".maas.aliyuncs.com"):
+            raise ValueError("Bailian credentials are restricted to official API hosts")
+        if not self.milvus_uri.endswith(".db") and not self.milvus_uri.startswith(("http://", "https://")):
+            raise ValueError("Milvus URI must be a local .db path or server HTTP(S) endpoint")
+        return self
+
+    @classmethod
+    def from_env(cls):
+        names = {
+            "data_dir": "RAG_DATA_DIR", "milvus_uri": "RAG_MILVUS_URI",
+            "milvus_password": "RAG_MILVUS_ROOT_PASSWORD", "database": "RAG_MILVUS_DATABASE",
+            "collection": "RAG_RECIPE_COLLECTION", "deepseek_base_url": "DEEPSEEK_BASE_URL",
+            "deepseek_api_key": "DEEPSEEK_API_KEY", "summary_model": "DEEPSEEK_MODEL",
+            "bailian_base_url": "BAILIAN_BASE_URL", "bailian_api_key": "DASHSCOPE_API_KEY",
+            "embedding_model": "RAG_EMBEDDING_MODEL", "embedding_revision": "RAG_EMBEDDING_REVISION",
+            "embedding_dim": "RAG_EMBEDDING_DIM", "api_token": "RAG_API_TOKEN",
+        }
+        return cls.model_validate({field: os.environ[name] for field, name in names.items() if name in os.environ})
+
+    @property
+    def local_milvus(self):
+        return self.milvus_uri.endswith(".db")
+
+    @property
+    def embedding_profile(self):
+        return digest({
+            "endpoint": str(self.bailian_base_url).rstrip("/"), "model": self.embedding_model,
+            "revision": self.embedding_revision, "dimension": self.embedding_dim,
+            "text_format": "recipe-json-v1",
+        })

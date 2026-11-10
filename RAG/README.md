@@ -1,306 +1,340 @@
-# RAG 知识库与高代码接入
+# 本地 Milvus 菜谱 RAG
 
-A 负责本目录的数据库配置、Pydantic 规范、知识资料和检索接入。接入顺序为④饮食建议、②保存规则、③膳食指南。本轮先确定③④的知识数据模型，供后续整理资料和编写导入器使用。[智能体功能需求](../docs/方案/智能体功能需求.md#rag-knowledge)
+本目录由 **A** 建设和维护。当前使用本机 Docker **Milvus Standalone 3.0.4**，配套 etcd、MinIO 和持久卷；DeepSeek 整理菜谱，阿里云百炼生成向量，FastAPI 向高代码智能体提供检索。A 购买云端服务后自行迁移。
 
-RAG 检索层保存可检索的参考知识。业务关系库的 `household_profiles` 保存③读取的正式画像，`recipe_history` 保存④经用户确认的方案，`intakes` 保存实际摄入。AgentArts 中的智能体按项目接口取得授权业务事实和检索结果。[跨业务契约](../docs/接口规范/跨业务通信契约_v0.2.md)
+批量建设已扩展至八大菜系加东北菜，并补充普通家庭可制作的西餐、日式、东南亚、印度菜。最终条数、菜系列表和来源见 [批量采集验收](docs/批量菜谱采集验收.md)，机器可读验收结果位于 `data/batch/acceptance-report.json`。
 
-## 高代码实现方案与核验（2026-11-09）
+菜谱公开输出严格采用 `cuisine`、`name`、`materials`、`step`、`preference` 五个键。该采集库供②/④调用；②保存规则、③膳食指南仍须使用各自有来源与适用范围的资料。业务事实和正式画像由现有业务数据库负责。[智能体功能需求](../docs/方案/智能体功能需求.md#rag-knowledge)
 
-本项目统一采用 Python、LangChain 和 LangGraph 高代码实现智能体及检索调用。AgentArts 官方 SDK 支持托管此类代码，运行时支持公网和私网出网。Python 代码可以调用模型服务和自行实现的检索 API。平台原生知识库目前对高代码运行时的直接使用仍有限制，本方案以独立的代码检索层接入知识数据。[SDK 介绍](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_037.html) · [运行时部署和出网配置](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_031.html) · [知识库使用限制](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_101.html)
+## 初次链路验证（2026-11-09）
 
-### 建议的云端结构
+- 用户重启后 Docker 引擎已恢复，无需登录即可拉取本次公开镜像。Milvus、etcd、MinIO 均健康，Milvus 已开启认证。
+- 从 HowToCook 采集 3 条真实菜谱，DeepSeek `deepseek-flash` 整理成功，百炼 `text-embedding-v4` 返回 1024 维向量，并写入 `agentfridge_rag.af_recipes_v1`。
+- 真实查询及口味过滤成功；再次入库跳过已有记录，数量保持 3。
+- 检索 API 的存活、就绪、授权查询返回 200，未授权查询返回 401。
+- 本地 Milvus Lite 测试和 Docker Standalone 测试覆盖持久化、过滤、配置冲突、快照导入导出；完整检查命令见下文。
+- 美食天下与豆果本次返回 403，下厨房发生访问跳转；已记录并跳过。三站适配器有结构测试，尚未通过本环境的真实采集验收。
+
+上面 3 条为初次链路样本，后续批量数据另按下述流程采集、归一和验收。真实数据、向量缓存和模型密钥保存在被 Git 忽略的本机文件中。
+
+## 十个固定口味标签
+
+`preference` 为可多选、去重的英文字符串列表，无法判断时为 `[]`。标签描述口味，不承担营养或健康判断。
+
+| 标签 | 含义 |
+| --- | --- |
+| `sweet` | 甜 |
+| `sour` | 酸 |
+| `salty` | 咸 |
+| `bitter` | 苦 |
+| `umami` | 鲜 |
+| `spicy` | 辣 |
+| `numbing` | 麻 |
+| `garlicky` | 蒜香 |
+| `smoky` | 烟熏 |
+| `mild` | 清淡 |
+
+## Pydantic 规范 v1（暂定）
+
+唯一实现为 [models.py](recipe_rag/models.py)，导出的 JSON Schema 见 [recipe.schema.json](schemas/recipe.schema.json)。下列为核心形状；完整实现还校验标签去重并拒绝额外字段。
+
+```python
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, Field
+from recipe_rag.models import Taste
+
+Name = Annotated[str, Field(min_length=1, max_length=255)]
+
+class Material(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: Name
+    amount: Annotated[str, Field(min_length=1, max_length=160)] | None
+
+class Recipe(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    cuisine: Name | None
+    name: Name
+    materials: list[Material] = Field(min_length=1, max_length=100)
+    step: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(min_length=1, max_length=80)
+    preference: list[Taste] = Field(max_length=10)
+```
+
+- `cuisine`：原文明示的菜系或地域；未提供为 `null`，不凭菜名推测。
+- `name`：原文菜名。
+- `materials`：食材对象列表。`amount` 保留原文用量、单位、范围和“适量”，未知为 `null`，不强制换算成克。原文合并且无法可靠拆开的食材组保留原文。
+- `step`：有序字符串列表，保留原文操作、份量、温度、时间和备注。DeepSeek 不得改写已抽取的事实字段和步骤。
+- `preference`：DeepSeek 根据原文描述和明确食材选择上述标签。程序校验枚举和唯一性；标签质量仍需 A 结合样本评测。
+
+格式示例（非实际采集记录）：
+
+```json
+{
+  "cuisine": null,
+  "name": "蒜香蒸土豆",
+  "materials": [
+    {"name": "土豆", "amount": "200 克"},
+    {"name": "蒜", "amount": "2 瓣"}
+  ],
+  "step": ["按原配方准备土豆和蒜。", "按原配方蒸熟。"],
+  "preference": ["garlicky", "mild"]
+}
+```
+
+[examples/recipe.json](examples/recipe.json) 是本次采集的完整五字段样例。内部 `RawRecipe`、`RecipeDocument` 另存来源、抓取时间、来源内容哈希、整理模型、整理时间和整理结果哈希，不把这些管理字段混入五字段输出。`recipe_id` 为规范化来源 URL 的 SHA-256；不同来源的同名菜谱分别保留。来源内容哈希覆盖抽取结果及口味提示，结果哈希覆盖五字段菜谱。
+
+## 流程与来源
 
 ```mermaid
 flowchart LR
-    A[AgentArts 高代码智能体] --> B[Python RAG 工具]
-    B --> C[受鉴权的 Python 检索 API]
-    C --> D[百炼查询向量化]
-    C --> E[云端 PostgreSQL + pgvector 知识库]
-    A --> F[DeepSeek 模型接口]
+  S[公开菜谱页面 / Markdown] --> R[来源适配器与 Pydantic 校验]
+  R --> D[DeepSeek 整理与口味标签]
+  D --> J[五字段 JSONL 与来源记录]
+  J --> E[百炼文档向量化]
+  E --> M[本机 Milvus]
+  A[agent2 高代码工具] --> API[鉴权检索 API]
+  API --> Q[百炼查询向量化]
+  Q --> M
+  M --> API
 ```
 
-云端向量存储建议选用华为云 RDS for PostgreSQL 的 pgvector。官方支持向量类型、近邻检索和余弦距离，需在所选实例中核对 `vector` 插件可用性。这是替代自建 Milvus 的候选选型，实际实例、费用和部署由 A 确定。[华为云 pgvector 文档](https://support.huaweicloud.com/usermanual-rds-pg/rds_09_0062.html)
+| `--sites` | 来源入口 | 当前适配 |
+| --- | --- | --- |
+| `howtocook` | [HowToCook](https://github.com/Anduin2017/HowToCook) | README 发现菜谱，解析原料、计算、操作章节；采用 [Unlicense](https://github.com/Anduin2017/HowToCook/blob/master/LICENSE)。本次真实采集来源。 |
+| `meishichina` | [美食天下](https://home.meishichina.com/recipe.html) | 原料和步骤 CSS，Recipe JSON-LD 后备解析。 |
+| `douguo` | [豆果](https://www.douguo.com/jingxuan) | 食材和步骤 CSS，Recipe JSON-LD 后备解析。 |
+| `xiachufang` | [下厨房](https://www.xiachufang.com/category/40076/) | 食材和步骤 CSS，Recipe JSON-LD 后备解析。 |
+| `aichaxun` | [爱查询菜谱](https://caipu.aichaxun.com/) | 九类菜系目录；解析完整正文的食材和步骤，排除摘要及食疗宣传。 |
+| `zuocaicai` | [做菜菜网](https://www.zuocaicai.com/caipu/) | 分页发现；食材表与菜系标签；按 `data-id` 恢复原文被打乱的步骤顺序。 |
 
-- **建库链路**。采集原文 → Pydantic 校验 → DeepSeek 整理 → 百炼文档向量化 → 写入云端知识库。原始来源、资料版本和内容摘要随记录保存。
-- **查询链路**。高代码图调用 RAG 工具 → 检索 API 校验输入并生成查询向量 → 按已发布版本及适用条件过滤、向量检索 → 返回正文、结构化资料、来源、版本和分数。
-- **业务边界**。云端知识库采用独立数据库和凭据，存放公共参考知识。库存、正式画像和用户确认仍通过既有业务工具及 PostgreSQL 事务处理。检索 API 负责确定性的查询与校验，AgentArts 运行时代码负责智能体编排。
-- **网络配置**。建议高代码运行时调用受鉴权 HTTPS 检索服务，检索服务通过 VPC 访问知识库。运行时调用 DeepSeek、检索服务调用百炼的出口分别验证。公网/私网模式及需要的 NAT、路由按实际部署配置。
+爬虫声明自己的 User-Agent，检查 robots，按站点至少间隔 2 秒并遵守更长的 Crawl-delay，限制页面大小及尝试次数。收到 403/418/429 停止该站采集；无法核实 robots 时停止。robots 明确 404 按不存在规则处理。跳转不会自动追随，需要核对规范 URL。解析结果缺少食材或步骤时拒收。不会登录、解验证码或伪装浏览器绕过限制。
 
-摘要模型拟用 `deepseek-flash`。用户已确认向量密钥来自阿里云百炼，菜谱库拟用 `text-embedding-v4`、1024 维，具体地域和 Base URL 在接入时核对。文档和查询采用同一模型与编码口径，更新 embedding profile 后重建索引。[DeepSeek 模型说明](https://api-docs.deepseek.com/quick_start/pricing/) · [百炼向量接口](https://help.aliyun.com/zh/model-studio/text-embedding-synchronous-api/)
+自动发现读取各站一个目录页；使用 `--urls-file` 可输入更多已核对的公开 HTTPS 菜谱 URL。该文件按行填写，只接受所选站点的菜谱路径；禁止站点会被记录而不会尝试绕过。
 
-### 现有代码与上线缺口
+## 安装与启动
 
-②已实现 LangGraph 子图及带适用条件、来源验证的代码式 RAG，当前使用本地 JSON 向量索引。其 `BailianConnection` 通过本机 Node 和 CLI 认证目录调用模型。上线时需提供读取运行时凭据的 HTTP/SDK 连接器，并接入云端检索客户端。当前 B 的 embedding 为 `qwen3.7-text-embedding-flash`，与上述菜谱库模型分别标识，查询选择对应的索引配置。[② RAG 使用说明](../apps/agents/docs/RAG接入与使用.md)
-
-对外调用入口需使用 `AgentArtsRuntimeApp` 的 `@app.entrypoint` 封装高代码图，并提供健康检查。API 数据模型继续显式校验请求和响应。部署时把依赖和入口打包为匹配运行时架构的镜像，按实际输入输出验收。[SDK 应用框架](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_038.html)
-
-本轮已验证官方能力与本地 SDK 入口，具体结果见下方。云端向量实例、真实模型调用、AgentArts 发布和公网/VPC 连通仍需实际环境验收。
-
-| 核验项 | 结果与范围 |
-| --- | --- |
-| ②已有 RAG 测试 | `test_rag.py`、`test_rag_cli.py` 共 42 项通过。使用 fixture 和测试替身，临时目录显式放在 E 盘工作区。 |
-| 高代码入口 | AgentArts SDK `0.1.10` 与项目锁定的 LangGraph `1.2.20` 在 Python 3.12 的隔离环境中运行成功。`GET /ping`、`POST /invocations` 均返回 200，并实际执行一个本地图节点。 |
-| 云端知识存储 | 华为云官方确认支持 pgvector，待选择实际 RDS 实例并核验插件、建表和近邻查询。 |
-| 模型与网络 | 待验证百炼对应地域的向量接口、DeepSeek 调用，以及运行时到检索 API 的连通性。 |
-
-## 现有 Milvus 开发配置
-
-| 配置 | 本轮设定 |
-| --- | --- |
-| Milvus | Standalone `v2.6.26`，配套 etcd 和 MinIO，独立 Compose 项目 `agentfridge-rag`。 |
-| Python | 3.12，PyMilvus `2.6.18`，Pydantic `2.14.3`，依赖由 `uv.lock` 锁定。 |
-| 数据库 | `agentfridge_rag`。 |
-| ④集合 | `af_meal_knowledge_v1`，保存菜谱、剩菜改造做法及其替代说明。 |
-| ③集合 | `af_health_guidelines_v1`，保存带适用人群和来源的膳食指南条目。 |
-| 向量 | 暂定 `BAAI/bge-m3` 的 1024 维 dense 向量。模型版本固定在 `.env.example`，实际向量生成服务在后续接入。 |
-| 索引 | `HNSW`，`COSINE`，`M=16`，`efConstruction=200`。后续查询可从 `ef=64`、`top_k=10` 开始评测。 |
-| 持久化 | Docker 命名卷 `etcd_data`、`minio_data`、`milvus_data`。 |
-| 本机访问 | `127.0.0.1:19530`，健康检查端口 `127.0.0.1:9091`。 |
-
-Compose 依照 Milvus 的 2.6 部署配置组织服务，启用用户认证并使用本机生成的密码。BGE-M3 官方模型卡给出的 dense 维度为 1024。[Milvus 部署配置](https://raw.githubusercontent.com/milvus-io/milvus/v2.6.26/deployments/docker/standalone/docker-compose.yml) · [Milvus 认证](https://milvus.io/docs/v2.6.x/authenticate.md) · [BGE-M3 模型卡](https://huggingface.co/BAAI/bge-m3)
-
-## 启动和建库
-
-Windows 使用 Docker Desktop 的 Linux 容器引擎。在本目录执行以下 PowerShell 命令。
+要求 Windows Docker Desktop（Linux 容器）、Python 3.12、uv。在 `AgentFridge/RAG` 执行：
 
 ```powershell
 python init_env.py
-uv sync --locked --python 3.12
+uv sync --locked --python 3.12 --extra dev
 docker compose config --quiet
 docker compose up -d --wait --wait-timeout 240
-uv run --locked --env-file .env python init_milvus.py
-docker compose ps
+uv run --locked --env-file .env python -m recipe_rag init
 ```
 
-`init_env.py` 生成被 Git 忽略的 `.env`，已有配置会保留。`init_milvus.py` 创建数据库、两个空集合和索引，然后加载集合。重复执行会检查字段、模型配置和索引是否一致，冲突时输出错误。更换 embedding 模型、版本或维度时使用新的集合名并重新生成向量。
+`init_env.py` 生成随机 Milvus、MinIO 密码和检索 API token，并保留已有 `.env`。在本机 `.env` 填入 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`。本次提供的密钥已写入本机被忽略的 `.env` 并验证，示例和代码不含真实密钥。
 
-以下命令只检查 SDK、配置和集合定义，可在 Docker 引擎尚未就绪时执行。
+| 配置 | 当前值 |
+| --- | --- |
+| `RAG_MILVUS_URI` | `http://127.0.0.1:19530` |
+| `RAG_MILVUS_DATABASE` | `agentfridge_rag` |
+| `RAG_RECIPE_COLLECTION` | `af_recipes_v1` |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` |
+| `DEEPSEEK_MODEL` | `deepseek-flash` |
+| `BAILIAN_BASE_URL` | `https://dashscope.aliyuncs.com/compatible-mode/v1`（本次调用成功） |
+| `RAG_EMBEDDING_MODEL` | `text-embedding-v4` |
+| `RAG_EMBEDDING_DIM` | `1024` |
+| `RAG_EMBEDDING_REVISION` | `bailian-v4-recipe-v1`（应用自行维护的编码版本） |
+| `RAG_API_TOKEN` | 本机随机生成，API 使用 Bearer 鉴权 |
+
+百炼也可配置官方业务空间域名，须与密钥地域匹配；本次保持已验证的北京接口。模型密钥仅发往相应官方域名。模型选型依据：[DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) · [百炼 Embedding](https://help.aliyun.com/zh/model-studio/embedding-interfaces-compatible-with-openai)。
+
+启动检索 API：
 
 ```powershell
-uv run --locked --env-file .env python init_milvus.py --dry-run
+uv run --locked --env-file .env python -m recipe_rag serve
 ```
 
-日常停止使用 `docker compose stop`，再次运行使用 `docker compose up -d --wait`。密码用于初始化新卷中的账号，已有账号的密码修改使用 Milvus 账号管理功能。改动映射端口时，同时修改 `.env` 的 `RAG_MILVUS_URI`。
+API 默认监听 `127.0.0.1:8092`。以后可用 `.\start_rag.ps1` 一次启动依赖与检索 API；已占用端口时不要重复启动。Ctrl+C 停 API；`docker compose stop` 停数据库，`docker compose up -d --wait` 恢复。Docker 命名卷保存数据；`docker compose down -v` 会删除卷，不用于日常停止。改动 Milvus 映射端口时同步修改 URI。已有账号密码须通过账号管理修改，仅编辑 `.env` 不会更改已有卷中的密码。
 
-### 本次验证状态（2026-11-09）
+## 采集、整理、向量化和检索
 
-依赖安装、Compose 静态校验、SDK 集合定义检查和本文 Pydantic 示例校验已通过。初始化重试和维度冲突分支使用 SDK 形状的存储替身检查，真实 Milvus 建库与检索尚待执行。
+先以小批量运行完整流程：
 
-本机 Docker Desktop 在 `dockerInference` 或 Secrets Engine 的 socket 初始化阶段出现 Windows 错误 1920，Linux 引擎启动失败。排查时把仅含运行 socket 的两个目录改名备份到 `%LOCALAPPDATA%\Docker\run.rag-backup-20261109` 和 `%LOCALAPPDATA%\docker-secrets-engine.rag-backup-20261109`。重启后同类错误仍出现。Docker 引擎恢复后，继续执行上面的 Compose 启动和建库命令。
+```powershell
+uv run --locked --env-file .env python -m recipe_rag run --sites howtocook --limit-per-site 3
+```
 
-## Milvus 字段
+各步骤也可分别执行：
 
-两个集合使用相同的物理字段，`metadata` 通过 Pydantic 区分菜谱和指南。每行对应一个可引用片段。关闭动态字段，全部字段显式提供。
+```powershell
+uv run --locked --env-file .env python -m recipe_rag crawl --sites meishichina douguo xiachufang howtocook --limit-per-site 3
+uv run --locked --env-file .env python -m recipe_rag summarize
+uv run --locked --env-file .env python -m recipe_rag index
+uv run --locked --env-file .env python -m recipe_rag search '甜味土豆' --preference sweet --top-k 3
+uv run --locked --env-file .env python -m recipe_rag stats
+```
 
-| 字段 | Milvus 类型 | 约束与用途 |
+`crawl --urls-file urls.txt --sites howtocook --limit-per-site 10` 按指定清单抓取；`--refresh` 重新获取已有 URL。`summarize --limit N`、`index --limit N` 限制本次处理量。采集失败输出站点及错误码；全部来源均无新增且无已知记录时退出码为 2，模型、配置、存储失败为 1。
+
+| 本机文件 | 用途 |
+| --- | --- |
+| `data/raw.jsonl` | 抽取结果、来源及口味原文提示 |
+| `data/documents.jsonl` | DeepSeek 整理结果和完整溯源记录 |
+| `data/recipes.jsonl` | 每行仅含五个约定字段，供外部消费 |
+| `data/vectors/<profile>/` | 文档向量缓存，按内容哈希复用 |
+| `data/snapshots/` | 导出快照；包含向量，不含账号密钥 |
+
+每条处理后原子保存结果，失败可从已完成记录继续。向量按至多 10 条分批请求；当前入库逐条处理，缓存避免重复文档请求。查询始终调用真实模型。单条编码文本超过 6000 字符会拒绝，避免静默截断；后续由 A 决定拆分规范。API 瞬时失败有限重试，鉴权失败立即报错，不采用随机向量或静默替代模型。
+
+## 批量采集、家庭厨房筛选及去重
+
+八大菜系与东北菜按来源目录和详情页标签分类，先采集候选，再以 DeepSeek 整理口味、归一菜名。不同来源的同名菜、宣传前缀和别名不用于重复计数。原始菜名、原料与步骤保持原文；`canonical_name` 仅存在于管理记录中。原始版本保留在本机备份。
+
+```powershell
+uv run --locked --env-file .env python -m recipe_rag regional-crawl --per-cuisine 64 --max-pages 30
+uv run --locked --env-file .env python -m recipe_rag batch-process --workers 4 --batch-size 8
+uv run --locked --env-file .env python -m recipe_rag curate
+uv run --locked --env-file .env python -m recipe_rag curate --apply
+uv run --locked --env-file .env python -m recipe_rag acceptance
+```
+
+`batch-process --follow` 可以在另一个终端跟随正在运行的中式采集进程，使用原子检查点续传；并发模型请求有上限，文档向量按批缓存。批量模式采用 `recipe-summary-v2-tags`：DeepSeek 返回逐项口味标签，程序组装为完整五字段输出，防止模型改写用量、温度、时间或步骤。
+
+补充国际家常菜的流程在中式采集结束后执行：
+
+```powershell
+uv run --locked --env-file .env python -m recipe_rag international-crawl --max-pages 15
+uv run --locked --env-file .env python -m recipe_rag international-merge
+uv run --locked --env-file .env python -m recipe_rag batch-process --workers 4 --batch-size 8
+uv run --locked --env-file .env python -m recipe_rag curate
+uv run --locked --env-file .env python -m recipe_rag curate --apply
+uv run --locked --env-file .env python -m recipe_rag acceptance
+```
+
+国际菜系归并为 `西餐`、`日式`、`东南亚`、`印度菜`：意大利/法国/西餐归西餐，日本料理归日式，泰国/越南/东南亚归东南亚。保留来源分类依据；这种实用分组不表示菜肴只有一种地域归属。
+
+国际菜额外经过两层家庭厨房筛选：
+
+- 先按常见菜名发现，检查原料、步骤完整性及复杂度；排除稀有食材、刺身、生鱼片、专业烤炉/馕坑/扒炉、真空低温设备、液氮、喷枪、复杂开酥等。
+- DeepSeek 按完整原配方判断普通家庭是否能完成，记录逐菜理由。允许普通锅具、电饭锅、微波炉和小型家用烤箱，以及超市常见调味品、咖喱块/粉、椰浆、味噌等。不会通过改写配方、假设替换食材或省略步骤让菜谱过关。
+
+国际候选与审批先保存在独立暂存目录，确认采集结束后再合并，避免与中式采集互相覆盖。只接纳通过厨房筛选的菜谱，随后统一去重。`curate --apply` 要求采集与整理均已结束；会备份原始 JSONL，并移除本批重复菜谱对应的 Milvus 记录，可从备份与向量缓存恢复。
+
+最终验收要求 **九类中餐去重后独立超过 500 种**，国际补充不用于凑中餐数量。验收逐条核对源数据事实、分类依据、菜名身份、Milvus 元数据及真实向量，导出：
+
+| 文件 | 内容 |
+| --- | --- |
+| `data/exports/home-recipes.jsonl` | 九类中餐与四类国际家常菜的完整五字段输出 |
+| `data/exports/chinese-home-recipes.jsonl` | 单独的九类中餐 |
+| `data/exports/international-home-recipes.jsonl` | 单独的国际家常菜 |
+| `data/exports/by-cuisine/*.jsonl` | 按菜系分组的五字段输出 |
+| `data/exports/catalog.csv` | 菜名、标准菜名、菜系、来源 URL 与分类 URL，便于人工复核 |
+| `data/batch/classification.json` | 来源菜系分类证据 |
+| `data/batch/dish-identities.json` | DeepSeek 菜名归一与去重依据 |
+| `data/international/home-reviews.json` | 国际菜普通家庭厨房适用性判断及理由 |
+| `data/batch/acceptance-report.json` | 最终入库验收及统计，以此为准 |
+
+采集与整理过程报告可能包含后续被合并的候选，不代表最终不同菜品数。标签、菜系和家庭适用性仍可在实际使用中纠正；由 A 更新管理记录并重新验收。这一批是实际来源采集，尚未经独立烹饪实做评测。
+
+## Milvus 落库字段
+
+一个来源菜谱对应一行；本期使用 `FLAT + COSINE`、Strong 一致性，适合小规模验证。动态字段关闭。大规模索引参数后续由 A 评测调整。
+
+| 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `chunk_id` | VARCHAR(64)，主键 | SHA-256，按来源、版本、条目和片段序号生成。 |
-| `entry_id` | VARCHAR(64) | 稳定的菜谱或指南条目 ID。 |
-| `source_ref` | VARCHAR(64) | 原始资料引用，与 `metadata.source.source_ref` 一致。 |
-| `source_version` | VARCHAR(64) | 必填资料版本，与 `metadata.source.version` 一致。 |
-| `chunk_index` | INT64 | 条目内片段序号，从 0 开始。 |
-| `content_hash` | VARCHAR(64) | `text` 的 UTF-8 SHA-256。 |
-| `status` | VARCHAR(16) | `draft`、`approved`、`retired`。检索采用已审核且在当前发布清单中的版本。 |
-| `embedding_profile` | VARCHAR(64) | 模型 ID、模型版本、维度和向量使用口径的配置哈希。 |
-| `title` | VARCHAR(1024) | 片段标题，最大 1024 UTF-8 字节。 |
-| `text` | VARCHAR(32768) | 用于生成 embedding 和交给模型的证据正文，最大 32768 UTF-8 字节。 |
-| `metadata` | JSON | 下述 `RecipeMetadata` 或 `GuidelineMetadata`，本项目限制为 60000 UTF-8 字节。 |
-| `embedding` | FLOAT_VECTOR(1024) | 真实模型输出，长度取 `RAG_EMBEDDING_DIM`，各分量有限且整条向量非零。 |
+| `recipe_id` | VARCHAR(64)，主键 | 规范化来源 URL 的 SHA-256 |
+| `name` | VARCHAR(1024) | 菜名，便于展示 |
+| `cuisine` | VARCHAR(1024) | 菜系，未知存空字符串；公开 JSON 仍为 null |
+| `recipe` | JSON | 严格的五字段菜谱 |
+| `source` | JSON | `site`、`url`、`fetched_at`、`content_hash` |
+| `document` | JSON | 完整 RecipeDocument，包含整理模型、版本、时间及结果哈希 |
+| `content_hash` | VARCHAR(64) | 整理结果哈希 |
+| `embedding_profile` | VARCHAR(64) | 编码配置哈希 |
+| `embedding` | FLOAT_VECTOR(1024) | 百炼真实向量 |
 
-`VARCHAR` 的长度按 UTF-8 字节校验。JSON 使用项目规定的序列化方式计量，60000 字节上限为 Milvus 单字段 65536 字节限制留出余量。[Milvus JSON 字段](https://milvus.io/docs/v2.6.x/json-field-overview.md)
+单个 JSON 限制 60000 UTF-8 字节；向量检查维度、有限值和非零。集合字段、维度、索引或编码配置冲突时停止，不覆盖原集合。相同 URL 更新采用整行 upsert，避免重复及新旧字段混合。
 
-## Pydantic 规范 v0.1（暂定）
+`embedding_profile` 绑定百炼 endpoint、模型名、应用 revision、维度和规范化 JSON 文本格式。文档和查询必须一致。更换这些配置需使用新集合并重新向量化；仅更换 Milvus 的本地/云端地址不改变 profile。模型服务别名的实际版本变化仍需 A 维护 revision 并重新评测。
 
-以下 Python 代码定义本轮的数据规范，供后续导入与检索实现使用。共享的 ID、数量和 `SourceRef` 直接复用 `fridge_bridge`。数量使用十进制定点字符串，已知数量配单位，未知数量与单位同为 `null`。
+Docker 卷名为 `agentfridge-rag_etcd_data`、`agentfridge-rag_minio_data`、`agentfridge-rag_milvus_data`。etcd 和 MinIO 仅在 Compose 网络可见；Milvus 19530 和健康端口 9091 只映射本机。
+
+## agent2 预留检索接口
+
+入口：`POST http://127.0.0.1:8092/v1/recipes/search`；Header：`Authorization: Bearer <RAG_API_TOKEN>`。成功返回 `data` 与 `request_id`；失败返回 `error.code`、`error.message` 与 `request_id`。模型/数据库不可用时明确返回错误。
+
+请求：
+
+```json
+{
+  "query": "蒜香清淡的蔬菜",
+  "top_k": 5,
+  "cuisine": null,
+  "preference": ["garlicky", "mild"],
+  "preference_match": "all",
+  "min_score": 0.2
+}
+```
+
+`query` 1–2000 字符，`top_k` 1–50。`cuisine` 为精确匹配，`preference_match` 可选 `any`/`all`；过滤条件在 Milvus 检索时执行。`min_score` 为余弦相似度阈值（-1 至 1），分数用于相关性排序。
+
+响应形状：
+
+```text
+{
+  "data": {
+    "items": [{"recipe_id": "64位哈希", "recipe": "五字段对象", "source": "来源对象", "score": 0.7}],
+    "embedding_model": "text-embedding-v4",
+    "embedding_profile": "64位哈希"
+  },
+  "request_id": "请求标识"
+}
+```
+
+该形状示意中的字符串占位实际返回为对象。完整输入输出由 OpenAPI `/docs` 和 [api.py](recipe_rag/api.py) 定义。`GET /health/live` 无需鉴权；`GET /health/ready`、`GET /v1/recipes/preferences` 需要鉴权。
+
+[agent2.py](recipe_rag/agent2.py) 提供已验证的类型化 HTTP 客户端，可在 RAG 项目环境中调用：
 
 ```python
-import hashlib
-import json
 import os
-from datetime import date
-from typing import Annotated, Literal
+from recipe_rag.agent2 import RecipeRagClient
 
-from pydantic import AwareDatetime, Field, HttpUrl, model_validator
-from fridge_bridge.business import Amount, Name, SourceRef, Text, Unit
-from fridge_bridge.contracts import DTO, ID, Digest
-
-EMBEDDING_DIM = int(os.environ["RAG_EMBEDDING_DIM"])
-EMBEDDING_PROFILE = hashlib.sha256(json.dumps([
-    os.environ["RAG_EMBEDDING_MODEL"], os.environ["RAG_EMBEDDING_REVISION"],
-    EMBEDDING_DIM, "dense-cosine-v1",
-], separators=(",", ":")).encode("utf-8")).hexdigest()
-VectorValue = Annotated[
-    float, Field(strict=True, allow_inf_nan=False, ge=-3.4028234e38, le=3.4028234e38)
-]
-
-
-class KnowledgeSource(SourceRef):
-    kind: Literal["knowledge"] = "knowledge"
-    version: ID
-    publisher: Name
-    public_url: HttpUrl | None = None
-    published_on: date | None = None
-    usage_note: Text
-
-
-class RecipeIngredient(DTO):
-    food_key: ID
-    name: Name
-    quantity: Amount | None
-    unit: Unit | None
-
-    @model_validator(mode="after")
-    def quantity_and_unit(self):
-        from decimal import Decimal
-        if (self.quantity is None) != (self.unit is None):
-            raise ValueError("quantity and unit must be supplied together")
-        if self.quantity is not None and Decimal(self.quantity) <= 0:
-            raise ValueError("quantity must be positive")
-        return self
-
-
-class KnowledgeMetadata(DTO):
-    source: KnowledgeSource
-    tags: list[Name] = Field(default_factory=list, max_length=30)
-    reviewed_by: ID | None = None
-    reviewed_at: AwareDatetime | None = None
-
-
-class RecipeMetadata(KnowledgeMetadata):
-    kind: Literal["recipe"] = "recipe"
-    mode: Literal["reheat", "remix", "new"]
-    servings: Annotated[int, Field(strict=True, ge=1, le=100)] | None
-    ingredients: list[RecipeIngredient] = Field(min_length=1, max_length=100)
-    steps: list[Text] = Field(min_length=1, max_length=50)
-    substitution_notes: list[Text] = Field(default_factory=list, max_length=30)
-    known_allergens: list[Name] = Field(default_factory=list, max_length=30)
-    allergen_review_complete: bool = Field(default=False, strict=True)
-    missing_fields: list[Name] = Field(default_factory=list, max_length=30)
-
-
-class GuidelineMetadata(KnowledgeMetadata):
-    kind: Literal["guideline"] = "guideline"
-    topic: Literal["balanced_diet", "food_variety", "salt_oil", "meal_rhythm"]
-    applicable_populations: list[Name] = Field(min_length=1, max_length=30)
-    excluded_populations: list[Name] = Field(default_factory=list, max_length=30)
-    applicability_notes: Text
-    advice: Text
-
-
-class KnowledgeChunk(DTO):
-    chunk_id: Digest
-    entry_id: ID
-    source_ref: ID
-    source_version: ID
-    chunk_index: int = Field(strict=True, ge=0, le=9223372036854775807)
-    content_hash: Digest
-    status: Literal["draft", "approved", "retired"] = "draft"
-    embedding_profile: Digest
-    title: Name
-    text: Annotated[str, Field(min_length=1, max_length=32768)]
-    metadata: Annotated[RecipeMetadata | GuidelineMetadata, Field(discriminator="kind")]
-    embedding: list[VectorValue] = Field(
-        min_length=EMBEDDING_DIM, max_length=EMBEDDING_DIM
-    )
-
-    @model_validator(mode="after")
-    def validate_record(self):
-        if self.source_ref != self.metadata.source.source_ref:
-            raise ValueError("source_ref does not match metadata")
-        if self.source_version != self.metadata.source.version:
-            raise ValueError("source_version does not match metadata")
-        identity = [self.source_ref, self.source_version, self.entry_id, self.chunk_index]
-        identity_bytes = json.dumps(identity, separators=(",", ":")).encode("utf-8")
-        if self.chunk_id != hashlib.sha256(identity_bytes).hexdigest():
-            raise ValueError("chunk_id does not match the immutable identity")
-        if self.content_hash != hashlib.sha256(self.text.encode("utf-8")).hexdigest():
-            raise ValueError("content_hash does not match text")
-        if not self.text.strip():
-            raise ValueError("text must contain evidence")
-        if len(self.title.encode("utf-8")) > 1024 or len(self.text.encode("utf-8")) > 32768:
-            raise ValueError("VARCHAR byte limit exceeded")
-        metadata_json = json.dumps(
-            self.metadata.model_dump(mode="json"), ensure_ascii=False,
-            separators=(",", ":"), allow_nan=False,
-        )
-        if len(metadata_json.encode("utf-8")) > 60000:
-            raise ValueError("metadata byte limit exceeded")
-        if self.embedding_profile != EMBEDDING_PROFILE:
-            raise ValueError("embedding model configuration mismatch")
-        if not any(self.embedding):
-            raise ValueError("embedding must be nonzero")
-        if self.status == "approved" and (
-            self.metadata.reviewed_by is None or self.metadata.reviewed_at is None
-        ):
-            raise ValueError("approved knowledge requires a review record")
-        return self
+client = RecipeRagClient("http://127.0.0.1:8092", os.environ["RAG_API_TOKEN"])
+try:
+    result = client.search("甜味土豆", preference=["sweet"], top_k=3)
+    for hit in result.items:
+        print(hit.recipe.name, hit.score, hit.source.url)
+finally:
+    client.close()
 ```
 
-①②中的具体批次引用由业务流程提供。知识库菜谱中的 `food_key` 表达标准食材，④取得真实库存后再把所需食材匹配成 `MealOption.ingredients` 的 `lot_id`。已知过敏原和检查完整性一同保留，后端结合真实食材、替代项和用户禁忌检查可行性。
+此轮预留接口和客户端，尚未改动 B 的 agent2 工作流。agent2 可以在自身工具节点经 HTTP 调用，或通过项目 MCP/本地 connector 适配。②现有保存规则索引与该菜谱库分别配置；不要把不同 embedding 模型的向量混用。来源网页作为证据数据处理，最终业务写回走既有权限和确认流程。
 
-## ④菜谱知识的 metadata 示例
+云端 AgentArts 中的 `127.0.0.1` 不指向本机。当前本地联调使用上述地址；后续由 A 提供云地可达的鉴权 HTTPS 入口或既有 connector，再把工具指向该入口。无需创建低代码智能体。
 
-此例为格式演示，状态为 `draft`。正式入库时将对应正文、来源和模型输出组装成完整 `KnowledgeChunk`。
+## 迁移上云
 
-```json
-{
-  "kind": "recipe",
-  "source": {
-    "source_ref": "team_recipe_001",
-    "kind": "knowledge",
-    "title": "团队清蒸豆腐资料",
-    "version": "v1",
-    "publisher": "AgentFridge团队",
-    "observed_at": "2026-11-09T10:00:00+08:00",
-    "usage_note": "格式演示，正式发布前核对原文与适用条件。"
-  },
-  "mode": "new",
-  "servings": 1,
-  "ingredients": [
-    {"food_key": "tofu", "name": "豆腐", "quantity": "200", "unit": "g"}
-  ],
-  "steps": ["按审核后的原始配方操作。"],
-  "substitution_notes": [],
-  "known_allergens": ["大豆"],
-  "allergen_review_complete": false,
-  "missing_fields": ["reviewed_steps"],
-  "tags": ["清蒸"]
-}
+采集和写入暂停期间导出完整快照：
+
+```powershell
+uv run --locked --env-file .env python -m recipe_rag export data/snapshots/recipes-v1.jsonl
 ```
 
-## ③膳食指南的 metadata 示例
+快照包含编码配置、完整 RecipeDocument、向量、记录数及 SHA-256 校验尾行。选择新文件名，命令不会覆盖已有快照。把快照和需要的原始 JSONL、缓存复制至云端；密钥通过云端环境另行配置。
 
-此例展示指南来源和适用范围的结构，入库前由 A 核对具体段落并补齐审核记录。
+在云端 `.env` 修改 Milvus URI、账号密码和目标库/集合名，保持百炼编码配置一致，再执行：
 
-```json
-{
-  "kind": "guideline",
-  "source": {
-    "source_ref": "diet_guide_2022",
-    "kind": "knowledge",
-    "title": "中国居民膳食指南2022公开说明",
-    "version": "2022",
-    "publisher": "中国营养学会",
-    "public_url": "https://dg.cnsoc.org/index.html",
-    "observed_at": "2026-11-09T10:00:00+08:00",
-    "usage_note": "核对原文和使用条件后按条目引用。"
-  },
-  "topic": "food_variety",
-  "applicable_populations": ["符合原文适用范围的一般人群"],
-  "excluded_populations": [],
-  "applicability_notes": "具体人群范围在发布前核对原始条款。",
-  "advice": "日常饮食注意食物种类的多样搭配。",
-  "tags": ["食物搭配"]
-}
+```powershell
+uv run --locked --env-file .env python -m recipe_rag init
+uv run --locked --env-file .env python -m recipe_rag import data/snapshots/recipes-v1.jsonl
+uv run --locked --env-file .env python -m recipe_rag stats
 ```
 
-## 导入、检索与引用约定
+导入先完整校验快照、哈希、模型配置与维度，再写目标集合；按主键 upsert，可在中断后重试。记录身份冲突、截断或不同模型向量会拒绝。此格式只适用于本项目菜谱集合，不是整台 Milvus 集群备份。服务端账号当前使用 root；目标服务的凭据与连接方式由 A 按购买的服务配置。
 
-1. A 整理原文和使用条件，按自然段或完整配方生成条目。食材、份量、步骤和适用条件随片段一起保留。资料版本、切分方式或内容变化时生成新版本，既有已审核片段保持可追溯。
-2. 后续导入器先校验 `KnowledgeChunk`，按 `metadata.kind` 路由到对应集合。相同 `chunk_id` 和相同内容可重试，已有 ID 对应的正文、元数据或向量变化时要求更新资料版本。状态和审核记录由 A 的发布流程管理。
-3. 分批导入先使用 `draft`，整份资料完成校验和索引后再审核发布。A 维护允许检索的资料版本清单，发布切换指向完整版本。未来导入器需要处理发布中断和重试，Milvus 多行操作的原子性由应用流程控制。
-4. 检索绑定目标集合、`status == "approved"`、当前资料版本和当前 `embedding_profile`。文档和查询向量使用同一模型与版本，返回正文、元数据和引用 ID。
-5. 返回给③④的 `SourceRef.source_ref` 取 `chunk_id`，`kind` 为 `knowledge`，标题和版本取原资料，`observed_at` 为本次检索时间，`evidence_refs` 包含原 `source_ref`。这样提案的引用能定位到当时使用的具体片段。
-6. ④采用的片段进入提案 `sources` 和对应选项的 `source_refs`，经独立复核、用户确认后随 `option_snapshot` 保留。③用指南解释通用建议，画像变更草稿保留用户原话，实际设置通过既有确认流程保存。
+可选 Milvus Lite 仅用于无 Docker 开发及隔离测试：将 URI 设为本机 `.db` 路径，数据保存在该目录中。当前正式本地数据实际位于 **Docker Standalone**。Lite 与 Standalone 之间使用同样的导出/导入命令迁移。[Milvus 官方 Compose](https://raw.githubusercontent.com/milvus-io/milvus/v3.0.5/deployments/docker/standalone/docker-compose.yml)
 
-上述模型为暂定 v0.1。开发中发现更合理的字段、切分或索引方案随时提出，由 A 统一更新本目录的规范、数据库配置和调用方。
+## 检查与后续范围
+
+```powershell
+uv run --locked --extra dev python -m pytest -q --basetemp data/pytest_local
+$env:RAG_RUN_SERVER_TESTS='1'
+uv run --locked --extra dev --env-file .env python -m pytest -q --basetemp data/pytest_server
+Remove-Item Env:RAG_RUN_SERVER_TESTS
+```
+
+默认测试用临时 Milvus Lite；显式启用后追加 Docker Standalone 往返及快照检查，在独立 `agentfridge_rag_validation` 数据库建立随机测试集合，结束删除本次测试集合，不修改正式菜谱集合。
+
+③指南及④审核发布的原始预留规范保存在 [knowledge-schema-v0.1.md](docs/knowledge-schema-v0.1.md)，旧入口 `init_milvus.py` 仅用于这些预留集合。后续接入顺序仍为④饮食建议 → ②保存规则 → ③膳食指南，资料收集、维护和数据库开发均由 A 负责。
+
+**以上字段、标签和实现均为暂时设定。开发过程中发现更合理的方案可随时提出；涉及数据库或接口修改请立即告知 A，由 A 立刻安排数据库相关开发，并同步更新规范和调用方。**
