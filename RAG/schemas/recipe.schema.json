@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "Material": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "maxLength": 160,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Amount"
+        }
+      },
+      "required": [
+        "name",
+        "amount"
+      ],
+      "title": "Material",
+      "type": "object"
+    },
+    "Taste": {
+      "enum": [
+        "sweet",
+        "sour",
+        "salty",
+        "bitter",
+        "umami",
+        "spicy",
+        "numbing",
+        "garlicky",
+        "smoky",
+        "mild"
+      ],
+      "title": "Taste",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "cuisine": {
+      "anyOf": [
+        {
+          "maxLength": 255,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cuisine"
+    },
+    "name": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "materials": {
+      "items": {
+        "$ref": "#/$defs/Material"
+      },
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Materials",
+      "type": "array"
+    },
+    "step": {
+      "items": {
+        "maxLength": 2000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 80,
+      "minItems": 1,
+      "title": "Step",
+      "type": "array"
+    },
+    "preference": {
+      "items": {
+        "$ref": "#/$defs/Taste"
+      },
+      "maxItems": 10,
+      "title": "Preference",
+      "type": "array"
+    }
+  },
+  "required": [
+    "cuisine",
+    "name",
+    "materials",
+    "step",
+    "preference"
+  ],
+  "title": "Recipe",
+  "type": "object"
+}
