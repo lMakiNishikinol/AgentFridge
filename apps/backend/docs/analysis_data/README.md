@@ -1,5 +1,19 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-10 注册与正式迁移源码交付
+
+A新增授权后，从合并后的main 583ec8b1ebd03bb408f6ee2b189c3f95b49730ad建立独立工作区F:/smart_yolo/AgentFridge-b-analysis-migration，分支feat/b-analysis-migration-20261110。原工作区全部保留。
+
+- app/db/models.py显式注册现有10个分析模型；不增加HTTP、工具或权威入口，不代表真实核验已上线。
+- 编号核查未占用后新增apps/sql/migrations/postgresql/versions/20261110_pg_0002_analysis_persistence.py，父版本20261109_pg_0001。冻结列、JSONB、TIMESTAMPTZ(6)、主键、家庭复合外键、检查与幂等唯一约束；迁移不导入运行时ORM，不插入资料、授权或业务数据。
+- upgrade按依赖顺序建表，downgrade逆序删除本批10表，不动基线业务表。降级会永久删除分析历史、证据、授权及回执；执行前需另行授权并备份，Git回退无法恢复数据库数据。
+- 离线迁移测试用操作记录器替换op，仅检查迁移图、记录定义、元数据一致性和SQL编译，不运行Alembic环境、不连接数据库、不执行DDL。
+- tests/test_analysis_data_postgres.py单独交付4项真实库测试源码：事务回滚、并发重复回执唯一约束、跨家庭观察外键、JSONB版本类型/null/零/十进制往返。复用项目postgres标记和仅允许_test数据库的隔离fixture；该fixture会迁移并清理测试库，必须另行授权后运行。本轮仅collect-only，未运行fixture。这些测试不证明发布授权、租约或当前指针的完整并发协议。
+
+本轮结果：152项离线检查通过（136项纯单元/迁移图及操作记录检查，16项SQL构造/编译），Ruff通过；真实库测试4项仅收集，实际执行0项。真实迁移、空库升级/降级、数据库元数据比对、事务及并发均未执行。A仍需在获准的隔离PostgreSQL中复验，真实权威端口缺失时继续阻断。
+
+复验环境使用已有解释器F:/smart_yolo/AgentFridge-b-analysis-data-dto-compat/apps/backend/.venv/Scripts/python.exe；PYTHONPATH显式指向本工作区apps/backend和packages/bridge-contracts/src，已有导入位置测试通过。PYTHONDONTWRITEBYTECODE=1，TEMP/TMP/RUFF_CACHE_DIR及pytest basetemp均指向本工作区.tmp；未安装或改变共享依赖。
+
 ## 2026-11-10 ②实际输出接收与历史快照往返
 
 本批继续修改内部schemas/repository/service、专项测试及本说明；没有修改公共DTO、ORM、模型注册、正式迁移或其他进程文件。

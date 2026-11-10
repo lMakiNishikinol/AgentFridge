@@ -1,4 +1,4 @@
-"""Unregistered PostgreSQL ORM. Only A may register or migrate these tables."""
+"""PostgreSQL analysis ORM; registered by revision 20261110_pg_0002."""
 
 from datetime import datetime
 from typing import Any
