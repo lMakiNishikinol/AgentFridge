@@ -81,7 +81,8 @@ def evaluate_saved(manifest: EvaluationManifest, workspace: Workspace) -> dict:
                        state_exact=case.expected_state == result.response.state,
                        review_codes=sorted({issue.code for issue in result.review_issues}),
                        model=result.provenance.model, prompt_version=result.provenance.prompt_version,
-                       normalization_version=result.provenance.normalization_version)
+                       normalization_version=result.provenance.normalization_version,
+                       mapping_version=result.provenance.mapping_version)
         except (ValueError, OSError, KeyError, TypeError):
             row["error"] = "INVALID_SAVED_PREDICTION"
         rows.append(row)
@@ -89,8 +90,9 @@ def evaluate_saved(manifest: EvaluationManifest, workspace: Workspace) -> dict:
     summaries = []
     for (mode, split, group), entries in sorted(buckets.items()):
         count = len(entries)
-        versions = sorted({(row["model"], row["prompt_version"], row["normalization_version"])
-                           for row in entries if row["valid"]})
+        versions = sorted({(row["model"], row["prompt_version"], row["normalization_version"],
+                            row["mapping_version"]) for row in entries if row["valid"]},
+                          key=lambda version: tuple(value or "" for value in version))
         # 缺失／坏预测仍计入声明模式的分母；不同版本混用不生成比较用准确率。
         mixed = len(versions) > 1
         summaries.append({"mode": mode, "split": split, "group": group, "cases": count,

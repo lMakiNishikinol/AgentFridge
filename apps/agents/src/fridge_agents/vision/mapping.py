@@ -4,6 +4,9 @@ from fridge_bridge.vision import VisionObservation, validate_observation
 
 from fridge_agents.vision.schemas import ObservedFood, ReviewIssue, VisionInput
 
+# 仅标识①的复核／R01 映射规则，不是事件版本或后端产物版本。
+MAPPING_VERSION = "vision-r01-1"
+
 
 def review_foods(foods: list[ObservedFood], confirmed_leftover: bool | None) -> list[ReviewIssue]:
     issues = []

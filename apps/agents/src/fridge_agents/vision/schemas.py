@@ -82,6 +82,8 @@ class VisionProvenance(StrictModel):
     prompt_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     prompt_applied: bool
     normalization_version: Name
+    # 历史输出缺失时保持未知，不回填当前实现版本。
+    mapping_version: Name | None = None
     raw_response_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     timestamp_basis: Literal["received_at", "replayed_at"]
     original_completed_at: AwareDatetime | None = None

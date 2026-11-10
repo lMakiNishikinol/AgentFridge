@@ -15,7 +15,7 @@ from fridge_agents.config import Workspace
 from fridge_agents.errors import AgentFailure
 from fridge_agents.vision.prompts import VISION_PROMPT, PROMPT_VERSION
 from fridge_agents.vision.normalization import NORMALIZATION_VERSION, normalize_food
-from fridge_agents.vision.mapping import map_observation
+from fridge_agents.vision.mapping import MAPPING_VERSION, map_observation
 from fridge_agents.vision.providers import ProviderReply, VisionProvider
 from fridge_agents.vision.schemas import FoodBatch, ObservedFood, VisionInput, VisionResult, VisionProvenance
 
@@ -87,6 +87,7 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
                 prompt_sha256=hashlib.sha256(rendered_prompt.encode("utf-8")).hexdigest(),
                 prompt_applied=provider.mode != "replay",
                 normalization_version=NORMALIZATION_VERSION,
+                mapping_version=MAPPING_VERSION,
                 raw_response_sha256=hashlib.sha256(reply.content.encode("utf-8")).hexdigest(),
                 timestamp_basis="replayed_at" if provider.mode == "replay" else "received_at",
             )

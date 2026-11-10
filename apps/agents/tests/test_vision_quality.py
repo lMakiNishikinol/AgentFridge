@@ -341,3 +341,48 @@ def test_same_name_is_not_physical_identity_verification(run_case):
     values["response"]["items"].reverse()
     # 同名同结构项无法靠这些约束区分，固定产物与物理关联仍由后端核验。
     assert VisionResult.model_validate(values).response.state == "identified"
+
+
+@pytest.mark.parametrize("mode", ["test", "replay"])
+def test_mapping_version_tracks_current_processing_without_changing_request(run_case, mode):
+    from fridge_agents.vision.mapping import MAPPING_VERSION
+    result, request, _ = run_case([food()], mode=mode)
+    assert result.provenance.mapping_version == MAPPING_VERSION
+    assert result.response.observed_event_version == request["observed_event_version"]
+    assert result.response.inference_run_id == request["inference_run_id"]
+    assert result.provenance.model_request_id == "test-request"
+    assert result.provenance.prompt_version
+    assert result.provenance.normalization_version
+
+
+def test_legacy_mapping_version_stays_unknown(run_case):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food()])
+    values = result.model_dump(mode="json")
+    del values["provenance"]["mapping_version"]
+    parsed = VisionResult.model_validate(values)
+    assert parsed.provenance.mapping_version is None
+    assert VisionResult.model_validate_json(parsed.model_dump_json()).provenance.mapping_version is None
+
+
+@pytest.mark.parametrize("previous_version", [None, "previous-mapping"])
+def test_evaluation_keeps_unknown_and_different_mapping_versions_separate(run_case, workspace, previous_version):
+    from fridge_agents.vision.evaluation import EvaluationManifest, evaluate_saved
+    result, request, image = run_case([food()])
+    cases = []
+    for index in range(2):
+        values = result.model_dump(mode="json")
+        if index == 0:
+            if previous_version is None:
+                del values["provenance"]["mapping_version"]
+            else:
+                values["provenance"]["mapping_version"] = previous_version
+        prediction = workspace.root / f"mapping-{index}.json"
+        prediction.write_text(json.dumps({"request": request, "result": values}), encoding="utf-8")
+        cases.append(dict(case_id=f"mapping-{index}", split="development", group="fresh", expected_mode="test",
+            image=image, image_sha256=request["images"][0]["sha256"], prediction=prediction,
+            expected_names=["番茄"], expected_state="identified", annotation_source="模拟测试", permission="合成色块"))
+    report = evaluate_saved(EvaluationManifest(version="mapping-fixture", data_kind="fixture", cases=cases), workspace)
+    assert report["cases"][0]["mapping_version"] == previous_version
+    assert report["summaries"][0]["mixed_versions"] is True
+    assert report["summaries"][0]["names_exact_rate"] is None
