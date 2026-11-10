@@ -212,6 +212,38 @@ def test_core_alias_collision_structured():
     assert result.error.code=='DUPLICATE_NUTRIENT_MAPPING'
 
 
+@pytest.mark.parametrize('invalid', [None, [], {}, 7, True, '', 'not-a-date',
+    '2026-11-09T08:01:30', '2026-11-09T08:01:31Z'])
+def test_invalid_fixed_time_is_structured_before_any_tool(payload, invalid):
+    from langchain.tools import tool
+    from fridge_agents.analysis.tools import AnalysisTools
+    payload['effective_input']['as_of'] = invalid
+    context = AnalysisContext.model_validate(payload)
+    calls = []
+
+    @tool
+    def forbidden(food_name: str) -> list[dict]:
+        """Must not run for invalid effective-input timestamps."""
+        calls.append(food_name)
+        raise AssertionError('INVALID_INPUT_REACHED_SOURCE_TOOL')
+
+    tools = AnalysisTools(forbidden, forbidden, 'reference', context)
+    state = build_analysis_agent(tools, clock=lambda: NOW).invoke({'input': payload['effective_input']})
+    result = state['result']
+    assert result.status == 'error'
+    assert result.error.code == 'FIXED_AS_OF_REQUIRED'
+    assert result.missing_fields == ['as_of']
+    assert state['trace'] == ['check_input']
+    assert calls == []
+
+
+def test_fixed_time_accepts_equivalent_aware_offset(payload):
+    payload['effective_input']['as_of'] = '2026-11-09T16:01:30+08:00'
+    result = run(payload)
+    assert result.error is None
+    assert result.nutrition_for_weight.energy_kcal == 62.50
+
+
 def storage_selection(payload, conditions, **inputs):
     from fridge_agents.analysis.references import select_records
     from fridge_agents.analysis.schemas import AnalysisInput
