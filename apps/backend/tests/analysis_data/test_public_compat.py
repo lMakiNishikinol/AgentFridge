@@ -21,9 +21,69 @@ from app.analysis_data.schemas import (
     InternalRecord,
     ManifestRef,
     Policies,
+    adapt_publication_request,
     canonical_digest,
     read_manifest,
 )
+
+
+@pytest.fixture
+def public_packet():
+    path = (
+        Path(__file__).resolve().parents[4] / "packages/bridge-contracts/fixtures/analysis_v1.json"
+    )
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def adapt(packet):
+    context = packet["authority"]
+    frozen = FrozenInput(
+        raw_input=context["raw_request"],
+        provided_fields=context["provided_fields"],
+        effective_input=context["raw_request"],
+        as_of="2026-11-09T08:00:00Z",
+        raw_provenance="ingress_capture",
+    )
+    refs = packet["handoff"]["data_view"]["manifest"]["references"][:1]
+    return adapt_publication_request(
+        packet["publication_request"],
+        handoff=packet["handoff"],
+        context_snapshot=context,
+        frozen_input=frozen,
+        selected_refs=refs,
+    )
+
+
+def test_public_request_adapter_preserves_result_evidence_and_example_marker(public_packet):
+    request = adapt(public_packet)
+    assert request.payload == public_packet["publication_request"]["result"]
+    assert request.payload_digest == public_packet["publication_request"]["result_digest"]
+    assert (
+        request.field_evidence[0].model_dump(mode="json")
+        == public_packet["authority"]["field_evidence"][0]
+    )
+    assert request.example_only is True
+    assert request.expected.authority_ref == public_packet["authority"]["verification"]["grant_ref"]
+    assert request.candidate.binding == request.binding
+
+
+@pytest.mark.parametrize("change", ["scope", "view", "policy", "grant"])
+def test_public_adapter_rejects_inconsistent_envelopes(public_packet, change):
+    if change == "scope":
+        public_packet["publication_request"]["binding"]["input_version"] += 1
+    elif change == "view":
+        public_packet["publication_request"]["data_view_ref"] = "another_view"
+    elif change == "policy":
+        public_packet["publication_request"]["policies"] = {
+            "calculation_version": "t06-decimal28-v1",
+            "rounding_version": "t06-4dp-half-even-v1",
+            "display_version": "t06-display-4dp-v1",
+        }
+    else:
+        checks = public_packet["authority"]["verification"]
+        checks["grant"], checks["grant_ref"] = "unverifiable", None
+    with pytest.raises(ValueError):
+        adapt(public_packet)
 
 
 @pytest.mark.parametrize("version", [0, 1, "1", "release-1"])

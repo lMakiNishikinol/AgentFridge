@@ -389,3 +389,88 @@ def test_changed_authority_revision_blocks_even_if_adapter_returns_allowed(setup
     with pytest.raises(BlockedOperation, match="VERSION_CONFLICT"):
         setup.service.publish_analysis_result(setup.identity, setup.request)
     assert setup.repo.staged == []
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        {"eligibility": "eligible", "missing_fields": ["weight_g"]},
+        {"eligibility": "needs_input", "missing_fields": []},
+        {"eligibility": "needs_input", "missing_fields": ["weight_g", "weight_g"]},
+        {"eligibility": "eligible", "missing_fields": ["/weight_g"]},
+    ],
+)
+def test_nested_candidate_uses_full_public_validation(setup, candidate):
+    raw = setup.request.snapshot_payload()
+    raw["payload"]["candidate"] = candidate
+    raw["payload_digest"] = canonical_digest(raw["payload"])
+    with pytest.raises(ValidationError):
+        ResultSubmission.model_validate(raw)
+
+
+def test_mutating_validated_result_cannot_bypass_revalidation(setup):
+    setup.request.payload["candidate"]["missing_fields"] = ["weight_g"]
+    with pytest.raises(ValidationError):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
+
+
+def test_new_optional_metadata_does_not_change_legacy_request_digest(setup):
+    legacy = setup.request.model_dump(mode="json")
+    for field in ("candidate", "field_evidence", "example_only"):
+        legacy.pop(field)
+    assert setup.request.request_digest() == canonical_digest(legacy)
+    assert setup.request.validated_copy().snapshot_payload() == legacy
+
+
+def test_separate_candidate_keeps_result_body_and_digest_unchanged(setup):
+    from fridge_bridge.analysis import AnalysisCandidate
+
+    raw = setup.request.snapshot_payload()
+    raw["payload"].pop("candidate")
+    raw["payload_digest"] = canonical_digest(raw["payload"])
+    raw["candidate"] = AnalysisCandidate(
+        binding=setup.request.binding, eligibility="eligible", missing_fields=[]
+    ).model_dump(mode="json")
+    request = ResultSubmission.model_validate(raw)
+    setup.service.publish_analysis_result(setup.identity, request)
+    stored = setup.repo.staged[0].snapshot
+    assert "candidate" not in stored["payload"]
+    assert stored["payload_digest"] == canonical_digest(raw["payload"])
+    assert stored["candidate"]["eligibility"] == "eligible"
+
+
+def test_example_payload_never_publishes_even_with_allowing_test_authority(setup):
+    raw = setup.request.snapshot_payload()
+    raw["example_only"] = True
+    with pytest.raises(BlockedOperation, match="EXAMPLE_CANNOT_PUBLISH"):
+        setup.service.publish_analysis_result(setup.identity, ResultSubmission.model_validate(raw))
+    assert setup.repo.staged == []
+
+
+@pytest.mark.parametrize("authority", [object(), SimpleNamespace(verify=None, complete_task=None)])
+def test_missing_authority_methods_block_explicitly(setup, authority):
+    setup.service.authority = authority
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
+
+
+def test_not_implemented_verification_is_not_treated_as_passed(setup):
+    def pending(*args):
+        raise NotImplementedError
+
+    setup.authority.verify = pending
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
+
+
+@pytest.mark.parametrize("deadline", [None, datetime(2026, 11, 9, 8, 10)])
+def test_unknown_or_naive_authority_deadline_blocks(setup, deadline):
+    setup.authority.verify = lambda *args: AuthorityDecision(
+        True, (), deadline, authority_revision=6
+    )
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []

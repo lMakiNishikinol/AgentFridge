@@ -105,12 +105,27 @@ class AnalysisDataService:
     def _guard(self, identity, binding, expected, purpose):
         if binding.household_id != identity.household_id:
             raise BlockedOperation("SCOPE_MISMATCH")
-        decision = self.authority.verify(self.repo.db, identity, binding, expected, purpose)
+        verifier = getattr(self.authority, "verify", None)
+        if not callable(verifier):
+            raise BlockedOperation("UNVERIFIABLE")
+        try:
+            decision = verifier(self.repo.db, identity, binding, expected, purpose)
+        except NotImplementedError as exc:
+            raise BlockedOperation("UNVERIFIABLE") from exc
+        return self._check_decision(decision, expected, purpose)
+
+    def _check_decision(self, decision, expected, purpose):
         if not isinstance(decision, AuthorityDecision) or type(decision.allowed) is not bool:
             raise BlockedOperation("UNVERIFIABLE")
         if not decision.allowed or decision.reason_codes:
             raise BlockedOperation(*decision.reason_codes)
-        if decision.valid_until is None or self.repo.now() >= decision.valid_until:
+        if (
+            not isinstance(decision.valid_until, datetime)
+            or decision.valid_until.tzinfo is None
+            or decision.valid_until.utcoffset() is None
+        ):
+            raise BlockedOperation("UNVERIFIABLE")
+        if self.repo.now() >= decision.valid_until:
             raise BlockedOperation("LEASE_EXPIRED")
         if type(decision.authority_revision) is not int or decision.authority_revision < 0:
             # The request's expected revision is not a verified current revision.
@@ -409,7 +424,7 @@ class AnalysisDataService:
                 data_view_ref=submission.data_view_ref,
                 request_digest=submission.request_digest(),
                 payload_digest=submission.payload_digest,
-                snapshot=submission.model_dump(mode="json"),
+                snapshot=submission.snapshot_payload(),
             )
         )
         receipt["result_ref"] = ref
@@ -418,11 +433,12 @@ class AnalysisDataService:
     def archive_analysis_result(
         self, identity, submission: ResultSubmission, *, archive_authority=None
     ):
+        submission = submission.validated_copy()
         if not isinstance(archive_authority, ExpectedVersions):
             raise BlockedOperation("UNVERIFIABLE")
         request_digest = canonical_digest(
             {
-                "submission": submission.model_dump(mode="json"),
+                "submission": submission.snapshot_payload(),
                 "archive_authority": archive_authority.model_dump(),
             }
         )
@@ -453,6 +469,12 @@ class AnalysisDataService:
         return {**receipt, "receipt_ref": receipt_ref}
 
     def publish_analysis_result(self, identity, submission: ResultSubmission):
+        submission = submission.validated_copy()
+        if submission.example_only:
+            raise BlockedOperation("EXAMPLE_CANNOT_PUBLISH")
+        complete_task = getattr(self.authority, "complete_task", None)
+        if not callable(complete_task):
+            raise BlockedOperation("UNVERIFIABLE")
         replay = self._replay(
             identity,
             submission.binding,
@@ -465,8 +487,8 @@ class AnalysisDataService:
             return replay
         _, attempt, _ = self.repo.lock_context(submission.binding, submission.expected)
         self._guard(identity, submission.binding, submission.expected, "analysis:publish")
-        candidate = submission.payload.get("candidate", {})
-        if candidate.get("eligibility") != "eligible":
+        candidate = submission.effective_candidate()
+        if candidate is None or candidate.eligibility != "eligible":
             raise BlockedOperation("CONFIRMATION_REQUIRED")
         has_nutrition = any(
             isinstance(submission.payload.get(name), dict)
@@ -506,7 +528,11 @@ class AnalysisDataService:
             version,
             min(manifest.expires_at, decision.valid_until),
         )
-        self.authority.complete_task(self.repo.db, identity, submission, result_ref)
+        try:
+            complete_task(self.repo.db, identity, submission, result_ref)
+        except NotImplementedError as exc:
+            # The caller must roll back the whole transaction, including staged pointer work.
+            raise BlockedOperation("UNVERIFIABLE") from exc
         receipt["current_pointer_version"] = pointer_version
         receipt_ref = self.repo.save_receipt(
             identity, submission.operation_id, "publish", submission.request_digest(), receipt
@@ -519,13 +545,13 @@ class AnalysisDataService:
         if binding.household_id != identity.household_id:
             raise BlockedOperation("SCOPE_MISMATCH")
         verifier = getattr(self.authority, "verify_creation", None)
-        if verifier is None:
+        if not callable(verifier):
             raise BlockedOperation("UNVERIFIABLE")
-        decision = verifier(self.repo.db, identity, binding, expected, row)
-        if not decision.allowed or decision.reason_codes:
-            raise BlockedOperation(*decision.reason_codes)
-        if decision.valid_until is None or self.repo.now() >= decision.valid_until:
-            raise BlockedOperation("AUTH_REVOKED")
+        try:
+            decision = verifier(self.repo.db, identity, binding, expected, row)
+        except NotImplementedError as exc:
+            raise BlockedOperation("UNVERIFIABLE") from exc
+        self._check_decision(decision, expected, "analysis:create")
         fields = CREATION_FIELDS.get(type(row))
         if fields is None or row.household_id != identity.household_id:
             raise BlockedOperation("SCOPE_MISMATCH")
