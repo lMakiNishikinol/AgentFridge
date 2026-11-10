@@ -34,6 +34,15 @@ def assess_leftovers(value: AnalysisInput) -> LeftoverAdvice:
             if (history.ambient_max_c is not None and history.ambient_max_c > 32
                     and history.room_minutes >= 60):
                 return reject("环境曾高于 32℃，累计室温时长达到或超过 1 小时；建议丢弃。")
+        # 年龄上限仅用于已确认适用的普通熟菜及完整、简单保存历史。
+        # 其他条件缺失不抹去已知超限事实，但不能借此覆盖特殊食品或冷冻/解冻历史。
+        if (value.food_state == "cooked" and history.cooked_at is not None
+                and history.ordinary_cooked_dish_confirmed is True
+                and history.fully_cooked_confirmed is True
+                and history.history_complete is True
+                and history.handling_pattern == "fresh_or_refrigerated"
+                and value.as_of - history.cooked_at >= timedelta(days=4)):
+            return reject("从原始烹调时间起已达到冷藏参考上限，不建议通过再次冷藏或冷冻延长期限。")
     if value.food_state != "cooked":
         result.missing_fields.append("food_state")
     if not history:
@@ -67,8 +76,6 @@ def assess_leftovers(value: AnalysisInput) -> LeftoverAdvice:
     except OverflowError:
         result.missing_fields = ["representable_cooked_at"]
         return result
-    if value.as_of >= latest:
-        return reject("从原始烹调时间起已达到冷藏参考上限，不建议通过再次冷藏或冷冻延长期限。")
     result.decision = "conditional_storage"
     result.reasons = ["在所确认的烹调和保存历史成立的前提下，可按目标方式保存；请分装至浅容器、覆盖并及时冷却，避免等待整锅在室温下完全凉透。"]
     if value.storage == "fridge":
