@@ -9,6 +9,7 @@ def main():
     content = (directory / ".env.example").read_text(encoding="utf-8")
     content = content.replace("GENERATE_MILVUS_PASSWORD", secrets.token_hex(24))
     content = content.replace("GENERATE_MINIO_PASSWORD", secrets.token_hex(24))
+    content = content.replace("GENERATE_API_TOKEN", secrets.token_hex(32))
     try:
         with (directory / ".env").open("x", encoding="utf-8", newline="\n") as target:
             target.write(content)
