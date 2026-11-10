@@ -59,3 +59,32 @@ def test_actual_portion_not_multiplied_again():
     from dataclasses import replace
     final=replace(original,basis=Basis('actual_portion','250','g'))
     assert estimate_portions([final],sources()).public_result.nutrients.energy_kcal=='20.0000'
+
+
+@pytest.mark.parametrize('count', [31, 100])
+def test_public_batch_does_not_report_unsupported_fiber_gaps(count):
+    from dataclasses import replace
+    original = item()
+    without_fiber = replace(original, nutrients={name: value for name, value in
+                            original.nutrients.items() if name != 'fiber_g'})
+    result = estimate_portions([without_fiber] * count, sources())
+    assert result.public_result.nutrients.energy_kcal == f'{count}.0000'
+    assert result.public_result.missing_fields == []
+    assert len(result.calculation.missing_fields) == count
+    assert all(path.endswith('.fiber_g') for path in result.calculation.missing_fields)
+
+
+def test_many_unknown_nutrients_project_public_gaps_without_losing_details():
+    result = estimate_portions([item(None)] * 100, sources())
+    assert set(result.public_result.missing_fields) == {
+        f'nutrition.{name}' for name in type(result.public_result.nutrients).model_fields
+    }
+    assert all(value is None for value in result.public_result.nutrients.model_dump().values())
+    assert len(result.calculation.missing_fields) == 600
+
+
+def test_unknown_batch_quantities_preserve_projected_input_gap():
+    result = estimate_portions([item(amount=None)] * 100, sources())
+    assert 'items.quantity.value' in result.public_result.missing_fields
+    assert len(result.public_result.missing_fields) == 6
+    assert len(result.calculation.missing_fields) == 100

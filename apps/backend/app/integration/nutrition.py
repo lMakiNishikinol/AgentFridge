@@ -1,5 +1,6 @@
 """T06内部纯包装器；不查询资料、不写库存、不注册路由。"""
 from dataclasses import dataclass
+import re
 
 from pydantic import TypeAdapter
 from fridge_bridge.business import Amount, NutritionBasis, NutritionResult, Nutrients, SourceRef
@@ -38,9 +39,25 @@ def estimate_portions(items: list[Item], sources: list[SourceRef]) -> T06Calcula
     values = {name: result.nutrients[name] for name in names}
     for name, value in values.items():
         _amount(value, f'result.{name}')
+    # The old public DTO permits 30 gaps, while the core preserves per-item gaps
+    # for up to 100 items and also covers fiber. Project, never truncate, details.
+    missing = []
+    for path in result.missing_fields:
+        if '.nutrients.' in path:
+            field = path.rsplit('.', 1)[-1]
+            if field not in names:
+                continue
+            public_path = f'nutrition.{field}'
+        else:
+            public_path = re.sub(r'^items\.\d+\.', 'items.', path)
+        if public_path not in missing:
+            missing.append(public_path)
+    for name, value in values.items():
+        if value is None and f'nutrition.{name}' not in missing:
+            missing.append(f'nutrition.{name}')
     public = NutritionResult(nutrients=Nutrients(**values),
         basis=NutritionBasis(kind='actual_portion', quantity='1', unit='serving'),
-        sources=sources, missing_fields=list(result.missing_fields), estimated=True)
+        sources=sources, missing_fields=missing, estimated=True)
     return T06Calculation(public, result)
 
 
