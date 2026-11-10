@@ -15,7 +15,7 @@ from app.analysis_data.repository import Repository
 from app.analysis_data.schemas import Binding, ExpectedVersions, FrozenInput, canonical_digest
 
 
-def test_all_ten_unregistered_models_compile_as_postgresql():
+def test_all_ten_models_compile_as_postgresql():
     statements = [
         str(CreateTable(model.__table__).compile(dialect=dialect())) for model in INTERNAL_TABLES
     ]
@@ -87,9 +87,9 @@ def test_internal_module_never_owns_transactions_or_database_connections():
                 assert name not in forbidden, (file, name)
 
 
-def test_no_public_registration_or_alembic_revision_changed():
+def test_models_registered_without_public_application_wiring():
     root = Path(__file__).resolve().parents[2]
-    assert "analysis_data" not in (root / "app/db/models.py").read_text(encoding="utf-8")
+    assert "analysis_data.models" in (root / "app/db/models.py").read_text(encoding="utf-8")
     assert "analysis_data" not in (root / "app/application.py").read_text(encoding="utf-8")
 
 
