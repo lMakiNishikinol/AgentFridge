@@ -1,5 +1,78 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-10 ②实际输出接收与历史快照往返
+
+本批继续修改内部schemas/repository/service、专项测试及本说明；没有修改公共DTO、ORM、模型注册、正式迁移或其他进程文件。
+
+- ResultSubmission接收②的完整result，校验input_snapshot内raw_input、原始provided_fields、effective_input、固定as_of、binding及完整data_view/manifest与提交头一致。provided_fields不会由含默认null的raw_input重新推导。
+- 非空calculation_versions必须与提交的计算、舍入、展示三项策略版本相同；未执行计算时保留null，不填写成“已执行”。选定参考必须与结果食品参考/保存规则ID及冻结清单一致，查询候选引用也必须属于同一清单。沿用已有逐条摘要、投影、来源闭包和整体摘要校验。
+- 新增内部read_analysis_snapshot(identity, result_ref, read_authority=...)及Session注入包装。按家庭查询历史记录，重新核对完整快照与行内摘要/绑定，并调用A的analysis:read核验端口；没有该端口或显式读授权则UNVERIFIABLE。返回snapshot、request_digest、result_digest、currentness_checked=false，不返回“当前有效”的结论，也不改当前指针。
+- 原样保留null、十进制字符串零值、carbohydrate_g及fiber_g、完整输出和来源资料。复用归档/幂等流程；相同操作与内容返回原历史回执，改变结果或完整来源依赖版本则冲突。没有新增营养算法。
+
+测试样本fixtures/analysis_output_capture.json由②真实本地消费代码及现有共享算术执行产生，输入资料及授权陈述均为合成离线替身：
+
+- ②源码提交：f813f2f93a05371460584326ea65f85713015d7c；共享算术提交：661bbe95eb496fe250f6de9360f5c4bc18c9c104。采集时确认②源码无未提交差异，未使用其未提交测试文件；只读导入这两个隔离目录的源码，没有复制或合并分支。
+- 以样本所存context构造AnalysisContext，调用build_view_tools及build_analysis_agent，使用固定context.as_of时钟，保留result.model_dump(mode='json')。采集时禁用socket连接，没有模型、网络或数据库调用。
+- partial_nutrition保留营养部分缺项、fat_g="0.00"、fiber_g=null及三个策略版本；leftover_rejection保留do_not_store和未计算状态。嵌入的verification陈述仅是输入证据，不能转成真实AuthorityDecision；后端接收测试显式标记example_only=true，禁止发布。
+
+验证结果：140 passed，其中134项纯单元/状态替身（含JSON序列化和内存历史读写往返）、6项SQL构造/编译，真实数据库验证0项。Ruff与git diff --check通过。复用已有通用幂等/权限/发布边界测试，仅新增实际②输出交接及历史读取反例。JSON往返没有验证PostgreSQL驱动、事务提交、回滚、锁或并发。
+
+复验命令沿用下方环境设置，将basetemp改为F:/smart_yolo/.review-tmp/analysis-output-review。仍依赖A提供真实授权/版本/租约核验、适用性适配、任务终态与入口接线；注册、正式迁移及真实PostgreSQL验证均未执行。
+
+## 2026-11-10 内部加固与发布请求适配
+
+继续在本地 feat/b-analysis-data-dto-compat 开发；只修改内部schemas/service、专项测试及说明，不整合其他分支。远端公共DTO分支已只读核实为99fcf8461dfd825eb766033631bdabc7cb937d03，与本工作区继承的公共文件相同。
+
+已完成：
+
+- ResultSubmission的嵌套candidate复用公共AnalysisCandidate校验，拒绝eligible仍缺信息、needs_input无缺项、重复或非法字段路径及绑定矛盾。发布/归档入口重新校验快照副本，修改过的Pydantic对象不能绕过摘要和业务字段校验。
+- adapt_publication_request是内部纯适配函数：读取A已交付的发布请求、handoff、上下文快照、固定输入和显式选定引用，转换为内部ResultSubmission。校验作用域、视图、策略、原始输入/字段存在性及引用成员，不运行授权或SQL，也不选择第一条参考。
+- 公共result/result_digest原样保存，候选及field_evidence另放元数据，不往result中补字段改变摘要。事实证据在结果快照中留存不等于创建了权威事实记录；权威创建仍通过A的verify_creation。
+- 保留example_only标记；示例数据即使遇到放行的离线权威替身也不能发布。显式候选与结果内嵌候选矛盾时拒绝，不静默覆盖。
+- 新增可选元数据字段没有提供时不进入旧格式request_digest，旧格式摘要及原操作恢复保持兼容；新请求显式元数据参与完整请求摘要。结果、依赖、证据和显式元数据变化仍触发冲突。
+- 摘要及版本键JSON编码复用共享contracts函数，没有复制或修改公共DTO。保存十进制字符串、真实零、null和版本类型的行为保持。
+- 权威verify/complete_task/verify_creation方法缺失或NotImplemented时明确UNVERIFIABLE。非布尔决定、未知授权版本、无时区或缺失截止时间不作为核验通过；数据库异常仍抛给调用方事务处理，不转换为成功。
+
+发布请求适配不调用validate_analysis_publication来宣称运行时通过，不把上下文中verification='passed'等陈述转换成AuthorityDecision；发布仍需A注入真实权威端口并在同一事务核验。公共回执的提交时点转换、当前性读取、HTTP/MCP接线仍由A管理，内部事务内回执不冒充已提交的公共回执。
+
+离线验证：118 passed，其中113项纯单元/状态替身，5项SQL构造/编译；Ruff与差异空白检查通过。测试运行时禁止Engine.connect和psycopg.connect。真实PostgreSQL、事务回滚/并发及正式接线均未验证，没有迁移或数据库操作。
+
+复验命令（backend目录）：
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:TEMP='F:/smart_yolo/.review-tmp'
+$env:TMP=$env:TEMP
+.venv/Scripts/python.exe -m pytest tests/analysis_data -p no:cacheprovider --basetemp=F:/smart_yolo/.review-tmp/analysis-data-hardening-02
+```
+
+尚依赖A的真实能力：可信身份/观察/确认核验、业务授权与撤销/代次/租约核验、适用性适配和任务终态更新；注册、正式revision及真实环境授权。缺失时默认阻断，不影响内部模块及离线测试继续开发。
+
+## 后续内部兼容批次：2026-11-09
+
+PR #15 已合并，公共DTO经PR #16交付。本批从 main 完整 SHA e5f13ce85c228bd95034f8e601324fe448867010 新建 feat/b-analysis-data-dto-compat，工作区 F:/smart_yolo/AgentFridge-b-analysis-data-dto-compat，原已合并分支及其他草稿保留。以下原首批记录保留作历史。
+
+本批修改仅内部schemas/service、专项离线测试及说明：
+
+- Binding和Policies直接使用 A 的AnalysisBinding/CalculationPolicies；ManifestRef继承RecordReference，完整记录和v2清单复用公共验证规则。食品序号、策略组合、版本非空/长度、来源必填、基准和条目上限均与已交付DTO对齐，不修改公共源码。
+- v1直接委托A的legacy结构校验，保留原JSON、扩展元数据和摘要；不额外用v2条件重新解释旧记录。
+- 原始provided_fields使用公共点分路径类型，检查所声明路径确实存在于raw_input，不根据归一化null补造字段。
+- AuthorityDecision新增实际核验的authority_revision。缺失时阻断；计算/发布实际版本与预期不一致时阻断。实时视图资格回显该实际版本，不拿预期字段伪装核验结果。
+- 补充22项公共兼容测试及3项授权回执测试；原75项保留。当前100 passed：95项纯单元/状态替身，5项SQL构造/编译。Ruff、差异空白检查通过。
+
+复验（backend目录，禁止数据库连接）：
+
+```powershell
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:TEMP='F:/smart_yolo/.review-tmp'
+$env:TMP=$env:TEMP
+.venv/Scripts/python.exe -m pytest tests/analysis_data -p no:cacheprovider --basetemp=F:/smart_yolo/.review-tmp/analysis-data-dto-tests-03
+```
+
+真实数据库、并发、事务回滚、正式接线均未验证。本批没有模型/DDL更改、正式注册、迁移或数据库连接。AuthorityGateway和CandidateAssessor仍是注入端口，默认阻断；公共DTO校验通过不证明运行时授权通过。
+
+A仍需交付真实verify/verify_creation/complete_task及适用性适配、注册/迁移与环境授权。公共请求/回执的最终业务转换和事务提交后返回由A控制，未把本地内部结果宣称为已提交的公共发布回执。
+
 ## 基线、范围和接入状态
 
 - 分支 feat/b-analysis-data-pg；严格基于 A 指定的 main 提交 cacd0244a7eeaf11aa0a86412f40ce067d4867d6。A 完整答复从交接提交 257ec38 阅读，没有把该提交或其他分支合入。

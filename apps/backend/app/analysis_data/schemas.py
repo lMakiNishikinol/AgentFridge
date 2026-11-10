@@ -1,12 +1,31 @@
 """Internal frozen-view DTOs; A owns public DTO delivery and trusted authority adapters."""
 
-import hashlib
 import json
 import math
 import re
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
+from fridge_bridge.analysis import (
+    AnalysisAuthorityContext,
+    AnalysisBinding,
+    AnalysisCandidate,
+    AnalysisHandoff,
+    AnalysisManifestV1,
+    AnalysisManifestV2,
+    AnalysisPublicationRequest,
+    CalculationPolicies,
+    FieldEvidence,
+    FieldPath,
+    FrozenRecord,
+    RecordReference,
+    ViewEligibility,
+)
+from fridge_bridge.analysis import (
+    AnalysisDataView as PublicDataView,
+)
+from fridge_bridge.contracts import canonical as bridge_canonical
+from fridge_bridge.contracts import digest as bridge_digest
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 ID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]
@@ -39,10 +58,7 @@ def validate_json(value):
 
 def canonical_digest(value):
     validate_json(value)
-    data = json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
-    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+    return bridge_digest(value)
 
 
 def reject_measurement_floats(value):
@@ -74,20 +90,7 @@ def validate_nutrient_values(value):
             raise ValueError("Nutrients must preserve nonnegative decimal strings, zero or null")
 
 
-class Binding(InternalDTO):
-    household_id: ID
-    subject_user_id: ID
-    task_id: ID
-    analysis_attempt_id: ID
-    event_id: ID
-    event_version: Version
-    inference_run_id: ID
-    observation_ref: ID
-    observation_version: Version
-    observation_digest: Digest
-    food_index: Version
-    input_version: Version
-    confirmation_version: Version
+Binding = AnalysisBinding
 
 
 class ExpectedVersions(InternalDTO):
@@ -97,19 +100,26 @@ class ExpectedVersions(InternalDTO):
     authority_revision: Version
 
 
-class Policies(InternalDTO):
-    calculation_version: str = Field(min_length=1, max_length=128)
-    rounding_version: str = Field(min_length=1, max_length=128)
-    display_version: str = Field(min_length=1, max_length=128)
+Policies = CalculationPolicies
 
 
 class CandidateEligibility(InternalDTO):
     """candidate.eligibility is a string; this object is the complete candidate assessment."""
 
     eligibility: Literal["eligible", "needs_input", "ineligible"]
-    missing_fields: list[str] = Field(default_factory=list)
+    missing_fields: list[FieldPath] = Field(default_factory=list, max_length=100)
     reasons: list[str] = Field(default_factory=list)
     assessment_version: str = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if len(set(self.missing_fields)) != len(self.missing_fields):
+            raise ValueError("Duplicate candidate missing fields")
+        if self.eligibility == "eligible" and self.missing_fields:
+            raise ValueError("Eligible candidate cannot require missing fields")
+        if self.eligibility == "needs_input" and not self.missing_fields:
+            raise ValueError("Candidate needing input must identify missing fields")
+        return self
 
 
 class PublicationState(InternalDTO):
@@ -125,6 +135,7 @@ class PublicationState(InternalDTO):
 
     @model_validator(mode="after")
     def no_false_grant(self):
+        ViewEligibility.model_validate(self.model_dump(mode="json"))
         if self.can_publish != (self.status == "eligible"):
             raise ValueError("Only eligible publication state may permit publication")
         if self.can_publish and (
@@ -134,15 +145,7 @@ class PublicationState(InternalDTO):
         return self
 
 
-class ManifestRef(InternalDTO):
-    kind: Kind
-    id: ID
-    version: (
-        Annotated[int, Field(strict=True, ge=0)]
-        | Annotated[str, StringConstraints(strict=True, min_length=1, max_length=255)]
-    )
-    content_digest: Digest
-
+class ManifestRef(RecordReference):
     def key(self):
         return self.kind, self.id, version_key(self.version)
 
@@ -177,6 +180,7 @@ class InternalRecord(InternalDTO):
         expected = canonical_digest(self.record)
         if expected != self.ref.content_digest:
             raise ValueError("Record content digest mismatch")
+        FrozenRecord.model_validate(self.model_dump(mode="json"))
         return self
 
     @property
@@ -192,7 +196,7 @@ def version_key(value):
         raise ValueError("Version must be a nonnegative integer or nonempty string; not bool")
     if (type(value) is int and value < 0) or (type(value) is str and not value):
         raise ValueError("Invalid version")
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    return bridge_canonical(value)
 
 
 class InternalManifest(InternalDTO):
@@ -203,8 +207,8 @@ class InternalManifest(InternalDTO):
     expires_at: AwareDatetime
     nutrition_records: list[InternalRecord] = Field(max_length=100)
     storage_rules: list[InternalRecord] = Field(max_length=100)
-    source_versions: list[InternalRecord] = Field(max_length=500)
-    references: list[ManifestRef] = Field(max_length=700)
+    source_versions: list[InternalRecord] = Field(max_length=100)
+    references: list[ManifestRef] = Field(max_length=300)
 
     @model_validator(mode="after")
     def closed(self):
@@ -239,6 +243,7 @@ class InternalManifest(InternalDTO):
         projected = [record.ref for record in self.records]
         if [r.model_dump() for r in self.references] != [r.model_dump() for r in projected]:
             raise ValueError("references is not the exact ordered projection of groups")
+        AnalysisManifestV2.model_validate(self.model_dump(mode="json"))
         return self
 
     @property
@@ -270,44 +275,7 @@ class ParsedManifest:
         else:
             # v1 has direct complete nutrition/rule objects and partial source references.
             # Read its own structure. Do not invent v2 kinds, hashes or full source bodies.
-            allowed = {
-                "schema_version",
-                "binding",
-                "nutrition_records",
-                "storage_rules",
-                "source_versions",
-                "policies",
-                "created_at",
-                "expires_at",
-            }
-            if set(raw) != allowed:
-                raise ValueError("Invalid v1 manifest structure")
-            Binding.model_validate(raw["binding"])
-            Policies.model_validate(raw["policies"])
-            sources = set()
-            for group, identity, ver in (
-                ("nutrition_records", "record_ref", "record_version"),
-                ("storage_rules", "rule_ref", "rule_version"),
-                ("source_versions", "source_ref", "source_version"),
-            ):
-                if not isinstance(raw[group], list):
-                    raise ValueError("Invalid v1 record group")
-                seen = set()
-                for record in raw[group]:
-                    key = (record[identity], version_key(record[ver]))
-                    if key in seen:
-                        raise ValueError("Duplicate v1 reference")
-                    seen.add(key)
-                    if group == "source_versions":
-                        sources.add(record[identity])
-                        if not isinstance(record.get("content_digest"), str):
-                            raise ValueError("Missing v1 source digest")
-            for record in [*raw["nutrition_records"], *raw["storage_rules"]]:
-                if any(
-                    not isinstance(ref, str) or ref not in sources
-                    for ref in record.get("source_refs", [])
-                ):
-                    raise ValueError("Invalid v1 source dependency")
+            AnalysisManifestV1.model_validate(raw)
             self.typed = None
         self.binding = Binding.model_validate(raw["binding"])
         self.policies = Policies.model_validate(raw["policies"])
@@ -337,7 +305,7 @@ class ParsedManifest:
 
 class FrozenInput(InternalDTO):
     raw_input: dict[str, Any]
-    provided_fields: list[str] | None
+    provided_fields: list[FieldPath] | None
     effective_input: dict[str, Any]
     as_of: AwareDatetime
     raw_provenance: Literal["ingress_capture", "normalized_legacy"]
@@ -353,6 +321,12 @@ class FrozenInput(InternalDTO):
                 raise ValueError("Duplicate provided field")
             if any(not field or field.startswith("/") for field in self.provided_fields):
                 raise ValueError("Expected A's dot paths, not JSON pointers")
+            for path in self.provided_fields:
+                item = self.raw_input
+                for component in path.split("."):
+                    if not isinstance(item, dict) or component not in item:
+                        raise ValueError("PROVIDED_FIELD_NOT_IN_PAYLOAD")
+                    item = item[component]
         if self.raw_provenance == "normalized_legacy" and self.provided_fields is not None:
             raise ValueError("Legacy normalized input cannot fabricate provided_fields")
         if self.raw_provenance == "ingress_capture" and self.provided_fields is None:
@@ -381,25 +355,21 @@ class ResultSubmission(InternalDTO):
     payload: dict[str, Any]
     payload_digest: Digest
     expected_pointer_version: Version
+    candidate: AnalysisCandidate | None = None
+    field_evidence: list[FieldEvidence] = Field(default_factory=list, max_length=200)
+    example_only: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
     def complete_result(self):
         validate_json(self.payload)
         if "candidate" in self.payload:
-            candidate = self.payload["candidate"]
-            if (
-                not isinstance(candidate, dict)
-                or not isinstance(candidate.get("eligibility"), str)
-                or candidate.get("eligibility") not in {"eligible", "needs_input", "ineligible"}
-                or not isinstance(candidate.get("missing_fields", []), list)
-                or any(not isinstance(field, str) for field in candidate.get("missing_fields", []))
-            ):
-                raise ValueError("Invalid candidate applicability fields")
-            if (
-                "binding" in candidate
-                and Binding.model_validate(candidate["binding"]) != self.binding
-            ):
+            nested = self.effective_candidate()
+            if nested.binding != self.binding:
                 raise ValueError("Candidate binding differs from result binding")
+            if self.candidate is not None and nested != self.candidate:
+                raise ValueError("Nested candidate contradicts the explicit handoff candidate")
+        if self.candidate is not None and self.candidate.binding != self.binding:
+            raise ValueError("Handoff candidate binding differs from result binding")
         for key in ("nutrition_per_100g", "nutrition_for_weight", "nutrients"):
             if key in self.payload:
                 validate_nutrient_values(self.payload[key])
@@ -408,10 +378,161 @@ class ResultSubmission(InternalDTO):
             raise ValueError("Result payload digest mismatch")
         if len({r.key() for r in self.selected_refs}) != len(self.selected_refs):
             raise ValueError("Duplicate selected reference")
+        self._validate_analysis_metadata()
         return self
 
+    def _validate_analysis_metadata(self):
+        """Check ②'s frozen output statements without treating them as live verification."""
+        versions = self.payload.get("calculation_versions")
+        if versions is not None and Policies.model_validate(versions) != self.policies:
+            raise ValueError("CALCULATION_VERSION_MISMATCH")
+        snapshot = self.payload.get("input_snapshot")
+        if snapshot is None:
+            return  # Legacy/error output may have no consumer snapshot. Never fabricate one.
+        if not isinstance(snapshot, dict):
+            raise ValueError("Analysis input_snapshot must be an object or null")
+        for name in ("raw_input", "provided_fields", "effective_input"):
+            if name not in snapshot or canonical_digest(snapshot[name]) != canonical_digest(
+                getattr(self.frozen_input, name)
+            ):
+                raise ValueError(f"ANALYSIS_INPUT_SNAPSHOT_MISMATCH:{name}")
+        captured = FrozenInput(
+            raw_input=snapshot["raw_input"],
+            provided_fields=snapshot["provided_fields"],
+            effective_input=snapshot["effective_input"],
+            as_of=snapshot.get("as_of"),
+            raw_provenance=self.frozen_input.raw_provenance,
+        )
+        if captured.as_of != self.frozen_input.as_of:
+            raise ValueError("ANALYSIS_AS_OF_MISMATCH")
+        if Binding.model_validate(snapshot.get("binding")) != self.binding:
+            raise ValueError("ANALYSIS_BINDING_MISMATCH")
+        view = PublicDataView.model_validate(snapshot.get("data_view"))
+        if (view.data_view_ref, view.manifest_digest) != (self.data_view_ref, self.manifest_digest):
+            raise ValueError("ANALYSIS_DATA_VIEW_MISMATCH")
+        manifest = read_manifest(view.manifest.model_dump(mode="json"), view.manifest_digest)
+        if (
+            canonical_digest(snapshot.get("manifest")) != view.manifest_digest
+            or manifest.binding != self.binding
+            or manifest.policies != self.policies
+        ):
+            raise ValueError("ANALYSIS_MANIFEST_MISMATCH")
+        available = {record.ref.key(): record.ref for record in manifest.records}
+        for ref in self.selected_refs:
+            if available.get(ref.key()) != ref:
+                raise ValueError("ANALYSIS_REFERENCE_MISMATCH")
+        storage = self.payload.get("storage_advice")
+        if storage is not None and not isinstance(storage, dict):
+            raise ValueError("Analysis storage_advice must be an object or null")
+        for kind, identifier in (
+            ("nutrition_record", self.payload.get("nutrition_record_id")),
+            ("storage_rule", (storage or {}).get("rule_id")),
+        ):
+            if identifier is not None and not any(
+                ref.kind == kind and ref.id == identifier for ref in self.selected_refs
+            ):
+                raise ValueError("ANALYSIS_SELECTED_REFERENCE_MISMATCH")
+        queries = self.payload.get("reference_queries", {})
+        if not isinstance(queries, dict):
+            raise ValueError("Analysis reference_queries must be an object")
+        for query in queries.values():
+            if not isinstance(query, dict) or not isinstance(query.get("candidates", []), list):
+                raise ValueError("Invalid analysis reference query")
+            for candidate in query.get("candidates", []):
+                if not isinstance(candidate, dict):
+                    raise ValueError("Invalid analysis reference candidate")
+                ref = ManifestRef.model_validate(candidate.get("ref"))
+                if available.get(ref.key()) != ref:
+                    raise ValueError("ANALYSIS_QUERY_REFERENCE_MISMATCH")
+
     def request_digest(self):
-        return canonical_digest(self.model_dump(mode="json"))
+        return canonical_digest(self.snapshot_payload())
+
+    def snapshot_payload(self):
+        """Preserve existing request hashes when newly added metadata was not supplied."""
+        payload = self.model_dump(mode="json")
+        for name in ("candidate", "field_evidence", "example_only"):
+            if name not in self.model_fields_set:
+                payload.pop(name)
+        return payload
+
+    def effective_candidate(self):
+        if "candidate" not in self.payload:
+            return self.candidate
+        value = self.payload["candidate"]
+        if not isinstance(value, dict):
+            raise ValueError("Result candidate must be an object")
+        # Validate known business fields without changing the original payload/hash.
+        return AnalysisCandidate.model_validate(
+            {
+                "binding": value.get("binding", self.binding.model_dump(mode="json")),
+                "eligibility": value.get("eligibility"),
+                "missing_fields": value.get("missing_fields", []),
+            }
+        )
+
+    def validated_copy(self):
+        return type(self).model_validate(self.snapshot_payload())
+
+
+def adapt_publication_request(request, *, handoff, context_snapshot, frozen_input, selected_refs):
+    """Pure internal adaptation only: no grant, database lookup or runtime verification.
+
+    A's context DTO is retained as statements/evidence, NEVER turned into an AuthorityDecision.
+    The caller must supply explicit selected references and the original fixed input.
+    """
+
+    def raw(value):
+        return value.model_dump(mode="json") if isinstance(value, BaseModel) else value
+
+    request = AnalysisPublicationRequest.model_validate(raw(request))
+    handoff = AnalysisHandoff.model_validate(raw(handoff))
+    context = AnalysisAuthorityContext.model_validate(raw(context_snapshot))
+    frozen = FrozenInput.model_validate(raw(frozen_input))
+    if request.binding != handoff.candidate.binding or request.binding != context.binding:
+        raise ValueError("SCOPE_MISMATCH")
+    view = handoff.data_view
+    if not isinstance(view.manifest, AnalysisManifestV2):
+        raise UnsupportedManifestVersion("V1_REQUIRES_A_EXPLICIT_ADAPTER")
+    if (request.data_view_ref, request.manifest_digest) != (
+        view.data_view_ref,
+        view.manifest_digest,
+    ) or request.policies != view.manifest.policies:
+        raise ValueError("MANIFEST_BINDING_MISMATCH")
+    if (
+        canonical_digest(frozen.raw_input) != canonical_digest(context.raw_request)
+        or frozen.provided_fields != context.provided_fields
+    ):
+        raise ValueError("ORIGINAL_INPUT_MISMATCH")
+    if context.verification.grant_ref is None:
+        raise ValueError("UNVERIFIABLE")
+    refs = [ManifestRef.model_validate(raw(value)) for value in selected_refs]
+    available = {
+        ManifestRef.model_validate(raw(ref)).key(): raw(ref) for ref in view.manifest.references
+    }
+    if any(available.get(ref.key()) != ref.model_dump(mode="json") for ref in refs):
+        raise ValueError("MANIFEST_REFERENCE_MISMATCH")
+    return ResultSubmission(
+        operation_id=request.operation_id,
+        binding=request.binding,
+        expected=ExpectedVersions(
+            execution_generation=request.expected_execution_generation,
+            lease_generation=request.expected_lease_generation,
+            authority_ref=context.verification.grant_ref,
+            authority_revision=request.expected_authority_revision,
+        ),
+        data_view_ref=request.data_view_ref,
+        manifest_digest=request.manifest_digest,
+        policies=request.policies,
+        frozen_input=frozen,
+        selected_refs=refs,
+        payload=request.result,
+        payload_digest=request.result_digest,
+        expected_pointer_version=request.expected_current_pointer_version,
+        candidate=handoff.candidate,
+        field_evidence=context.field_evidence,
+        example_only=context.example_only or handoff.example_only or view.example_only,
+    )
 
 
 def read_manifest(raw, expected_digest):
