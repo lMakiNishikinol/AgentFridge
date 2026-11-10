@@ -47,7 +47,11 @@ def lookup_statement(household_id: str, query: CatalogQuery):
 
 
 def lookup_catalog(session_factory, household_id: str, query: CatalogQuery) -> CatalogResult:
-    """household_id must come from server authentication, never model/client input."""
+    """Union exact canonical/global/household hits, merging evidence by food_id.
+
+    No scope overrides another: distinct food IDs remain ambiguous.
+    household_id must come from server authentication, never model/client input.
+    """
     if not household_id:
         raise AppError(403, "FORBIDDEN", "缺少可信家庭作用域")
     normalized = normalize_name(query.name)

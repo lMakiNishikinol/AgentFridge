@@ -136,6 +136,144 @@
           "details": null
         }
       }
+    },
+    {
+      "case": "same_food_id_merge",
+      "http_status": 200,
+      "request": {
+        "name": "番茄",
+        "locale": "zh-CN"
+      },
+      "body": {
+        "ok": true,
+        "request_id": "synthetic-request",
+        "data": {
+          "query": "番茄",
+          "normalized_name": "番茄",
+          "normalizer_version": "nfkc-casefold-space-1",
+          "status": "matched",
+          "candidates": [
+            {
+              "food_id": "food_tomato",
+              "food_version": 3,
+              "name": "番茄",
+              "category": {
+                "category_id": "cat_vegetable",
+                "name": "蔬菜",
+                "version": 2
+              },
+              "evidence": [
+                {
+                  "kind": "canonical",
+                  "record_id": "food_tomato",
+                  "record_version": 3,
+                  "matched_text": "番茄",
+                  "source_ref": "synthetic",
+                  "source_version": "1"
+                },
+                {
+                  "kind": "global_alias",
+                  "record_id": "alias_tomato",
+                  "record_version": 4,
+                  "matched_text": "番茄",
+                  "source_ref": "synthetic",
+                  "source_version": "1"
+                },
+                {
+                  "kind": "household_alias",
+                  "record_id": "household_alias_tomato",
+                  "record_version": 4,
+                  "matched_text": "番茄",
+                  "source_ref": "synthetic",
+                  "source_version": "1"
+                }
+              ]
+            }
+          ]
+        },
+        "error": null
+      }
+    },
+    {
+      "case": "different_food_ids_ambiguous",
+      "http_status": 200,
+      "request": {
+        "name": "青菜",
+        "locale": "zh-CN"
+      },
+      "body": {
+        "ok": true,
+        "request_id": "synthetic-request",
+        "data": {
+          "query": "青菜",
+          "normalized_name": "青菜",
+          "normalizer_version": "nfkc-casefold-space-1",
+          "status": "ambiguous",
+          "candidates": [
+            {
+              "food_id": "food_canonical",
+              "food_version": 3,
+              "name": "青菜",
+              "category": {
+                "category_id": "cat_vegetable",
+                "name": "蔬菜",
+                "version": 2
+              },
+              "evidence": [
+                {
+                  "kind": "canonical",
+                  "record_id": "food_canonical",
+                  "record_version": 3,
+                  "matched_text": "青菜",
+                  "source_ref": "synthetic",
+                  "source_version": "1"
+                }
+              ]
+            },
+            {
+              "food_id": "food_global",
+              "food_version": 3,
+              "name": "小白菜",
+              "category": {
+                "category_id": "cat_vegetable",
+                "name": "蔬菜",
+                "version": 2
+              },
+              "evidence": [
+                {
+                  "kind": "global_alias",
+                  "record_id": "alias_global",
+                  "record_version": 4,
+                  "matched_text": "青菜",
+                  "source_ref": "synthetic",
+                  "source_version": "1"
+                }
+              ]
+            },
+            {
+              "food_id": "food_household",
+              "food_version": 3,
+              "name": "上海青",
+              "category": {
+                "category_id": "cat_vegetable",
+                "name": "蔬菜",
+                "version": 2
+              },
+              "evidence": [
+                {
+                  "kind": "household_alias",
+                  "record_id": "alias_household",
+                  "record_version": 4,
+                  "matched_text": "青菜",
+                  "source_ref": "synthetic",
+                  "source_version": "1"
+                }
+              ]
+            }
+          ]
+        },
+        "error": null
+      }
     }
   ]
 }

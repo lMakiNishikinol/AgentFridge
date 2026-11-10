@@ -94,17 +94,46 @@ def test_invalid_names(value):
 
 
 def test_canonical_and_alias_evidence_are_preserved_without_duplicate_foods():
-    sessions, db = factory([row(alias=alias(name="番茄")), row(alias=alias("second", "番茄"))])
+    global_hit = row(alias=alias(name="番茄"))
+    household_hit = row(alias=alias("household_alias_tomato", "番茄", "home_test"))
+    sessions, db = factory([global_hit, household_hit, global_hit, household_hit])
     result = lookup_catalog(sessions, "home_test", CatalogQuery(name="番茄"))
     assert result.status == "matched"
     assert len(result.candidates) == 1
     candidate = result.candidates[0]
     assert candidate.food_version == 3 and candidate.category.version == 2
     assert len(candidate.evidence) == 3
+    assert {(e.kind, e.record_id) for e in candidate.evidence} == {
+        ("canonical", "food_tomato"),
+        ("global_alias", "alias_tomato"),
+        ("household_alias", "household_alias_tomato"),
+    }
     assert {e.record_version for e in candidate.evidence} == {3, 4}
     db.execute.assert_called_once()
     db.commit.assert_not_called()
     db.add.assert_not_called()
+
+
+@pytest.mark.parametrize("reverse_rows", [False, True])
+def test_canonical_global_and_household_different_food_ids_are_all_candidates(reverse_rows):
+    rows = [
+        row("food_canonical", "青菜"),
+        row("food_global", "小白菜", alias("alias_global", "青菜")),
+        row("food_household", "上海青", alias("alias_household", "青菜", "home_test")),
+    ]
+    sessions, _ = factory(rows[::-1] if reverse_rows else rows)
+    result = lookup_catalog(sessions, "home_test", CatalogQuery(name="青菜"))
+    assert result.status == "ambiguous"
+    assert [c.food_id for c in result.candidates] == [
+        "food_canonical",
+        "food_global",
+        "food_household",
+    ]
+    assert [c.evidence[0].kind for c in result.candidates] == [
+        "canonical",
+        "global_alias",
+        "household_alias",
+    ]
 
 
 def test_alias_only_never_claims_canonical_match():
@@ -212,6 +241,21 @@ def test_delivered_examples_validate_and_cover_all_outcomes():
             assert example["http_status"] == 503 and envelope.data is None
             assert envelope.error.code == "UPSTREAM_UNAVAILABLE"
     assert statuses == {"matched", "ambiguous", "unmatched"}
+    cases = {e["case"]: e["body"]["data"] for e in data["examples"] if "case" in e}
+    merged = CatalogResult.model_validate(cases["same_food_id_merge"])
+    assert merged.status == "matched" and len(merged.candidates) == 1
+    assert {e.kind for e in merged.candidates[0].evidence} == {
+        "canonical",
+        "global_alias",
+        "household_alias",
+    }
+    conflict = CatalogResult.model_validate(cases["different_food_ids_ambiguous"])
+    assert conflict.status == "ambiguous" and len(conflict.candidates) == 3
+    assert {e.kind for c in conflict.candidates for e in c.evidence} == {
+        "canonical",
+        "global_alias",
+        "household_alias",
+    }
 
 
 def test_sources_resolve_to_this_worktree():

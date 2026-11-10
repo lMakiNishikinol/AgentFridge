@@ -1,4 +1,4 @@
-"""Module-local proposed interface, pending A's public contract registration."""
+"""Current module-local DTO; A owns public publication and trusted call wiring."""
 
 import unicodedata
 from typing import Annotated, Literal
