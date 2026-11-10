@@ -16,6 +16,7 @@ from app.analysis_data.models import (
     AnalysisItemConfirmation,
     AnalysisObservation,
     AnalysisOperationReceipt,
+    AnalysisResult,
     AnalysisSourceVersion,
 )
 from app.analysis_data.schemas import canonical_digest
@@ -108,6 +109,14 @@ class Repository:
 
     def stage(self, row):
         self.db.add(row)
+
+    def result(self, household_id, result_ref):
+        """Historical snapshot lookup only; not a current-publication or authorization check."""
+        return self.db.scalar(
+            select(AnalysisResult).where(
+                AnalysisResult.household_id == household_id, AnalysisResult.id == result_ref
+            )
+        )
 
     def save_receipt(self, identity, operation_id, action, request_digest, receipt):
         row = AnalysisOperationReceipt(

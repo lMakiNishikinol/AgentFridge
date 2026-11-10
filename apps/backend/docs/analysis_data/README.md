@@ -1,5 +1,24 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-10 ②实际输出接收与历史快照往返
+
+本批继续修改内部schemas/repository/service、专项测试及本说明；没有修改公共DTO、ORM、模型注册、正式迁移或其他进程文件。
+
+- ResultSubmission接收②的完整result，校验input_snapshot内raw_input、原始provided_fields、effective_input、固定as_of、binding及完整data_view/manifest与提交头一致。provided_fields不会由含默认null的raw_input重新推导。
+- 非空calculation_versions必须与提交的计算、舍入、展示三项策略版本相同；未执行计算时保留null，不填写成“已执行”。选定参考必须与结果食品参考/保存规则ID及冻结清单一致，查询候选引用也必须属于同一清单。沿用已有逐条摘要、投影、来源闭包和整体摘要校验。
+- 新增内部read_analysis_snapshot(identity, result_ref, read_authority=...)及Session注入包装。按家庭查询历史记录，重新核对完整快照与行内摘要/绑定，并调用A的analysis:read核验端口；没有该端口或显式读授权则UNVERIFIABLE。返回snapshot、request_digest、result_digest、currentness_checked=false，不返回“当前有效”的结论，也不改当前指针。
+- 原样保留null、十进制字符串零值、carbohydrate_g及fiber_g、完整输出和来源资料。复用归档/幂等流程；相同操作与内容返回原历史回执，改变结果或完整来源依赖版本则冲突。没有新增营养算法。
+
+测试样本fixtures/analysis_output_capture.json由②真实本地消费代码及现有共享算术执行产生，输入资料及授权陈述均为合成离线替身：
+
+- ②源码提交：f813f2f93a05371460584326ea65f85713015d7c；共享算术提交：661bbe95eb496fe250f6de9360f5c4bc18c9c104。采集时确认②源码无未提交差异，未使用其未提交测试文件；只读导入这两个隔离目录的源码，没有复制或合并分支。
+- 以样本所存context构造AnalysisContext，调用build_view_tools及build_analysis_agent，使用固定context.as_of时钟，保留result.model_dump(mode='json')。采集时禁用socket连接，没有模型、网络或数据库调用。
+- partial_nutrition保留营养部分缺项、fat_g="0.00"、fiber_g=null及三个策略版本；leftover_rejection保留do_not_store和未计算状态。嵌入的verification陈述仅是输入证据，不能转成真实AuthorityDecision；后端接收测试显式标记example_only=true，禁止发布。
+
+验证结果：140 passed，其中134项纯单元/状态替身（含JSON序列化和内存历史读写往返）、6项SQL构造/编译，真实数据库验证0项。Ruff与git diff --check通过。复用已有通用幂等/权限/发布边界测试，仅新增实际②输出交接及历史读取反例。JSON往返没有验证PostgreSQL驱动、事务提交、回滚、锁或并发。
+
+复验命令沿用下方环境设置，将basetemp改为F:/smart_yolo/.review-tmp/analysis-output-review。仍依赖A提供真实授权/版本/租约核验、适用性适配、任务终态与入口接线；注册、正式迁移及真实PostgreSQL验证均未执行。
+
 ## 2026-11-10 内部加固与发布请求适配
 
 继续在本地 feat/b-analysis-data-dto-compat 开发；只修改内部schemas/service、专项测试及说明，不整合其他分支。远端公共DTO分支已只读核实为99fcf8461dfd825eb766033631bdabc7cb937d03，与本工作区继承的公共文件相同。
