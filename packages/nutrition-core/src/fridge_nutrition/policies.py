@@ -6,6 +6,7 @@ from .types import NutritionError, Versions
 
 LEGACY = Versions('t06-decimal28-v1', 't06-4dp-half-even-v1', 't06-display-4dp-v1')
 ANALYSIS = Versions('nutrition-decimal50-v1', 'nutrition-2dp-half-up-v1', 'nutrition-display-2dp-v1')
+REGISTERED_POLICIES = (LEGACY, ANALYSIS)
 
 
 @dataclass(frozen=True)
