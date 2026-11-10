@@ -85,6 +85,12 @@ class AnalysisInput(Model):
     food_name: str = Field(min_length=1)
     question: str | None = Field(default=None, min_length=1, max_length=2000)
     product_sku: str | None = Field(default=None, min_length=1, max_length=255)
+    food_id: str | None = Field(default=None, min_length=1)
+    brand: str | None = Field(default=None, min_length=1)
+    recipe_id: str | None = Field(default=None, min_length=1)
+    food_part: str | None = Field(default=None, min_length=1)
+    edible_portion: str | None = Field(default=None, min_length=1)
+    storage_rule_id: str | None = Field(default=None, min_length=1)
     food_state: Literal["raw", "cooked", "packaged"] | None = None
     confirmed_leftover: bool = Field(default=False, strict=True)
     leftover_history: "LeftoverHistory | None" = None
@@ -144,7 +150,7 @@ class LeftoverAdvice(Model):
     recommended_use_by_max: AwareDatetime | None = None
     remaining_hours_max: Nonnegative | None = None
     sources: list[Source] = Field(default_factory=list)
-    policy_version: str = "household-leftovers-1"
+    policy_version: str = "household-leftovers-2"
     notice: str = "依据调用方确认的保存历史给出条件化建议，不能通过照片证明实际安全；重新入冰箱或复热不重置计时。"
 
 
@@ -162,7 +168,8 @@ class AnalysisResult(Model):
     request_id: str | None = None
     food_name: str | None = None
     mode: Literal["reference", "fixture"]
-    status: Literal["ready", "needs_input", "error"]
+    status: Literal["ready", "needs_input", "error"] = Field(
+        description="整体处理完成度，不是安全结论；即使 error/needs_input 也须优先读取 leftover_advice 的拒绝判断")
     nutrition_record_id: str | None = None
     nutrition_per_100g: Nutrients | None = None
     nutrition_for_weight: Nutrients | None = None
@@ -174,6 +181,12 @@ class AnalysisResult(Model):
     error: AgentError | None = None
     rag: RagResult | None = None
     leftover_advice: LeftoverAdvice | None = None
+    # 完整独立契约，不向公共DTO添加字段；本地计算不生成发布回执。
+    input_snapshot: dict | None = None
+    reference_queries: dict = Field(default_factory=dict)
+    calculation_versions: dict | None = None
+    calculation_error: dict | None = None
+    confirmation_status: str | None = None
 
 
 AnalysisInput.model_rebuild()
