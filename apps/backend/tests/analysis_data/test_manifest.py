@@ -217,5 +217,6 @@ def test_simulated_hash_collision_still_rejects_distinct_record_bodies(view_v2, 
                 ref["content_digest"] = "a" * 64
     raw["references"] = projection(raw)
     monkeypatch.setattr("app.analysis_data.schemas.canonical_digest", lambda value: "a" * 64)
+    monkeypatch.setattr("fridge_bridge.analysis.digest", lambda value: "a" * 64)
     with pytest.raises(ValidationError, match="different complete records"):
         InternalManifest.model_validate(raw)

@@ -1,0 +1,1982 @@
+{
+  "fixture_only": true,
+  "notice": "Captured actual local ② output with synthetic authority/records; not a real backend grant or connection.",
+  "agent_sha": "f813f2f93a05371460584326ea65f85713015d7c",
+  "core_sha": "661bbe95eb496fe250f6de9360f5c4bc18c9c104",
+  "cases": {
+    "partial_nutrition": {
+      "context": {
+        "authority": {
+          "schema_version": "analysis-authority-v1",
+          "example_only": false,
+          "binding": {
+            "household_id": "hh_example",
+            "subject_user_id": "user_example",
+            "task_id": "task_example",
+            "analysis_attempt_id": "attempt_example",
+            "event_id": "event_example",
+            "event_version": 4,
+            "inference_run_id": "vision_run_example",
+            "observation_ref": "observation_example",
+            "observation_version": 1,
+            "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+            "food_index": 0,
+            "input_version": 3,
+            "confirmation_version": 2
+          },
+          "raw_request": {
+            "request_id": "snapshot-offline",
+            "food_name": "示例食品",
+            "food_id": "synthetic-food",
+            "food_state": "raw",
+            "weight_g": "250.00000000",
+            "as_of": "2026-11-09T08:01:30+00:00",
+            "opened": null
+          },
+          "provided_fields": [
+            "request_id",
+            "food_name",
+            "food_id",
+            "food_state",
+            "weight_g",
+            "as_of"
+          ],
+          "field_evidence": [
+            {
+              "field": "request_id",
+              "value": "snapshot-offline",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_name",
+              "value": "示例食品",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_id",
+              "value": "synthetic-food",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_state",
+              "value": "raw",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "weight_g",
+              "value": "250.00000000",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "as_of",
+              "value": "2026-11-09T08:01:30+00:00",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            }
+          ],
+          "verification": {
+            "scope": "passed",
+            "input_version": "passed",
+            "item_confirmation": "passed",
+            "grant": "active",
+            "grant_ref": "publication_grant_example",
+            "grant_revision": 6,
+            "purposes": [
+              "analysis:compute",
+              "analysis:publish"
+            ],
+            "execution_generation": 2,
+            "lease_generation": 3,
+            "lease_status": "valid",
+            "execution_not_after": "2026-11-09T08:05:00Z",
+            "lease_until": "2026-11-09T08:02:00Z",
+            "checked_at": "2026-11-09T08:01:00Z",
+            "grant_expires_at": "2026-11-09T08:10:00Z",
+            "revoked_at": null
+          }
+        },
+        "handoff": {
+          "example_only": false,
+          "candidate": {
+            "binding": {
+              "household_id": "hh_example",
+              "subject_user_id": "user_example",
+              "task_id": "task_example",
+              "analysis_attempt_id": "attempt_example",
+              "event_id": "event_example",
+              "event_version": 4,
+              "inference_run_id": "vision_run_example",
+              "observation_ref": "observation_example",
+              "observation_version": 1,
+              "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+              "food_index": 0,
+              "input_version": 3,
+              "confirmation_version": 2
+            },
+            "eligibility": "eligible",
+            "missing_fields": []
+          },
+          "data_view": {
+            "data_view_ref": "data_view_v2_example",
+            "manifest_digest": "604010fbc36548bb9900a83a335235b6b24a64cb3b60bc713aecf55199477b3a",
+            "manifest": {
+              "schema_version": "analysis-data-view-v2",
+              "binding": {
+                "household_id": "hh_example",
+                "subject_user_id": "user_example",
+                "task_id": "task_example",
+                "analysis_attempt_id": "attempt_example",
+                "event_id": "event_example",
+                "event_version": 4,
+                "inference_run_id": "vision_run_example",
+                "observation_ref": "observation_example",
+                "observation_version": 1,
+                "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+                "food_index": 0,
+                "input_version": 3,
+                "confirmation_version": 2
+              },
+              "nutrition_records": [
+                {
+                  "ref": {
+                    "kind": "nutrition_record",
+                    "id": "nutrition_demo",
+                    "version": 1,
+                    "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                  },
+                  "record": {
+                    "record_ref": "nutrition_demo",
+                    "record_version": 1,
+                    "food_name": "示例食品",
+                    "food_state": "raw",
+                    "basis": {
+                      "kind": "per_100g",
+                      "quantity": "100",
+                      "unit": "g"
+                    },
+                    "nutrients": {
+                      "energy_kcal": "25.0000",
+                      "protein_g": null,
+                      "fat_g": "0",
+                      "carbs_g": null,
+                      "sodium_mg": null
+                    },
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_nutrition_demo",
+                        "version": 1,
+                        "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "storage_rules": [
+                {
+                  "ref": {
+                    "kind": "storage_rule",
+                    "id": "storage_demo",
+                    "version": 1,
+                    "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                  },
+                  "record": {
+                    "rule_ref": "storage_demo",
+                    "rule_version": 1,
+                    "conditions": {
+                      "food_state": "raw",
+                      "opened": false
+                    },
+                    "reference_duration": null,
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_storage_demo",
+                        "version": 1,
+                        "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "food_state": "raw",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "source_versions": [
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_nutrition_demo",
+                    "version": 1,
+                    "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                  },
+                  "record": {
+                    "source_ref": "source_nutrition_demo",
+                    "source_version": 1,
+                    "title": "人工营养结构样例",
+                    "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+                  }
+                },
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_storage_demo",
+                    "version": 1,
+                    "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                  },
+                  "record": {
+                    "source_ref": "source_storage_demo",
+                    "source_version": 1,
+                    "title": "人工保存规则结构样例",
+                    "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+                  }
+                }
+              ],
+              "references": [
+                {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_nutrition_demo",
+                  "version": 1,
+                  "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_storage_demo",
+                  "version": 1,
+                  "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                }
+              ],
+              "policies": {
+                "calculation_version": "nutrition-decimal50-v1",
+                "rounding_version": "nutrition-2dp-half-up-v1",
+                "display_version": "nutrition-display-2dp-v1"
+              },
+              "created_at": "2026-11-09T08:00:00Z",
+              "expires_at": "2026-11-09T08:02:00Z"
+            },
+            "eligibility": {
+              "status": "eligible",
+              "can_publish": true,
+              "reason_codes": [],
+              "view_revision": 1,
+              "authority_revision": 6,
+              "checked_at": "2026-11-09T08:01:00Z",
+              "valid_until": "2026-11-09T08:02:00Z"
+            }
+          }
+        },
+        "as_of": "2026-11-09T08:01:30+00:00",
+        "effective_input": {
+          "request_id": "snapshot-offline",
+          "food_name": "示例食品",
+          "food_id": "synthetic-food",
+          "food_state": "raw",
+          "weight_g": "250.00000000",
+          "as_of": "2026-11-09T08:01:30+00:00"
+        }
+      },
+      "result": {
+        "request_id": "snapshot-offline",
+        "food_name": "示例食品",
+        "mode": "reference",
+        "status": "needs_input",
+        "nutrition_record_id": "nutrition_demo",
+        "nutrition_per_100g": {
+          "energy_kcal": "25.0000",
+          "protein_g": null,
+          "fat_g": "0",
+          "carbohydrate_g": null,
+          "fiber_g": null,
+          "sodium_mg": null
+        },
+        "nutrition_for_weight": {
+          "energy_kcal": "62.50",
+          "protein_g": null,
+          "fat_g": "0.00",
+          "carbohydrate_g": null,
+          "fiber_g": null,
+          "sodium_mg": null
+        },
+        "weight_g": "250.00000000",
+        "nutrition_sources": [],
+        "storage_advice": {
+          "label_expiry_date": null,
+          "recommended_use_by_min": null,
+          "recommended_use_by_max": null,
+          "rule_id": null,
+          "sources": [],
+          "notice": "仅为所给条件下的保存参考，不能确定食品实际是否安全；包装日期不替代开封后规则。"
+        },
+        "missing_fields": [
+          "items.0.nutrients.carbs_g",
+          "items.0.nutrients.fiber_g",
+          "items.0.nutrients.protein_g",
+          "items.0.nutrients.sodium_mg",
+          "opened",
+          "storage",
+          "storage_rule.conditions.max_temperature_c",
+          "storage_rule.conditions.min_temperature_c",
+          "storage_rule.conditions.storage",
+          "temperature_c"
+        ],
+        "nutrition_candidates": [],
+        "error": null,
+        "rag": null,
+        "leftover_advice": null,
+        "input_snapshot": {
+          "adapter_version": "analysis-consumption-v1",
+          "raw_input": {
+            "request_id": "snapshot-offline",
+            "food_name": "示例食品",
+            "food_id": "synthetic-food",
+            "food_state": "raw",
+            "weight_g": "250.00000000",
+            "as_of": "2026-11-09T08:01:30+00:00",
+            "opened": null
+          },
+          "provided_fields": [
+            "request_id",
+            "food_name",
+            "food_id",
+            "food_state",
+            "weight_g",
+            "as_of"
+          ],
+          "effective_input": {
+            "request_id": "snapshot-offline",
+            "food_name": "示例食品",
+            "food_id": "synthetic-food",
+            "food_state": "raw",
+            "weight_g": "250.00000000",
+            "as_of": "2026-11-09T08:01:30+00:00"
+          },
+          "as_of": "2026-11-09T08:01:30+00:00",
+          "binding": {
+            "household_id": "hh_example",
+            "subject_user_id": "user_example",
+            "task_id": "task_example",
+            "analysis_attempt_id": "attempt_example",
+            "event_id": "event_example",
+            "event_version": 4,
+            "inference_run_id": "vision_run_example",
+            "observation_ref": "observation_example",
+            "observation_version": 1,
+            "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+            "food_index": 0,
+            "input_version": 3,
+            "confirmation_version": 2
+          },
+          "field_evidence": [
+            {
+              "field": "request_id",
+              "value": "snapshot-offline",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_name",
+              "value": "示例食品",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_id",
+              "value": "synthetic-food",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_state",
+              "value": "raw",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "weight_g",
+              "value": "250.00000000",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "as_of",
+              "value": "2026-11-09T08:01:30+00:00",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            }
+          ],
+          "confirmation": {
+            "status": "unknown",
+            "origin": "unknown",
+            "evidence_refs": []
+          },
+          "data_view": {
+            "data_view_ref": "data_view_v2_example",
+            "manifest_digest": "604010fbc36548bb9900a83a335235b6b24a64cb3b60bc713aecf55199477b3a",
+            "manifest": {
+              "schema_version": "analysis-data-view-v2",
+              "binding": {
+                "household_id": "hh_example",
+                "subject_user_id": "user_example",
+                "task_id": "task_example",
+                "analysis_attempt_id": "attempt_example",
+                "event_id": "event_example",
+                "event_version": 4,
+                "inference_run_id": "vision_run_example",
+                "observation_ref": "observation_example",
+                "observation_version": 1,
+                "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+                "food_index": 0,
+                "input_version": 3,
+                "confirmation_version": 2
+              },
+              "nutrition_records": [
+                {
+                  "ref": {
+                    "kind": "nutrition_record",
+                    "id": "nutrition_demo",
+                    "version": 1,
+                    "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                  },
+                  "record": {
+                    "record_ref": "nutrition_demo",
+                    "record_version": 1,
+                    "food_name": "示例食品",
+                    "food_state": "raw",
+                    "basis": {
+                      "kind": "per_100g",
+                      "quantity": "100",
+                      "unit": "g"
+                    },
+                    "nutrients": {
+                      "energy_kcal": "25.0000",
+                      "protein_g": null,
+                      "fat_g": "0",
+                      "carbs_g": null,
+                      "sodium_mg": null
+                    },
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_nutrition_demo",
+                        "version": 1,
+                        "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "storage_rules": [
+                {
+                  "ref": {
+                    "kind": "storage_rule",
+                    "id": "storage_demo",
+                    "version": 1,
+                    "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                  },
+                  "record": {
+                    "rule_ref": "storage_demo",
+                    "rule_version": 1,
+                    "conditions": {
+                      "food_state": "raw",
+                      "opened": false
+                    },
+                    "reference_duration": null,
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_storage_demo",
+                        "version": 1,
+                        "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "food_state": "raw",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "source_versions": [
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_nutrition_demo",
+                    "version": 1,
+                    "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                  },
+                  "record": {
+                    "source_ref": "source_nutrition_demo",
+                    "source_version": 1,
+                    "title": "人工营养结构样例",
+                    "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+                  }
+                },
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_storage_demo",
+                    "version": 1,
+                    "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                  },
+                  "record": {
+                    "source_ref": "source_storage_demo",
+                    "source_version": 1,
+                    "title": "人工保存规则结构样例",
+                    "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+                  }
+                }
+              ],
+              "references": [
+                {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_nutrition_demo",
+                  "version": 1,
+                  "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_storage_demo",
+                  "version": 1,
+                  "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                }
+              ],
+              "policies": {
+                "calculation_version": "nutrition-decimal50-v1",
+                "rounding_version": "nutrition-2dp-half-up-v1",
+                "display_version": "nutrition-display-2dp-v1"
+              },
+              "created_at": "2026-11-09T08:00:00Z",
+              "expires_at": "2026-11-09T08:02:00Z"
+            },
+            "eligibility": {
+              "status": "eligible",
+              "can_publish": true,
+              "reason_codes": [],
+              "view_revision": 1,
+              "authority_revision": 6,
+              "checked_at": "2026-11-09T08:01:00Z",
+              "valid_until": "2026-11-09T08:02:00Z"
+            },
+            "example_only": false
+          },
+          "manifest": {
+            "schema_version": "analysis-data-view-v2",
+            "binding": {
+              "household_id": "hh_example",
+              "subject_user_id": "user_example",
+              "task_id": "task_example",
+              "analysis_attempt_id": "attempt_example",
+              "event_id": "event_example",
+              "event_version": 4,
+              "inference_run_id": "vision_run_example",
+              "observation_ref": "observation_example",
+              "observation_version": 1,
+              "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+              "food_index": 0,
+              "input_version": 3,
+              "confirmation_version": 2
+            },
+            "nutrition_records": [
+              {
+                "ref": {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                "record": {
+                  "record_ref": "nutrition_demo",
+                  "record_version": 1,
+                  "food_name": "示例食品",
+                  "food_state": "raw",
+                  "basis": {
+                    "kind": "per_100g",
+                    "quantity": "100",
+                    "unit": "g"
+                  },
+                  "nutrients": {
+                    "energy_kcal": "25.0000",
+                    "protein_g": null,
+                    "fat_g": "0",
+                    "carbs_g": null,
+                    "sodium_mg": null
+                  },
+                  "source_refs": [
+                    {
+                      "kind": "source_version",
+                      "id": "source_nutrition_demo",
+                      "version": 1,
+                      "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                    }
+                  ],
+                  "food_id": "synthetic-food",
+                  "applicability": {
+                    "brand": {
+                      "mode": "any"
+                    },
+                    "product_sku": {
+                      "mode": "any"
+                    },
+                    "recipe_id": {
+                      "mode": "any"
+                    },
+                    "food_part": {
+                      "mode": "any"
+                    },
+                    "edible_portion": {
+                      "mode": "any"
+                    }
+                  }
+                }
+              }
+            ],
+            "storage_rules": [
+              {
+                "ref": {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                "record": {
+                  "rule_ref": "storage_demo",
+                  "rule_version": 1,
+                  "conditions": {
+                    "food_state": "raw",
+                    "opened": false
+                  },
+                  "reference_duration": null,
+                  "source_refs": [
+                    {
+                      "kind": "source_version",
+                      "id": "source_storage_demo",
+                      "version": 1,
+                      "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                    }
+                  ],
+                  "food_id": "synthetic-food",
+                  "food_state": "raw",
+                  "applicability": {
+                    "brand": {
+                      "mode": "any"
+                    },
+                    "product_sku": {
+                      "mode": "any"
+                    },
+                    "recipe_id": {
+                      "mode": "any"
+                    },
+                    "food_part": {
+                      "mode": "any"
+                    },
+                    "edible_portion": {
+                      "mode": "any"
+                    }
+                  }
+                }
+              }
+            ],
+            "source_versions": [
+              {
+                "ref": {
+                  "kind": "source_version",
+                  "id": "source_nutrition_demo",
+                  "version": 1,
+                  "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                },
+                "record": {
+                  "source_ref": "source_nutrition_demo",
+                  "source_version": 1,
+                  "title": "人工营养结构样例",
+                  "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+                }
+              },
+              {
+                "ref": {
+                  "kind": "source_version",
+                  "id": "source_storage_demo",
+                  "version": 1,
+                  "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                },
+                "record": {
+                  "source_ref": "source_storage_demo",
+                  "source_version": 1,
+                  "title": "人工保存规则结构样例",
+                  "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+                }
+              }
+            ],
+            "references": [
+              {
+                "kind": "nutrition_record",
+                "id": "nutrition_demo",
+                "version": 1,
+                "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+              },
+              {
+                "kind": "storage_rule",
+                "id": "storage_demo",
+                "version": 1,
+                "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+              },
+              {
+                "kind": "source_version",
+                "id": "source_nutrition_demo",
+                "version": 1,
+                "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+              },
+              {
+                "kind": "source_version",
+                "id": "source_storage_demo",
+                "version": 1,
+                "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+              }
+            ],
+            "policies": {
+              "calculation_version": "nutrition-decimal50-v1",
+              "rounding_version": "nutrition-2dp-half-up-v1",
+              "display_version": "nutrition-display-2dp-v1"
+            },
+            "created_at": "2026-11-09T08:00:00Z",
+            "expires_at": "2026-11-09T08:02:00Z"
+          },
+          "verification": {
+            "scope": "passed",
+            "input_version": "passed",
+            "item_confirmation": "passed",
+            "grant": "active",
+            "grant_ref": "publication_grant_example",
+            "grant_revision": 6,
+            "purposes": [
+              "analysis:compute",
+              "analysis:publish"
+            ],
+            "execution_generation": 2,
+            "lease_generation": 3,
+            "lease_status": "valid",
+            "execution_not_after": "2026-11-09T08:05:00Z",
+            "lease_until": "2026-11-09T08:02:00Z",
+            "checked_at": "2026-11-09T08:01:00Z",
+            "grant_expires_at": "2026-11-09T08:10:00Z",
+            "revoked_at": null
+          }
+        },
+        "reference_queries": {
+          "nutrition": {
+            "status": "matched",
+            "candidates": [
+              {
+                "ref": {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                "eligibility": "eligible",
+                "missing_fields": [],
+                "reasons": [],
+                "assessment_version": "analysis-reference-selection-v2"
+              }
+            ],
+            "missing_fields": []
+          },
+          "storage": {
+            "status": "missing",
+            "candidates": [
+              {
+                "ref": {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                "eligibility": "needs_input",
+                "missing_fields": [
+                  "storage_rule.conditions.storage",
+                  "storage",
+                  "opened",
+                  "storage_rule.conditions.min_temperature_c",
+                  "storage_rule.conditions.max_temperature_c",
+                  "temperature_c"
+                ],
+                "reasons": [],
+                "assessment_version": "analysis-reference-selection-v2"
+              }
+            ],
+            "missing_fields": [
+              "opened",
+              "storage",
+              "storage_rule.conditions.max_temperature_c",
+              "storage_rule.conditions.min_temperature_c",
+              "storage_rule.conditions.storage",
+              "temperature_c"
+            ]
+          }
+        },
+        "calculation_versions": {
+          "calculation_version": "nutrition-decimal50-v1",
+          "rounding_version": "nutrition-2dp-half-up-v1",
+          "display_version": "nutrition-display-2dp-v1"
+        },
+        "calculation_error": null,
+        "confirmation_status": "unknown"
+      }
+    },
+    "leftover_rejection": {
+      "context": {
+        "authority": {
+          "schema_version": "analysis-authority-v1",
+          "example_only": false,
+          "binding": {
+            "household_id": "hh_example",
+            "subject_user_id": "user_example",
+            "task_id": "task_example",
+            "analysis_attempt_id": "attempt_example",
+            "event_id": "event_example",
+            "event_version": 4,
+            "inference_run_id": "vision_run_example",
+            "observation_ref": "observation_example",
+            "observation_version": 1,
+            "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+            "food_index": 0,
+            "input_version": 3,
+            "confirmation_version": 2
+          },
+          "raw_request": {
+            "request_id": "snapshot-offline",
+            "food_name": "示例食品",
+            "food_id": "synthetic-food",
+            "food_state": "cooked",
+            "weight_g": "250.00000000",
+            "as_of": "2026-11-09T08:01:30+00:00",
+            "confirmed_leftover": true,
+            "storage": "fridge",
+            "temperature_c": "4",
+            "leftover_history": {
+              "spoilage_reported": true
+            },
+            "opened": null
+          },
+          "provided_fields": [
+            "request_id",
+            "food_name",
+            "food_id",
+            "food_state",
+            "weight_g",
+            "as_of",
+            "confirmed_leftover",
+            "storage",
+            "temperature_c",
+            "leftover_history.spoilage_reported"
+          ],
+          "field_evidence": [
+            {
+              "field": "request_id",
+              "value": "snapshot-offline",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_name",
+              "value": "示例食品",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_id",
+              "value": "synthetic-food",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_state",
+              "value": "cooked",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "weight_g",
+              "value": "250.00000000",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "as_of",
+              "value": "2026-11-09T08:01:30+00:00",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "confirmed_leftover",
+              "value": true,
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "storage",
+              "value": "fridge",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "temperature_c",
+              "value": "4",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "leftover_history.spoilage_reported",
+              "value": true,
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            }
+          ],
+          "verification": {
+            "scope": "passed",
+            "input_version": "passed",
+            "item_confirmation": "passed",
+            "grant": "active",
+            "grant_ref": "publication_grant_example",
+            "grant_revision": 6,
+            "purposes": [
+              "analysis:compute",
+              "analysis:publish"
+            ],
+            "execution_generation": 2,
+            "lease_generation": 3,
+            "lease_status": "valid",
+            "execution_not_after": "2026-11-09T08:05:00Z",
+            "lease_until": "2026-11-09T08:02:00Z",
+            "checked_at": "2026-11-09T08:01:00Z",
+            "grant_expires_at": "2026-11-09T08:10:00Z",
+            "revoked_at": null
+          }
+        },
+        "handoff": {
+          "example_only": false,
+          "candidate": {
+            "binding": {
+              "household_id": "hh_example",
+              "subject_user_id": "user_example",
+              "task_id": "task_example",
+              "analysis_attempt_id": "attempt_example",
+              "event_id": "event_example",
+              "event_version": 4,
+              "inference_run_id": "vision_run_example",
+              "observation_ref": "observation_example",
+              "observation_version": 1,
+              "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+              "food_index": 0,
+              "input_version": 3,
+              "confirmation_version": 2
+            },
+            "eligibility": "eligible",
+            "missing_fields": []
+          },
+          "data_view": {
+            "data_view_ref": "data_view_v2_example",
+            "manifest_digest": "604010fbc36548bb9900a83a335235b6b24a64cb3b60bc713aecf55199477b3a",
+            "manifest": {
+              "schema_version": "analysis-data-view-v2",
+              "binding": {
+                "household_id": "hh_example",
+                "subject_user_id": "user_example",
+                "task_id": "task_example",
+                "analysis_attempt_id": "attempt_example",
+                "event_id": "event_example",
+                "event_version": 4,
+                "inference_run_id": "vision_run_example",
+                "observation_ref": "observation_example",
+                "observation_version": 1,
+                "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+                "food_index": 0,
+                "input_version": 3,
+                "confirmation_version": 2
+              },
+              "nutrition_records": [
+                {
+                  "ref": {
+                    "kind": "nutrition_record",
+                    "id": "nutrition_demo",
+                    "version": 1,
+                    "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                  },
+                  "record": {
+                    "record_ref": "nutrition_demo",
+                    "record_version": 1,
+                    "food_name": "示例食品",
+                    "food_state": "raw",
+                    "basis": {
+                      "kind": "per_100g",
+                      "quantity": "100",
+                      "unit": "g"
+                    },
+                    "nutrients": {
+                      "energy_kcal": "25.0000",
+                      "protein_g": null,
+                      "fat_g": "0",
+                      "carbs_g": null,
+                      "sodium_mg": null
+                    },
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_nutrition_demo",
+                        "version": 1,
+                        "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "storage_rules": [
+                {
+                  "ref": {
+                    "kind": "storage_rule",
+                    "id": "storage_demo",
+                    "version": 1,
+                    "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                  },
+                  "record": {
+                    "rule_ref": "storage_demo",
+                    "rule_version": 1,
+                    "conditions": {
+                      "food_state": "raw",
+                      "opened": false
+                    },
+                    "reference_duration": null,
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_storage_demo",
+                        "version": 1,
+                        "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "food_state": "raw",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "source_versions": [
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_nutrition_demo",
+                    "version": 1,
+                    "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                  },
+                  "record": {
+                    "source_ref": "source_nutrition_demo",
+                    "source_version": 1,
+                    "title": "人工营养结构样例",
+                    "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+                  }
+                },
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_storage_demo",
+                    "version": 1,
+                    "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                  },
+                  "record": {
+                    "source_ref": "source_storage_demo",
+                    "source_version": 1,
+                    "title": "人工保存规则结构样例",
+                    "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+                  }
+                }
+              ],
+              "references": [
+                {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_nutrition_demo",
+                  "version": 1,
+                  "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_storage_demo",
+                  "version": 1,
+                  "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                }
+              ],
+              "policies": {
+                "calculation_version": "nutrition-decimal50-v1",
+                "rounding_version": "nutrition-2dp-half-up-v1",
+                "display_version": "nutrition-display-2dp-v1"
+              },
+              "created_at": "2026-11-09T08:00:00Z",
+              "expires_at": "2026-11-09T08:02:00Z"
+            },
+            "eligibility": {
+              "status": "eligible",
+              "can_publish": true,
+              "reason_codes": [],
+              "view_revision": 1,
+              "authority_revision": 6,
+              "checked_at": "2026-11-09T08:01:00Z",
+              "valid_until": "2026-11-09T08:02:00Z"
+            }
+          }
+        },
+        "as_of": "2026-11-09T08:01:30+00:00",
+        "effective_input": {
+          "request_id": "snapshot-offline",
+          "food_name": "示例食品",
+          "food_id": "synthetic-food",
+          "food_state": "cooked",
+          "weight_g": "250.00000000",
+          "as_of": "2026-11-09T08:01:30+00:00",
+          "confirmed_leftover": true,
+          "storage": "fridge",
+          "temperature_c": "4",
+          "leftover_history": {
+            "spoilage_reported": true
+          }
+        }
+      },
+      "result": {
+        "request_id": "snapshot-offline",
+        "food_name": "示例食品",
+        "mode": "reference",
+        "status": "needs_input",
+        "nutrition_record_id": null,
+        "nutrition_per_100g": null,
+        "nutrition_for_weight": null,
+        "weight_g": "250.00000000",
+        "nutrition_sources": [],
+        "storage_advice": {
+          "label_expiry_date": null,
+          "recommended_use_by_min": null,
+          "recommended_use_by_max": null,
+          "rule_id": null,
+          "sources": [],
+          "notice": "仅为所给条件下的保存参考，不能确定食品实际是否安全；包装日期不替代开封后规则。 包装日期按原样保留；与剩菜建议窗口分别展示，不自动合成或延长任何适用期限。"
+        },
+        "missing_fields": [
+          "nutrition_reference"
+        ],
+        "nutrition_candidates": [],
+        "error": null,
+        "rag": null,
+        "leftover_advice": {
+          "decision": "do_not_store",
+          "reasons": [
+            "调用方报告变质迹象，建议丢弃，不通过冷藏或复热补救。"
+          ],
+          "missing_fields": [],
+          "recommended_use_by_min": null,
+          "recommended_use_by_max": null,
+          "remaining_hours_max": null,
+          "sources": [
+            {
+              "source_id": "foodsafety_chill",
+              "title": "FoodSafety.gov — Chill",
+              "url": "https://www.foodsafety.gov/keep-food-safe/4-steps-to-food-safety",
+              "version": "reviewed 2023-09-18; checked 2026-11-08"
+            },
+            {
+              "source_id": "usfsis_leftovers",
+              "title": "USDA FSIS — leftovers storage bulletin",
+              "url": "https://content.govdelivery.com/accounts/USFSIS/bulletins/2222200",
+              "version": "2018-12-12; checked 2026-11-08"
+            }
+          ],
+          "policy_version": "household-leftovers-2",
+          "notice": "依据调用方确认的保存历史给出条件化建议，不能通过照片证明实际安全；重新入冰箱或复热不重置计时。"
+        },
+        "input_snapshot": {
+          "adapter_version": "analysis-consumption-v1",
+          "raw_input": {
+            "request_id": "snapshot-offline",
+            "food_name": "示例食品",
+            "food_id": "synthetic-food",
+            "food_state": "cooked",
+            "weight_g": "250.00000000",
+            "as_of": "2026-11-09T08:01:30+00:00",
+            "confirmed_leftover": true,
+            "storage": "fridge",
+            "temperature_c": "4",
+            "leftover_history": {
+              "spoilage_reported": true
+            },
+            "opened": null
+          },
+          "provided_fields": [
+            "request_id",
+            "food_name",
+            "food_id",
+            "food_state",
+            "weight_g",
+            "as_of",
+            "confirmed_leftover",
+            "storage",
+            "temperature_c",
+            "leftover_history.spoilage_reported"
+          ],
+          "effective_input": {
+            "request_id": "snapshot-offline",
+            "food_name": "示例食品",
+            "food_id": "synthetic-food",
+            "food_state": "cooked",
+            "weight_g": "250.00000000",
+            "as_of": "2026-11-09T08:01:30+00:00",
+            "confirmed_leftover": true,
+            "storage": "fridge",
+            "temperature_c": "4",
+            "leftover_history": {
+              "spoilage_reported": true
+            }
+          },
+          "as_of": "2026-11-09T08:01:30+00:00",
+          "binding": {
+            "household_id": "hh_example",
+            "subject_user_id": "user_example",
+            "task_id": "task_example",
+            "analysis_attempt_id": "attempt_example",
+            "event_id": "event_example",
+            "event_version": 4,
+            "inference_run_id": "vision_run_example",
+            "observation_ref": "observation_example",
+            "observation_version": 1,
+            "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+            "food_index": 0,
+            "input_version": 3,
+            "confirmation_version": 2
+          },
+          "field_evidence": [
+            {
+              "field": "request_id",
+              "value": "snapshot-offline",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_name",
+              "value": "示例食品",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_id",
+              "value": "synthetic-food",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "food_state",
+              "value": "cooked",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "weight_g",
+              "value": "250.00000000",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "as_of",
+              "value": "2026-11-09T08:01:30+00:00",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "confirmed_leftover",
+              "value": true,
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "storage",
+              "value": "fridge",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "temperature_c",
+              "value": "4",
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            },
+            {
+              "field": "leftover_history.spoilage_reported",
+              "value": true,
+              "source_kind": "user_explicit",
+              "evidence_ref": "offline-evidence",
+              "evidence_version": 1,
+              "confirmation_version": 2,
+              "confirmed_by": "user_example"
+            }
+          ],
+          "confirmation": {
+            "status": "confirmed_leftover",
+            "origin": "legacy",
+            "evidence_refs": []
+          },
+          "data_view": {
+            "data_view_ref": "data_view_v2_example",
+            "manifest_digest": "604010fbc36548bb9900a83a335235b6b24a64cb3b60bc713aecf55199477b3a",
+            "manifest": {
+              "schema_version": "analysis-data-view-v2",
+              "binding": {
+                "household_id": "hh_example",
+                "subject_user_id": "user_example",
+                "task_id": "task_example",
+                "analysis_attempt_id": "attempt_example",
+                "event_id": "event_example",
+                "event_version": 4,
+                "inference_run_id": "vision_run_example",
+                "observation_ref": "observation_example",
+                "observation_version": 1,
+                "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+                "food_index": 0,
+                "input_version": 3,
+                "confirmation_version": 2
+              },
+              "nutrition_records": [
+                {
+                  "ref": {
+                    "kind": "nutrition_record",
+                    "id": "nutrition_demo",
+                    "version": 1,
+                    "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                  },
+                  "record": {
+                    "record_ref": "nutrition_demo",
+                    "record_version": 1,
+                    "food_name": "示例食品",
+                    "food_state": "raw",
+                    "basis": {
+                      "kind": "per_100g",
+                      "quantity": "100",
+                      "unit": "g"
+                    },
+                    "nutrients": {
+                      "energy_kcal": "25.0000",
+                      "protein_g": null,
+                      "fat_g": "0",
+                      "carbs_g": null,
+                      "sodium_mg": null
+                    },
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_nutrition_demo",
+                        "version": 1,
+                        "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "storage_rules": [
+                {
+                  "ref": {
+                    "kind": "storage_rule",
+                    "id": "storage_demo",
+                    "version": 1,
+                    "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                  },
+                  "record": {
+                    "rule_ref": "storage_demo",
+                    "rule_version": 1,
+                    "conditions": {
+                      "food_state": "raw",
+                      "opened": false
+                    },
+                    "reference_duration": null,
+                    "source_refs": [
+                      {
+                        "kind": "source_version",
+                        "id": "source_storage_demo",
+                        "version": 1,
+                        "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                      }
+                    ],
+                    "food_id": "synthetic-food",
+                    "food_state": "raw",
+                    "applicability": {
+                      "brand": {
+                        "mode": "any"
+                      },
+                      "product_sku": {
+                        "mode": "any"
+                      },
+                      "recipe_id": {
+                        "mode": "any"
+                      },
+                      "food_part": {
+                        "mode": "any"
+                      },
+                      "edible_portion": {
+                        "mode": "any"
+                      }
+                    }
+                  }
+                }
+              ],
+              "source_versions": [
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_nutrition_demo",
+                    "version": 1,
+                    "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                  },
+                  "record": {
+                    "source_ref": "source_nutrition_demo",
+                    "source_version": 1,
+                    "title": "人工营养结构样例",
+                    "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+                  }
+                },
+                {
+                  "ref": {
+                    "kind": "source_version",
+                    "id": "source_storage_demo",
+                    "version": 1,
+                    "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                  },
+                  "record": {
+                    "source_ref": "source_storage_demo",
+                    "source_version": 1,
+                    "title": "人工保存规则结构样例",
+                    "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+                  }
+                }
+              ],
+              "references": [
+                {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_nutrition_demo",
+                  "version": 1,
+                  "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                },
+                {
+                  "kind": "source_version",
+                  "id": "source_storage_demo",
+                  "version": 1,
+                  "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                }
+              ],
+              "policies": {
+                "calculation_version": "nutrition-decimal50-v1",
+                "rounding_version": "nutrition-2dp-half-up-v1",
+                "display_version": "nutrition-display-2dp-v1"
+              },
+              "created_at": "2026-11-09T08:00:00Z",
+              "expires_at": "2026-11-09T08:02:00Z"
+            },
+            "eligibility": {
+              "status": "eligible",
+              "can_publish": true,
+              "reason_codes": [],
+              "view_revision": 1,
+              "authority_revision": 6,
+              "checked_at": "2026-11-09T08:01:00Z",
+              "valid_until": "2026-11-09T08:02:00Z"
+            },
+            "example_only": false
+          },
+          "manifest": {
+            "schema_version": "analysis-data-view-v2",
+            "binding": {
+              "household_id": "hh_example",
+              "subject_user_id": "user_example",
+              "task_id": "task_example",
+              "analysis_attempt_id": "attempt_example",
+              "event_id": "event_example",
+              "event_version": 4,
+              "inference_run_id": "vision_run_example",
+              "observation_ref": "observation_example",
+              "observation_version": 1,
+              "observation_digest": "bcff6c9104ea27d13076348c36556a7415247f4097e8e18fb4cd6d7a33cc9fa7",
+              "food_index": 0,
+              "input_version": 3,
+              "confirmation_version": 2
+            },
+            "nutrition_records": [
+              {
+                "ref": {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                "record": {
+                  "record_ref": "nutrition_demo",
+                  "record_version": 1,
+                  "food_name": "示例食品",
+                  "food_state": "raw",
+                  "basis": {
+                    "kind": "per_100g",
+                    "quantity": "100",
+                    "unit": "g"
+                  },
+                  "nutrients": {
+                    "energy_kcal": "25.0000",
+                    "protein_g": null,
+                    "fat_g": "0",
+                    "carbs_g": null,
+                    "sodium_mg": null
+                  },
+                  "source_refs": [
+                    {
+                      "kind": "source_version",
+                      "id": "source_nutrition_demo",
+                      "version": 1,
+                      "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                    }
+                  ],
+                  "food_id": "synthetic-food",
+                  "applicability": {
+                    "brand": {
+                      "mode": "any"
+                    },
+                    "product_sku": {
+                      "mode": "any"
+                    },
+                    "recipe_id": {
+                      "mode": "any"
+                    },
+                    "food_part": {
+                      "mode": "any"
+                    },
+                    "edible_portion": {
+                      "mode": "any"
+                    }
+                  }
+                }
+              }
+            ],
+            "storage_rules": [
+              {
+                "ref": {
+                  "kind": "storage_rule",
+                  "id": "storage_demo",
+                  "version": 1,
+                  "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+                },
+                "record": {
+                  "rule_ref": "storage_demo",
+                  "rule_version": 1,
+                  "conditions": {
+                    "food_state": "raw",
+                    "opened": false
+                  },
+                  "reference_duration": null,
+                  "source_refs": [
+                    {
+                      "kind": "source_version",
+                      "id": "source_storage_demo",
+                      "version": 1,
+                      "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                    }
+                  ],
+                  "food_id": "synthetic-food",
+                  "food_state": "raw",
+                  "applicability": {
+                    "brand": {
+                      "mode": "any"
+                    },
+                    "product_sku": {
+                      "mode": "any"
+                    },
+                    "recipe_id": {
+                      "mode": "any"
+                    },
+                    "food_part": {
+                      "mode": "any"
+                    },
+                    "edible_portion": {
+                      "mode": "any"
+                    }
+                  }
+                }
+              }
+            ],
+            "source_versions": [
+              {
+                "ref": {
+                  "kind": "source_version",
+                  "id": "source_nutrition_demo",
+                  "version": 1,
+                  "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+                },
+                "record": {
+                  "source_ref": "source_nutrition_demo",
+                  "source_version": 1,
+                  "title": "人工营养结构样例",
+                  "text": "仅用于验证字段和摘要，未作为正式营养资料审核。"
+                }
+              },
+              {
+                "ref": {
+                  "kind": "source_version",
+                  "id": "source_storage_demo",
+                  "version": 1,
+                  "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+                },
+                "record": {
+                  "source_ref": "source_storage_demo",
+                  "source_version": 1,
+                  "title": "人工保存规则结构样例",
+                  "text": "仅用于验证字段和摘要，未提供食品保存期限。"
+                }
+              }
+            ],
+            "references": [
+              {
+                "kind": "nutrition_record",
+                "id": "nutrition_demo",
+                "version": 1,
+                "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+              },
+              {
+                "kind": "storage_rule",
+                "id": "storage_demo",
+                "version": 1,
+                "content_digest": "3bb6f19f9d6ec930b9409f1bab7a58011734b95435fabbea27b643d44b44f73e"
+              },
+              {
+                "kind": "source_version",
+                "id": "source_nutrition_demo",
+                "version": 1,
+                "content_digest": "2c6af737b48ac35114c0ec4e2e772f08782bf4a876f9fe6723eb91a24866e6fe"
+              },
+              {
+                "kind": "source_version",
+                "id": "source_storage_demo",
+                "version": 1,
+                "content_digest": "5a9111f75b2b6b7250759500d6440ae48ccfc674286a67be4f6c24648162cf7f"
+              }
+            ],
+            "policies": {
+              "calculation_version": "nutrition-decimal50-v1",
+              "rounding_version": "nutrition-2dp-half-up-v1",
+              "display_version": "nutrition-display-2dp-v1"
+            },
+            "created_at": "2026-11-09T08:00:00Z",
+            "expires_at": "2026-11-09T08:02:00Z"
+          },
+          "verification": {
+            "scope": "passed",
+            "input_version": "passed",
+            "item_confirmation": "passed",
+            "grant": "active",
+            "grant_ref": "publication_grant_example",
+            "grant_revision": 6,
+            "purposes": [
+              "analysis:compute",
+              "analysis:publish"
+            ],
+            "execution_generation": 2,
+            "lease_generation": 3,
+            "lease_status": "valid",
+            "execution_not_after": "2026-11-09T08:05:00Z",
+            "lease_until": "2026-11-09T08:02:00Z",
+            "checked_at": "2026-11-09T08:01:00Z",
+            "grant_expires_at": "2026-11-09T08:10:00Z",
+            "revoked_at": null
+          }
+        },
+        "reference_queries": {
+          "nutrition": {
+            "status": "missing",
+            "candidates": [
+              {
+                "ref": {
+                  "kind": "nutrition_record",
+                  "id": "nutrition_demo",
+                  "version": 1,
+                  "content_digest": "62900222c1eac095965b07c4e3728bc84d37e3927abb1c7053c93073143c848d"
+                },
+                "eligibility": "ineligible",
+                "missing_fields": [],
+                "reasons": [
+                  "CONDITION_MISMATCH:food_state"
+                ],
+                "assessment_version": "analysis-reference-selection-v2"
+              }
+            ],
+            "missing_fields": [
+              "nutrition_reference"
+            ]
+          }
+        },
+        "calculation_versions": null,
+        "calculation_error": null,
+        "confirmation_status": "confirmed_leftover"
+      }
+    }
+  }
+}
