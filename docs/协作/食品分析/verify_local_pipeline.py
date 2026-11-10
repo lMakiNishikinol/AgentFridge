@@ -1,4 +1,4 @@
-"""Two existing Python environments, fresh synthetic outputs, no installation or DB."""
+"""Two installed Python environments; supports merged or split checkouts, no DB."""
 import json
 import runpy
 import sys
@@ -16,8 +16,13 @@ if not args.output_dir.resolve().is_relative_to(ROOT):
     raise ValueError('Output directory must be inside workspace root')
 args.output_dir.mkdir(parents=True, exist_ok=True)
 HERE = args.output_dir.resolve()
-AGENT = ROOT / 'AgentFridge-b-analysis-consumption'
-BACKEND = ROOT / 'AgentFridge-b-analysis-data-dto-compat'
+if (ROOT / 'apps/agents').is_dir() and (ROOT / 'apps/backend').is_dir():
+    AGENT = BACKEND = ROOT
+else:
+    AGENT = ROOT / 'AgentFridge-b-analysis-consumption'
+    BACKEND = ROOT / 'AgentFridge-b-analysis-data-dto-compat'
+if not (AGENT / 'apps/agents').is_dir() or not (BACKEND / 'apps/backend').is_dir():
+    raise ValueError('Workspace must contain the merged repository or both split checkouts')
 CAPTURE = HERE / 'fresh-analysis-cases.json'
 
 
@@ -63,6 +68,9 @@ def generate():
 
 
 def receive():
+    # Backend is a source-run application (uv package=false). Shared contracts,
+    # nutrition-core and agents still come from their installed distributions.
+    sys.path.insert(0, str(BACKEND / 'apps/backend'))
     from sqlalchemy.engine import Engine
     import psycopg
     def forbidden(*args, **kwargs):
