@@ -13,8 +13,10 @@ from fridge_agents.analysis.handoff import AnalysisContext, ConsumptionError, co
 from fridge_agents.analysis.tools import build_view_tools
 
 NOW = datetime(2026, 11, 9, 8, 1, 30, tzinfo=UTC)
+# Fixtures belong to the checkout, not the installed distribution. A wheel's
+# module directory has no source-package fixtures sibling.
 FIXTURE_PATH = Path(os.environ.get('AF_TEST_ANALYSIS_FIXTURE',
-    str(Path(bridge.__file__).resolve().parents[2] / 'fixtures/analysis_v1.json')))
+    str(Path(__file__).resolve().parents[3] / 'packages/bridge-contracts/fixtures/analysis_v1.json')))
 
 
 def rehash(context):
