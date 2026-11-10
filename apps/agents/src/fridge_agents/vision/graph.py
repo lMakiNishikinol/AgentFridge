@@ -2,25 +2,30 @@
 
 import hashlib
 import json
+from dataclasses import replace
+from datetime import UTC, datetime
 from typing import TypedDict
 
 from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
 from PIL import Image, UnidentifiedImageError
 from pydantic import ValidationError
-from fridge_bridge.vision import VisionObservation, validate_observation
 
 from fridge_agents.config import Workspace
 from fridge_agents.errors import AgentFailure
-from fridge_agents.vision.prompts import VISION_PROMPT
+from fridge_agents.vision.prompts import VISION_PROMPT, PROMPT_VERSION
+from fridge_agents.vision.normalization import NORMALIZATION_VERSION, normalize_food
+from fridge_agents.vision.mapping import MAPPING_VERSION, map_observation
 from fridge_agents.vision.providers import ProviderReply, VisionProvider
-from fridge_agents.vision.schemas import FoodBatch, VisionInput, VisionResult
+from fridge_agents.vision.schemas import FoodBatch, ObservedFood, VisionInput, VisionResult, VisionProvenance
 
 
 class VisionState(TypedDict, total=False):
     input: VisionInput | dict
     reply: ProviderReply
     batch: FoodBatch
+    foods: list[ObservedFood]
+    provenance: VisionProvenance
     result: VisionResult
     trace: list[str]
 
@@ -63,21 +68,30 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
         frame = value.request.images[0]
         image = value.local_images[frame.media_ref]
         # 真实 LangChain 链：PromptTemplate → 模型边界 → Pydantic 解析。
+        prompt_values = {"frame_id": frame.frame_id,
+                         "output_schema": json.dumps(FoodBatch.model_json_schema(), ensure_ascii=False)}
+        rendered_prompt = VISION_PROMPT.invoke(prompt_values).to_string()
         chain = VISION_PROMPT | RunnableLambda(lambda prompt: provider.describe(image, prompt))
         try:
-            reply = chain.invoke({"frame_id": frame.frame_id,
-                                  "output_schema": json.dumps(FoodBatch.model_json_schema(), ensure_ascii=False)})
+            reply = chain.invoke(prompt_values)
+            if provider.mode == "replay":
+                # 保持②复用的 Provider 接口不变；忽略旧适配器的文件 mtime。
+                reply = replace(reply, completed_at=datetime.now(UTC))
             if hashlib.sha256(image.read_bytes()).hexdigest() != frame.sha256:
                 raise AgentFailure("IMAGE_CHANGED_DURING_INFERENCE", "推理期间图片发生变化，不能将结果绑定到原请求")
             batch = FoodBatch.model_validate_json(reply.content)
-            for food in batch.foods:
-                if food.food_name == "西红柿":
-                    food.food_name = "番茄"
-                if food.food_name in {"西红柿炒鸡蛋", "番茄炒鸡蛋", "西红柿炒蛋"}:
-                    food.food_name = "番茄炒蛋"
-                food.visible_ingredients = list(dict.fromkeys("番茄" if name == "西红柿" else name
-                                                              for name in food.visible_ingredients))
-            return {"reply": reply, "batch": batch,
+            foods = [normalize_food(food) for food in batch.foods]
+            provenance = VisionProvenance(
+                model_request_id=reply.request_id, model=reply.model,
+                prompt_version=PROMPT_VERSION,
+                prompt_sha256=hashlib.sha256(rendered_prompt.encode("utf-8")).hexdigest(),
+                prompt_applied=provider.mode != "replay",
+                normalization_version=NORMALIZATION_VERSION,
+                mapping_version=MAPPING_VERSION,
+                raw_response_sha256=hashlib.sha256(reply.content.encode("utf-8")).hexdigest(),
+                timestamp_basis="replayed_at" if provider.mode == "replay" else "received_at",
+            )
+            return {"reply": reply, "batch": batch, "foods": foods, "provenance": provenance,
                     "trace": [*state["trace"], "recognize_and_validate"]}
         except AgentFailure as exc:
             return failure(state, "recognize_and_validate", exc.detail.code, exc.detail.message)
@@ -87,44 +101,13 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
             return failure(state, "recognize_and_validate", "PROVIDER_IO_ERROR", "无法读取模型响应或历史调用记录")
 
     def map_r01(state: VisionState):
-        request = state["input"].request
-        reply = state["reply"]
-        foods = state["batch"].foods
-        items, missing = [], set()
-        for food in foods:
-            known = food.status == "identified"
-            category = ({"蔬菜": "fresh", "水果": "fresh", "零食": "snack"}
-                        .get(food.category, "unknown") if known else "unknown")
-            dish = known and food.food_form == "prepared_dish"
-            if dish:
-                category = "leftover" if state["input"].confirmed_leftover is True else "unknown"
-            # fresh 是现有库存分类枚举，不表示已判定食物新鲜或安全。
-            gaps = (["name"] if not known else [])
-            if dish and state["input"].confirmed_leftover is not True:
-                gaps.append("leftover_confirmation")
-            if category == "unknown":
-                gaps.append("category")
-            if food.count is None:
-                gaps.append("quantity")
-            missing.update(gaps)
-            items.append({"name": food.food_name if known else None,
-                          "category": category,
-                          "quantity": str(food.count) if food.count is not None else None,
-                          "unit": "piece" if food.count is not None else None,
-                          "evidence_frame_ids": [request.images[0].frame_id],
-                          "information_gaps": gaps, "label_evidence": []})
-        observation = VisionObservation.model_validate({
-            "event_id": request.event_id,
-            "observed_event_version": request.observed_event_version,
-            "inference_run_id": request.inference_run_id,
-            "state": "no_food_evidence" if not items else "needs_input" if missing else "identified",
-            "items": items, "missing_fields": sorted(missing),
-            "provider_ref": f"bailian-cli:{provider.mode}",
-            "provider_version": reply.model, "completed_at": reply.completed_at,
-        })
-        validate_observation(request, observation)
-        return {"result": VisionResult(mode=provider.mode, response=observation, foods=foods),
-                "trace": [*state["trace"], "map_r01"]}
+        try:
+            observation, issues = map_observation(state["input"], state["foods"], state["reply"], provider.mode)
+            result = VisionResult(mode=provider.mode, response=observation, foods=state["foods"],
+                                  review_issues=issues, provenance=state["provenance"])
+            return {"result": result, "trace": [*state["trace"], "map_r01"]}
+        except (ValidationError, ValueError, KeyError, TypeError):
+            return failure(state, "map_r01", "INVALID_R01_MAPPING", "识图结果无法映射为有效 R01")
 
     graph = StateGraph(VisionState)
     graph.add_node("check_input", check_input)
