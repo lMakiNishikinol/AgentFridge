@@ -104,8 +104,16 @@ def validate_context(context: AnalysisContext | dict, supplied_input: dict, *, n
     # 食品安全as_of固定；不能以它替代授权/租约的当前时间检查。
     if not isinstance(supplied_input, dict) or canonical(supplied_input) != canonical(context.effective_input):
         raise ConsumptionError("EFFECTIVE_INPUT_MISMATCH")
-    if "as_of" not in supplied_input or _instant(supplied_input["as_of"]) != context.as_of:
-        raise ConsumptionError("FIXED_AS_OF_REQUIRED")
+    supplied_as_of = supplied_input.get("as_of")
+    if not isinstance(supplied_as_of, str):
+        raise ConsumptionError("FIXED_AS_OF_REQUIRED", ["as_of"])
+    try:
+        parsed_as_of = _instant(supplied_as_of)
+    except ValueError as exc:
+        raise ConsumptionError("FIXED_AS_OF_REQUIRED", ["as_of"]) from exc
+    if (parsed_as_of.tzinfo is None or parsed_as_of.utcoffset() is None
+            or parsed_as_of != context.as_of):
+        raise ConsumptionError("FIXED_AS_OF_REQUIRED", ["as_of"])
     confirmation = resolve_confirmation(authority)
     if supplied_input.get("confirmed_leftover", False) != (confirmation.status == "confirmed_leftover"):
         raise ConsumptionError("EFFECTIVE_CONFIRMATION_MISMATCH")
