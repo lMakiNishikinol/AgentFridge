@@ -1,5 +1,6 @@
 """固定DTO依赖的离线替身；不证明真实后端、授权或数据库连通。"""
 import json
+import os
 from copy import deepcopy
 from datetime import datetime, UTC
 from pathlib import Path
@@ -12,6 +13,8 @@ from fridge_agents.analysis.handoff import AnalysisContext, ConsumptionError, co
 from fridge_agents.analysis.tools import build_view_tools
 
 NOW = datetime(2026, 11, 9, 8, 1, 30, tzinfo=UTC)
+FIXTURE_PATH = Path(os.environ.get('AF_TEST_ANALYSIS_FIXTURE',
+    str(Path(bridge.__file__).resolve().parents[2] / 'fixtures/analysis_v1.json')))
 
 
 def rehash(context):
@@ -26,7 +29,7 @@ def rehash(context):
 
 @pytest.fixture
 def payload():
-    data = json.loads((Path(bridge.__file__).resolve().parents[2] / 'fixtures/analysis_v1.json').read_text(encoding='utf-8'))
+    data = json.loads(FIXTURE_PATH.read_text(encoding='utf-8'))
     context = {'authority': data['authority'], 'handoff': data['handoff'],
                'as_of': NOW.isoformat(), 'effective_input': {
                    'request_id': 'synthetic', 'food_name': '示例食品', 'food_id': 'food-demo',
@@ -157,7 +160,7 @@ def test_out_of_range_preserves_raw(payload):
 
 
 def test_receipt_binding():
-    data=json.loads((Path(bridge.__file__).resolve().parents[2]/'fixtures/analysis_v1.json').read_text(encoding='utf-8'))
+    data=json.loads(FIXTURE_PATH.read_text(encoding='utf-8'))
     request=bridge.AnalysisPublicationRequest.model_validate(data['publication_request'])
     receipt=bridge.AnalysisPublicationReceipt.model_validate(data['publication_receipt'])
     assert consume_receipt(request,receipt).outcome=='published'
