@@ -3,10 +3,11 @@
 from decimal import ROUND_DOWN, Inexact, localcontext
 
 import pytest
-from app.integration.nutrition import estimate_portions, kj_to_kcal
 from fridge_bridge.business import SourceRef
 from fridge_nutrition import Basis, Item, Nutrient, NutritionError, Quantity
 from pydantic import ValidationError
+
+from app.integration.nutrition import estimate_portions, kj_to_kcal
 
 
 def item(value="1", amount="100"):
