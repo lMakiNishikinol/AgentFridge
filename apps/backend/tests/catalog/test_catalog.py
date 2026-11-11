@@ -238,8 +238,11 @@ def test_delivered_examples_validate_and_cover_all_outcomes():
         if envelope.ok:
             statuses.add(envelope.data.status)
         else:
-            assert example["http_status"] == 503 and envelope.data is None
-            assert envelope.error.code == "UPSTREAM_UNAVAILABLE"
+            assert envelope.data is None
+            assert (
+                envelope.error.code
+                == {503: "UPSTREAM_UNAVAILABLE", 422: "VALIDATION_ERROR"}[example["http_status"]]
+            )
     assert statuses == {"matched", "ambiguous", "unmatched"}
     cases = {e["case"]: e["body"]["data"] for e in data["examples"] if "case" in e}
     merged = CatalogResult.model_validate(cases["same_food_id_merge"])
