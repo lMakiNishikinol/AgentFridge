@@ -25,3 +25,16 @@ T06专属测试使用--confcutdir=tests/nutrition_core，避免加载数据库fi
 agents配置/锁及安装消费测试在feat/b-analysis-consumption-20261110。
 A统一整合两个分支，不把本地路径依赖可解析误认为分支已经合并。
 公共lifecycle.kj_to_kcal未修改，仍由A维护兼容导出。
+
+## 2026-11-11 嵌套输入加固
+
+补五项复现：列表类型的basis.kind/basis.unit/quantity.unit，以及字典/布尔密度，
+原先触发TypeError或AttributeError而非结构化结果。现先检查嵌套形状，
+返回INVALID_ITEM及全null营养值；有效输入的数值、范围与双策略版本不变。
+T06包装先消费核心的形状校验结果，再执行旧Amount边界校验，
+验证通过前不返回公共结果。另补三项无效Item包装测试。
+
+源码核心101项通过；构建并重装core wheel后，清除PYTHONPATH，
+实际从site-packages导入，消费206+核心101+公共DTO60，共367项通过（6.96s）。
+后端专属测试26项通过（0.94s），使用独立安装环境，不加载数据库fixture。
+这些验证不需要A的真实入口，不证明数据库授权或生产发布已联通。

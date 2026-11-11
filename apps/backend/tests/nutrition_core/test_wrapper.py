@@ -61,6 +61,13 @@ def test_actual_portion_not_multiplied_again():
     assert estimate_portions([final],sources()).public_result.nutrients.energy_kcal=='20.0000'
 
 
+@pytest.mark.parametrize('bad',[None,{},True])
+def test_invalid_item_shape_is_domain_error(bad):
+    with pytest.raises(NutritionError) as exc:
+        estimate_portions([bad],sources())
+    assert exc.value.detail.code=='INVALID_ITEM'
+
+
 @pytest.mark.parametrize('count', [31, 100])
 def test_public_batch_does_not_report_unsupported_fiber_gaps(count):
     from dataclasses import replace
