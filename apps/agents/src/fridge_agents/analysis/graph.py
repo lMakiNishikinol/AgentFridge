@@ -129,6 +129,14 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
                 result.nutrition_record_id = record.ref.id
                 result.nutrition_sources = display_sources(state["context"], record)
                 nutrients = record.record["nutrients"]
+                if value.weight_g is None:
+                    # A known reference does not need a portion weight to be displayed.
+                    try:
+                        result.nutrition_per_100g = to_analysis_values(nutrients)
+                    except ValueError:
+                        result.status = "error"
+                        result.error = AgentError(code="INVALID_NUTRITION_REFERENCE",
+                                                  message="营养资料字段不符合支持的明确格式")
                 # 源记录原始值直接传核心；不从Decimal模型或旧结果回算。
                 if value.weight_g is not None:
                     policies = state["context"].handoff.data_view.manifest.policies
