@@ -12,8 +12,11 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / 'docs/协作/食品分析/交付/verify_local_pipeline.py'
 
 
-def load(monkeypatch, output, *extra):
-    monkeypatch.setattr(sys, 'argv', [str(SCRIPT), 'run', '--workspace-root', str(ROOT),
+def load(monkeypatch, output, *extra, workspace_root=ROOT):
+    if workspace_root != ROOT:
+        (workspace_root / 'apps/agents').mkdir(parents=True, exist_ok=True)
+        (workspace_root / 'apps/backend').mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(sys, 'argv', [str(SCRIPT), 'run', '--workspace-root', str(workspace_root),
                                     '--output-dir', str(output), *extra])
     return runpy.run_path(str(SCRIPT))
 
@@ -23,7 +26,8 @@ def test_missing_interpreter_failure_cannot_reuse_old_success(monkeypatch, tmp_p
     output.mkdir()
     (output / 'fresh-analysis-pipeline.result.json').write_text('{"status":"passed"}')
     for _ in range(2):
-        module = load(monkeypatch, output, '--agent-python', str(tmp_path / 'missing-python'))
+        module = load(monkeypatch, output, '--agent-python', str(tmp_path / 'missing-python'),
+                      workspace_root=tmp_path)
         assert module['run_pipeline']() == 1
     reports = list((output / 'runs').glob('*/summary.json'))
     assert len(reports) == 2
@@ -47,7 +51,7 @@ def test_c_drive_root_rejected_before_creating_outputs(monkeypatch):
 
 def test_failed_dependency_check_does_not_start_phases(monkeypatch, tmp_path):
     module = load(monkeypatch, tmp_path, '--agent-python', sys.executable,
-                  '--backend-python', sys.executable)
+                  '--backend-python', sys.executable, workspace_root=tmp_path)
     calls = []
 
     def missing(command, **kwargs):
@@ -67,7 +71,7 @@ def test_failed_dependency_check_does_not_start_phases(monkeypatch, tmp_path):
 def test_failure_stops_pipeline_and_records_logs(monkeypatch, tmp_path, timeout):
     output = tmp_path / 'output'
     module = load(monkeypatch, output, '--agent-python', sys.executable,
-                  '--backend-python', sys.executable)
+                  '--backend-python', sys.executable, workspace_root=tmp_path)
     calls = []
 
     def execute(command, **kwargs):
