@@ -595,6 +595,9 @@ class AnalysisDataService:
         if isinstance(row, AnalysisObservation) and (
             row.id != binding.observation_ref
             or row.version != binding.observation_version
+            or row.event_id != binding.event_id
+            or row.event_version != binding.event_version
+            or row.inference_run_id != binding.inference_run_id
             or canonical_digest(row.payload) != row.content_digest
             or row.content_digest != binding.observation_digest
             or not isinstance(row.payload.get("items"), list)
@@ -615,13 +618,16 @@ class AnalysisDataService:
         ):
             raise BlockedOperation("VERSION_CONFLICT")
         if isinstance(row, AnalysisSourceVersion):
-            InternalRecord(
+            record = InternalRecord(
                 ref=ManifestRef(
                     kind=row.kind, id=row.id, version=row.version, content_digest=row.content_digest
                 ),
                 record=row.payload,
             )
-            if row.version_key != version_key(row.version):
+            if (
+                row.version_key != version_key(row.version)
+                or [ref.model_dump() for ref in record.source_refs] != row.source_refs
+            ):
                 raise BlockedOperation("VERSION_CONFLICT")
         for field in fields:
             value = getattr(row, field)

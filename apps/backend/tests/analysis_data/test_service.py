@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.analysis_data.models import AnalysisDataView
+from app.analysis_data.models import AnalysisDataView, AnalysisObservation, AnalysisSourceVersion
 from app.analysis_data.schemas import (
     Binding,
     CandidateEligibility,
@@ -282,6 +282,75 @@ def test_missing_assessor_method_blocks_explicitly(setup, absent):
     with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
         setup.service.publish_analysis_result(setup.identity, setup.request)
     assert setup.repo.staged == [] and setup.authority.completed == 0
+
+
+def enable_creation_double(setup):
+    setup.authority.verify_creation = lambda db, identity, binding, expected, row: (
+        setup.authority.verify(db, identity, binding, expected, "analysis:create")
+    )
+    setup.repo.append_immutable = lambda row, fields: setup.repo.stage(row) or row
+
+
+@pytest.mark.parametrize("field", [None, "event_id", "event_version", "inference_run_id"])
+def test_observation_creation_checks_event_binding_before_staging(setup, field):
+    enable_creation_double(setup)
+    binding = setup.request.binding
+    row = AnalysisObservation(
+        household_id=binding.household_id,
+        id=binding.observation_ref,
+        version=binding.observation_version,
+        event_id=binding.event_id,
+        event_version=binding.event_version,
+        inference_run_id=binding.inference_run_id,
+        content_digest=binding.observation_digest,
+        item_count=1,
+        payload={"items": [{"name": "示例"}]},
+    )
+    if field is not None:
+        setattr(row, field, binding.event_version + 1 if field == "event_version" else "other")
+        with pytest.raises(BlockedOperation, match="VERSION_CONFLICT"):
+            setup.service.store_authorized_record(
+                setup.identity, binding, setup.request.expected, row
+            )
+        assert setup.repo.staged == []
+    else:
+        assert (
+            setup.service.store_authorized_record(
+                setup.identity, binding, setup.request.expected, row
+            )
+            is row
+        )
+
+
+@pytest.mark.parametrize("mismatch", [False, True])
+def test_source_creation_requires_dependency_index_to_match_payload(setup, mismatch):
+    enable_creation_double(setup)
+    view = setup.repo.views["view"]
+    record = view.manifest["nutrition_records"][0]
+    ref, payload = record["ref"], deepcopy(record["record"])
+    row = AnalysisSourceVersion(
+        household_id=setup.identity.household_id,
+        id=ref["id"],
+        kind=ref["kind"],
+        version=ref["version"],
+        version_key=version_key(ref["version"]),
+        content_digest=ref["content_digest"],
+        payload=payload,
+        source_refs=[] if mismatch else deepcopy(payload["source_refs"]),
+    )
+    if mismatch:
+        with pytest.raises(BlockedOperation, match="VERSION_CONFLICT"):
+            setup.service.store_authorized_record(
+                setup.identity, setup.request.binding, setup.request.expected, row
+            )
+        assert setup.repo.staged == []
+    else:
+        assert (
+            setup.service.store_authorized_record(
+                setup.identity, setup.request.binding, setup.request.expected, row
+            )
+            is row
+        )
 
 
 def test_reference_outside_view_rejected_without_latest_lookup(setup):
