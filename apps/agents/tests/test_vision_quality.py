@@ -416,3 +416,25 @@ def test_catalog_blocks_inconsistent_raw_name_before_query(run_case):
         pytest.fail("不一致的原名不应进入目录查询")
     with pytest.raises(ValidationError):
         lookup_foods(result, query=query, decode=lambda value: value)
+
+
+@pytest.mark.parametrize("changes", [
+    {"basis": "unchanged"}, {"rule_id": None},
+    {"basis": "uncertain", "rule_id": None},
+])
+def test_name_rule_basis_cannot_misrepresent_conversion(run_case, changes):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food()])
+    values = result.model_dump(mode="json")
+    values["foods"][0]["normalization"].update(changes)
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+def test_provenance_rule_version_must_match_observation(run_case):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food()])
+    values = result.model_dump(mode="json")
+    values["provenance"]["normalization_version"] = "different-rules"
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
