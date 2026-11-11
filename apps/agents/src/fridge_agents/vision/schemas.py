@@ -58,6 +58,17 @@ class NameNormalization(StrictModel):
     rule_id: Name | None = None
     version: Name
 
+    @model_validator(mode="after")
+    def coherent_basis(self):
+        if self.basis == "exact_alias":
+            if self.rule_id is None or self.original == self.standard:
+                raise ValueError("别名转换必须有规则依据及实际名称变化")
+        elif self.rule_id is not None or self.original != self.standard:
+            raise ValueError("未转换或未知名称不能声明转换规则")
+        if self.basis == "uncertain" and self.original != "不确定":
+            raise ValueError("未知名称依据必须对应不确定观察")
+        return self
+
 
 class ObservedFood(Food):
     """①内部扩展，不进入公共 R01，不代表已写入食品目录。"""
@@ -70,6 +81,8 @@ class ObservedFood(Food):
 
     @model_validator(mode="after")
     def coherent_name_evidence(self):
+        if (self.status == "uncertain") != (self.normalization.basis == "uncertain"):
+            raise ValueError("身份状态与规范化依据不一致")
         if self.normalization.original != self.raw_model_name:
             raise ValueError("模型原名与规范化依据不一致")
         if self.normalization.standard != self.food_name:
@@ -140,6 +153,10 @@ class VisionResult(StrictModel):
                 indexed_codes[index].add(issue.code)
         all_gaps = set()
         for index, (food, item) in enumerate(zip(self.foods, items, strict=True)):
+            if self.provenance is not None and any(
+                    trace.version != self.provenance.normalization_version
+                    for trace in [food.normalization, *food.ingredient_normalizations]):
+                raise ValueError("食品或原料规范化版本与结果追溯版本不一致")
             gaps = set(item.information_gaps)
             if food.status == "identified":
                 if food.standard_name is None or item.name != food.standard_name:
