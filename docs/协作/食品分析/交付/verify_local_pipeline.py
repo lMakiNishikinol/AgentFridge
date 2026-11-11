@@ -3,20 +3,29 @@ import json
 import importlib.util
 import runpy
 import sys
+import os
+import subprocess
+import uuid
+from datetime import datetime, timezone
 from copy import deepcopy
 from pathlib import Path
 
 import argparse
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('phase', choices=['vision', 'catalog', 'generate', 'receive'])
+parser.add_argument('phase', choices=['run', 'vision', 'catalog', 'generate', 'receive'])
 parser.add_argument('--workspace-root', type=Path, required=True)
 parser.add_argument('--output-dir', type=Path, required=True)
+parser.add_argument('--agent-python', type=Path)
+parser.add_argument('--backend-python', type=Path)
+parser.add_argument('--stage-timeout', type=float, default=120)
 args = parser.parse_args()
 ROOT = args.workspace_root.resolve()
 if ROOT.drive.upper() == 'C:':
     raise ValueError('Workspace must not be on C drive')
 if not args.output_dir.resolve().is_relative_to(ROOT):
     raise ValueError('Output directory must be inside workspace root')
+if not 0 < args.stage_timeout <= 3600:
+    raise ValueError('Stage timeout must be positive and at most 3600 seconds')
 args.output_dir.mkdir(parents=True, exist_ok=True)
 HERE = args.output_dir.resolve()
 if (ROOT / 'apps/agents').is_dir() and (ROOT / 'apps/backend').is_dir():
@@ -29,6 +38,111 @@ if not (AGENT / 'apps/agents').is_dir() or not (BACKEND / 'apps/backend').is_dir
 CAPTURE = HERE / 'fresh-analysis-cases.json'
 VISION_CAPTURE = HERE / 'fresh-vision-cases.json'
 CATALOG_CAPTURE = HERE / 'fresh-catalog-cases.json'
+
+
+def run_pipeline():
+    """Launch installed environments without shell or production connections."""
+    run_dir = (HERE / 'runs' / (datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')
+                               + '-' + uuid.uuid4().hex)).resolve()
+    if not run_dir.is_relative_to(ROOT) or run_dir.drive.upper() == 'C:':
+        raise ValueError('Run output must remain inside workspace')
+    run_dir.mkdir(parents=True, exist_ok=False)
+    summary_path = run_dir / 'summary.json'
+    summary = {'status': 'running', 'mode': 'offline_demo', 'fixture_only': True, 'database_used': False,
+               'real_authority_verified': False, 'run_dir': str(run_dir), 'stages': []}
+
+    def save():
+        temporary = summary_path.with_suffix('.json.tmp')
+        temporary.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
+        temporary.replace(summary_path)
+
+    save()
+    env = os.environ.copy()
+    for key in list(env):
+        if key.upper() in {'PYTHONPATH', 'PYTHONHOME', 'PYTHONOPTIMIZE', 'PYTHONPYCACHEPREFIX'}:
+            env.pop(key)
+    for key in ('TEMP', 'TMP', 'TMPDIR', 'APPDATA', 'LOCALAPPDATA', 'XDG_CACHE_HOME',
+                'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'UV_CACHE_DIR', 'PIP_CACHE_DIR',
+                'RUFF_CACHE_DIR', 'PYTHONUSERBASE', 'HF_HOME'):
+        location = run_dir / 'runtime' / key.lower()
+        location.mkdir(parents=True, exist_ok=True)
+        env[key] = str(location)
+    env.update(PYTHONDONTWRITEBYTECODE='1', PYTHONNOUSERSITE='1', PYTHONUTF8='1',
+               PYTEST_DISABLE_PLUGIN_AUTOLOAD='1', LANGSMITH_TRACING='false',
+               LANGCHAIN_TRACING_V2='false', LANGCHAIN_TRACING='false',
+               HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1')
+    interpreters = {
+        'agent': args.agent_python or ROOT / '.local/wheel-venv/Scripts/python.exe',
+        'backend': args.backend_python or ROOT / '.local/backend-venv/Scripts/python.exe',
+    }
+    # The socket guard is also installed for preflight, before third-party imports.
+    guard = ("import socket; "
+             "exec('def offline(*a, **k):\\n raise RuntimeError(\"OFFLINE_NETWORK_FORBIDDEN\")'); "
+             "socket.create_connection=offline; socket.socket.connect=offline; "
+             "socket.socket.connect_ex=offline; socket.socket.sendto=offline; ")
+
+    def execute(label, python, code):
+        stage = {'stage': label, 'status': 'running', 'log': str(run_dir / (label + '.log'))}
+        summary['stages'].append(stage)
+        save()
+        with Path(stage['log']).open('w', encoding='utf-8') as log:
+            try:
+                result = subprocess.run([str(python), '-B', '-c', guard + code],
+                                        cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+                                        timeout=args.stage_timeout, shell=False, check=False)
+            except subprocess.TimeoutExpired as exc:
+                stage.update(status='failed', reason='STAGE_TIMEOUT')
+                raise RuntimeError('STAGE_TIMEOUT: ' + label) from exc
+            except OSError as exc:
+                stage.update(status='failed', reason='INTERPRETER_START_FAILED')
+                raise RuntimeError('INTERPRETER_START_FAILED: ' + label) from exc
+        stage['returncode'] = result.returncode
+        stage['status'] = 'passed' if result.returncode == 0 else 'failed'
+        save()
+        if result.returncode:
+            raise RuntimeError('STAGE_FAILED: ' + label + '; see project-local log')
+
+    try:
+        for role, python in interpreters.items():
+            python = python.resolve()
+            if python.drive.upper() == 'C:' or not python.is_file():
+                raise RuntimeError('MISSING_OR_FORBIDDEN_' + role.upper() + '_PYTHON')
+            interpreters[role] = python
+        dependencies = {
+            'agent': ['pytest', 'fridge_agents', 'fridge_bridge.analysis', 'fridge_nutrition',
+                      'langchain_core', 'langgraph', 'PIL', 'pydantic'],
+            'backend': ['pytest', 'fridge_bridge.analysis', 'sqlalchemy', 'psycopg', 'fastapi'],
+        }
+        for role, modules in dependencies.items():
+            code = ('import importlib,importlib.util,json,sys; modules=' + repr(modules) + '; '
+                    'missing=[m for m in modules if importlib.util.find_spec(m) is None]; '
+                    'origins={m: getattr(importlib.import_module(m), "__file__", None) '
+                    'for m in modules if m not in missing}; '
+                    'print(json.dumps({"python":sys.executable,"module_origins":origins,'
+                    '"missing_dependencies":missing})); raise SystemExit(bool(missing))')
+            execute('preflight-' + role, interpreters[role], code)
+            # Record installed source locations rather than claiming matching code from versions.
+            preflight = run_dir / ('preflight-' + role + '.log')
+            summary.setdefault('environments', {})[role] = json.loads(
+                preflight.read_text(encoding='utf-8').splitlines()[-1])
+            save()
+        for phase, role in [('vision', 'agent'), ('catalog', 'backend'),
+                            ('generate', 'agent'), ('receive', 'backend')]:
+            argv = [str(Path(__file__).resolve()), phase, '--workspace-root', str(ROOT),
+                    '--output-dir', str(run_dir)]
+            code = ('import runpy,sys; sys.argv=' + repr(argv) + '; '
+                    'runpy.run_path(sys.argv[0], run_name="__main__")')
+            execute(phase, interpreters[role], code)
+        report = json.loads((run_dir / 'fresh-analysis-pipeline.result.json').read_text(encoding='utf-8'))
+        if report.get('mode') != 'four_module_offline_pipeline' or len(report.get('checks', [])) != 3:
+            raise RuntimeError('INCOMPLETE_PIPELINE_REPORT')
+        summary.update(status='passed', pipeline_report=report)
+    except Exception as exc:
+        summary.update(status='failed', error=str(exc))
+    finally:
+        save()
+    print(json.dumps({'status': summary['status'], 'summary': str(summary_path)}, ensure_ascii=False))
+    return 0 if summary['status'] == 'passed' else 1
 
 
 def write_capture(path, cases):
@@ -296,4 +410,6 @@ def receive():
 
 
 if __name__ == '__main__':
+    if args.phase == 'run':
+        raise SystemExit(run_pipeline())
     {'vision': vision, 'catalog': catalog, 'generate': generate, 'receive': receive}[args.phase]()
