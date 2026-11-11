@@ -1,37 +1,46 @@
 """Validate draft seed data offline. Deliberately offers no database import command."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from fridge_bridge.contracts import DTO, ID
-from pydantic import field_validator, model_validator
+from pydantic import AfterValidator, field_validator, model_validator
 
 from app.catalog.schemas import NORMALIZER_VERSION, CatalogQuery, Name, Version, normalize_name
 
 
+def _storage_text(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("Catalog text cannot contain NUL")
+    return value
+
+
+SeedText = Annotated[Name, AfterValidator(_storage_text)]
+
+
 class CategorySeed(DTO):
     category_id: ID
-    name: Name
+    name: SeedText
     version: Version
 
 
 class FoodSeed(DTO):
     food_id: ID
-    name: Name
+    name: SeedText
     category_id: ID
     version: Version
 
 
 class AliasSeed(DTO):
     alias_id: ID
-    name: Name
+    name: SeedText
     food_id: ID
     version: Version
 
 
 class SeedDraft(DTO):
     example_only: Literal[True]
-    source_ref: Name
-    source_version: Name
+    source_ref: SeedText
+    source_version: SeedText
     normalizer_version: Literal["nfkc-casefold-space-1"] = NORMALIZER_VERSION
     locale: str
     categories: list[CategorySeed]

@@ -156,3 +156,23 @@ pytest 范围为 `tests/catalog tests/analysis_data`。所有临时文件、缓�
 
 具体剩余项由 A 接入：公共 DTO 发布与可信服务身份调用、路由/ORM 注册、正式迁移
 及授权后的 PostgreSQL 租户隔离/约束验证。本修复不依赖这些入口即可离线交付。
+
+## 2026-11-11 不可存储文本的输入校验
+
+进一步离线核查发现：`CatalogQuery(name="番\u0000茄")` 原先校验通过，
+但 `psycopg.adapt.Transformer().as_literal()` 在没有任何连接的情况下直接抛出
+`DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes`。
+原查询会进入数据库调用路径；种子的名称、分类和来源字段也未阻止这种内容。
+
+现 normalize_name 提前拒绝 NUL，查询端返回 422 / `VALIDATION_ERROR` 且不打开
+数据库会话；种子各类名称与来源字段也在校验阶段拒绝 NUL，不删除字符或猜替代名称。
+DTO 字段、匹配并集策略和合法文本的规范化算法保持不变，仍使用原规范化版本。
+`responses.example.json` 增加从独立测试应用实际采集的 422 Envelope；专项测试
+逐字段比对该样例。503 继续专门表示查询失败，422 不是 unmatched。
+
+新增 `test_storage_text.py` 14 项用例，修复前 **9 failed, 5 passed**：
+包含驱动离线拒绝证据、查询/种子拒绝、路由不访问数据库、正常文本兼容性。
+初次路由复现缺少测试应用 request_id 中间件，修正测试装配后重新复现，
+确认失败为无效输入到达会话工厂。无真实端口、数据库或收费调用。
+最终回归 `tests/catalog tests/analysis_data`：**202 passed**（目录专项 **50** 项、
+既有 analysis_data **152** 项）；Ruff 和差异检查通过。
