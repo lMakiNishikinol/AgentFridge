@@ -10,7 +10,7 @@ from fridge_bridge.analysis import (
 )
 from fridge_bridge.contracts import canonical
 
-from .schemas import Model
+from .schemas import AnalysisInput, Model
 
 
 class ConsumptionError(ValueError):
@@ -33,6 +33,8 @@ class Confirmation(Model):
 
 
 def _instant(value):
+    if not isinstance(value, str):
+        raise ConsumptionError("FIXED_AS_OF_REQUIRED", ["as_of"])
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -114,6 +116,9 @@ def validate_context(context: AnalysisContext | dict, supplied_input: dict, *, n
     if (parsed_as_of.tzinfo is None or parsed_as_of.utcoffset() is None
             or parsed_as_of != context.as_of):
         raise ConsumptionError("FIXED_AS_OF_REQUIRED", ["as_of"])
+    # JSON兼容不等于业务类型有效。先校验形状再遍历字段证据，
+    # 使用原字典继续核验，不能用补默认值后的对象替代原始字段。
+    AnalysisInput.model_validate(supplied_input)
     confirmation = resolve_confirmation(authority)
     if supplied_input.get("confirmed_leftover", False) != (confirmation.status == "confirmed_leftover"):
         raise ConsumptionError("EFFECTIVE_CONFIRMATION_MISMATCH")
