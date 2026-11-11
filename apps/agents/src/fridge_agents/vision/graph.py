@@ -41,6 +41,9 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
     def check_input(state: VisionState):
         try:
             value = VisionInput.model_validate(state.get("input"))
+            # Pydantic 默认信任已有模型实例；序列化后重验嵌套模型，
+            # 同时避免解析路径时改写调用方持有的可变对象。
+            value = VisionInput.model_validate(value.model_dump(warnings=False))
             if len(value.request.images) != 1:
                 raise AgentFailure("MULTIFRAME_UNSUPPORTED", "当前 CLI 适配器只支持单图；未进行多帧计数")
             frame = value.request.images[0]
