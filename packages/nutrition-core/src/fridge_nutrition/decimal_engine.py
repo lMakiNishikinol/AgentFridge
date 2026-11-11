@@ -49,8 +49,9 @@ def _grams(amount, unit, item, path, missing):
         if density is None:
             missing.append(path + '.density')
             return None
-        if (not density.food_ref or density.food_ref != item.food_ref
-                or not density.source_ref or not density.source_version):
+        if (any(not isinstance(ref, str) or not ref.strip()
+                for ref in (density.food_ref, density.source_ref, density.source_version))
+                or density.food_ref != item.food_ref):
             raise NutritionError('INVALID_DENSITY_REFERENCE', path + '.density')
         number = _positive(density.grams_per_ml, 'g/ml', path + '.density')
         if number is None:
