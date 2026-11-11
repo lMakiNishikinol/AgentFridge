@@ -68,6 +68,22 @@ class ObservedFood(Food):
     raw_visible_ingredients: list[Name] = Field(default_factory=list, max_length=30)
     ingredient_normalizations: list[NameNormalization] = Field(default_factory=list, max_length=30)
 
+    @model_validator(mode="after")
+    def coherent_name_evidence(self):
+        if self.normalization.original != self.raw_model_name:
+            raise ValueError("模型原名与规范化依据不一致")
+        if self.normalization.standard != self.food_name:
+            raise ValueError("规范化目标与观察名称不一致")
+        expected_name = self.food_name if self.status == "identified" else None
+        if self.standard_name != expected_name:
+            raise ValueError("内部规范名与身份状态不一致")
+        if [item.original for item in self.ingredient_normalizations] != self.raw_visible_ingredients:
+            raise ValueError("原料原始观察与规范化轨迹不一致")
+        normalized = list(dict.fromkeys(item.standard for item in self.ingredient_normalizations))
+        if normalized != self.visible_ingredients:
+            raise ValueError("可见原料与规范化目标不一致")
+        return self
+
 
 class ReviewIssue(StrictModel):
     code: Literal["item_separation", "leftover_confirmation_scope"]
