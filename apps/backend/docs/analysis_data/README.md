@@ -1,5 +1,17 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-11 适用性端口返回值加固
+
+基于main a1c57c53228732c572ceb248ead68b8bcd65b042建立独立fix/b-analysis-assessment-validation分支，保留原专项工作区。核对现有覆盖后发现：原测试覆盖合法needs_input/ineligible，却没有覆盖模型创建后被修改的适用性评估对象。
+
+先以3项反例复现：eligible附带missing_fields或assessment_version为空仍可在离线替身中进入发布分支，非法eligibility被误报为确认不足。这是内部校验缺口，不是一次真实授权或写库验证。
+
+修复_assess：端口缺失/NotImplemented明确UNVERIFIABLE；已返回的CandidateEligibility重新从字段数据校验，拒绝model_copy或可变列表绕过校验。返回类型、评估三态及公共接口均不变，不替代A的真实适用性或权威核验。未捕获其他端口/数据库异常，仍由调用方处理整个事务。
+
+新增5项回归，修复后专项157项离线检查通过（141项纯单元/操作记录，16项SQL构造/编译）；Ruff通过。环境复用原解释器，PYTHONPATH指向本工作区，缓存/临时数据仅在本工作区.tmp。不安装依赖、不运行真实端口、数据库或迁移。
+
+仍待真实环境验证的项目单列：A真实授权/版本/租约/任务端口及适用性实现；获准隔离库中的迁移、事务回滚、锁和并发测试。本修复无需等待这些端口交付。
+
 ## 2026-11-10 注册与正式迁移源码交付
 
 A新增授权后，从合并后的main 583ec8b1ebd03bb408f6ee2b189c3f95b49730ad建立独立工作区F:/smart_yolo/AgentFridge-b-analysis-migration，分支feat/b-analysis-migration-20261110。原工作区全部保留。

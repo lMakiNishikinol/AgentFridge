@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from pydantic import ValidationError
+
 from app.analysis_data.models import (
     AnalysisAttempt,
     AnalysisDataView,
@@ -158,9 +160,20 @@ class AnalysisDataService:
                 continue
             if self.assessor is None:
                 raise BlockedOperation("INTERFACE_NOT_FROZEN")
-            value = self.assessor.assess(record.model_copy(deep=True), deepcopy(frozen_input))
+            assess = getattr(self.assessor, "assess", None)
+            if not callable(assess):
+                raise BlockedOperation("UNVERIFIABLE")
+            try:
+                value = assess(record.model_copy(deep=True), deepcopy(frozen_input))
+            except NotImplementedError as exc:
+                raise BlockedOperation("UNVERIFIABLE") from exc
             if not isinstance(value, CandidateEligibility):
                 raise BlockedOperation("UNVERIFIABLE")
+            try:
+                # model_copy/model_construct and mutable lists bypass initial validation.
+                value = CandidateEligibility.model_validate(value.model_dump(mode="python"))
+            except ValidationError as exc:
+                raise BlockedOperation("UNVERIFIABLE") from exc
             result.append({"ref": record.ref.model_dump(), **value.model_dump()})
         return result
 

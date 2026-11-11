@@ -255,6 +255,35 @@ def test_explicit_reference_id_still_requires_applicability(setup, status):
     assert setup.repo.staged == []
 
 
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        {"missing_fields": ["weight_g"]},
+        {"assessment_version": ""},
+        {"eligibility": "unknown"},
+    ],
+)
+def test_mutated_assessment_cannot_authorize_publication(setup, mutation):
+    value = CandidateEligibility(eligibility="eligible", assessment_version="test")
+    value = value.model_copy(update=mutation)  # Pydantic copy updates do not validate.
+    setup.assessor.assess = lambda *args: value
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == [] and setup.repo.current is None
+    assert setup.authority.completed == 0
+
+
+@pytest.mark.parametrize("absent", [True, False])
+def test_missing_assessor_method_blocks_explicitly(setup, absent):
+    def reserved(*args):
+        raise NotImplementedError("not wired")
+
+    setup.service.assessor = SimpleNamespace() if absent else SimpleNamespace(assess=reserved)
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == [] and setup.authority.completed == 0
+
+
 def test_reference_outside_view_rejected_without_latest_lookup(setup):
     raw = setup.request.model_dump(mode="json")
     raw["selected_refs"][0]["id"] = "outside_manifest"
