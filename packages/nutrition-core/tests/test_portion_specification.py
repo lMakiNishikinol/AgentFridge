@@ -16,6 +16,16 @@ def item(value='1', weight='100', **changes):
     return replace(result, **changes)
 
 
+@pytest.mark.parametrize('field', ['source_ref', 'source_version'])
+@pytest.mark.parametrize('bad', [True, 1, ['source'], {'id': 'source'}, ' ', '\t'])
+def test_density_reference_rejects_truthy_nonidentifiers(field, bad):
+    density = replace(Density('1', 'food-1', 'source', 'v1'), **{field: bad})
+    result = calculate([item(quantity=Quantity('100', 'ml'), density=density)], ANALYSIS)
+    assert result.status == 'error'
+    assert result.error.code == 'INVALID_DENSITY_REFERENCE'
+    assert all(value is None for value in result.nutrients.values())
+
+
 @pytest.mark.parametrize('changes', [
     {'basis': Basis([], '100', 'g')},
     {'basis': Basis('batch', '100', [])},
