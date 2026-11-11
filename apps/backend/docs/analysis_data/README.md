@@ -2,6 +2,8 @@
 
 ## 2026-11-11 适用性端口返回值加固
 
+同日继续核查不可变创建入口，发现观察记录创建时未核对event_id/event_version/inference_run_id，且资料行source_refs索引未与payload依赖核对。四项反例在修复前均错误放行；现在在append_immutable前拒绝VERSION_CONFLICT，避免保存后无法使用的矛盾记录。保留真实verify_creation权限核验，不凭字段一致性生成授权。新增六项测试包含两条正常路径；专项合计163项离线检查通过（147项纯单元/操作记录，16项SQL构造/编译），未执行真实写库。
+
 基于main a1c57c53228732c572ceb248ead68b8bcd65b042建立独立fix/b-analysis-assessment-validation分支，保留原专项工作区。核对现有覆盖后发现：原测试覆盖合法needs_input/ineligible，却没有覆盖模型创建后被修改的适用性评估对象。
 
 先以3项反例复现：eligible附带missing_fields或assessment_version为空仍可在离线替身中进入发布分支，非法eligibility被误报为确认不足。这是内部校验缺口，不是一次真实授权或写库验证。
