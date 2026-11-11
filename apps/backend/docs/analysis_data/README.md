@@ -2,6 +2,8 @@
 
 ## 2026-11-11 适用性端口返回值加固
 
+继续检查AnalysisAttempt创建：原先只比对binding JSON及input_digest，未比对独立保存的id/task_id/subject_user_id/input_version/confirmation_version/execution_generation/lease_generation；摘要正确但provided_fields非法的冻结输入也能暂存。八项反例修复前均错误放行。现核对这些字段与binding/expected一致，并复用FrozenInput验证结构，不改变原始内容或摘要。新增九项回归（含正常创建），累计172项离线检查通过（156项纯单元/操作记录，16项SQL构造/编译），没有真实端口或数据库操作。
+
 同日继续核查不可变创建入口，发现观察记录创建时未核对event_id/event_version/inference_run_id，且资料行source_refs索引未与payload依赖核对。四项反例在修复前均错误放行；现在在append_immutable前拒绝VERSION_CONFLICT，避免保存后无法使用的矛盾记录。保留真实verify_creation权限核验，不凭字段一致性生成授权。新增六项测试包含两条正常路径；专项合计163项离线检查通过（147项纯单元/操作记录，16项SQL构造/编译），未执行真实写库。
 
 基于main a1c57c53228732c572ceb248ead68b8bcd65b042建立独立fix/b-analysis-assessment-validation分支，保留原专项工作区。核对现有覆盖后发现：原测试覆盖合法needs_input/ineligible，却没有覆盖模型创建后被修改的适用性评估对象。

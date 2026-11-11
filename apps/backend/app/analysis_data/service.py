@@ -612,11 +612,21 @@ class AnalysisDataService:
             ):
                 raise BlockedOperation("SCOPE_MISMATCH")
             self._validate_observation(binding)
-        if isinstance(row, AnalysisAttempt) and (
-            row.binding != binding.model_dump(mode="json")
-            or canonical_digest(row.frozen_input) != row.input_digest
-        ):
-            raise BlockedOperation("VERSION_CONFLICT")
+        if isinstance(row, AnalysisAttempt):
+            if (
+                row.id != binding.analysis_attempt_id
+                or row.task_id != binding.task_id
+                or row.subject_user_id != binding.subject_user_id
+                or row.input_version != binding.input_version
+                or row.confirmation_version != binding.confirmation_version
+                or row.execution_generation != expected.execution_generation
+                or row.lease_generation != expected.lease_generation
+                or row.binding != binding.model_dump(mode="json")
+                or canonical_digest(row.frozen_input) != row.input_digest
+            ):
+                raise BlockedOperation("VERSION_CONFLICT")
+            # A matching digest proves integrity, not a valid frozen input structure.
+            FrozenInput.model_validate(row.frozen_input)
         if isinstance(row, AnalysisSourceVersion):
             record = InternalRecord(
                 ref=ManifestRef(

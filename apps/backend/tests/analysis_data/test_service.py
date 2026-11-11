@@ -7,7 +7,12 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.analysis_data.models import AnalysisDataView, AnalysisObservation, AnalysisSourceVersion
+from app.analysis_data.models import (
+    AnalysisAttempt,
+    AnalysisDataView,
+    AnalysisObservation,
+    AnalysisSourceVersion,
+)
 from app.analysis_data.schemas import (
     Binding,
     CandidateEligibility,
@@ -561,6 +566,57 @@ def test_not_implemented_verification_is_not_treated_as_passed(setup):
     setup.authority.verify = pending
     with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
         setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        None,
+        "id",
+        "task_id",
+        "subject_user_id",
+        "input_version",
+        "confirmation_version",
+        "execution_generation",
+        "lease_generation",
+        "frozen_input",
+    ],
+)
+def test_attempt_creation_reconciles_snapshot_with_structured_fields(setup, field):
+    enable_creation_double(setup)
+    binding, expected = setup.request.binding, setup.request.expected
+    frozen = setup.request.frozen_input.model_dump(mode="json")
+    row = AnalysisAttempt(
+        household_id=binding.household_id,
+        id=binding.analysis_attempt_id,
+        task_id=binding.task_id,
+        subject_user_id=binding.subject_user_id,
+        observation_ref=binding.observation_ref,
+        observation_version=binding.observation_version,
+        food_index=binding.food_index,
+        input_version=binding.input_version,
+        confirmation_version=binding.confirmation_version,
+        execution_generation=expected.execution_generation,
+        lease_generation=expected.lease_generation,
+        lease_until=setup.repo.attempt.lease_until,
+        execution_not_after=setup.repo.attempt.execution_not_after,
+        state="active",
+        binding=binding.model_dump(mode="json"),
+        frozen_input=frozen,
+        input_digest=canonical_digest(frozen),
+    )
+    if field is None:
+        assert setup.service.store_authorized_record(setup.identity, binding, expected, row) is row
+        return
+    if field == "frozen_input":
+        row.frozen_input["provided_fields"] = ["absent"]
+        row.input_digest = canonical_digest(row.frozen_input)
+    else:
+        value = getattr(row, field)
+        setattr(row, field, value + 1 if isinstance(value, int) else "other")
+    with pytest.raises((BlockedOperation, ValidationError)):
+        setup.service.store_authorized_record(setup.identity, binding, expected, row)
     assert setup.repo.staged == []
 
 
