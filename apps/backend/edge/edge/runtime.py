@@ -79,6 +79,7 @@ class Runner:
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
     monotonic: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
+    replay: bool = False
 
     def run(self, *, max_frames: int | None = None) -> RuntimeStats:
         stats = RuntimeStats()
@@ -103,14 +104,20 @@ class Runner:
         )
         detect_hz = action.detector_hz or self.config.analysis.detector_hz
         idle_hz = min(self.config.analysis.idle_detector_hz, detect_hz)
-        last_detect = 0.0
-        last_sweep = 0.0
+        last_detect = float("-inf") if self.replay else 0.0
+        last_sweep = last_detect
         last_thermal = 0.0
         clock = self.monotonic
+        replay_start = None
 
         for frame in self.source_frames():
             stats.frames += 1
-            now = clock()
+            if self.replay:
+                if replay_start is None:
+                    replay_start = frame.captured_at
+                now = (frame.captured_at - replay_start).total_seconds()
+            else:
+                now = clock()
             try:
                 if self.thermal_monitor is not None and now - last_thermal >= self.thermal_every_s:
                     last_thermal = now
@@ -196,7 +203,8 @@ class Runner:
                 if now - last_sweep >= self.sweep_every_s:
                     last_sweep = now
                     stats.sweeps += 1
-                    for expired in self.pipeline.sweep(self.clock()):
+                    sweep_at = frame.captured_at if self.replay else self.clock()
+                    for expired in self.pipeline.sweep(sweep_at):
                         stats.uncertain += 1
                         self._log(
                             "warning",

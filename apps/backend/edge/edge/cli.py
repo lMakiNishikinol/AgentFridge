@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from contextlib import ExitStack, closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -175,7 +176,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int:
-    from .capture import Cv2Source
+    from .capture import CaptureError, Cv2Source
     from .config import Config
     from .detector import YoloOnnxDetector
     from .imaging import Cv2Cropper
@@ -223,6 +224,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
         replay=replay,
         reconnect_backoff_s=config.source.reconnect_backoff_s,
         max_reconnect_backoff_s=config.source.max_reconnect_backoff_s,
+        read_timeout_s=config.source.read_timeout_s,
         jpeg_quality=config.select.jpeg_quality,
         logger=logger,
     )
@@ -235,21 +237,39 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
     except Exception as exc:  # noqa: BLE001 - motion is optional, detection still runs
         logger.warning("motion_unavailable", error=str(exc))
         motion = None
-    stream = LatestFrame(lambda: source.frames(), max_frames=2, logger=logger)
-    runner = Runner(
-        config=config,
-        pipeline=pipeline,
-        source_frames=stream.frames,
-        detector=detector,
-        motion=motion,
-        thermal_monitor=ThermalMonitor(),
-        logger=logger,
-    )
+    stream = LatestFrame(source.frames, max_frames=2, logger=logger) if replay is None else None
     try:
-        stats = runner.run(max_frames=max_frames)
-    finally:
-        stream.stop()
-        logger.info("capture_stats", captured=stream.captured, dropped=stream.dropped)
+        with ExitStack() as resources:
+            if stream is None:
+                replay_frames = resources.enter_context(closing(source.frames()))
+
+                def source_frames():
+                    return replay_frames
+            else:
+                resources.callback(stream.stop)
+                source_frames = stream.frames
+            runner = Runner(
+                config=config,
+                pipeline=pipeline,
+                source_frames=source_frames,
+                detector=detector,
+                motion=motion,
+                thermal_monitor=ThermalMonitor() if stream is not None else None,
+                logger=logger,
+                replay=replay is not None,
+            )
+            stats = runner.run(max_frames=max_frames)
+    except CaptureError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 1
+    logger.info(
+        "capture_stats",
+        captured=stream.captured if stream is not None else stats.frames,
+        dropped=stream.dropped if stream is not None else 0,
+    )
+    if stream is not None and stream.errors:
+        print(json.dumps({"ok": False, "error": "视频采集失败，请检查 edge.jsonl"}, ensure_ascii=False))
+        return 1
     print(json.dumps({"ok": True, "stats": stats.as_dict()}, ensure_ascii=False))
     return 0
 

@@ -101,6 +101,8 @@ python -m edge replay --video ./door.mp4 --config config.toml
 python -m edge run --config config.toml
 ```
 
+录像回放按顺序逐帧读取，使用视频时间戳做检测限频和轨迹过期判断。时间戳缺失或不递增时用录像帧率补齐。实时模式保留最新帧队列，推理滞后时会丢弃旧帧。`[source].read_timeout_s` 在 FFmpeg 打开实时流时同时设置连接打开和单次读取的超时，失败后按重连配置等待。
+
 `probe.json` 的 `gate` 必须为 `passed: true`：源 >720p 且有效解码 ≥12 FPS。锁屏持续与 8h 稳定性只能真机验收，报告里不写。
 
 ## 测试

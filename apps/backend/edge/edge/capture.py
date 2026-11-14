@@ -7,10 +7,11 @@ produces encoded frames with a capture timestamp.
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .imaging import encode, require_cv2
@@ -19,6 +20,27 @@ from .types import Frame
 
 def _frame_id(at: datetime, counter: int) -> str:
     return f"f_{at.strftime('%Y%m%dT%H%M%S')}_{counter:06d}"
+
+
+class CaptureError(RuntimeError):
+    """A source that cannot be used with the requested capture settings."""
+
+
+def _replay_offsets(capture, cv2) -> Iterator[float]:
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    step_ms = 1000 / fps if math.isfinite(fps) and fps > 0 else None
+    previous = None
+    while True:
+        offset = capture.get(cv2.CAP_PROP_POS_MSEC)
+        if not math.isfinite(offset) or offset < 0 or (previous is not None and offset <= previous):
+            if previous is None:
+                offset = 0.0
+            elif step_ms is not None:
+                offset = previous + step_ms
+            else:
+                raise CaptureError("录像缺少可用的帧时间戳和帧率")
+        previous = offset
+        yield offset
 
 
 @dataclass
@@ -40,6 +62,21 @@ class Cv2Source:
     def target(self) -> str:
         return self.replay or self.url or ""
 
+    def _open(self, cv2):
+        if self.replay:
+            return cv2.VideoCapture(self.target, cv2.CAP_FFMPEG)
+        if not 0.001 <= self.read_timeout_s <= (2**31 - 1) / 1000:
+            raise CaptureError("source.read_timeout_s 超出 OpenCV 支持的范围")
+        timeout_ms = int(self.read_timeout_s * 1000)
+        try:
+            params = [
+                cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, timeout_ms,
+                cv2.CAP_PROP_READ_TIMEOUT_MSEC, timeout_ms,
+            ]
+            return cv2.VideoCapture(self.target, cv2.CAP_FFMPEG, params)
+        except (AttributeError, TypeError) as exc:
+            raise CaptureError("当前 OpenCV 缺少 FFmpeg 打开和读取超时支持") from exc
+
     def frames(self) -> Iterator[Frame]:
         cv2 = require_cv2()
         try:
@@ -55,23 +92,11 @@ class Cv2Source:
             pass
         attempt = 0
         while True:
-            capture = cv2.VideoCapture(self.target, cv2.CAP_FFMPEG)
-            timeout_ms = int(self.read_timeout_s * 1000)
-            for prop, value in (
-                (getattr(cv2, "CAP_PROP_BUFFERSIZE", None), 1),
-                (getattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC", None), timeout_ms),
-                (getattr(cv2, "CAP_PROP_READ_TIMEOUT_MSEC", None), timeout_ms),
-            ):
-                if prop is None:
-                    continue
-                try:
-                    capture.set(prop, value)
-                except Exception:  # noqa: BLE001 - unsupported on some backends
-                    pass
+            capture = self._open(cv2)
             if not capture.isOpened():
                 capture.release()
                 if self.replay:
-                    raise RuntimeError(f"无法打开回放文件: {self.target}")
+                    raise CaptureError(f"无法打开回放文件: {self.target}")
                 attempt += 1
                 delay = min(self.max_reconnect_backoff_s, self.reconnect_backoff_s * attempt)
                 self._log("warning", "source_open_failed", target=self.target, retry_in=delay)
@@ -80,24 +105,30 @@ class Cv2Source:
 
             attempt = 0
             self._log("info", "source_open", target=self.target)
-            while True:
-                ok, array = capture.read()
-                if not ok or array is None:
-                    break
-                try:
-                    payload = encode(cv2, array, self.jpeg_quality)
-                except ValueError:
-                    continue
-                at = datetime.now(timezone.utc)
-                self._counter += 1
-                yield Frame(
-                    frame_id=_frame_id(at, self._counter),
-                    captured_at=at,
-                    width=int(array.shape[1]),
-                    height=int(array.shape[0]),
-                    image=payload,
-                )
-            capture.release()
+            try:
+                replay_started_at = datetime.now(timezone.utc) if self.replay else None
+                offsets = _replay_offsets(capture, cv2) if self.replay else None
+                while True:
+                    ok, array = capture.read()
+                    if not ok or array is None:
+                        break
+                    at = datetime.now(timezone.utc)
+                    if replay_started_at is not None and offsets is not None:
+                        at = replay_started_at + timedelta(milliseconds=next(offsets))
+                    try:
+                        payload = encode(cv2, array, self.jpeg_quality)
+                    except ValueError:
+                        continue
+                    self._counter += 1
+                    yield Frame(
+                        frame_id=_frame_id(at, self._counter),
+                        captured_at=at,
+                        width=int(array.shape[1]),
+                        height=int(array.shape[0]),
+                        image=payload,
+                    )
+            finally:
+                capture.release()
             if self.replay:
                 self._log("info", "replay_finished", frames=self._counter)
                 return
