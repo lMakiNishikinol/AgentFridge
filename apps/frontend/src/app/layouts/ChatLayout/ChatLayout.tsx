@@ -26,7 +26,7 @@ export default function ChatLayout() {
         <Dialog.Content className={styles.fullscreenHistory}>
           <Dialog.Title className="sr-only">聊天记录</Dialog.Title>
           <Dialog.Description className="sr-only">
-            按助手分组的聊天记录，选择记录打开，或使用关闭按钮与 Esc 返回对话。
+            选择一条聊天记录打开，或使用关闭按钮与 Esc 返回对话。
           </Dialog.Description>
           <HistorySidebar mobile onSelect={() => setHistoryOpen(false)} />
         </Dialog.Content>

@@ -16,6 +16,7 @@ from fridge_agents.analysis.rag.chain import FoodRagService, query_from_analysis
 from fridge_agents.errors import AgentError
 from fridge_agents.analysis.leftovers import assess_leftovers
 from fridge_agents.analysis.nutrition import calculate_portion, legacy_values, to_analysis_values
+from fridge_agents.analysis.nutrition_rag import NutritionRagClient, NutritionSuggestions
 
 
 class AnalysisState(TypedDict, total=False):
@@ -25,16 +26,20 @@ class AnalysisState(TypedDict, total=False):
     leftover_assessment: LeftoverAdvice | None
     result: AnalysisResult
     trace: list[str]
+    nutrition_suggestions: NutritionSuggestions
     context: object
     snapshot: dict
     confirmation_status: str
     selections: dict
 
 
-def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | None = None, *, clock=None):
+def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | None = None, *, clock=None, nutrition_rag: NutritionRagClient | None = None):
     """独立子图；工具可替换为未来团队提供的 LangChain/MCP 查询工具。"""
     if rag_service is not None and rag_service.mode != tools.mode:
         raise ValueError("不能混用真实资料与 fixture 索引")
+
+    if nutrition_rag is not None and tools.mode != "reference":
+        raise ValueError("不能混用 fixture 与营养 RAG")
 
     def new_result(state: AnalysisState, status: str, **fields) -> AnalysisResult:
         """各成功/失败分支保留已校验的包装证据与独立保存判断。"""
@@ -278,6 +283,23 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
         # 文档解释不自动变成可计算的保存规则，不抹去原有缺失项。
         return {"result": result, "trace": [*state["trace"], "retrieve_and_cite_guidance"]}
 
+    def suggest_nutrition(state: AnalysisState):
+        value = state["input"]
+        return {"nutrition_suggestions": nutrition_rag.suggest(value.food_name, value.food_state),
+                "trace": [*state["trace"], "suggest_nutrition"]}
+
+    def after_lookup(state: AnalysisState):
+        if "result" in state:
+            return "stop"
+        value = state["input"]
+        if (nutrition_rag is not None and "context" not in state
+                and value.nutrition_record_id is None and not any(
+            value.food_state is None or record.food_state == value.food_state
+            for record in state["nutrition_records"]
+        )):
+            return "suggest"
+        return "next"
+
     graph = StateGraph(AnalysisState)
     for name, node in [("check_input", check_input), ("lookup", lookup),
                        ("calculate", calculate), ("storage", advise_storage)]:
@@ -285,8 +307,12 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
     graph.add_edge(START, "check_input")
     graph.add_conditional_edges("check_input", lambda s: "stop" if "result" in s else "next",
                                 {"stop": END, "next": "lookup"})
-    graph.add_conditional_edges("lookup", lambda s: "stop" if "result" in s else "next",
-                                {"stop": END, "next": "calculate"})
+    lookup_routes = {"stop": END, "next": "calculate"}
+    if nutrition_rag is not None:
+        graph.add_node("suggest_nutrition", suggest_nutrition)
+        graph.add_edge("suggest_nutrition", "calculate")
+        lookup_routes["suggest"] = "suggest_nutrition"
+    graph.add_conditional_edges("lookup", after_lookup, lookup_routes)
     graph.add_conditional_edges("calculate", lambda s: "stop" if s["result"].error else "next",
                                 {"stop": END, "next": "storage"})
     if rag_service is not None:

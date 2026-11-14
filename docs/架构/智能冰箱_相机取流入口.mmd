@@ -1,0 +1,85 @@
+---
+title: AgentFridge · 相机取流与设备识图
+config:
+  theme: base
+  look: classic
+  themeCSS: "foreignObject { overflow: visible !important; }"
+  markdownAutoWrap: true
+  themeVariables:
+    fontFamily: 'Microsoft YaHei, Noto Sans CJK SC, sans-serif'
+    fontSize: '26px'
+    primaryTextColor: '#152f48'
+    lineColor: '#667f95'
+    clusterBkg: '#f8fafc'
+    clusterBorder: '#bacbda'
+    edgeLabelBackground: '#ffffff'
+  flowchart:
+    htmlLabels: true
+    wrappingWidth: 600
+    nodeSpacing: 24
+    rankSpacing: 28
+    padding: 32
+    curve: linear
+---
+
+flowchart TB
+    accTitle: 相机取流入口的设备识图流程
+    CAM["相机取流入口<br/>Android / Termux 实时持续采集"]
+    subgraph EDGE["边缘采集与事件 · A"]
+        direction TB
+        DETECT["YOLO + 运动检测 + ByteTrack<br/>跟踪移动非人体物体，跨帧关联<br/>排除人物、空手与手臂，保留可信未知物体"]
+        CHECK{"可信物体进出？"}
+        HOLD["继续采集 / 保留待核实<br/>人物、空手、重复动作不发确认事件"]
+        FRAME["同一连续物体轨迹归并<br/>选帧裁出一张物体独立图片<br/>固定物体事件、原帧摘要与版本"]
+        ONCE{"该物体事件<br/>已提交初始识图？"}
+        SKIP["复用既有任务与回执<br/>重复帧和重复事件不再识图"]
+        ACCEPT["W04 事件受理<br/>持久化事件、媒体与任务后响应"]
+        DETECT --> CHECK
+        CHECK -->|是| FRAME --> ONCE
+        ONCE -->|否| ACCEPT
+        ONCE -->|是| SKIP
+        CHECK -->|否或不确定| HOLD
+    end
+    subgraph VISION["主程序直接调度 · B 提供①②"]
+        direction TB
+        WORKER["后台 worker 与云端适配<br/>同一物体事件只提交一次初始 R01<br/>重复投递去重，超时先核对回执"]
+        V["① 云端视觉识别<br/>名称、类别、数量、标签证据与缺失项<br/>云端多模态模型 API"]
+        A["② 食品分析<br/>明确份量 + 核对标签 + 保存依据<br/>营养换算 T06 / 预计到期与来源"]
+        WORKER --> V --> A
+    end
+    subgraph APPLY["确定性业务应用 · A"]
+        direction TB
+        GUARD["校验事件及批次版本<br/>人工修正优先 / 幂等和授权"]
+        OK{"结果可应用？"}
+        TX["PostgreSQL 事务更新<br/>库存、事件、分析与任务回执"]
+        STALE["迟到结果只留痕或等待核实<br/>不覆盖人工补录"]
+        GUARD --> OK
+        OK -->|是| TX
+        OK -->|否| STALE
+    end
+    VIEW["W09/W13 读取真实终态<br/>库存、热量、营养、到期页面更新"]
+    ASK["前端人工标注 / 手动补充拍摄<br/>关联原物体事件并保留修订版本<br/>人工信息交业务校验，按需②分析<br/>补充图片作为证据，不触发相机重新取流"]
+    OBS[("私有 OBS · 规划接入<br/>关键帧时效授权引用<br/>模型通过 HTTPS 读取")]
+    RAG["高代码 RAG API<br/>保存资料与适用条件<br/>Milvus / 百炼查询向量"]
+    CAM --> DETECT
+    ACCEPT --> WORKER
+    ACCEPT -->|关键帧媒体适配| OBS
+    OBS -.->|受限图片引用| V
+    V -->|未识别或必要信息不足| ASK
+    A -->|必要信息不足| ASK
+    ASK -->|原事件人工修订，独立于采集| GUARD
+    A -.->|资料检索| RAG
+    A --> GUARD
+    TX --> VIEW
+    class CAM entry
+    class V,A agent
+    class DETECT,CHECK,HOLD,FRAME,ONCE,SKIP,ACCEPT,WORKER,GUARD,OK,TX,STALE,VIEW,ASK flow
+    class OBS data
+    class RAG infra
+
+    classDef entry fill:#d5f4e8,stroke:#17816a,stroke-width:3px,color:#103b30
+    classDef agent fill:#eae4ff,stroke:#8563ad,color:#30234d
+    classDef flow fill:#e3f0ff,stroke:#5289b9,color:#193e5f
+    classDef data fill:#fff0d3,stroke:#bb9145,color:#573e16
+    classDef infra fill:#edf2f6,stroke:#8198ac,color:#29445d
+    classDef pending fill:#fff8e9,stroke:#bb9145,stroke-dasharray:7 4,color:#72501b

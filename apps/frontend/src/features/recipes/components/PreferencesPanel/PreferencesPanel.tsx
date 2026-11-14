@@ -61,8 +61,8 @@ export default function PreferencesPanel() {
           )}
         </>
       )}
-      <NavLink className={styles.link} to="/chat" onClick={() => reset('health')}>
-        与健康助手核对偏好
+      <NavLink className={styles.link} to="/chat" onClick={reset}>
+        在对话中核对偏好
         <ArrowUpRight size={13} />
       </NavLink>
       <p className={styles.footnote}>接受一次菜谱，不代表你已经喜欢它。</p>

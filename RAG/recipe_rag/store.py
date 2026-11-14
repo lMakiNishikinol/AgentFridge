@@ -9,21 +9,29 @@ from .models import Recipe, RecipeDocument, SearchData, SearchHit, Source, RagEr
 from .providers import validate_vector
 
 
+def open_milvus(settings):
+    if settings.local_milvus:
+        path = Path(settings.milvus_uri)
+        if not path.is_absolute():
+            path = ROOT / path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return MilvusClient(uri=str(path))
+    client = MilvusClient(uri=settings.milvus_uri, token="root:" + settings.milvus_password.get_secret_value(), timeout=20)
+    try:
+        if settings.database not in client.list_databases(timeout=20):
+            client.create_database(settings.database, timeout=20)
+        client.use_database(settings.database)
+        return client
+    except Exception:
+        client.close()
+        raise
+
+
 class RecipeStore:
     def __init__(self, settings):
         self.settings = settings
         try:
-            if settings.local_milvus:
-                path = Path(settings.milvus_uri)
-                if not path.is_absolute():
-                    path = ROOT / path
-                path.parent.mkdir(parents=True, exist_ok=True)
-                self.client = MilvusClient(uri=str(path))
-            else:
-                self.client = MilvusClient(uri=settings.milvus_uri, token="root:" + settings.milvus_password.get_secret_value(), timeout=20)
-                if settings.database not in self.client.list_databases(timeout=20):
-                    self.client.create_database(settings.database, timeout=20)
-                self.client.use_database(settings.database)
+            self.client = open_milvus(settings)
             self.ensure_schema()
         except RagError:
             if hasattr(self, "client"):

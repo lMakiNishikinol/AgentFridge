@@ -52,6 +52,8 @@ def main():
         command.add_argument("--limit", type=positive)
     commands.add_parser("init")
     commands.add_parser("stats")
+    nutrition = commands.add_parser("nutrition-index", help="Index the identities in an agent2 nutrition catalog")
+    nutrition.add_argument("catalog", type=Path)
     query = commands.add_parser("search")
     query.add_argument("query")
     query.add_argument("--top-k", type=positive, default=5)
@@ -99,6 +101,9 @@ def main():
             result = summarize(settings, args.limit)
         elif args.command == "index":
             result = index(settings, args.limit)
+        elif args.command == "nutrition-index":
+            from .nutrition import index_nutrition
+            result = index_nutrition(settings, args.catalog)
         elif args.command in {"init", "stats"}:
             store = RecipeStore(settings)
             try:
@@ -133,9 +138,9 @@ def main():
     except RagError as exc:
         print(json.dumps({"error": {"code": exc.code, "message": exc.message}}, ensure_ascii=False), file=sys.stderr)
     except ValidationError:
-        print('{"error":{"code":"VALIDATION_ERROR","message":"Configuration or local recipe data does not match its schema"}}', file=sys.stderr)
+        print('{"error":{"code":"VALIDATION_ERROR","message":"Configuration or local data does not match its schema"}}', file=sys.stderr)
     except (OSError, ValueError):
-        print('{"error":{"code":"LOCAL_DATA_ERROR","message":"Could not read or write local recipe data; check paths and formats"}}', file=sys.stderr)
+        print('{"error":{"code":"LOCAL_DATA_ERROR","message":"Could not read or write local data; check paths and formats"}}', file=sys.stderr)
     except Exception:
         print('{"error":{"code":"RAG_INTERNAL_ERROR","message":"Operation failed; check Milvus availability and configuration"}}', file=sys.stderr)
     return 1
