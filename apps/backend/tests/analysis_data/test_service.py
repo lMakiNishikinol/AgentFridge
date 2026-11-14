@@ -7,7 +7,12 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.analysis_data.models import AnalysisDataView
+from app.analysis_data.models import (
+    AnalysisAttempt,
+    AnalysisDataView,
+    AnalysisObservation,
+    AnalysisSourceVersion,
+)
 from app.analysis_data.schemas import (
     Binding,
     CandidateEligibility,
@@ -255,6 +260,104 @@ def test_explicit_reference_id_still_requires_applicability(setup, status):
     assert setup.repo.staged == []
 
 
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        {"missing_fields": ["weight_g"]},
+        {"assessment_version": ""},
+        {"eligibility": "unknown"},
+    ],
+)
+def test_mutated_assessment_cannot_authorize_publication(setup, mutation):
+    value = CandidateEligibility(eligibility="eligible", assessment_version="test")
+    value = value.model_copy(update=mutation)  # Pydantic copy updates do not validate.
+    setup.assessor.assess = lambda *args: value
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == [] and setup.repo.current is None
+    assert setup.authority.completed == 0
+
+
+@pytest.mark.parametrize("absent", [True, False])
+def test_missing_assessor_method_blocks_explicitly(setup, absent):
+    def reserved(*args):
+        raise NotImplementedError("not wired")
+
+    setup.service.assessor = SimpleNamespace() if absent else SimpleNamespace(assess=reserved)
+    with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == [] and setup.authority.completed == 0
+
+
+def enable_creation_double(setup):
+    setup.authority.verify_creation = lambda db, identity, binding, expected, row: (
+        setup.authority.verify(db, identity, binding, expected, "analysis:create")
+    )
+    setup.repo.append_immutable = lambda row, fields: setup.repo.stage(row) or row
+
+
+@pytest.mark.parametrize("field", [None, "event_id", "event_version", "inference_run_id"])
+def test_observation_creation_checks_event_binding_before_staging(setup, field):
+    enable_creation_double(setup)
+    binding = setup.request.binding
+    row = AnalysisObservation(
+        household_id=binding.household_id,
+        id=binding.observation_ref,
+        version=binding.observation_version,
+        event_id=binding.event_id,
+        event_version=binding.event_version,
+        inference_run_id=binding.inference_run_id,
+        content_digest=binding.observation_digest,
+        item_count=1,
+        payload={"items": [{"name": "示例"}]},
+    )
+    if field is not None:
+        setattr(row, field, binding.event_version + 1 if field == "event_version" else "other")
+        with pytest.raises(BlockedOperation, match="VERSION_CONFLICT"):
+            setup.service.store_authorized_record(
+                setup.identity, binding, setup.request.expected, row
+            )
+        assert setup.repo.staged == []
+    else:
+        assert (
+            setup.service.store_authorized_record(
+                setup.identity, binding, setup.request.expected, row
+            )
+            is row
+        )
+
+
+@pytest.mark.parametrize("mismatch", [False, True])
+def test_source_creation_requires_dependency_index_to_match_payload(setup, mismatch):
+    enable_creation_double(setup)
+    view = setup.repo.views["view"]
+    record = view.manifest["nutrition_records"][0]
+    ref, payload = record["ref"], deepcopy(record["record"])
+    row = AnalysisSourceVersion(
+        household_id=setup.identity.household_id,
+        id=ref["id"],
+        kind=ref["kind"],
+        version=ref["version"],
+        version_key=version_key(ref["version"]),
+        content_digest=ref["content_digest"],
+        payload=payload,
+        source_refs=[] if mismatch else deepcopy(payload["source_refs"]),
+    )
+    if mismatch:
+        with pytest.raises(BlockedOperation, match="VERSION_CONFLICT"):
+            setup.service.store_authorized_record(
+                setup.identity, setup.request.binding, setup.request.expected, row
+            )
+        assert setup.repo.staged == []
+    else:
+        assert (
+            setup.service.store_authorized_record(
+                setup.identity, setup.request.binding, setup.request.expected, row
+            )
+            is row
+        )
+
+
 def test_reference_outside_view_rejected_without_latest_lookup(setup):
     raw = setup.request.model_dump(mode="json")
     raw["selected_refs"][0]["id"] = "outside_manifest"
@@ -463,6 +566,57 @@ def test_not_implemented_verification_is_not_treated_as_passed(setup):
     setup.authority.verify = pending
     with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
         setup.service.publish_analysis_result(setup.identity, setup.request)
+    assert setup.repo.staged == []
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        None,
+        "id",
+        "task_id",
+        "subject_user_id",
+        "input_version",
+        "confirmation_version",
+        "execution_generation",
+        "lease_generation",
+        "frozen_input",
+    ],
+)
+def test_attempt_creation_reconciles_snapshot_with_structured_fields(setup, field):
+    enable_creation_double(setup)
+    binding, expected = setup.request.binding, setup.request.expected
+    frozen = setup.request.frozen_input.model_dump(mode="json")
+    row = AnalysisAttempt(
+        household_id=binding.household_id,
+        id=binding.analysis_attempt_id,
+        task_id=binding.task_id,
+        subject_user_id=binding.subject_user_id,
+        observation_ref=binding.observation_ref,
+        observation_version=binding.observation_version,
+        food_index=binding.food_index,
+        input_version=binding.input_version,
+        confirmation_version=binding.confirmation_version,
+        execution_generation=expected.execution_generation,
+        lease_generation=expected.lease_generation,
+        lease_until=setup.repo.attempt.lease_until,
+        execution_not_after=setup.repo.attempt.execution_not_after,
+        state="active",
+        binding=binding.model_dump(mode="json"),
+        frozen_input=frozen,
+        input_digest=canonical_digest(frozen),
+    )
+    if field is None:
+        assert setup.service.store_authorized_record(setup.identity, binding, expected, row) is row
+        return
+    if field == "frozen_input":
+        row.frozen_input["provided_fields"] = ["absent"]
+        row.input_digest = canonical_digest(row.frozen_input)
+    else:
+        value = getattr(row, field)
+        setattr(row, field, value + 1 if isinstance(value, int) else "other")
+    with pytest.raises((BlockedOperation, ValidationError)):
+        setup.service.store_authorized_record(setup.identity, binding, expected, row)
     assert setup.repo.staged == []
 
 
