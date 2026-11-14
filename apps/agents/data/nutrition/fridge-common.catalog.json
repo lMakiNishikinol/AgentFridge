@@ -1,0 +1,6222 @@
+{
+  "mode": "reference",
+  "nutrition": [
+    {
+      "record_id": "china_cdc_fct_371",
+      "food_name": "白萝卜",
+      "aliases": [
+        "莱菔"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "22.71",
+        "protein_g": "0.9",
+        "fat_g": "0.1",
+        "carbohydrate_g": "5.0",
+        "fiber_g": null,
+        "sodium_mg": "61.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_371",
+        "title": "中国疾控中心营养与健康所 · 白萝卜[莱菔](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/371.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_376",
+      "food_name": "青萝卜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "32.98",
+        "protein_g": "1.3",
+        "fat_g": "0.2",
+        "carbohydrate_g": "6.8",
+        "fiber_g": null,
+        "sodium_mg": "69.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_376",
+        "title": "中国疾控中心营养与健康所 · 青萝卜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/376.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_380",
+      "food_name": "胡萝卜",
+      "aliases": [
+        "红胡萝卜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "39.20",
+        "protein_g": "1.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "8.8",
+        "fiber_g": null,
+        "sodium_mg": "71.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_380",
+        "title": "中国疾控中心营养与健康所 · 胡萝卜(红)[金笋，丁香萝卜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/380.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_384",
+      "food_name": "甜菜根",
+      "aliases": [
+        "甜菜头"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "87.72",
+        "protein_g": "1.0",
+        "fat_g": "0.1",
+        "carbohydrate_g": "23.5",
+        "fiber_g": null,
+        "sodium_mg": "20.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_384",
+        "title": "中国疾控中心营养与健康所 · 甜菜根[甜菜头，糖萝卜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/384.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_389",
+      "food_name": "荷兰豆",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "29.64",
+        "protein_g": "2.5",
+        "fat_g": "0.3",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "8.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_389",
+        "title": "中国疾控中心营养与健康所 · 荷兰豆",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/389.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_391",
+      "food_name": "毛豆",
+      "aliases": [
+        "菜用大豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "131.45",
+        "protein_g": "13.1",
+        "fat_g": "5.0",
+        "carbohydrate_g": "10.5",
+        "fiber_g": null,
+        "sodium_mg": "3.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_391",
+        "title": "中国疾控中心营养与健康所 · 毛豆[青豆，菜用大豆](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/391.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_392",
+      "food_name": "四季豆",
+      "aliases": [
+        "菜豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "31.55",
+        "protein_g": "2.0",
+        "fat_g": "0.4",
+        "carbohydrate_g": "5.7",
+        "fiber_g": null,
+        "sodium_mg": "8.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_392",
+        "title": "中国疾控中心营养与健康所 · 四季豆[菜豆]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/392.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_393",
+      "food_name": "鲜豌豆",
+      "aliases": [
+        "豌豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "112.33",
+        "protein_g": "7.4",
+        "fat_g": "0.3",
+        "carbohydrate_g": "21.2",
+        "fiber_g": null,
+        "sodium_mg": "1.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_393",
+        "title": "中国疾控中心营养与健康所 · 豌豆(带荚,鲜)[回回豆]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/393.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_397",
+      "food_name": "豇豆",
+      "aliases": [
+        "长豆角"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "33.46",
+        "protein_g": "2.9",
+        "fat_g": "0.3",
+        "carbohydrate_g": "5.9",
+        "fiber_g": null,
+        "sodium_mg": "2.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_397",
+        "title": "中国疾控中心营养与健康所 · 豇豆",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/397.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_399",
+      "food_name": "黄豆芽",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "47.56",
+        "protein_g": "4.5",
+        "fat_g": "1.6",
+        "carbohydrate_g": "4.5",
+        "fiber_g": null,
+        "sodium_mg": "7.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_399",
+        "title": "中国疾控中心营养与健康所 · 黄豆芽",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/399.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_400",
+      "food_name": "绿豆芽",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "19.60",
+        "protein_g": "2.1",
+        "fat_g": "0.1",
+        "carbohydrate_g": "2.9",
+        "fiber_g": null,
+        "sodium_mg": "4.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_400",
+        "title": "中国疾控中心营养与健康所 · 绿豆芽",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/400.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_402",
+      "food_name": "茄子",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23.42",
+        "protein_g": "1.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "5.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_402",
+        "title": "中国疾控中心营养与健康所 · 茄子(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/402.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_405",
+      "food_name": "番茄",
+      "aliases": [
+        "西红柿"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "20.55",
+        "protein_g": "0.9",
+        "fat_g": "0.2",
+        "carbohydrate_g": "4.0",
+        "fiber_g": null,
+        "sodium_mg": "5.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_405",
+        "title": "中国疾控中心营养与健康所 · 番茄[西红柿]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/405.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_408",
+      "food_name": "小红辣椒",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "38.00",
+        "protein_g": "1.3",
+        "fat_g": "0.4",
+        "carbohydrate_g": "8.9",
+        "fiber_g": null,
+        "sodium_mg": "2.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_408",
+        "title": "中国疾控中心营养与健康所 · 辣椒(红，小)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/408.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_409",
+      "food_name": "青尖椒",
+      "aliases": [
+        "青辣椒",
+        "尖椒"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "27.49",
+        "protein_g": "1.4",
+        "fat_g": "0.3",
+        "carbohydrate_g": "5.8",
+        "fiber_g": null,
+        "sodium_mg": "2.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_409",
+        "title": "中国疾控中心营养与健康所 · 辣椒(青，尖)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/409.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_410",
+      "food_name": "甜椒",
+      "aliases": [
+        "灯笼椒",
+        "柿子椒"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "24.86",
+        "protein_g": "1.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "5.4",
+        "fiber_g": null,
+        "sodium_mg": "3.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_410",
+        "title": "中国疾控中心营养与健康所 · 甜椒[灯笼椒，柿子椒]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/410.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_412",
+      "food_name": "秋葵",
+      "aliases": [
+        "黄秋葵",
+        "羊角豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "45.41",
+        "protein_g": "2.0",
+        "fat_g": "0.1",
+        "carbohydrate_g": "11.0",
+        "fiber_g": null,
+        "sodium_mg": "3.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_412",
+        "title": "中国疾控中心营养与健康所 · 秋葵[黄秋葵，羊角豆]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/412.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_413",
+      "food_name": "樱桃番茄",
+      "aliases": [
+        "圣女果",
+        "小西红柿"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "25.57",
+        "protein_g": "1.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "5.8",
+        "fiber_g": "1.80",
+        "sodium_mg": "10.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_413",
+        "title": "中国疾控中心营养与健康所 · 樱桃番茄[小西红柿]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/413.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_419",
+      "food_name": "冬瓜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "12.43",
+        "protein_g": "0.4",
+        "fat_g": "0.2",
+        "carbohydrate_g": "2.6",
+        "fiber_g": null,
+        "sodium_mg": "1.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_419",
+        "title": "中国疾控中心营养与健康所 · 冬瓜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/419.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_422",
+      "food_name": "黄瓜",
+      "aliases": [
+        "胡瓜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "15.77",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "2.9",
+        "fiber_g": null,
+        "sodium_mg": "4.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_422",
+        "title": "中国疾控中心营养与健康所 · 黄瓜[胡瓜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/422.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_425",
+      "food_name": "苦瓜",
+      "aliases": [
+        "凉瓜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "21.75",
+        "protein_g": "1.0",
+        "fat_g": "0.1",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "2.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_425",
+        "title": "中国疾控中心营养与健康所 · 苦瓜[凉瓜，癞瓜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/425.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_426",
+      "food_name": "南瓜",
+      "aliases": [
+        "倭瓜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23.66",
+        "protein_g": "0.7",
+        "fat_g": "0.1",
+        "carbohydrate_g": "5.3",
+        "fiber_g": null,
+        "sodium_mg": "0.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_426",
+        "title": "中国疾控中心营养与健康所 · 南瓜[倭瓜，番瓜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/426.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_429",
+      "food_name": "丝瓜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "21.51",
+        "protein_g": "1.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "4.2",
+        "fiber_g": null,
+        "sodium_mg": "2.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_429",
+        "title": "中国疾控中心营养与健康所 · 丝瓜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/429.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_431",
+      "food_name": "西葫芦",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "19.12",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "3.8",
+        "fiber_g": null,
+        "sodium_mg": "5.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_431",
+        "title": "中国疾控中心营养与健康所 · 西葫芦",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/431.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_436",
+      "food_name": "大蒜",
+      "aliases": [
+        "蒜头"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "129.78",
+        "protein_g": "4.5",
+        "fat_g": "0.2",
+        "carbohydrate_g": "27.6",
+        "fiber_g": null,
+        "sodium_mg": "19.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_436",
+        "title": "中国疾控中心营养与健康所 · 大蒜[蒜头](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/436.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_440",
+      "food_name": "蒜薹",
+      "aliases": [
+        "蒜苔"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "66.20",
+        "protein_g": "2.0",
+        "fat_g": "0.1",
+        "carbohydrate_g": "15.4",
+        "fiber_g": null,
+        "sodium_mg": "3.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_440",
+        "title": "中国疾控中心营养与健康所 · 蒜苔",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/440.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_441",
+      "food_name": "大葱",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "33.22",
+        "protein_g": "1.7",
+        "fat_g": "0.3",
+        "carbohydrate_g": "6.5",
+        "fiber_g": null,
+        "sodium_mg": "4.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_441",
+        "title": "中国疾控中心营养与健康所 · 大葱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/441.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_443",
+      "food_name": "小葱",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "27.01",
+        "protein_g": "1.6",
+        "fat_g": "0.4",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "10.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_443",
+        "title": "中国疾控中心营养与健康所 · 葱(小葱,鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/443.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_444",
+      "food_name": "洋葱",
+      "aliases": [
+        "葱头"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "40.87",
+        "protein_g": "1.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "9.0",
+        "fiber_g": null,
+        "sodium_mg": "4.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_444",
+        "title": "中国疾控中心营养与健康所 · 洋葱[葱头](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/444.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_445",
+      "food_name": "韭菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "28.92",
+        "protein_g": "2.4",
+        "fat_g": "0.4",
+        "carbohydrate_g": "4.6",
+        "fiber_g": null,
+        "sodium_mg": "8.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_445",
+        "title": "中国疾控中心营养与健康所 · 韭菜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/445.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_446",
+      "food_name": "韭黄",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "24.38",
+        "protein_g": "2.3",
+        "fat_g": "0.2",
+        "carbohydrate_g": "3.9",
+        "fiber_g": null,
+        "sodium_mg": "6.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_446",
+        "title": "中国疾控中心营养与健康所 · 韭黄[韭芽]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/446.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_450",
+      "food_name": "大白菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "18.16",
+        "protein_g": "1.5",
+        "fat_g": "0.1",
+        "carbohydrate_g": "3.2",
+        "fiber_g": null,
+        "sodium_mg": "57.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_450",
+        "title": "中国疾控中心营养与健康所 · 大白菜(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/450.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_452",
+      "food_name": "小白菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "17.45",
+        "protein_g": "1.5",
+        "fat_g": "0.3",
+        "carbohydrate_g": "2.7",
+        "fiber_g": null,
+        "sodium_mg": "73.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_452",
+        "title": "中国疾控中心营养与健康所 · 小白菜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/452.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_457",
+      "food_name": "油菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "24.86",
+        "protein_g": "1.8",
+        "fat_g": "0.5",
+        "carbohydrate_g": "3.8",
+        "fiber_g": null,
+        "sodium_mg": "55.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_457",
+        "title": "中国疾控中心营养与健康所 · 油菜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/457.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_461",
+      "food_name": "娃娃菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "12.43",
+        "protein_g": "1.9",
+        "fat_g": null,
+        "carbohydrate_g": "2.4",
+        "fiber_g": "2.30",
+        "sodium_mg": "19.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_461",
+        "title": "中国疾控中心营养与健康所 · 娃娃菜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/461.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_463",
+      "food_name": "圆白菜",
+      "aliases": [
+        "卷心菜",
+        "包菜",
+        "结球甘蓝"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "24.38",
+        "protein_g": "1.5",
+        "fat_g": "0.2",
+        "carbohydrate_g": "4.6",
+        "fiber_g": null,
+        "sodium_mg": "27.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_463",
+        "title": "中国疾控中心营养与健康所 · 甘蓝[圆白菜，卷心菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/463.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_464",
+      "food_name": "花椰菜",
+      "aliases": [
+        "菜花",
+        "花菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "26.29",
+        "protein_g": "2.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "4.6",
+        "fiber_g": null,
+        "sodium_mg": "31.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_464",
+        "title": "中国疾控中心营养与健康所 · 菜花[花椰菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/464.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_465",
+      "food_name": "西兰花",
+      "aliases": [
+        "绿菜花"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "36.09",
+        "protein_g": "4.1",
+        "fat_g": "0.6",
+        "carbohydrate_g": "4.3",
+        "fiber_g": null,
+        "sodium_mg": "18.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_465",
+        "title": "中国疾控中心营养与健康所 · 西兰花[绿菜花]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/465.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_468",
+      "food_name": "芥蓝",
+      "aliases": [
+        "盖蓝菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "21.99",
+        "protein_g": "2.8",
+        "fat_g": "0.4",
+        "carbohydrate_g": "2.6",
+        "fiber_g": null,
+        "sodium_mg": "50.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_468",
+        "title": "中国疾控中心营养与健康所 · 芥蓝[甘蓝菜，盖蓝菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/468.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_469",
+      "food_name": "紫甘蓝",
+      "aliases": [
+        "紫包菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "25.33",
+        "protein_g": "1.2",
+        "fat_g": "0.2",
+        "carbohydrate_g": "6.2",
+        "fiber_g": "3.00",
+        "sodium_mg": "27.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_469",
+        "title": "中国疾控中心营养与健康所 · 结球甘蓝(紫)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/469.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_473",
+      "food_name": "菠菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "27.72",
+        "protein_g": "2.6",
+        "fat_g": "0.3",
+        "carbohydrate_g": "4.5",
+        "fiber_g": null,
+        "sodium_mg": "85.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_473",
+        "title": "中国疾控中心营养与健康所 · 菠菜[赤根菜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/473.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_479",
+      "food_name": "芹菜",
+      "aliases": [
+        "旱芹",
+        "白茎芹菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "16.97",
+        "protein_g": "0.8",
+        "fat_g": "0.1",
+        "carbohydrate_g": "3.9",
+        "fiber_g": null,
+        "sodium_mg": "73.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_479",
+        "title": "中国疾控中心营养与健康所 · 芹菜(白茎)[旱芹，药芹]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/479.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_482",
+      "food_name": "油麦菜",
+      "aliases": [
+        "牛俐生菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "16.49",
+        "protein_g": "1.4",
+        "fat_g": "0.4",
+        "carbohydrate_g": "2.1",
+        "fiber_g": null,
+        "sodium_mg": "80.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_482",
+        "title": "中国疾控中心营养与健康所 · 生菜(牛俐)[油麦菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/482.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_483",
+      "food_name": "生菜",
+      "aliases": [
+        "叶用莴苣"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "14.58",
+        "protein_g": "1.3",
+        "fat_g": "0.3",
+        "carbohydrate_g": "2.0",
+        "fiber_g": null,
+        "sodium_mg": "32.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_483",
+        "title": "中国疾控中心营养与健康所 · 生菜(叶用莴苣)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/483.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_485",
+      "food_name": "香菜",
+      "aliases": [
+        "芫荽"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "33.46",
+        "protein_g": "1.8",
+        "fat_g": "0.4",
+        "carbohydrate_g": "6.2",
+        "fiber_g": null,
+        "sodium_mg": "48.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_485",
+        "title": "中国疾控中心营养与健康所 · 香菜[芫荽](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/485.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_487",
+      "food_name": "红苋菜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35.13",
+        "protein_g": "2.8",
+        "fat_g": "0.4",
+        "carbohydrate_g": "5.9",
+        "fiber_g": null,
+        "sodium_mg": "42.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_487",
+        "title": "中国疾控中心营养与健康所 · 苋菜(紫,鲜)[红苋]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/487.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_488",
+      "food_name": "茼蒿",
+      "aliases": [
+        "蓬蒿菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23.66",
+        "protein_g": "1.9",
+        "fat_g": "0.3",
+        "carbohydrate_g": "3.9",
+        "fiber_g": null,
+        "sodium_mg": "161.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_488",
+        "title": "中国疾控中心营养与健康所 · 茼蒿[蓬蒿菜，艾菜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/488.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_491",
+      "food_name": "莴笋",
+      "aliases": [
+        "茎用莴苣"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "15.06",
+        "protein_g": "1.0",
+        "fat_g": "0.1",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "36.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_491",
+        "title": "中国疾控中心营养与健康所 · 莴笋[莴苣](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/491.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_493",
+      "food_name": "空心菜",
+      "aliases": [
+        "蕹菜",
+        "藤藤菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23.18",
+        "protein_g": "2.2",
+        "fat_g": "0.3",
+        "carbohydrate_g": "3.6",
+        "fiber_g": null,
+        "sodium_mg": "94.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_493",
+        "title": "中国疾控中心营养与健康所 · 蕹菜[空心菜，藤藤菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/493.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_501",
+      "food_name": "春笋",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "25.33",
+        "protein_g": "2.4",
+        "fat_g": "0.1",
+        "carbohydrate_g": "5.1",
+        "fiber_g": null,
+        "sodium_mg": "6.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_501",
+        "title": "中国疾控中心营养与健康所 · 春笋(鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/501.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_502",
+      "food_name": "冬笋",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "42.30",
+        "protein_g": "4.1",
+        "fat_g": "0.1",
+        "carbohydrate_g": "6.5",
+        "fiber_g": null,
+        "sodium_mg": null
+      },
+      "source": {
+        "source_id": "china_cdc_fct_502",
+        "title": "中国疾控中心营养与健康所 · 冬笋(鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/502.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_510",
+      "food_name": "芦笋",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "22.47",
+        "protein_g": "1.4",
+        "fat_g": "0.1",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "3.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_510",
+        "title": "中国疾控中心营养与健康所 · 芦笋[石刁柏，龙须菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/510.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_516",
+      "food_name": "莲藕",
+      "aliases": [
+        "藕"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "73.61",
+        "protein_g": "1.9",
+        "fat_g": "0.2",
+        "carbohydrate_g": "16.4",
+        "fiber_g": null,
+        "sodium_mg": "44.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_516",
+        "title": "中国疾控中心营养与健康所 · 藕[莲藕]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/516.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_525",
+      "food_name": "山药",
+      "aliases": [
+        "薯蓣"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "58.08",
+        "protein_g": "1.9",
+        "fat_g": "0.2",
+        "carbohydrate_g": "12.4",
+        "fiber_g": null,
+        "sodium_mg": "18.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_525",
+        "title": "中国疾控中心营养与健康所 · 山药[薯蓣，大薯](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/525.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_526",
+      "food_name": "芋头",
+      "aliases": [
+        "芋艿"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "82.22",
+        "protein_g": "2.2",
+        "fat_g": "0.2",
+        "carbohydrate_g": "18.1",
+        "fiber_g": null,
+        "sodium_mg": "33.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_526",
+        "title": "中国疾控中心营养与健康所 · 芋头[芋艿，毛芋]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/526.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_528",
+      "food_name": "生姜",
+      "aliases": [
+        "鲜姜",
+        "姜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "46.61",
+        "protein_g": "1.3",
+        "fat_g": "0.6",
+        "carbohydrate_g": "10.3",
+        "fiber_g": null,
+        "sodium_mg": "14.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_528",
+        "title": "中国疾控中心营养与健康所 · 姜[黄姜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/528.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_561",
+      "food_name": "香椿芽",
+      "aliases": [
+        "香椿"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "50.91",
+        "protein_g": "1.7",
+        "fat_g": "0.4",
+        "carbohydrate_g": "10.9",
+        "fiber_g": null,
+        "sodium_mg": "4.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_561",
+        "title": "中国疾控中心营养与健康所 · 香椿[香椿芽](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/561.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_313",
+      "food_name": "土豆",
+      "aliases": [
+        "马铃薯",
+        "洋芋"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "78.39",
+        "protein_g": "2.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "17.2",
+        "fiber_g": null,
+        "sodium_mg": "2.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_313",
+        "title": "中国疾控中心营养与健康所 · 马铃薯[土豆，洋芋]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/313.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_316",
+      "food_name": "红心红薯",
+      "aliases": [
+        "红薯",
+        "红心甘薯"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "103.25",
+        "protein_g": "1.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "24.7",
+        "fiber_g": null,
+        "sodium_mg": "28.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_316",
+        "title": "中国疾控中心营养与健康所 · 甘薯(红心)[山芋，红薯]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/316.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_613",
+      "food_name": "苹果",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "54.73",
+        "protein_g": "0.2",
+        "fat_g": "0.2",
+        "carbohydrate_g": "13.5",
+        "fiber_g": null,
+        "sodium_mg": "1.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_613",
+        "title": "中国疾控中心营养与健康所 · 苹果(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/613.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_630",
+      "food_name": "梨",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "50.67",
+        "protein_g": "0.4",
+        "fat_g": "0.2",
+        "carbohydrate_g": "13.3",
+        "fiber_g": null,
+        "sodium_mg": "2.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_630",
+        "title": "中国疾控中心营养与健康所 · 梨(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/630.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_660",
+      "food_name": "桃",
+      "aliases": [
+        "桃子"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "51.39",
+        "protein_g": "0.9",
+        "fat_g": "0.1",
+        "carbohydrate_g": "12.2",
+        "fiber_g": null,
+        "sodium_mg": "5.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_660",
+        "title": "中国疾控中心营养与健康所 · 桃(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/660.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_666",
+      "food_name": "李子",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "38.00",
+        "protein_g": "0.7",
+        "fat_g": "0.2",
+        "carbohydrate_g": "8.7",
+        "fiber_g": null,
+        "sodium_mg": "3.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_666",
+        "title": "中国疾控中心营养与健康所 · 李子",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/666.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_669",
+      "food_name": "杏",
+      "aliases": [
+        "杏子"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "38.72",
+        "protein_g": "0.9",
+        "fat_g": "0.1",
+        "carbohydrate_g": "9.1",
+        "fiber_g": null,
+        "sodium_mg": "2.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_669",
+        "title": "中国疾控中心营养与健康所 · 杏",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/669.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_674",
+      "food_name": "鲜枣",
+      "aliases": [
+        "鲜红枣"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "126.91",
+        "protein_g": "1.1",
+        "fat_g": "0.3",
+        "carbohydrate_g": "30.5",
+        "fiber_g": null,
+        "sodium_mg": "1.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_674",
+        "title": "中国疾控中心营养与健康所 · 枣(鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/674.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_683",
+      "food_name": "樱桃",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "47.08",
+        "protein_g": "1.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "10.2",
+        "fiber_g": null,
+        "sodium_mg": "8.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_683",
+        "title": "中国疾控中心营养与健康所 · 樱桃",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/683.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_684",
+      "food_name": "葡萄",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "44.69",
+        "protein_g": "0.5",
+        "fat_g": "0.2",
+        "carbohydrate_g": "10.3",
+        "fiber_g": null,
+        "sodium_mg": "1.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_684",
+        "title": "中国疾控中心营养与健康所 · 葡萄(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/684.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_690",
+      "food_name": "石榴",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "73.14",
+        "protein_g": "1.4",
+        "fat_g": "0.2",
+        "carbohydrate_g": "18.7",
+        "fiber_g": null,
+        "sodium_mg": "0.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_690",
+        "title": "中国疾控中心营养与健康所 · 石榴(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/690.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_691",
+      "food_name": "柿子",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "74.57",
+        "protein_g": "0.4",
+        "fat_g": "0.1",
+        "carbohydrate_g": "18.5",
+        "fiber_g": null,
+        "sodium_mg": "0.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_691",
+        "title": "中国疾控中心营养与健康所 · 柿",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/691.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_693",
+      "food_name": "桑葚",
+      "aliases": [
+        "桑椹"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "57.60",
+        "protein_g": "1.7",
+        "fat_g": "0.4",
+        "carbohydrate_g": "13.8",
+        "fiber_g": null,
+        "sodium_mg": "2.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_693",
+        "title": "中国疾控中心营养与健康所 · 桑葚(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/693.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_700",
+      "food_name": "中华猕猴桃",
+      "aliases": [
+        "猕猴桃"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "61.90",
+        "protein_g": "0.8",
+        "fat_g": "0.6",
+        "carbohydrate_g": "14.5",
+        "fiber_g": null,
+        "sodium_mg": "10.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_700",
+        "title": "中国疾控中心营养与健康所 · 中华猕猴桃[毛叶猕猴桃]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/700.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_701",
+      "food_name": "草莓",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "32.27",
+        "protein_g": "1.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "7.1",
+        "fiber_g": null,
+        "sodium_mg": "4.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_701",
+        "title": "中国疾控中心营养与健康所 · 草莓[洋莓，凤阳草莓]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/701.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_704",
+      "food_name": "橙子",
+      "aliases": [
+        "橙"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "48.76",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "11.1",
+        "fiber_g": null,
+        "sodium_mg": "1.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_704",
+        "title": "中国疾控中心营养与健康所 · 橙",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/704.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_705",
+      "food_name": "柑橘",
+      "aliases": [
+        "柑桔"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "52.10",
+        "protein_g": "0.7",
+        "fat_g": "0.2",
+        "carbohydrate_g": "11.9",
+        "fiber_g": null,
+        "sodium_mg": "1.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_705",
+        "title": "中国疾控中心营养与健康所 · 柑桔(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/705.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_711",
+      "food_name": "柚子",
+      "aliases": [
+        "文旦",
+        "柚"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "42.78",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "9.5",
+        "fiber_g": null,
+        "sodium_mg": "3.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_711",
+        "title": "中国疾控中心营养与健康所 · 柚[文旦]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/711.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_712",
+      "food_name": "柠檬",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "37.52",
+        "protein_g": "1.1",
+        "fat_g": "1.2",
+        "carbohydrate_g": "6.2",
+        "fiber_g": null,
+        "sodium_mg": "1.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_712",
+        "title": "中国疾控中心营养与健康所 · 柠檬",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/712.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_716",
+      "food_name": "菠萝",
+      "aliases": [
+        "凤梨"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "43.98",
+        "protein_g": "0.5",
+        "fat_g": "0.1",
+        "carbohydrate_g": "10.8",
+        "fiber_g": null,
+        "sodium_mg": "0.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_716",
+        "title": "中国疾控中心营养与健康所 · 菠萝[凤梨，地菠萝]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/716.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_719",
+      "food_name": "番石榴",
+      "aliases": [
+        "芭乐"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "53.06",
+        "protein_g": "1.1",
+        "fat_g": "0.4",
+        "carbohydrate_g": "14.2",
+        "fiber_g": null,
+        "sodium_mg": "3.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_719",
+        "title": "中国疾控中心营养与健康所 · 番石榴[鸡矢果，番桃]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/719.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_720",
+      "food_name": "龙眼",
+      "aliases": [
+        "鲜桂圆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "72.42",
+        "protein_g": "1.2",
+        "fat_g": "0.1",
+        "carbohydrate_g": "16.6",
+        "fiber_g": null,
+        "sodium_mg": "3.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_720",
+        "title": "中国疾控中心营养与健康所 · 桂圆",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/720.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_722",
+      "food_name": "荔枝",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "71.70",
+        "protein_g": "0.9",
+        "fat_g": "0.2",
+        "carbohydrate_g": "16.6",
+        "fiber_g": null,
+        "sodium_mg": "1.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_722",
+        "title": "中国疾控中心营养与健康所 · 荔枝",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/722.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_723",
+      "food_name": "芒果",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35.13",
+        "protein_g": "0.6",
+        "fat_g": "0.2",
+        "carbohydrate_g": "8.3",
+        "fiber_g": null,
+        "sodium_mg": "2.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_723",
+        "title": "中国疾控中心营养与健康所 · 芒果[抹猛果，望果]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/723.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_724",
+      "food_name": "木瓜",
+      "aliases": [
+        "番木瓜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "29.16",
+        "protein_g": "0.4",
+        "fat_g": "0.1",
+        "carbohydrate_g": "7.0",
+        "fiber_g": null,
+        "sodium_mg": "28.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_724",
+        "title": "中国疾控中心营养与健康所 · 木瓜[番木瓜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/724.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_726",
+      "food_name": "香蕉",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "94.17",
+        "protein_g": "1.4",
+        "fat_g": "0.2",
+        "carbohydrate_g": "22.0",
+        "fiber_g": null,
+        "sodium_mg": "0.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_726",
+        "title": "中国疾控中心营养与健康所 · 香蕉[甘蕉]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/726.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_727",
+      "food_name": "杨梅",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "30.11",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "6.7",
+        "fiber_g": null,
+        "sodium_mg": "0.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_727",
+        "title": "中国疾控中心营养与健康所 · 杨梅[树梅，山杨梅]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/727.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_730",
+      "food_name": "枇杷",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "41.11",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "9.3",
+        "fiber_g": null,
+        "sodium_mg": "4.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_730",
+        "title": "中国疾控中心营养与健康所 · 枇杷",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/730.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_734",
+      "food_name": "火龙果",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "55.93",
+        "protein_g": "1.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "13.3",
+        "fiber_g": "2.00",
+        "sodium_mg": "2.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_734",
+        "title": "中国疾控中心营养与健康所 · 火龙果[仙蜜果、红龙果]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/734.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_735",
+      "food_name": "榴莲",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "151.05",
+        "protein_g": "2.6",
+        "fat_g": "3.3",
+        "carbohydrate_g": "28.3",
+        "fiber_g": "1.70",
+        "sodium_mg": "2.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_735",
+        "title": "中国疾控中心营养与健康所 · 榴莲",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/735.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_737",
+      "food_name": "哈密瓜",
+      "aliases": [
+        "哈蜜瓜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "34.66",
+        "protein_g": "0.5",
+        "fat_g": "0.1",
+        "carbohydrate_g": "7.9",
+        "fiber_g": null,
+        "sodium_mg": "26.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_737",
+        "title": "中国疾控中心营养与健康所 · 哈蜜瓜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/737.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_738",
+      "food_name": "甜瓜",
+      "aliases": [
+        "香瓜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "26.77",
+        "protein_g": "0.4",
+        "fat_g": "0.1",
+        "carbohydrate_g": "6.2",
+        "fiber_g": null,
+        "sodium_mg": "8.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_738",
+        "title": "中国疾控中心营养与健康所 · 甜瓜[香瓜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/738.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_739",
+      "food_name": "西瓜",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "26.29",
+        "protein_g": "0.6",
+        "fat_g": "0.1",
+        "carbohydrate_g": "5.8",
+        "fiber_g": null,
+        "sodium_mg": "3.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_739",
+        "title": "中国疾控中心营养与健康所 · 西瓜(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/739.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_575",
+      "food_name": "金针菇",
+      "aliases": [
+        "鲜金针菇"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "31.79",
+        "protein_g": "2.4",
+        "fat_g": "0.4",
+        "carbohydrate_g": "6.0",
+        "fiber_g": null,
+        "sodium_mg": "4.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_575",
+        "title": "中国疾控中心营养与健康所 · 金针菇[智力菇](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/575.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_576",
+      "food_name": "口蘑",
+      "aliases": [
+        "白蘑"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "277.72",
+        "protein_g": "38.7",
+        "fat_g": "3.3",
+        "carbohydrate_g": "31.6",
+        "fiber_g": null,
+        "sodium_mg": "5.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_576",
+        "title": "中国疾控中心营养与健康所 · 口蘑(白蘑)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/576.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_579",
+      "food_name": "干木耳",
+      "aliases": [
+        "干黑木耳"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "264.58",
+        "protein_g": "12.1",
+        "fat_g": "1.5",
+        "carbohydrate_g": "65.6",
+        "fiber_g": null,
+        "sodium_mg": "48.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_579",
+        "title": "中国疾控中心营养与健康所 · 木耳(干)[黑木耳，云耳]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/579.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_580",
+      "food_name": "泡发木耳",
+      "aliases": [
+        "水发木耳"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "26.77",
+        "protein_g": "1.5",
+        "fat_g": "0.2",
+        "carbohydrate_g": "6.0",
+        "fiber_g": null,
+        "sodium_mg": "8.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_580",
+        "title": "中国疾控中心营养与健康所 · 木耳(水发)[黑木耳，云耳]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/580.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_581",
+      "food_name": "平菇",
+      "aliases": [
+        "侧耳"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "24.14",
+        "protein_g": "1.9",
+        "fat_g": "0.3",
+        "carbohydrate_g": "4.6",
+        "fiber_g": null,
+        "sodium_mg": "3.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_581",
+        "title": "中国疾控中心营养与健康所 · 平菇[糙皮侧耳，青蘑]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/581.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_584",
+      "food_name": "鲜香菇",
+      "aliases": [
+        "香菇"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "25.57",
+        "protein_g": "2.2",
+        "fat_g": "0.3",
+        "carbohydrate_g": "5.2",
+        "fiber_g": null,
+        "sodium_mg": "1.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_584",
+        "title": "中国疾控中心营养与健康所 · 香菇[香蕈，冬菇](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/584.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_585",
+      "food_name": "干香菇",
+      "aliases": [
+        "冬菇干"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "274.62",
+        "protein_g": "20.0",
+        "fat_g": "1.2",
+        "carbohydrate_g": "61.7",
+        "fiber_g": null,
+        "sodium_mg": "11.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_585",
+        "title": "中国疾控中心营养与健康所 · 香菇(干)[香蕈，冬菇]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/585.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_587",
+      "food_name": "干银耳",
+      "aliases": [
+        "干白木耳"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "260.99",
+        "protein_g": "10.0",
+        "fat_g": "1.4",
+        "carbohydrate_g": "67.3",
+        "fiber_g": null,
+        "sodium_mg": "82.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_587",
+        "title": "中国疾控中心营养与健康所 · 银耳(干)[白木耳]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/587.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_602",
+      "food_name": "杏鲍菇",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35.37",
+        "protein_g": "1.3",
+        "fat_g": "0.1",
+        "carbohydrate_g": "8.3",
+        "fiber_g": null,
+        "sodium_mg": "3.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_602",
+        "title": "中国疾控中心营养与健康所 · 杏鲍菇",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/602.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_605",
+      "food_name": "鲜海带",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "13.15",
+        "protein_g": "1.2",
+        "fat_g": "0.1",
+        "carbohydrate_g": "2.1",
+        "fiber_g": null,
+        "sodium_mg": "8.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_605",
+        "title": "中国疾控中心营养与健康所 · 海带[江白菜](鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/605.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_606",
+      "food_name": "干海带",
+      "aliases": [
+        "干昆布"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "90.11",
+        "protein_g": "1.8",
+        "fat_g": "0.1",
+        "carbohydrate_g": "23.4",
+        "fiber_g": null,
+        "sodium_mg": "327.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_606",
+        "title": "中国疾控中心营养与健康所 · 海带(干)[江白菜，昆布]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/606.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_607",
+      "food_name": "泡发海带",
+      "aliases": [
+        "水浸海带"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "15.54",
+        "protein_g": "1.1",
+        "fat_g": "0.1",
+        "carbohydrate_g": "3.0",
+        "fiber_g": null,
+        "sodium_mg": "107.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_607",
+        "title": "中国疾控中心营养与健康所 · 海带(浸)[江白菜，昆布]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/607.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_611",
+      "food_name": "干紫菜",
+      "aliases": [
+        "紫菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "250.96",
+        "protein_g": "26.7",
+        "fat_g": "1.1",
+        "carbohydrate_g": "44.1",
+        "fiber_g": null,
+        "sodium_mg": "710.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_611",
+        "title": "中国疾控中心营养与健康所 · 紫菜(干)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/611.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_612",
+      "food_name": "干裙带菜",
+      "aliases": [
+        "裙带菜"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "197.90",
+        "protein_g": "25.0",
+        "fat_g": "1.7",
+        "carbohydrate_g": "41.5",
+        "fiber_g": "40.60",
+        "sodium_mg": "4411.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_612",
+        "title": "中国疾控中心营养与健康所 · 裙带菜(干)[海芥菜、海木耳]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/612.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_779",
+      "food_name": "猪肉（肥瘦）",
+      "aliases": [
+        "猪肉",
+        "肥瘦猪肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "390.54",
+        "protein_g": "13.2",
+        "fat_g": "37.0",
+        "carbohydrate_g": "2.4",
+        "fiber_g": null,
+        "sodium_mg": "59.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_779",
+        "title": "中国疾控中心营养与健康所 · 猪肉(肥瘦)(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/779.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_783",
+      "food_name": "猪五花肉",
+      "aliases": [
+        "五花肉",
+        "猪肋条肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "559.51",
+        "protein_g": "9.3",
+        "fat_g": "59.0",
+        "carbohydrate_g": "0.0",
+        "fiber_g": null,
+        "sodium_mg": "80.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_783",
+        "title": "中国疾控中心营养与健康所 · 猪肉(肋条肉)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/783.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_784",
+      "food_name": "猪里脊",
+      "aliases": [
+        "猪里脊肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "154.88",
+        "protein_g": "20.2",
+        "fat_g": "7.9",
+        "carbohydrate_g": "0.7",
+        "fiber_g": null,
+        "sodium_mg": "43.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_784",
+        "title": "中国疾控中心营养与健康所 · 猪肉(里脊)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/784.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_788",
+      "food_name": "瘦猪肉",
+      "aliases": [
+        "猪瘦肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "143.40",
+        "protein_g": "20.3",
+        "fat_g": "6.2",
+        "carbohydrate_g": "1.5",
+        "fiber_g": null,
+        "sodium_mg": "57.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_788",
+        "title": "中国疾控中心营养与健康所 · 猪肉(瘦)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/788.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_789",
+      "food_name": "猪腿肉",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "189.29",
+        "protein_g": "17.9",
+        "fat_g": "12.8",
+        "carbohydrate_g": "0.8",
+        "fiber_g": null,
+        "sodium_mg": "63.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_789",
+        "title": "中国疾控中心营养与健康所 · 猪肉(腿)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/789.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_790",
+      "food_name": "猪大肠",
+      "aliases": [
+        "肥肠"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "193.36",
+        "protein_g": "6.9",
+        "fat_g": "18.7",
+        "carbohydrate_g": "0.0",
+        "fiber_g": null,
+        "sodium_mg": "116.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_790",
+        "title": "中国疾控中心营养与健康所 · 猪大肠",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/790.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_793",
+      "food_name": "猪蹄",
+      "aliases": [
+        "猪脚"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "258.13",
+        "protein_g": "22.6",
+        "fat_g": "18.8",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "101.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_793",
+        "title": "中国疾控中心营养与健康所 · 猪蹄",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/793.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_794",
+      "food_name": "猪小排",
+      "aliases": [
+        "猪排骨",
+        "排骨",
+        "小排"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "275.10",
+        "protein_g": "16.7",
+        "fat_g": "23.1",
+        "carbohydrate_g": "0.7",
+        "fiber_g": null,
+        "sodium_mg": "62.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_794",
+        "title": "中国疾控中心营养与健康所 · 猪小排",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/794.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_795",
+      "food_name": "猪肚",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "109.70",
+        "protein_g": "15.2",
+        "fat_g": "5.1",
+        "carbohydrate_g": "0.7",
+        "fiber_g": null,
+        "sodium_mg": "75.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_795",
+        "title": "中国疾控中心营养与健康所 · 猪肚",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/795.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_797",
+      "food_name": "猪肝",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "129.78",
+        "protein_g": "19.3",
+        "fat_g": "3.5",
+        "carbohydrate_g": "5.0",
+        "fiber_g": null,
+        "sodium_mg": "68.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_797",
+        "title": "中国疾控中心营养与健康所 · 猪肝",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/797.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_802",
+      "food_name": "猪心",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "118.79",
+        "protein_g": "16.6",
+        "fat_g": "5.3",
+        "carbohydrate_g": "1.1",
+        "fiber_g": null,
+        "sodium_mg": "71.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_802",
+        "title": "中国疾控中心营养与健康所 · 猪心",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/802.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_804",
+      "food_name": "叉烧肉",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "278.20",
+        "protein_g": "23.8",
+        "fat_g": "16.9",
+        "carbohydrate_g": "7.9",
+        "fiber_g": null,
+        "sodium_mg": "818.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_804",
+        "title": "中国疾控中心营养与健康所 · 叉烧肉",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/804.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_805",
+      "food_name": "培根",
+      "aliases": [
+        "腊肉（培根）"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "180.69",
+        "protein_g": "22.3",
+        "fat_g": "9.0",
+        "carbohydrate_g": "2.6",
+        "fiber_g": null,
+        "sodium_mg": "51.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_805",
+        "title": "中国疾控中心营养与健康所 · 腊肉(培根)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/805.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_806",
+      "food_name": "生腊肉",
+      "aliases": [
+        "腊肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "491.40",
+        "protein_g": "11.8",
+        "fat_g": "48.8",
+        "carbohydrate_g": "2.9",
+        "fiber_g": null,
+        "sodium_mg": "763.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_806",
+        "title": "中国疾控中心营养与健康所 · 腊肉(生)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/806.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_807",
+      "food_name": "午餐肉",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "227.53",
+        "protein_g": "9.4",
+        "fat_g": "15.9",
+        "carbohydrate_g": "12.0",
+        "fiber_g": null,
+        "sodium_mg": "981.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_807",
+        "title": "中国疾控中心营养与健康所 · 午餐肉",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/807.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_809",
+      "food_name": "卤猪肝",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "203.39",
+        "protein_g": "26.4",
+        "fat_g": "8.3",
+        "carbohydrate_g": "5.6",
+        "fiber_g": null,
+        "sodium_mg": "674.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_809",
+        "title": "中国疾控中心营养与健康所 · 猪肝(卤煮)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/809.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_810",
+      "food_name": "熟猪蹄",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "259.32",
+        "protein_g": "23.6",
+        "fat_g": "17.0",
+        "carbohydrate_g": "3.2",
+        "fiber_g": null,
+        "sodium_mg": "363.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_810",
+        "title": "中国疾控中心营养与健康所 · 猪蹄(熟)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/810.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_811",
+      "food_name": "猪肉松",
+      "aliases": [
+        "肉松"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "398.66",
+        "protein_g": "23.4",
+        "fat_g": "11.5",
+        "carbohydrate_g": "49.7",
+        "fiber_g": null,
+        "sodium_mg": "469.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_811",
+        "title": "中国疾控中心营养与健康所 · 猪肉松(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/811.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_814",
+      "food_name": "广式香肠",
+      "aliases": [
+        "广东香肠",
+        "广式腊肠"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "429.02",
+        "protein_g": "18.0",
+        "fat_g": "37.3",
+        "carbohydrate_g": "6.4",
+        "fiber_g": null,
+        "sodium_mg": "1477.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_814",
+        "title": "中国疾控中心营养与健康所 · 广东香肠",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/814.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_815",
+      "food_name": "火腿肠",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "212.24",
+        "protein_g": "14.0",
+        "fat_g": "10.4",
+        "carbohydrate_g": "15.6",
+        "fiber_g": null,
+        "sodium_mg": "771.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_815",
+        "title": "中国疾控中心营养与健康所 · 火腿肠",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/815.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_821",
+      "food_name": "火腿",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "327.20",
+        "protein_g": "16.0",
+        "fat_g": "27.4",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "1086.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_821",
+        "title": "中国疾控中心营养与健康所 · 火腿",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/821.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_823",
+      "food_name": "牛肉（肥瘦）",
+      "aliases": [
+        "牛肉",
+        "肥瘦牛肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "126.20",
+        "protein_g": "19.9",
+        "fat_g": "4.2",
+        "carbohydrate_g": "2.0",
+        "fiber_g": null,
+        "sodium_mg": "84.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_823",
+        "title": "中国疾控中心营养与健康所 · 牛肉(肥瘦)(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/823.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_826",
+      "food_name": "牛后腱",
+      "aliases": [
+        "牛腱子",
+        "牛腱肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "99.43",
+        "protein_g": "20.1",
+        "fat_g": "1.0",
+        "carbohydrate_g": "2.2",
+        "fiber_g": null,
+        "sodium_mg": "85.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_826",
+        "title": "中国疾控中心营养与健康所 · 牛肉(后腱)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/826.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_827",
+      "food_name": "牛里脊",
+      "aliases": [
+        "牛里脊肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "107.79",
+        "protein_g": "22.2",
+        "fat_g": "0.9",
+        "carbohydrate_g": "2.4",
+        "fiber_g": null,
+        "sodium_mg": "75.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_827",
+        "title": "中国疾控中心营养与健康所 · 牛肉(里脊)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/827.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_830",
+      "food_name": "瘦牛肉",
+      "aliases": [
+        "牛瘦肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "107.31",
+        "protein_g": "20.2",
+        "fat_g": "2.3",
+        "carbohydrate_g": "1.2",
+        "fiber_g": null,
+        "sodium_mg": "53.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_830",
+        "title": "中国疾控中心营养与健康所 · 牛肉(瘦)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/830.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_834",
+      "food_name": "牛肚",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "73.14",
+        "protein_g": "14.5",
+        "fat_g": "1.6",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "60.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_834",
+        "title": "中国疾控中心营养与健康所 · 牛肚",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/834.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_841",
+      "food_name": "酱牛肉",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "245.94",
+        "protein_g": "31.4",
+        "fat_g": "11.9",
+        "carbohydrate_g": "3.2",
+        "fiber_g": null,
+        "sodium_mg": "869.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_841",
+        "title": "中国疾控中心营养与健康所 · 酱牛肉",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/841.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_844",
+      "food_name": "羊肉（肥瘦）",
+      "aliases": [
+        "羊肉",
+        "肥瘦羊肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "201.96",
+        "protein_g": "19.0",
+        "fat_g": "14.1",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "80.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_844",
+        "title": "中国疾控中心营养与健康所 · 羊肉(肥瘦)(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/844.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_845",
+      "food_name": "羊后腿肉",
+      "aliases": [
+        "羊腿肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "110.42",
+        "protein_g": "19.5",
+        "fat_g": "3.4",
+        "carbohydrate_g": "0.3",
+        "fiber_g": null,
+        "sodium_mg": "60.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_845",
+        "title": "中国疾控中心营养与健康所 · 羊肉(后腿)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/845.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_876",
+      "food_name": "鸡肉",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "166.83",
+        "protein_g": "19.3",
+        "fat_g": "9.4",
+        "carbohydrate_g": "1.3",
+        "fiber_g": null,
+        "sodium_mg": "63.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_876",
+        "title": "中国疾控中心营养与健康所 · 鸡(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/876.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_879",
+      "food_name": "乌鸡",
+      "aliases": [
+        "乌骨鸡"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "112.09",
+        "protein_g": "22.3",
+        "fat_g": "2.3",
+        "carbohydrate_g": "0.3",
+        "fiber_g": null,
+        "sodium_mg": "64.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_879",
+        "title": "中国疾控中心营养与健康所 · 鸡(乌骨鸡)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/879.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_880",
+      "food_name": "鸡胸肉",
+      "aliases": [
+        "鸡胸脯肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "133.13",
+        "protein_g": "19.4",
+        "fat_g": "5.0",
+        "carbohydrate_g": "2.5",
+        "fiber_g": null,
+        "sodium_mg": "34.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_880",
+        "title": "中国疾控中心营养与健康所 · 鸡胸脯肉",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/880.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_881",
+      "food_name": "鸡翅",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "193.83",
+        "protein_g": "17.4",
+        "fat_g": "11.8",
+        "carbohydrate_g": "4.6",
+        "fiber_g": null,
+        "sodium_mg": "50.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_881",
+        "title": "中国疾控中心营养与健康所 · 鸡翅",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/881.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_882",
+      "food_name": "鸡腿",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "179.97",
+        "protein_g": "16.0",
+        "fat_g": "13.0",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "64.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_882",
+        "title": "中国疾控中心营养与健康所 · 鸡腿",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/882.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_883",
+      "food_name": "鸡爪",
+      "aliases": [
+        "凤爪"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "253.11",
+        "protein_g": "23.9",
+        "fat_g": "16.4",
+        "carbohydrate_g": "2.7",
+        "fiber_g": null,
+        "sodium_mg": "169.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_883",
+        "title": "中国疾控中心营养与健康所 · 鸡爪",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/883.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_884",
+      "food_name": "鸡肝",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "121.18",
+        "protein_g": "16.6",
+        "fat_g": "4.8",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "92.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_884",
+        "title": "中国疾控中心营养与健康所 · 鸡肝",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/884.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_887",
+      "food_name": "鸡胗",
+      "aliases": [
+        "鸡肫"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "119.02",
+        "protein_g": "19.2",
+        "fat_g": "2.8",
+        "carbohydrate_g": "4.0",
+        "fiber_g": null,
+        "sodium_mg": "74.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_887",
+        "title": "中国疾控中心营养与健康所 · 鸡肫[鸡胗]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/887.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_889",
+      "food_name": "烤鸡",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "239.01",
+        "protein_g": "22.4",
+        "fat_g": "16.7",
+        "carbohydrate_g": "0.1",
+        "fiber_g": null,
+        "sodium_mg": "472.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_889",
+        "title": "中国疾控中心营养与健康所 · 烤鸡",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/889.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_891",
+      "food_name": "鸭肉",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "238.05",
+        "protein_g": "15.5",
+        "fat_g": "19.7",
+        "carbohydrate_g": "0.2",
+        "fiber_g": null,
+        "sodium_mg": "69.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_891",
+        "title": "中国疾控中心营养与健康所 · 鸭(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/891.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_892",
+      "food_name": "鸭胸肉",
+      "aliases": [
+        "鸭胸脯肉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "90.58",
+        "protein_g": "15.0",
+        "fat_g": "1.5",
+        "carbohydrate_g": "4.0",
+        "fiber_g": null,
+        "sodium_mg": "60.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_892",
+        "title": "中国疾控中心营养与健康所 · 鸭胸脯肉",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/892.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_894",
+      "food_name": "鸭掌",
+      "aliases": [
+        "鸭脚"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "151.29",
+        "protein_g": "26.9",
+        "fat_g": "1.9",
+        "carbohydrate_g": "6.2",
+        "fiber_g": null,
+        "sodium_mg": "61.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_894",
+        "title": "中国疾控中心营养与健康所 · 鸭掌",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/894.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_899",
+      "food_name": "鸭血",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "109.23",
+        "protein_g": "13.6",
+        "fat_g": "0.4",
+        "carbohydrate_g": "12.4",
+        "fiber_g": null,
+        "sodium_mg": "173.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_899",
+        "title": "中国疾控中心营养与健康所 · 鸭血(白鸭)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/899.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_903",
+      "food_name": "盐水鸭",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "309.75",
+        "protein_g": "16.6",
+        "fat_g": "26.1",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "1557.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_903",
+        "title": "中国疾控中心营养与健康所 · 盐水鸭(熟)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/903.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1003",
+      "food_name": "草鱼",
+      "aliases": [
+        "白鲩"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "113.53",
+        "protein_g": "16.6",
+        "fat_g": "5.2",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "46.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1003",
+        "title": "中国疾控中心营养与健康所 · 草鱼[白鲩，草包鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1003.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1008",
+      "food_name": "黄鳝",
+      "aliases": [
+        "鳝鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "90.34",
+        "protein_g": "18.0",
+        "fat_g": "1.4",
+        "carbohydrate_g": "1.2",
+        "fiber_g": null,
+        "sodium_mg": "70.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1008",
+        "title": "中国疾控中心营养与健康所 · 鱼（黄鳝）[鳝鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1008.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1012",
+      "food_name": "鲤鱼",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "109.70",
+        "protein_g": "17.6",
+        "fat_g": "4.1",
+        "carbohydrate_g": "0.5",
+        "fiber_g": null,
+        "sodium_mg": "53.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1012",
+        "title": "中国疾控中心营养与健康所 · 鲤鱼[鲤拐子]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1012.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1013",
+      "food_name": "罗非鱼",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "99.43",
+        "protein_g": "18.4",
+        "fat_g": "1.5",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "19.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1013",
+        "title": "中国疾控中心营养与健康所 · 罗非鱼",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1013.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1015",
+      "food_name": "黑鱼",
+      "aliases": [
+        "乌鳢"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "85.80",
+        "protein_g": "18.5",
+        "fat_g": "1.2",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "48.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1015",
+        "title": "中国疾控中心营养与健康所 · 乌鳢[黑鱼，石斑鱼，生鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1015.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1021",
+      "food_name": "鲫鱼",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "108.75",
+        "protein_g": "17.1",
+        "fat_g": "2.7",
+        "carbohydrate_g": "3.8",
+        "fiber_g": null,
+        "sodium_mg": "41.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1021",
+        "title": "中国疾控中心营养与健康所 · 鲫鱼[喜头鱼，海附鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1021.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1025",
+      "food_name": "鳙鱼",
+      "aliases": [
+        "胖头鱼",
+        "花鲢"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "100.62",
+        "protein_g": "15.3",
+        "fat_g": "2.2",
+        "carbohydrate_g": "4.7",
+        "fiber_g": null,
+        "sodium_mg": "60.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1025",
+        "title": "中国疾控中心营养与健康所 · 鳙鱼[胖头鱼，摆佳鱼，花鲢鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1025.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1026",
+      "food_name": "鳜鱼",
+      "aliases": [
+        "桂鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "118.07",
+        "protein_g": "19.9",
+        "fat_g": "4.2",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "68.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1026",
+        "title": "中国疾控中心营养与健康所 · 鳜鱼[桂鱼，花鲫鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1026.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1030",
+      "food_name": "带鱼",
+      "aliases": [
+        "白带鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "127.87",
+        "protein_g": "17.7",
+        "fat_g": "4.9",
+        "carbohydrate_g": "3.1",
+        "fiber_g": null,
+        "sodium_mg": "150.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1030",
+        "title": "中国疾控中心营养与健康所 · 带鱼[白带鱼，刀鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1030.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1037",
+      "food_name": "大黄鱼",
+      "aliases": [
+        "大黄花鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "97.28",
+        "protein_g": "17.7",
+        "fat_g": "2.5",
+        "carbohydrate_g": "0.8",
+        "fiber_g": null,
+        "sodium_mg": "120.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1037",
+        "title": "中国疾控中心营养与健康所 · 黄鱼(大黄花鱼)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1037.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1038",
+      "food_name": "小黄鱼",
+      "aliases": [
+        "小黄花鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "99.67",
+        "protein_g": "17.9",
+        "fat_g": "3.0",
+        "carbohydrate_g": "0.1",
+        "fiber_g": null,
+        "sodium_mg": "103.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1038",
+        "title": "中国疾控中心营养与健康所 · 黄鱼(小黄花鱼)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1038.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1048",
+      "food_name": "鲅鱼",
+      "aliases": [
+        "燕鲅鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "122.13",
+        "protein_g": "21.2",
+        "fat_g": "3.1",
+        "carbohydrate_g": "2.1",
+        "fiber_g": null,
+        "sodium_mg": "74.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1048",
+        "title": "中国疾控中心营养与健康所 · 鲅鱼[马鲛鱼，燕鲅鱼，巴鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1048.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1050",
+      "food_name": "鲈鱼",
+      "aliases": [
+        "鲈花"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "105.64",
+        "protein_g": "18.6",
+        "fat_g": "3.4",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "144.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1050",
+        "title": "中国疾控中心营养与健康所 · 鲈鱼[鲈花]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1050.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1056",
+      "food_name": "鲳鱼",
+      "aliases": [
+        "平鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "139.82",
+        "protein_g": "18.5",
+        "fat_g": "7.3",
+        "carbohydrate_g": "0.0",
+        "fiber_g": null,
+        "sodium_mg": "62.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1056",
+        "title": "中国疾控中心营养与健康所 · 鲳鱼[平鱼，银鲳，刺鲳]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1056.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1062",
+      "food_name": "鳕鱼",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "89.39",
+        "protein_g": "20.4",
+        "fat_g": "0.5",
+        "carbohydrate_g": "0.5",
+        "fiber_g": null,
+        "sodium_mg": "130.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1062",
+        "title": "中国疾控中心营养与健康所 · 鳕鱼[鳕狭，明太鱼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1062.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1067",
+      "food_name": "鱼丸",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "108.27",
+        "protein_g": "11.1",
+        "fat_g": "1.3",
+        "carbohydrate_g": "12.7",
+        "fiber_g": null,
+        "sodium_mg": "854.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1067",
+        "title": "中国疾控中心营养与健康所 · 鱼丸",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1067.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1071",
+      "food_name": "盐水浸金枪鱼",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "106.12",
+        "protein_g": "23.5",
+        "fat_g": "0.6",
+        "carbohydrate_g": "1.3",
+        "fiber_g": "0.00",
+        "sodium_mg": "320.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1071",
+        "title": "中国疾控中心营养与健康所 · 金枪鱼(盐水浸)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1071.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1091",
+      "food_name": "海虾",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "79.59",
+        "protein_g": "16.8",
+        "fat_g": "0.6",
+        "carbohydrate_g": "1.5",
+        "fiber_g": null,
+        "sodium_mg": "302.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1091",
+        "title": "中国疾控中心营养与健康所 · 虾（海虾）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1091.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1092",
+      "food_name": "河虾",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "87.95",
+        "protein_g": "16.4",
+        "fat_g": "2.4",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "133.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1092",
+        "title": "中国疾控中心营养与健康所 · 虾（河虾）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1092.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1093",
+      "food_name": "基围虾",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "102.06",
+        "protein_g": "18.2",
+        "fat_g": "1.4",
+        "carbohydrate_g": "3.9",
+        "fiber_g": null,
+        "sodium_mg": "172.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1093",
+        "title": "中国疾控中心营养与健康所 · 虾（基围虾）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1093.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1098",
+      "food_name": "虾皮",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "154.40",
+        "protein_g": "30.7",
+        "fat_g": "2.2",
+        "carbohydrate_g": "2.5",
+        "fiber_g": null,
+        "sodium_mg": "5057.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1098",
+        "title": "中国疾控中心营养与健康所 · 虾皮",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1098.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1100",
+      "food_name": "虾米",
+      "aliases": [
+        "海米"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "200.53",
+        "protein_g": "43.7",
+        "fat_g": "2.6",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "4891.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1100",
+        "title": "中国疾控中心营养与健康所 · 虾米[海米，虾仁]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1100.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1102",
+      "food_name": "海蟹",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "95.60",
+        "protein_g": "13.8",
+        "fat_g": "2.3",
+        "carbohydrate_g": "4.7",
+        "fiber_g": null,
+        "sodium_mg": "260.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1102",
+        "title": "中国疾控中心营养与健康所 · 蟹（海蟹）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1102.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1103",
+      "food_name": "河蟹",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "103.49",
+        "protein_g": "17.5",
+        "fat_g": "2.6",
+        "carbohydrate_g": "2.3",
+        "fiber_g": null,
+        "sodium_mg": "193.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1103",
+        "title": "中国疾控中心营养与健康所 · 蟹（河蟹）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1103.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1105",
+      "food_name": "蟹足棒",
+      "aliases": [
+        "蟹柳棒"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "124.76",
+        "protein_g": "9.0",
+        "fat_g": "0.6",
+        "carbohydrate_g": "20.4",
+        "fiber_g": null,
+        "sodium_mg": "1242.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1105",
+        "title": "中国疾控中心营养与健康所 · 蟹足棒",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1105.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1108",
+      "food_name": "蛏子",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "40.87",
+        "protein_g": "7.3",
+        "fat_g": "0.3",
+        "carbohydrate_g": "2.1",
+        "fiber_g": null,
+        "sodium_mg": "175.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1108",
+        "title": "中国疾控中心营养与健康所 · 蛏子",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1108.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1111",
+      "food_name": "牡蛎",
+      "aliases": [
+        "海蛎子"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "73.37",
+        "protein_g": "5.3",
+        "fat_g": "2.1",
+        "carbohydrate_g": "8.2",
+        "fiber_g": null,
+        "sodium_mg": "462.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1111",
+        "title": "中国疾控中心营养与健康所 · 牡蛎[海蛎子]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1111.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1114",
+      "food_name": "鲜扇贝",
+      "aliases": [
+        "扇贝"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "60.95",
+        "protein_g": "11.1",
+        "fat_g": "0.6",
+        "carbohydrate_g": "2.6",
+        "fiber_g": null,
+        "sodium_mg": "339.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1114",
+        "title": "中国疾控中心营养与健康所 · 扇贝(鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1114.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1115",
+      "food_name": "干贝",
+      "aliases": [
+        "干扇贝"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "267.93",
+        "protein_g": "55.6",
+        "fat_g": "2.4",
+        "carbohydrate_g": "5.1",
+        "fiber_g": null,
+        "sodium_mg": "306.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1115",
+        "title": "中国疾控中心营养与健康所 · 扇贝(干)[干贝]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1115.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1120",
+      "food_name": "蛤蜊",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "62.14",
+        "protein_g": "10.1",
+        "fat_g": "1.1",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "425.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1120",
+        "title": "中国疾控中心营养与健康所 · 蛤蜊(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1120.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1127",
+      "food_name": "墨鱼",
+      "aliases": [
+        "鲜墨鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "83.41",
+        "protein_g": "15.2",
+        "fat_g": "0.9",
+        "carbohydrate_g": "3.4",
+        "fiber_g": null,
+        "sodium_mg": "165.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1127",
+        "title": "中国疾控中心营养与健康所 · 墨鱼[曼氏无针乌贼]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1127.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1129",
+      "food_name": "鲜鱿鱼",
+      "aliases": [
+        "鱿鱼"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "84.85",
+        "protein_g": "17.4",
+        "fat_g": "1.6",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "110.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1129",
+        "title": "中国疾控中心营养与健康所 · 乌贼(鲜)[鱿鱼，台湾枪乌贼，枪",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1129.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_978",
+      "food_name": "鸡蛋",
+      "aliases": [
+        "鲜鸡蛋"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "143.16",
+        "protein_g": "13.3",
+        "fat_g": "8.8",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "131.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_978",
+        "title": "中国疾控中心营养与健康所 · 蛋（鸡蛋，均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/978.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_982",
+      "food_name": "鸡蛋白",
+      "aliases": [
+        "鸡蛋清"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "60.71",
+        "protein_g": "11.6",
+        "fat_g": "0.1",
+        "carbohydrate_g": "3.1",
+        "fiber_g": null,
+        "sodium_mg": "79.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_982",
+        "title": "中国疾控中心营养与健康所 · 鸡蛋白",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/982.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_984",
+      "food_name": "鸡蛋黄",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "325.05",
+        "protein_g": "15.2",
+        "fat_g": "28.2",
+        "carbohydrate_g": "3.4",
+        "fiber_g": null,
+        "sodium_mg": "54.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_984",
+        "title": "中国疾控中心营养与健康所 · 蛋黄（鸡蛋黄）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/984.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_988",
+      "food_name": "煎荷包蛋",
+      "aliases": [
+        "煎蛋"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "192.88",
+        "protein_g": "13.5",
+        "fat_g": "15.0",
+        "carbohydrate_g": "1.3",
+        "fiber_g": "0.00",
+        "sodium_mg": "353.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_988",
+        "title": "中国疾控中心营养与健康所 · 荷包蛋(油煎)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/988.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_989",
+      "food_name": "水煮荷包蛋",
+      "aliases": [
+        "荷包蛋"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "154.16",
+        "protein_g": "12.3",
+        "fat_g": "11.7",
+        "carbohydrate_g": "0.2",
+        "fiber_g": "0.00",
+        "sodium_mg": "110.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_989",
+        "title": "中国疾控中心营养与健康所 · 荷包蛋(煮)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/989.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_990",
+      "food_name": "鸭蛋",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "178.78",
+        "protein_g": "12.6",
+        "fat_g": "13.0",
+        "carbohydrate_g": "3.1",
+        "fiber_g": null,
+        "sodium_mg": "106.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_990",
+        "title": "中国疾控中心营养与健康所 · 蛋（鸭蛋）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/990.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_994",
+      "food_name": "皮蛋",
+      "aliases": [
+        "鸭皮蛋",
+        "松花蛋"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "170.65",
+        "protein_g": "14.2",
+        "fat_g": "10.7",
+        "carbohydrate_g": "4.5",
+        "fiber_g": null,
+        "sodium_mg": "542.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_994",
+        "title": "中国疾控中心营养与健康所 · 蛋（松花蛋，鸭蛋)[皮蛋]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/994.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_996",
+      "food_name": "熟咸鸭蛋",
+      "aliases": [
+        "咸鸭蛋"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "175.43",
+        "protein_g": "13.8",
+        "fat_g": "13.5",
+        "carbohydrate_g": "0.0",
+        "fiber_g": "0.00",
+        "sodium_mg": "1131.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_996",
+        "title": "中国疾控中心营养与健康所 · 咸鸭蛋(煮)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/996.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_997",
+      "food_name": "鹅蛋",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "194.55",
+        "protein_g": "11.1",
+        "fat_g": "15.6",
+        "carbohydrate_g": "2.8",
+        "fiber_g": null,
+        "sodium_mg": "90.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_997",
+        "title": "中国疾控中心营养与健康所 · 蛋（鹅蛋）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/997.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_916",
+      "food_name": "牛奶",
+      "aliases": [
+        "牛乳"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "54.25",
+        "protein_g": "3.0",
+        "fat_g": "3.2",
+        "carbohydrate_g": "3.4",
+        "fiber_g": null,
+        "sodium_mg": "37.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_916",
+        "title": "中国疾控中心营养与健康所 · 乳品（牛乳，均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/916.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_934",
+      "food_name": "鲜羊奶",
+      "aliases": [
+        "鲜羊乳"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "59.03",
+        "protein_g": "1.5",
+        "fat_g": "3.5",
+        "carbohydrate_g": "5.4",
+        "fiber_g": null,
+        "sodium_mg": "20.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_934",
+        "title": "中国疾控中心营养与健康所 · 乳品（鲜羊乳）",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/934.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_958",
+      "food_name": "酸奶",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "71.94",
+        "protein_g": "2.5",
+        "fat_g": "2.7",
+        "carbohydrate_g": "9.3",
+        "fiber_g": null,
+        "sodium_mg": "39.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_958",
+        "title": "中国疾控中心营养与健康所 · 乳品（酸奶，均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/958.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_959",
+      "food_name": "脱脂酸奶",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "57.60",
+        "protein_g": "3.3",
+        "fat_g": "0.4",
+        "carbohydrate_g": "10.0",
+        "fiber_g": null,
+        "sodium_mg": "27.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_959",
+        "title": "中国疾控中心营养与健康所 · 酸奶(脱脂)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/959.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_962",
+      "food_name": "奶酪",
+      "aliases": [
+        "干酪",
+        "芝士"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "326.48",
+        "protein_g": "25.7",
+        "fat_g": "23.5",
+        "carbohydrate_g": "3.5",
+        "fiber_g": null,
+        "sodium_mg": "584.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_962",
+        "title": "中国疾控中心营养与健康所 · 奶酪[干酪]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/962.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_970",
+      "food_name": "黄油",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "872.37",
+        "protein_g": "1.4",
+        "fat_g": "98.0",
+        "carbohydrate_g": "0.0",
+        "fiber_g": null,
+        "sodium_mg": "40.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_970",
+        "title": "中国疾控中心营养与健康所 · 黄油",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/970.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_333",
+      "food_name": "豆腐",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "81.74",
+        "protein_g": "8.1",
+        "fat_g": "3.7",
+        "carbohydrate_g": "4.2",
+        "fiber_g": null,
+        "sodium_mg": "7.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_333",
+        "title": "中国疾控中心营养与健康所 · 豆腐(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/333.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_334",
+      "food_name": "北豆腐",
+      "aliases": [
+        "老豆腐",
+        "硬豆腐"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "99.19",
+        "protein_g": "12.2",
+        "fat_g": "4.8",
+        "carbohydrate_g": "2.0",
+        "fiber_g": null,
+        "sodium_mg": "7.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_334",
+        "title": "中国疾控中心营养与健康所 · 豆腐(北)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/334.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_335",
+      "food_name": "南豆腐",
+      "aliases": [
+        "嫩豆腐"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "57.36",
+        "protein_g": "6.2",
+        "fat_g": "2.5",
+        "carbohydrate_g": "2.6",
+        "fiber_g": null,
+        "sodium_mg": "3.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_335",
+        "title": "中国疾控中心营养与健康所 · 豆腐(南)[南豆腐]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/335.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_336",
+      "food_name": "内酯豆腐",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "49.71",
+        "protein_g": "5.0",
+        "fat_g": "1.9",
+        "carbohydrate_g": "3.3",
+        "fiber_g": null,
+        "sodium_mg": "6.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_336",
+        "title": "中国疾控中心营养与健康所 · 豆腐(内酯)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/336.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_337",
+      "food_name": "豆腐脑",
+      "aliases": [
+        "豆花"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "14.82",
+        "protein_g": "1.9",
+        "fat_g": "0.8",
+        "carbohydrate_g": null,
+        "fiber_g": null,
+        "sodium_mg": "2.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_337",
+        "title": "中国疾控中心营养与健康所 · 豆腐脑[老豆腐]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/337.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_338",
+      "food_name": "豆浆",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "15.54",
+        "protein_g": "1.8",
+        "fat_g": "0.7",
+        "carbohydrate_g": "1.1",
+        "fiber_g": null,
+        "sodium_mg": "3.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_338",
+        "title": "中国疾控中心营养与健康所 · 豆浆",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/338.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_339",
+      "food_name": "豆奶",
+      "aliases": [
+        "豆乳"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "30.35",
+        "protein_g": "2.4",
+        "fat_g": "1.5",
+        "carbohydrate_g": "1.8",
+        "fiber_g": null,
+        "sodium_mg": "3.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_339",
+        "title": "中国疾控中心营养与健康所 · 豆奶[豆乳]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/339.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_342",
+      "food_name": "豆腐皮",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "411.09",
+        "protein_g": "44.6",
+        "fat_g": "17.4",
+        "carbohydrate_g": "18.8",
+        "fiber_g": null,
+        "sodium_mg": "9.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_342",
+        "title": "中国疾控中心营养与健康所 · 豆腐皮",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/342.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_343",
+      "food_name": "油豆腐",
+      "aliases": [
+        "豆腐泡"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "243.31",
+        "protein_g": "17.0",
+        "fat_g": "17.6",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "32.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_343",
+        "title": "中国疾控中心营养与健康所 · 油豆腐",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/343.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_344",
+      "food_name": "干腐竹",
+      "aliases": [
+        "腐竹"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "461.52",
+        "protein_g": "44.6",
+        "fat_g": "21.7",
+        "carbohydrate_g": "22.3",
+        "fiber_g": null,
+        "sodium_mg": "26.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_344",
+        "title": "中国疾控中心营养与健康所 · 腐竹",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/344.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_345",
+      "food_name": "千张",
+      "aliases": [
+        "百页"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "261.23",
+        "protein_g": "24.5",
+        "fat_g": "16.0",
+        "carbohydrate_g": "5.5",
+        "fiber_g": null,
+        "sodium_mg": "20.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_345",
+        "title": "中国疾控中心营养与健康所 · 千张[百页]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/345.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_346",
+      "food_name": "豆腐干",
+      "aliases": [
+        "豆干"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "142.69",
+        "protein_g": "16.2",
+        "fat_g": "3.6",
+        "carbohydrate_g": "11.5",
+        "fiber_g": null,
+        "sodium_mg": "76.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_346",
+        "title": "中国疾控中心营养与健康所 · 豆腐干(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/346.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_347",
+      "food_name": "素鸡",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "192.64",
+        "protein_g": "16.5",
+        "fat_g": "12.5",
+        "carbohydrate_g": "4.2",
+        "fiber_g": null,
+        "sodium_mg": "373.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_347",
+        "title": "中国疾控中心营养与健康所 · 素鸡",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/347.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_326",
+      "food_name": "干黄豆",
+      "aliases": [
+        "黄豆",
+        "大豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "389.34",
+        "protein_g": "35.0",
+        "fat_g": "16.0",
+        "carbohydrate_g": "34.2",
+        "fiber_g": null,
+        "sodium_mg": "2.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_326",
+        "title": "中国疾控中心营养与健康所 · 黄豆[大豆]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/326.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_327",
+      "food_name": "干黑豆",
+      "aliases": [
+        "黑豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "401.53",
+        "protein_g": "36.0",
+        "fat_g": "15.9",
+        "carbohydrate_g": "33.6",
+        "fiber_g": null,
+        "sodium_mg": "3.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_327",
+        "title": "中国疾控中心营养与健康所 · 黑豆[黑大豆](干)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/327.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_350",
+      "food_name": "干绿豆",
+      "aliases": [
+        "绿豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "332.93",
+        "protein_g": "21.6",
+        "fat_g": "0.8",
+        "carbohydrate_g": "62.0",
+        "fiber_g": null,
+        "sodium_mg": "3.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_350",
+        "title": "中国疾控中心营养与健康所 · 绿豆(干)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/350.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_351",
+      "food_name": "干赤小豆",
+      "aliases": [
+        "赤小豆",
+        "红小豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "328.39",
+        "protein_g": "20.2",
+        "fat_g": "0.6",
+        "carbohydrate_g": "63.4",
+        "fiber_g": null,
+        "sodium_mg": "2.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_351",
+        "title": "中国疾控中心营养与健康所 · 赤小豆[小豆，红小豆](干)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/351.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_369",
+      "food_name": "干鹰嘴豆",
+      "aliases": [
+        "鹰嘴豆"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "342.02",
+        "protein_g": "21.2",
+        "fat_g": "4.2",
+        "carbohydrate_g": "60.0",
+        "fiber_g": null,
+        "sodium_mg": "6.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_369",
+        "title": "中国疾控中心营养与健康所 · 鹰嘴豆[桃豆]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/369.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_259",
+      "food_name": "标准小麦粉",
+      "aliases": [
+        "普通面粉",
+        "面粉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "353.25",
+        "protein_g": "11.2",
+        "fat_g": "1.5",
+        "carbohydrate_g": "73.6",
+        "fiber_g": null,
+        "sodium_mg": "3.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_259",
+        "title": "中国疾控中心营养与健康所 · 小麦粉(标准粉)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/259.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_261",
+      "food_name": "干挂面",
+      "aliases": [
+        "挂面"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "352.77",
+        "protein_g": "10.3",
+        "fat_g": "0.6",
+        "carbohydrate_g": "75.6",
+        "fiber_g": null,
+        "sodium_mg": "184.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_261",
+        "title": "中国疾控中心营养与健康所 · 挂面(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/261.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_265",
+      "food_name": "标准粉生切面",
+      "aliases": [
+        "生切面",
+        "生面条"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "287.28",
+        "protein_g": "8.5",
+        "fat_g": "1.6",
+        "carbohydrate_g": "59.5",
+        "fiber_g": null,
+        "sodium_mg": "3.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_265",
+        "title": "中国疾控中心营养与健康所 · 面条(标准粉，切面)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/265.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_268",
+      "food_name": "干通心面",
+      "aliases": [
+        "通心粉"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "356.36",
+        "protein_g": "11.9",
+        "fat_g": "0.1",
+        "carbohydrate_g": "75.8",
+        "fiber_g": null,
+        "sodium_mg": "35.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_268",
+        "title": "中国疾控中心营养与健康所 · 通心面[通心粉]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/268.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_269",
+      "food_name": "花卷",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "217.02",
+        "protein_g": "6.4",
+        "fat_g": "1.0",
+        "carbohydrate_g": "45.6",
+        "fiber_g": null,
+        "sodium_mg": "95.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_269",
+        "title": "中国疾控中心营养与健康所 · 花卷",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/269.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_272",
+      "food_name": "馒头",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "226.34",
+        "protein_g": "7.0",
+        "fat_g": "1.1",
+        "carbohydrate_g": "47.0",
+        "fiber_g": null,
+        "sodium_mg": "165.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_272",
+        "title": "中国疾控中心营养与健康所 · 馒头(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/272.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_280",
+      "food_name": "生大米",
+      "aliases": [
+        "大米",
+        "稻米"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "352.06",
+        "protein_g": "7.4",
+        "fat_g": "0.8",
+        "carbohydrate_g": "77.9",
+        "fiber_g": null,
+        "sodium_mg": "3.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_280",
+        "title": "中国疾控中心营养与健康所 · 稻米(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/280.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_285",
+      "food_name": "生糯米",
+      "aliases": [
+        "糯米",
+        "江米"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "354.92",
+        "protein_g": "7.3",
+        "fat_g": "1.0",
+        "carbohydrate_g": "78.3",
+        "fiber_g": null,
+        "sodium_mg": "1.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_285",
+        "title": "中国疾控中心营养与健康所 · 糯米[江米](均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/285.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_287",
+      "food_name": "米饭",
+      "aliases": [
+        "蒸米饭",
+        "白米饭"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "117.83",
+        "protein_g": "2.6",
+        "fat_g": "0.3",
+        "carbohydrate_g": "25.9",
+        "fiber_g": null,
+        "sodium_mg": "2.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_287",
+        "title": "中国疾控中心营养与健康所 · 米饭(蒸)(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/287.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_288",
+      "food_name": "粳米粥",
+      "aliases": [
+        "白粥"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "47.08",
+        "protein_g": "1.1",
+        "fat_g": "0.3",
+        "carbohydrate_g": "9.9",
+        "fiber_g": null,
+        "sodium_mg": "2.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_288",
+        "title": "中国疾控中心营养与健康所 · 粳米粥",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/288.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_292",
+      "food_name": "鲜玉米",
+      "aliases": [
+        "玉米"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "113.29",
+        "protein_g": "4.0",
+        "fat_g": "1.2",
+        "carbohydrate_g": "22.8",
+        "fiber_g": null,
+        "sodium_mg": "1.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_292",
+        "title": "中国疾控中心营养与健康所 · 玉米(鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/292.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_301",
+      "food_name": "生小米",
+      "aliases": [
+        "小米"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "365.68",
+        "protein_g": "9.0",
+        "fat_g": "3.1",
+        "carbohydrate_g": "75.1",
+        "fiber_g": null,
+        "sodium_mg": "4.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_301",
+        "title": "中国疾控中心营养与健康所 · 小米",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/301.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_303",
+      "food_name": "小米粥",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "46.13",
+        "protein_g": "1.4",
+        "fat_g": "0.7",
+        "carbohydrate_g": "8.4",
+        "fiber_g": null,
+        "sodium_mg": "4.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_303",
+        "title": "中国疾控中心营养与健康所 · 小米粥",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/303.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_309",
+      "food_name": "荞麦",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "340.82",
+        "protein_g": "9.3",
+        "fat_g": "2.3",
+        "carbohydrate_g": "73.0",
+        "fiber_g": null,
+        "sodium_mg": "4.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_309",
+        "title": "中国疾控中心营养与健康所 · 荞麦",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/309.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_311",
+      "food_name": "薏米",
+      "aliases": [
+        "薏仁米"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "365.68",
+        "protein_g": "12.8",
+        "fat_g": "3.3",
+        "carbohydrate_g": "71.1",
+        "fiber_g": null,
+        "sodium_mg": "3.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_311",
+        "title": "中国疾控中心营养与健康所 · 薏米[薏仁米，苡米]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/311.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_320",
+      "food_name": "玉米淀粉",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "350.86",
+        "protein_g": "1.2",
+        "fat_g": "0.1",
+        "carbohydrate_g": "85.0",
+        "fiber_g": null,
+        "sodium_mg": "6.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_320",
+        "title": "中国疾控中心营养与健康所 · 玉米淀粉",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/320.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_324",
+      "food_name": "干粉丝",
+      "aliases": [
+        "粉丝"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "342.73",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "83.7",
+        "fiber_g": null,
+        "sodium_mg": "9.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_324",
+        "title": "中国疾控中心营养与健康所 · 粉丝",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/324.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_325",
+      "food_name": "干粉条",
+      "aliases": [
+        "粉条"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "343.69",
+        "protein_g": "0.5",
+        "fat_g": "0.1",
+        "carbohydrate_g": "84.2",
+        "fiber_g": null,
+        "sodium_mg": "9.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_325",
+        "title": "中国疾控中心营养与健康所 · 粉条",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/325.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1286",
+      "food_name": "燕麦片",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "381.21",
+        "protein_g": "14.4",
+        "fat_g": "9.7",
+        "carbohydrate_g": "65.3",
+        "fiber_g": "13.20",
+        "sodium_mg": "12.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1286",
+        "title": "中国疾控中心营养与健康所 · 燕麦片",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1286.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1316",
+      "food_name": "面包",
+      "aliases": [],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "315.97",
+        "protein_g": "8.3",
+        "fat_g": "5.1",
+        "carbohydrate_g": "58.6",
+        "fiber_g": null,
+        "sodium_mg": "230.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1316",
+        "title": "中国疾控中心营养与健康所 · 面包(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1316.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_742",
+      "food_name": "鲜核桃",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "331.98",
+        "protein_g": "12.8",
+        "fat_g": "29.9",
+        "carbohydrate_g": "6.1",
+        "fiber_g": null,
+        "sodium_mg": null
+      },
+      "source": {
+        "source_id": "china_cdc_fct_742",
+        "title": "中国疾控中心营养与健康所 · 核桃(鲜)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/742.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_743",
+      "food_name": "干核桃",
+      "aliases": [
+        "核桃"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "637.67",
+        "protein_g": "14.9",
+        "fat_g": "58.8",
+        "carbohydrate_g": "19.1",
+        "fiber_g": null,
+        "sodium_mg": "6.4"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_743",
+        "title": "中国疾控中心营养与健康所 · 核桃(干)[胡桃]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/743.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_746",
+      "food_name": "生板栗",
+      "aliases": [
+        "生栗子",
+        "板栗"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "190.97",
+        "protein_g": "4.2",
+        "fat_g": "0.7",
+        "carbohydrate_g": "42.2",
+        "fiber_g": null,
+        "sodium_mg": "13.9"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_746",
+        "title": "中国疾控中心营养与健康所 · 栗子(鲜)[板栗]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/746.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_748",
+      "food_name": "熟板栗",
+      "aliases": [
+        "熟栗子",
+        "板栗"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "217.02",
+        "protein_g": "4.8",
+        "fat_g": "1.5",
+        "carbohydrate_g": "46.0",
+        "fiber_g": null,
+        "sodium_mg": null
+      },
+      "source": {
+        "source_id": "china_cdc_fct_748",
+        "title": "中国疾控中心营养与健康所 · 栗子(熟)[板栗]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/748.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_763",
+      "food_name": "生花生仁",
+      "aliases": [
+        "花生仁"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "568.83",
+        "protein_g": "24.8",
+        "fat_g": "44.3",
+        "carbohydrate_g": "21.7",
+        "fiber_g": null,
+        "sodium_mg": "3.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_763",
+        "title": "中国疾控中心营养与健康所 · 花生仁(生)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/763.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_764",
+      "food_name": "炒花生仁",
+      "aliases": [
+        "花生仁"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "584.85",
+        "protein_g": "23.9",
+        "fat_g": "44.4",
+        "carbohydrate_g": "25.7",
+        "fiber_g": null,
+        "sodium_mg": "445.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_764",
+        "title": "中国疾控中心营养与健康所 · 花生仁(炒)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/764.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_767",
+      "food_name": "葵花子仁",
+      "aliases": [
+        "葵花籽仁"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "608.03",
+        "protein_g": "19.1",
+        "fat_g": "53.4",
+        "carbohydrate_g": "16.7",
+        "fiber_g": null,
+        "sodium_mg": "5.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_767",
+        "title": "中国疾控中心营养与健康所 · 葵花子仁",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/767.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_770",
+      "food_name": "南瓜子仁",
+      "aliases": [
+        "南瓜籽仁"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "569.55",
+        "protein_g": "33.2",
+        "fat_g": "48.1",
+        "carbohydrate_g": "4.9",
+        "fiber_g": null,
+        "sodium_mg": "20.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_770",
+        "title": "中国疾控中心营养与健康所 · 南瓜子仁",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/770.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_773",
+      "food_name": "白芝麻",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "531.79",
+        "protein_g": "18.4",
+        "fat_g": "39.6",
+        "carbohydrate_g": "31.5",
+        "fiber_g": null,
+        "sodium_mg": "32.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_773",
+        "title": "中国疾控中心营养与健康所 · 芝麻籽(白)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/773.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_774",
+      "food_name": "黑芝麻",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "552.58",
+        "protein_g": "19.1",
+        "fat_g": "46.1",
+        "carbohydrate_g": "24.0",
+        "fiber_g": null,
+        "sodium_mg": "8.3"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_774",
+        "title": "中国疾控中心营养与健康所 · 芝麻籽(黑)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/774.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_451",
+      "food_name": "酸白菜",
+      "aliases": [
+        "东北酸菜",
+        "酸菜"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "14.82",
+        "protein_g": "1.1",
+        "fat_g": "0.2",
+        "carbohydrate_g": "2.4",
+        "fiber_g": null,
+        "sodium_mg": "43.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_451",
+        "title": "中国疾控中心营养与健康所 · 酸白菜[酸菜]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/451.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1518",
+      "food_name": "酱油",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "64.29",
+        "protein_g": "5.6",
+        "fat_g": "0.1",
+        "carbohydrate_g": "10.1",
+        "fiber_g": null,
+        "sodium_mg": "5757.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1518",
+        "title": "中国疾控中心营养与健康所 · 酱油(均值)",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1518.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1522",
+      "food_name": "陈醋",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "115.20",
+        "protein_g": "9.8",
+        "fat_g": "0.3",
+        "carbohydrate_g": "17.9",
+        "fiber_g": null,
+        "sodium_mg": "836.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1522",
+        "title": "中国疾控中心营养与健康所 · 陈醋",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1522.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1523",
+      "food_name": "豆瓣酱",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "181.64",
+        "protein_g": "13.6",
+        "fat_g": "6.8",
+        "carbohydrate_g": "17.1",
+        "fiber_g": null,
+        "sodium_mg": "6012.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1523",
+        "title": "中国疾控中心营养与健康所 · 豆瓣酱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1523.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1525",
+      "food_name": "黄豆酱",
+      "aliases": [
+        "黄酱",
+        "大酱"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "139.10",
+        "protein_g": "12.1",
+        "fat_g": "1.2",
+        "carbohydrate_g": "21.3",
+        "fiber_g": null,
+        "sodium_mg": "3606.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1525",
+        "title": "中国疾控中心营养与健康所 · 黄酱[大酱]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1525.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1526",
+      "food_name": "辣椒酱",
+      "aliases": [
+        "辣椒糊"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35.37",
+        "protein_g": "0.8",
+        "fat_g": "2.8",
+        "carbohydrate_g": "3.2",
+        "fiber_g": null,
+        "sodium_mg": "8027.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1526",
+        "title": "中国疾控中心营养与健康所 · 辣椒酱[辣椒糊]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1526.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1527",
+      "food_name": "甜面酱",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "140.54",
+        "protein_g": "5.5",
+        "fat_g": "0.6",
+        "carbohydrate_g": "28.5",
+        "fiber_g": null,
+        "sodium_mg": "2097.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1527",
+        "title": "中国疾控中心营养与健康所 · 甜面酱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1527.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1528",
+      "food_name": "芝麻酱",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "623.57",
+        "protein_g": "19.2",
+        "fat_g": "52.7",
+        "carbohydrate_g": "22.7",
+        "fiber_g": null,
+        "sodium_mg": "38.5"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1528",
+        "title": "中国疾控中心营养与健康所 · 芝麻酱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1528.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1536",
+      "food_name": "沙拉酱",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "712.24",
+        "protein_g": "2.8",
+        "fat_g": "78.8",
+        "carbohydrate_g": "1.0",
+        "fiber_g": null,
+        "sodium_mg": "733.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1536",
+        "title": "中国疾控中心营养与健康所 · 沙拉酱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1536.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1538",
+      "food_name": "草莓酱",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "273.90",
+        "protein_g": "0.8",
+        "fat_g": "0.2",
+        "carbohydrate_g": "66.3",
+        "fiber_g": null,
+        "sodium_mg": "8.7"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1538",
+        "title": "中国疾控中心营养与健康所 · 草莓酱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1538.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1539",
+      "food_name": "番茄酱",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "85.80",
+        "protein_g": "4.9",
+        "fat_g": "0.2",
+        "carbohydrate_g": "16.9",
+        "fiber_g": null,
+        "sodium_mg": "37.1"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1539",
+        "title": "中国疾控中心营养与健康所 · 番茄酱",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1539.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1544",
+      "food_name": "番茄沙司",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "116.63",
+        "protein_g": "1.0",
+        "fat_g": "0.2",
+        "carbohydrate_g": "28.0",
+        "fiber_g": "1.40",
+        "sodium_mg": "1046.8"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1544",
+        "title": "中国疾控中心营养与健康所 · 番茄沙司",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1544.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1545",
+      "food_name": "白腐乳",
+      "aliases": [
+        "白酱豆腐"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "134.32",
+        "protein_g": "10.9",
+        "fat_g": "8.2",
+        "carbohydrate_g": "4.8",
+        "fiber_g": null,
+        "sodium_mg": "2460.0"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1545",
+        "title": "中国疾控中心营养与健康所 · 腐乳(白)[酱豆腐]",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1545.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1551",
+      "food_name": "榨菜",
+      "aliases": [],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "33.46",
+        "protein_g": "2.2",
+        "fat_g": "0.3",
+        "carbohydrate_g": "6.5",
+        "fiber_g": null,
+        "sodium_mg": "4252.6"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1551",
+        "title": "中国疾控中心营养与健康所 · 榨菜",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1551.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "china_cdc_fct_1554",
+      "food_name": "剁辣椒",
+      "aliases": [
+        "剁椒"
+      ],
+      "food_state": "packaged",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "41.35",
+        "protein_g": "1.4",
+        "fat_g": "0.5",
+        "carbohydrate_g": "10.8",
+        "fiber_g": "5.90",
+        "sodium_mg": "2443.2"
+      },
+      "source": {
+        "source_id": "china_cdc_fct_1554",
+        "title": "中国疾控中心营养与健康所 · 剁辣椒",
+        "url": "https://nlc.chinanutri.cn/fq/foodinfo/1554.html",
+        "version": "中国食物成分表在线条目，采集于 2026-11-13"
+      }
+    },
+    {
+      "record_id": "usda_fdc_171711",
+      "food_name": "蓝莓",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "57",
+        "protein_g": "0.74",
+        "fat_g": "0.33",
+        "carbohydrate_g": "14.49",
+        "fiber_g": "2.4",
+        "sodium_mg": "1"
+      },
+      "source": {
+        "source_id": "usda_fdc_171711",
+        "title": "USDA FoodData Central · Blueberries, raw",
+        "url": "https://fdc.nal.usda.gov/food-details/171711/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_167755",
+      "food_name": "树莓",
+      "aliases": [
+        "覆盆子"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "52",
+        "protein_g": "1.2",
+        "fat_g": "0.65",
+        "carbohydrate_g": "11.94",
+        "fiber_g": "6.5",
+        "sodium_mg": "1"
+      },
+      "source": {
+        "source_id": "usda_fdc_167755",
+        "title": "USDA FoodData Central · Raspberries, raw",
+        "url": "https://fdc.nal.usda.gov/food-details/167755/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_173946",
+      "food_name": "黑莓",
+      "aliases": [],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "43",
+        "protein_g": "1.39",
+        "fat_g": "0.49",
+        "carbohydrate_g": "9.61",
+        "fiber_g": "5.3",
+        "sodium_mg": "1"
+      },
+      "source": {
+        "source_id": "usda_fdc_173946",
+        "title": "USDA FoodData Central · Blackberries, raw",
+        "url": "https://fdc.nal.usda.gov/food-details/173946/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_171705",
+      "food_name": "牛油果",
+      "aliases": [
+        "鳄梨"
+      ],
+      "food_state": "raw",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "160",
+        "protein_g": "2",
+        "fat_g": "14.66",
+        "carbohydrate_g": "8.53",
+        "fiber_g": "6.7",
+        "sodium_mg": "7"
+      },
+      "source": {
+        "source_id": "usda_fdc_171705",
+        "title": "USDA FoodData Central · Avocados, raw, all commercial varieties",
+        "url": "https://fdc.nal.usda.gov/food-details/171705/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_173424",
+      "food_name": "全熟水煮鸡蛋",
+      "aliases": [
+        "水煮鸡蛋",
+        "白煮蛋"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "155",
+        "protein_g": "12.58",
+        "fat_g": "10.61",
+        "carbohydrate_g": "1.12",
+        "fiber_g": "0",
+        "sodium_mg": "124"
+      },
+      "source": {
+        "source_id": "usda_fdc_173424",
+        "title": "USDA FoodData Central · Egg, whole, cooked, hard-boiled",
+        "url": "https://fdc.nal.usda.gov/food-details/173424/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_169967",
+      "food_name": "水煮西兰花（无盐）",
+      "aliases": [
+        "水煮西兰花"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35",
+        "protein_g": "2.38",
+        "fat_g": "0.41",
+        "carbohydrate_g": "7.18",
+        "fiber_g": "3.3",
+        "sodium_mg": "41"
+      },
+      "source": {
+        "source_id": "usda_fdc_169967",
+        "title": "USDA FoodData Central · Broccoli, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_168463",
+      "food_name": "水煮菠菜（无盐）",
+      "aliases": [
+        "水煮菠菜"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23",
+        "protein_g": "2.97",
+        "fat_g": "0.26",
+        "carbohydrate_g": "3.75",
+        "fiber_g": "2.4",
+        "sodium_mg": "70"
+      },
+      "source": {
+        "source_id": "usda_fdc_168463",
+        "title": "USDA FoodData Central · Spinach, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/168463/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_170394",
+      "food_name": "水煮胡萝卜（无盐）",
+      "aliases": [
+        "水煮胡萝卜"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35",
+        "protein_g": "0.76",
+        "fat_g": "0.18",
+        "carbohydrate_g": "8.22",
+        "fiber_g": "3",
+        "sodium_mg": "58"
+      },
+      "source": {
+        "source_id": "usda_fdc_170394",
+        "title": "USDA FoodData Central · Carrots, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/170394/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_170397",
+      "food_name": "水煮花椰菜（无盐）",
+      "aliases": [
+        "水煮花椰菜"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23",
+        "protein_g": "1.84",
+        "fat_g": "0.45",
+        "carbohydrate_g": "4.11",
+        "fiber_g": "2.3",
+        "sodium_mg": "15"
+      },
+      "source": {
+        "source_id": "usda_fdc_170397",
+        "title": "USDA FoodData Central · Cauliflower, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/170397/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_169229",
+      "food_name": "水煮茄子（无盐）",
+      "aliases": [
+        "水煮茄子"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35",
+        "protein_g": "0.83",
+        "fat_g": "0.23",
+        "carbohydrate_g": "8.73",
+        "fiber_g": "2.5",
+        "sodium_mg": "1"
+      },
+      "source": {
+        "source_id": "usda_fdc_169229",
+        "title": "USDA FoodData Central · Eggplant, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/169229/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_169141",
+      "food_name": "水煮四季豆（无盐）",
+      "aliases": [
+        "水煮四季豆"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "35",
+        "protein_g": "1.89",
+        "fat_g": "0.28",
+        "carbohydrate_g": "7.88",
+        "fiber_g": "3.2",
+        "sodium_mg": "1"
+      },
+      "source": {
+        "source_id": "usda_fdc_169141",
+        "title": "USDA FoodData Central · Beans, snap, green, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/169141/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_169976",
+      "food_name": "水煮圆白菜（无盐）",
+      "aliases": [
+        "水煮圆白菜"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "23",
+        "protein_g": "1.27",
+        "fat_g": "0.06",
+        "carbohydrate_g": "5.51",
+        "fiber_g": "1.9",
+        "sodium_mg": "8"
+      },
+      "source": {
+        "source_id": "usda_fdc_169976",
+        "title": "USDA FoodData Central · Cabbage, cooked, boiled, drained, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/169976/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_170438",
+      "food_name": "带皮煮土豆的薯肉（无盐）",
+      "aliases": [
+        "水煮土豆"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "87",
+        "protein_g": "1.87",
+        "fat_g": "0.1",
+        "carbohydrate_g": "20.13",
+        "fiber_g": "1.8",
+        "sodium_mg": "4"
+      },
+      "source": {
+        "source_id": "usda_fdc_170438",
+        "title": "USDA FoodData Central · Potatoes, boiled, cooked in skin, flesh, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/170438/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_168484",
+      "food_name": "去皮水煮红薯（无盐）",
+      "aliases": [
+        "水煮红薯"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "76",
+        "protein_g": "1.37",
+        "fat_g": "0.14",
+        "carbohydrate_g": "17.72",
+        "fiber_g": "2.5",
+        "sodium_mg": "27"
+      },
+      "source": {
+        "source_id": "usda_fdc_168484",
+        "title": "USDA FoodData Central · Sweet potato, cooked, boiled, without skin",
+        "url": "https://fdc.nal.usda.gov/food-details/168484/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_168928",
+      "food_name": "煮意大利面（无盐）",
+      "aliases": [
+        "煮意面"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "158",
+        "protein_g": "5.8",
+        "fat_g": "0.93",
+        "carbohydrate_g": "30.86",
+        "fiber_g": "1.8",
+        "sodium_mg": "1"
+      },
+      "source": {
+        "source_id": "usda_fdc_168928",
+        "title": "USDA FoodData Central · Pasta, cooked, unenriched, without added salt",
+        "url": "https://fdc.nal.usda.gov/food-details/168928/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_171477",
+      "food_name": "烤去皮鸡胸肉",
+      "aliases": [
+        "烤鸡胸肉"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "165",
+        "protein_g": "31.02",
+        "fat_g": "3.57",
+        "carbohydrate_g": "0",
+        "fiber_g": "0",
+        "sodium_mg": "74"
+      },
+      "source": {
+        "source_id": "usda_fdc_171477",
+        "title": "USDA FoodData Central · Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+        "url": "https://fdc.nal.usda.gov/food-details/171477/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_172388",
+      "food_name": "烤去皮鸡腿肉",
+      "aliases": [
+        "烤鸡腿肉"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "179",
+        "protein_g": "24.76",
+        "fat_g": "8.15",
+        "carbohydrate_g": "0",
+        "fiber_g": "0",
+        "sodium_mg": "106"
+      },
+      "source": {
+        "source_id": "usda_fdc_172388",
+        "title": "USDA FoodData Central · Chicken, broilers or fryers, thigh, meat only, cooked, roasted",
+        "url": "https://fdc.nal.usda.gov/food-details/172388/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_175168",
+      "food_name": "干热烹调养殖大西洋鲑鱼",
+      "aliases": [
+        "熟大西洋鲑鱼"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "206",
+        "protein_g": "22.1",
+        "fat_g": "12.35",
+        "carbohydrate_g": "0",
+        "fiber_g": "0",
+        "sodium_mg": "61"
+      },
+      "source": {
+        "source_id": "usda_fdc_175168",
+        "title": "USDA FoodData Central · Fish, salmon, Atlantic, farmed, cooked, dry heat",
+        "url": "https://fdc.nal.usda.gov/food-details/175168/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_172421",
+      "food_name": "水煮干兵豆（无盐）",
+      "aliases": [
+        "熟兵豆",
+        "熟小扁豆"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "116",
+        "protein_g": "9.02",
+        "fat_g": "0.38",
+        "carbohydrate_g": "20.13",
+        "fiber_g": "7.9",
+        "sodium_mg": "2"
+      },
+      "source": {
+        "source_id": "usda_fdc_172421",
+        "title": "USDA FoodData Central · Lentils, mature seeds, cooked, boiled, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/172421/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_174257",
+      "food_name": "水煮绿豆（无盐）",
+      "aliases": [
+        "熟绿豆"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "105",
+        "protein_g": "7.02",
+        "fat_g": "0.38",
+        "carbohydrate_g": "19.15",
+        "fiber_g": "7.6",
+        "sodium_mg": "2"
+      },
+      "source": {
+        "source_id": "usda_fdc_174257",
+        "title": "USDA FoodData Central · Mung beans, mature seeds, cooked, boiled, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/174257/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    },
+    {
+      "record_id": "usda_fdc_175194",
+      "food_name": "水煮红芸豆（无盐）",
+      "aliases": [
+        "熟红芸豆"
+      ],
+      "food_state": "cooked",
+      "basis": "per_100g",
+      "nutrients": {
+        "energy_kcal": "127",
+        "protein_g": "8.67",
+        "fat_g": "0.5",
+        "carbohydrate_g": "22.8",
+        "fiber_g": "7.4",
+        "sodium_mg": "2"
+      },
+      "source": {
+        "source_id": "usda_fdc_175194",
+        "title": "USDA FoodData Central · Beans, kidney, red, mature seeds, cooked, boiled, without salt",
+        "url": "https://fdc.nal.usda.gov/food-details/175194/nutrients",
+        "version": "SR Legacy 2018-04; FDC published 2019-04-01"
+      }
+    }
+  ],
+  "storage": []
+}

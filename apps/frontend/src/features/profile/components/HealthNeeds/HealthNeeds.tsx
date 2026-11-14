@@ -67,8 +67,8 @@ export default function HealthNeeds({ view }: { view: HealthView }) {
         ))}
       </div>
       <Button asChild className={styles.chat}>
-        <NavLink to="/chat" onClick={() => reset('health')}>
-          与健康助手聊聊
+        <NavLink to="/chat" onClick={reset}>
+          讨论家庭饮食需求
           <ArrowUpRight size={15} />
         </NavLink>
       </Button>

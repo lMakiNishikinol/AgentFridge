@@ -146,8 +146,9 @@ def validate_vector(vector, dimension):
 
 
 class Embeddings:
-    def __init__(self, settings, client=None):
+    def __init__(self, settings, client=None, *, profile=None):
         self.settings = settings
+        self.profile = profile or settings.embedding_profile
         self.client = client or httpx.Client(timeout=90, follow_redirects=False)
 
     def close(self):
@@ -159,10 +160,10 @@ class Embeddings:
         vectors = [None] * len(texts)
         missing = []
         for index, text in enumerate(texts):
-            path = self.settings.data_dir / "vectors" / self.settings.embedding_profile / (digest(text) + ".json")
+            path = self.settings.data_dir / "vectors" / self.profile / (digest(text) + ".json")
             if cache and path.exists():
                 saved = json.loads(path.read_text(encoding="utf-8"))
-                if saved["profile"] != self.settings.embedding_profile or saved["text_hash"] != digest(text):
+                if saved["profile"] != self.profile or saved["text_hash"] != digest(text):
                     raise RagError("EMBEDDING_CACHE_CONFLICT", "Embedding cache metadata is inconsistent", 409)
                 vectors[index] = validate_vector(saved["vector"], self.settings.embedding_dim)
             else:
@@ -182,7 +183,7 @@ class Embeddings:
                     vector = validate_vector(row["embedding"], self.settings.embedding_dim)
                     vectors[index] = vector
                     if cache:
-                        atomic_json(path, {"profile": self.settings.embedding_profile, "text_hash": digest(text), "vector": vector})
+                        atomic_json(path, {"profile": self.profile, "text_hash": digest(text), "vector": vector})
             except (ValueError, KeyError, TypeError, IndexError) as exc:
                 raise RagError("EMBEDDING_RESPONSE_INVALID", "Embedding response is incomplete or unordered incorrectly", 502) from exc
         return vectors

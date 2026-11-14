@@ -10,3 +10,17 @@ __pycache__/
 htmlcov/
 *.log
 .local/
+
+# apps/backend/edge (边缘端)
+edge/.codex-check/
+edge/.pytest-work/
+edge/.pytest-tmp/
+edge/pytest-cache-files-*/
+edge/.selftest-out/
+edge/edge-data/
+edge/models/
+edge/*.onnx
+edge/*.pt
+edge/probe.json
+edge/.probe-check.json
+edge/config.toml

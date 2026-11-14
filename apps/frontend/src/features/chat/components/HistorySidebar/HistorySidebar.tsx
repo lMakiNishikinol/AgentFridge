@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { Dialog } from 'radix-ui'
-import { ChevronDown, House, Search, SquarePen, X } from 'lucide-react'
-import { agents } from '@/features/chat/config/agents'
+import { House, Search, SquarePen, X } from 'lucide-react'
 import { useConversations } from '@/features/chat/hooks/useChat'
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { useSession } from '@/features/session/hooks/useSession'
@@ -64,7 +63,6 @@ export default function HistorySidebar({
       </div>
       <div className={styles.sectionLabel}>
         聊天记录
-        <ChevronDown size={13} />
       </div>
       <div className={styles.groups}>
         {conversations.isPending && (
@@ -95,15 +93,7 @@ export default function HistorySidebar({
             <span>{search ? '试试其他关键词。' : '你的聊天记录会保存在这里。'}</span>
           </div>
         )}
-        {agents.map((agent) => (
-          <HistoryGroup
-            key={agent.slug}
-            agent={agent}
-            conversations={visible.filter((entry) => entry.agent === agent.slug)}
-            searching={Boolean(search.trim())}
-            onSelect={onSelect}
-          />
-        ))}
+        <HistoryGroup conversations={visible} onSelect={onSelect} />
       </div>
       <footer className={styles.footer}>
         <span className={styles.footerDot} />

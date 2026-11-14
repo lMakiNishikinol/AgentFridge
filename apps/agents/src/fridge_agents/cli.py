@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from fridge_agents.config import Workspace, find_workspace
@@ -27,6 +28,7 @@ def parser() -> argparse.ArgumentParser:
     analysis.add_argument("--allow-fixture", action="store_true")
     analysis.add_argument("--output", type=Path, required=True)
     analysis.add_argument("--rag-index", type=Path, help="启用文档 RAG；未指定时不调用向量或回答模型")
+    analysis.add_argument("--nutrition-rag-url", help="营养候选 RAG 服务地址；使用环境变量 RAG_API_TOKEN")
     indexing = sub.add_parser("rag-index", help="导入有来源的章节，真实调用向量模型并建库")
     indexing.add_argument("--corpus", type=Path, default=Path("AgentFridge/apps/agents/data/knowledge/official_guidance.json"))
     indexing.add_argument("--output", type=Path, required=True)
@@ -78,8 +80,14 @@ def run_analysis(args, workspace):
     value = json.loads(workspace.inside(args.input).read_text(encoding="utf-8-sig"))
     catalog = load_catalog(workspace, args.catalog, allow_fixture=args.allow_fixture)
     rag_service = make_rag_service(args, workspace) if args.rag_index else None
-    state = build_analysis_agent(build_catalog_tools(catalog), rag_service).invoke({"input": value})
+    nutrition_rag = None
+    if nutrition_rag_url := getattr(args, "nutrition_rag_url", None):
+        from fridge_agents.analysis.nutrition_rag import NutritionRagClient
+        nutrition_rag = NutritionRagClient(nutrition_rag_url, os.getenv("RAG_API_TOKEN", ""), catalog)
+    state = build_analysis_agent(build_catalog_tools(catalog), rag_service, nutrition_rag=nutrition_rag).invoke({"input": value})
     bundle = {"agent": "analysis", "result": state["result"].model_dump(mode="json"), "trace": state["trace"]}
+    if "nutrition_suggestions" in state:
+        bundle["nutrition_suggestions"] = state["nutrition_suggestions"].model_dump(mode="json")
     if rag_service is not None:
         bundle["rag_usage"] = {"embedding_calls": rag_service.retriever.embeddings.calls,
                                "generation_calls": rag_service.provider.calls}

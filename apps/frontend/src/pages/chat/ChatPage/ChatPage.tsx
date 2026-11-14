@@ -1,9 +1,8 @@
 import { Navigate, NavLink, useParams } from 'react-router'
 import { Loader2, MessageSquare } from 'lucide-react'
 import { z } from 'zod'
-import { findAgent } from '@/features/chat/config/agents'
+import { mainAgent } from '@/features/chat/config/agents'
 import { useConversation, useSendMessage } from '@/features/chat/hooks/useChat'
-import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { conversationPath } from '@/features/chat/utils/conversationId'
 import { useSession } from '@/features/session/hooks/useSession'
 import ChatWelcome from '@/features/chat/components/ChatWelcome/ChatWelcome'
@@ -26,16 +25,15 @@ const messageSchema = z.object({
 })
 
 export default function ChatPage() {
-  const params = useParams<{ agent: string; id: string }>()
-  const draftAgent = useChatDraftStore((state) => state.agent)
-  const activeAgent = findAgent(params.agent ?? draftAgent) ?? findAgent('main')!
+  const params = useParams<{ id: string }>()
+  const activeAgent = mainAgent
   const conversation = useConversation(activeAgent.slug, params.id)
   const mutation = useSendMessage()
   const { session } = useSession()
   const form = useAppForm(messageSchema, { defaultValues: { message: '' } })
   const selected = Boolean(params.id)
   if (!selected && mutation.data)
-    return <Navigate to={conversationPath(mutation.data.agent, mutation.data.id)} replace />
+    return <Navigate to={conversationPath(mutation.data.id)} replace />
 
   const send = async ({ message }: MessageValues) => {
     try {
@@ -87,7 +85,7 @@ export default function ChatPage() {
           <div className={styles.state}>
             <MessageSquare size={27} />
             <h1>这段对话暂时找不到了</h1>
-            <p>记录可能已清除，或不属于这个助手。</p>
+            <p>记录可能已清除或暂不可用。</p>
             <NavLink to="/chat">开始一段新对话</NavLink>
           </div>
         )}

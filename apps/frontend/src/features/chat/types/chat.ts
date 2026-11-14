@@ -8,7 +8,7 @@ export const messageSchema = z.object({
 })
 export const conversationSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{8}$/),
-  agent: z.string(),
+  agent: z.literal('main'),
   title: z.string(),
   updatedAt: z.string(),
   pinned: z.boolean(),
@@ -19,7 +19,7 @@ export const conversationSchema = z.object({
 export type ChatMessage = z.infer<typeof messageSchema>
 export type Conversation = z.infer<typeof conversationSchema>
 export interface SendMessageInput {
-  agent: string
+  agent: 'main'
   conversationId?: string
   message: string
 }
