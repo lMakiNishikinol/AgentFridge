@@ -33,8 +33,6 @@ class Confirmation(Model):
 
 
 def _instant(value):
-    if not isinstance(value, str):
-        raise ConsumptionError("FIXED_AS_OF_REQUIRED", ["as_of"])
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
