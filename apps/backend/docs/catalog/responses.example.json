@@ -274,6 +274,34 @@
         },
         "error": null
       }
+    },
+    {
+      "case": "invalid_nul_input",
+      "http_status": 422,
+      "request": {
+        "name": "番\u0000茄",
+        "locale": "zh-CN"
+      },
+      "body": {
+        "ok": false,
+        "request_id": "synthetic-request",
+        "data": null,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "请求字段不符合接口规范",
+          "details": {
+            "fields": [
+              {
+                "location": [
+                  "query",
+                  "name"
+                ],
+                "type": "value_error"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }
