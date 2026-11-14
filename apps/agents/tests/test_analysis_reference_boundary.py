@@ -58,3 +58,28 @@ def test_missing_weight_does_not_bypass_reference_field_validation(payload):
     assert result.error.code == 'INVALID_NUTRITION_REFERENCE'
     assert result.nutrition_for_weight is None
     assert result.input_snapshot['manifest']['nutrition_records'][0]['record'] == record
+
+
+@pytest.mark.parametrize('with_weight', [False, True])
+@pytest.mark.parametrize('fields', [
+    [('carbs_g', '1'), ('carbohydrate_g', '99')],
+    [('carbohydrate_g', '99'), ('carbs_g', '1')],
+    [('carbs_g', None), ('carbohydrate_g', None)],
+])
+def test_frozen_reference_rejects_duplicate_nutrient_aliases(payload, with_weight, fields):
+    if not with_weight:
+        payload['effective_input'].pop('weight_g')
+    record = payload['handoff']['data_view']['manifest']['nutrition_records'][0]['record']
+    record['nutrients'].update(fields)
+    rehash(payload)
+    payload['authority']['raw_request'] = payload['effective_input'].copy()
+    payload['authority']['provided_fields'] = bridge.capture_provided_fields(payload['authority']['raw_request'])
+    evidence(payload)
+
+    result = run(payload)
+
+    assert result.status == 'error'
+    assert result.error.code == 'DUPLICATE_NUTRIENT_MAPPING'
+    assert result.nutrition_per_100g is None
+    assert result.nutrition_for_weight is None or result.nutrition_for_weight.carbohydrate_g is None
+    assert result.input_snapshot['manifest']['nutrition_records'][0]['record'] == record

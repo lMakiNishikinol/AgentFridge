@@ -114,7 +114,7 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
         value = state["input"]
         if "context" in state:
             from dataclasses import asdict
-            from fridge_nutrition import Versions
+            from fridge_nutrition import NutritionError, Versions
             from .references import display_sources
             selection = state["selections"]["nutrition"]
             result = new_result(state, "needs_input")
@@ -133,12 +133,15 @@ def build_analysis_agent(tools: AnalysisTools, rag_service: FoodRagService | Non
                     # A known reference does not need a portion weight to be displayed.
                     try:
                         result.nutrition_per_100g = to_analysis_values(nutrients)
+                    except NutritionError as exc:
+                        result.status = "error"
+                        result.error = AgentError(code=exc.detail.code, message="多个营养字段映射到同一项")
                     except ValueError:
                         result.status = "error"
                         result.error = AgentError(code="INVALID_NUTRITION_REFERENCE",
                                                   message="营养资料字段不符合支持的明确格式")
                 # 源记录原始值直接传核心；不从Decimal模型或旧结果回算。
-                if value.weight_g is not None:
+                else:
                     policies = state["context"].handoff.data_view.manifest.policies
                     calculation = calculate_portion(nutrients, state["context"].effective_input["weight_g"],
                         item_ref=str(state["context"].authority.binding.food_index),

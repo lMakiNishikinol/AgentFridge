@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from fridge_nutrition import ANALYSIS, Basis, Error, Item, Nutrient, Quantity, Result, Versions, calculate
+from fridge_nutrition import ANALYSIS, Basis, Item, Nutrient, NutritionError, Quantity, Result, Versions, calculate
 
 from .schemas import Nutrients
 
@@ -11,16 +11,25 @@ UNITS = {"energy_kcal": "kcal", "protein_g": "g", "fat_g": "g",
          "carbs_g": "g", "fiber_g": "g", "sodium_mg": "mg"}
 
 
-def calculate_portion(nutrients: dict, weight: str, *, item_ref: str, food_ref: str,
-                      versions: Versions = ANALYSIS):
+def _canonical_nutrients(values: dict) -> dict:
     mapped = {}
-    for name, value in nutrients.items():
+    for name, value in values.items():
         target = FIELDS.get(name, name)
         if target in mapped:
-            return Result("error", {key: None for key in UNITS}, dict(UNITS), versions,
-                          error=Error("DUPLICATE_NUTRIENT_MAPPING", "nutrients"))
-        # 未知字段交给核心明确拒绝；不能静默丢弃。
-        mapped[target] = Nutrient(value, UNITS.get(target, "unsupported"))
+            raise NutritionError("DUPLICATE_NUTRIENT_MAPPING", "nutrients")
+        mapped[target] = value
+    return mapped
+
+
+def calculate_portion(nutrients: dict, weight: str, *, item_ref: str, food_ref: str,
+                      versions: Versions = ANALYSIS):
+    try:
+        canonical = _canonical_nutrients(nutrients)
+    except NutritionError as exc:
+        return Result("error", {key: None for key in UNITS}, dict(UNITS), versions,
+                      error=exc.detail)
+    # 未知字段交给核心明确拒绝；不能静默丢弃。
+    mapped = {name: Nutrient(value, UNITS.get(name, "unsupported")) for name, value in canonical.items()}
     return calculate([Item(item_ref, food_ref, mapped, Basis("per_100g", "100", "g"),
                            Quantity(weight, "g"))], versions)
 
@@ -34,4 +43,4 @@ def legacy_values(value: Nutrients) -> dict:
 def to_analysis_values(values: dict) -> Nutrients:
     reverse = {value: key for key, value in FIELDS.items()}
     return Nutrients.model_validate({reverse.get(key, key): None if value is None else Decimal(value)
-                                    for key, value in values.items()})
+                                    for key, value in _canonical_nutrients(values).items()})
