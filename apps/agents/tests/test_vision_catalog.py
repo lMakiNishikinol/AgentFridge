@@ -7,6 +7,8 @@ import pytest
 
 from test_vision_quality import run_case, food
 from fridge_agents.vision.catalog import lookup_foods
+from fridge_agents.vision.catalog import CatalogLookup
+from pydantic import ValidationError
 
 
 def decode_stub(payload):
@@ -85,3 +87,27 @@ def test_missing_decoder_blocks_query_and_empty_observation_has_no_lookup(run_ca
     assert lookup_foods(result, query=forbidden)[0].error_code == "CATALOG_DECODER_REQUIRED"
     result, _, _ = run_case([])
     assert lookup_foods(result, query=forbidden, decode=decode_stub) == []
+
+
+@pytest.mark.parametrize("changes", [
+    {"lookup_status": "succeeded"},
+    {"lookup_status": "failed"},
+    {"match_status": "unmatched"},
+    {"catalog_result": payload()},
+    {"food_index": True},
+    {"query_name": " "},
+    {"lookup_status": "succeeded", "match_status": "matched", "catalog_result": payload(), "error_code": "CATALOG_QUERY_FAILED"},
+])
+def test_catalog_handoff_rejects_contradictory_states(changes):
+    values = {"food_index": 0, "query_name": "西红柿"}
+    values.update(changes)
+    with pytest.raises(ValidationError):
+        CatalogLookup.model_validate(values)
+
+
+def test_lookup_snapshots_are_independent_of_reused_decoder_buffers(run_case):
+    result, _, _ = run_case([food()])
+    buffer = payload()
+    entry = lookup_foods(result, query=lambda **kwargs: buffer, decode=decode_stub)[0]
+    buffer["candidates"][0]["evidence"][0]["source_version"] = "changed-after-return"
+    assert entry.catalog_result["candidates"][0]["evidence"][0]["source_version"] == "test-1"

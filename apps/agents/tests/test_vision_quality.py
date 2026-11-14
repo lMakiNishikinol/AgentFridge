@@ -386,3 +386,55 @@ def test_evaluation_keeps_unknown_and_different_mapping_versions_separate(run_ca
     assert report["cases"][0]["mapping_version"] == previous_version
     assert report["summaries"][0]["mixed_versions"] is True
     assert report["summaries"][0]["names_exact_rate"] is None
+
+
+@pytest.mark.parametrize("change", ["raw_name", "normalized_name", "trace_target", "raw_ingredient", "ingredient_target"])
+def test_observation_rejects_inconsistent_name_evidence(run_case, change):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food(visible_ingredients=["西红柿"])])
+    values = result.model_dump(mode="json")
+    item = values["foods"][0]
+    if change == "raw_name":
+        item["raw_model_name"] = "苹果"
+    elif change == "normalized_name":
+        item["food_name"] = "苹果"
+    elif change == "trace_target":
+        item["normalization"]["standard"] = "苹果"
+    elif change == "raw_ingredient":
+        item["raw_visible_ingredients"] = []
+    else:
+        item["ingredient_normalizations"][0]["standard"] = "苹果"
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+def test_catalog_blocks_inconsistent_raw_name_before_query(run_case):
+    from fridge_agents.vision.catalog import lookup_foods
+    result, _, _ = run_case([food()])
+    result.foods[0].raw_model_name = "苹果"
+    def query(**kwargs):
+        pytest.fail("不一致的原名不应进入目录查询")
+    with pytest.raises(ValidationError):
+        lookup_foods(result, query=query, decode=lambda value: value)
+
+
+@pytest.mark.parametrize("changes", [
+    {"basis": "unchanged"}, {"rule_id": None},
+    {"basis": "uncertain", "rule_id": None},
+])
+def test_name_rule_basis_cannot_misrepresent_conversion(run_case, changes):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food()])
+    values = result.model_dump(mode="json")
+    values["foods"][0]["normalization"].update(changes)
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)
+
+
+def test_provenance_rule_version_must_match_observation(run_case):
+    from fridge_agents.vision.schemas import VisionResult
+    result, _, _ = run_case([food()])
+    values = result.model_dump(mode="json")
+    values["provenance"]["normalization_version"] = "different-rules"
+    with pytest.raises(ValidationError):
+        VisionResult.model_validate(values)

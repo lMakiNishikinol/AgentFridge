@@ -25,6 +25,11 @@ def _amount(value, field):
 
 def estimate_portions(items: list[Item], sources: list[SourceRef]) -> T06Calculation:
     """原始参考与明确份量输入；返回最终份量，消费方不得再次乘重量。"""
+    # 先由核心校验嵌套形状，避免包装层访问非法对象属性而泄漏Python异常。
+    # 随后仍按旧Amount输入域校验；校验通过前不构造/返回公共结果。
+    result = calculate(items, LEGACY)
+    if result.error:
+        raise NutritionError(result.error.code, result.error.field)
     for index, item in enumerate(items):
         for field, value in [("quantity", item.quantity.value), ("basis", item.basis.quantity)]:
             _amount(value, f"items.{index}.{field}")
@@ -32,9 +37,6 @@ def estimate_portions(items: list[Item], sources: list[SourceRef]) -> T06Calcula
             _amount(nutrient.value, f"items.{index}.nutrients.{name}")
         if item.density:
             _amount(item.density.grams_per_ml, f"items.{index}.density")
-    result = calculate(items, LEGACY)
-    if result.error:
-        raise NutritionError(result.error.code, result.error.field)
     names = Nutrients.model_fields
     # 旧Amount输出边界同样显式校验，不截断大结果。
     values = {name: result.nutrients[name] for name in names}

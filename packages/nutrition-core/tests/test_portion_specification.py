@@ -16,6 +16,30 @@ def item(value='1', weight='100', **changes):
     return replace(result, **changes)
 
 
+@pytest.mark.parametrize('field', ['source_ref', 'source_version'])
+@pytest.mark.parametrize('bad', [True, 1, ['source'], {'id': 'source'}, ' ', '\t'])
+def test_density_reference_rejects_truthy_nonidentifiers(field, bad):
+    density = replace(Density('1', 'food-1', 'source', 'v1'), **{field: bad})
+    result = calculate([item(quantity=Quantity('100', 'ml'), density=density)], ANALYSIS)
+    assert result.status == 'error'
+    assert result.error.code == 'INVALID_DENSITY_REFERENCE'
+    assert all(value is None for value in result.nutrients.values())
+
+
+@pytest.mark.parametrize('changes', [
+    {'basis': Basis([], '100', 'g')},
+    {'basis': Basis('batch', '100', [])},
+    {'quantity': Quantity('100', [])},
+    {'quantity': Quantity('100', 'ml'), 'density': {'grams_per_ml': '1'}},
+    {'quantity': Quantity('100', 'ml'), 'density': True},
+])
+def test_malformed_nested_fields_do_not_escape_as_python_exception(changes):
+    result = calculate([item(**changes)], ANALYSIS)
+    assert result.status == 'error'
+    assert result.error.code == 'INVALID_ITEM'
+    assert all(value is None for value in result.nutrients.values())
+
+
 @pytest.mark.parametrize('value,weight,old,new', [
     ('1', '123.445', '1.2344', '1.23'), ('1', '123.455', '1.2346', '1.23'),
     ('1', '123.5', '1.2350', '1.24'), ('1', '123.496', '1.2350', '1.23'),
