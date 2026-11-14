@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from pydantic import ValidationError
+
 from app.analysis_data.models import (
     AnalysisAttempt,
     AnalysisDataView,
@@ -158,9 +160,20 @@ class AnalysisDataService:
                 continue
             if self.assessor is None:
                 raise BlockedOperation("INTERFACE_NOT_FROZEN")
-            value = self.assessor.assess(record.model_copy(deep=True), deepcopy(frozen_input))
+            assess = getattr(self.assessor, "assess", None)
+            if not callable(assess):
+                raise BlockedOperation("UNVERIFIABLE")
+            try:
+                value = assess(record.model_copy(deep=True), deepcopy(frozen_input))
+            except NotImplementedError as exc:
+                raise BlockedOperation("UNVERIFIABLE") from exc
             if not isinstance(value, CandidateEligibility):
                 raise BlockedOperation("UNVERIFIABLE")
+            try:
+                # model_copy/model_construct and mutable lists bypass initial validation.
+                value = CandidateEligibility.model_validate(value.model_dump(mode="python"))
+            except ValidationError as exc:
+                raise BlockedOperation("UNVERIFIABLE") from exc
             result.append({"ref": record.ref.model_dump(), **value.model_dump()})
         return result
 
@@ -582,6 +595,9 @@ class AnalysisDataService:
         if isinstance(row, AnalysisObservation) and (
             row.id != binding.observation_ref
             or row.version != binding.observation_version
+            or row.event_id != binding.event_id
+            or row.event_version != binding.event_version
+            or row.inference_run_id != binding.inference_run_id
             or canonical_digest(row.payload) != row.content_digest
             or row.content_digest != binding.observation_digest
             or not isinstance(row.payload.get("items"), list)
@@ -596,19 +612,32 @@ class AnalysisDataService:
             ):
                 raise BlockedOperation("SCOPE_MISMATCH")
             self._validate_observation(binding)
-        if isinstance(row, AnalysisAttempt) and (
-            row.binding != binding.model_dump(mode="json")
-            or canonical_digest(row.frozen_input) != row.input_digest
-        ):
-            raise BlockedOperation("VERSION_CONFLICT")
+        if isinstance(row, AnalysisAttempt):
+            if (
+                row.id != binding.analysis_attempt_id
+                or row.task_id != binding.task_id
+                or row.subject_user_id != binding.subject_user_id
+                or row.input_version != binding.input_version
+                or row.confirmation_version != binding.confirmation_version
+                or row.execution_generation != expected.execution_generation
+                or row.lease_generation != expected.lease_generation
+                or row.binding != binding.model_dump(mode="json")
+                or canonical_digest(row.frozen_input) != row.input_digest
+            ):
+                raise BlockedOperation("VERSION_CONFLICT")
+            # A matching digest proves integrity, not a valid frozen input structure.
+            FrozenInput.model_validate(row.frozen_input)
         if isinstance(row, AnalysisSourceVersion):
-            InternalRecord(
+            record = InternalRecord(
                 ref=ManifestRef(
                     kind=row.kind, id=row.id, version=row.version, content_digest=row.content_digest
                 ),
                 record=row.payload,
             )
-            if row.version_key != version_key(row.version):
+            if (
+                row.version_key != version_key(row.version)
+                or [ref.model_dump() for ref in record.source_refs] != row.source_refs
+            ):
                 raise BlockedOperation("VERSION_CONFLICT")
         for field in fields:
             value = getattr(row, field)
