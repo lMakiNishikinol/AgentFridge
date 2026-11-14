@@ -147,6 +147,7 @@ def storage_from_record(context: AnalysisContext, value: AnalysisInput, record: 
     if missing:
         return None, missing
     if (type(conditions["opened"]) is not bool or conditions["storage"] not in {"fridge", "freezer", "room"}
+            or not isinstance(body["anchor"], str)
             or body["anchor"] not in {"stored_at", "opened_at"}
             or any(type(body[name]) is not int or body[name] < 0 for name in ("min_days", "max_days"))
             or body["min_days"] > body["max_days"]

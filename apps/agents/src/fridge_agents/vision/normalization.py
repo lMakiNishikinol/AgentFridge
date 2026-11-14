@@ -21,7 +21,7 @@ def normalize_name(name: str, *, uncertain: bool = False) -> NameNormalization:
 def normalize_food(food: Food) -> ObservedFood:
     # 输出再次经过本函数时也保留第一次解析的模型名称。
     if isinstance(food, ObservedFood):
-        return food.model_copy(deep=True)
+        return ObservedFood.model_validate(food.model_dump(warnings=False))
     identity = normalize_name(food.food_name, uncertain=food.status == "uncertain")
     ingredients = [normalize_name(name) for name in food.visible_ingredients]
     values = food.model_dump()

@@ -5,7 +5,7 @@ from dataclasses import asdict
 from decimal import Decimal, DecimalException
 
 from .policies import LEGACY, resolve
-from .types import Basis, Item, Nutrient, NutritionError, Quantity, Result, Versions
+from .types import Basis, Density, Item, Nutrient, NutritionError, Quantity, Result, Versions
 
 UNITS = {'energy_kcal': 'kcal', 'protein_g': 'g', 'fat_g': 'g',
          'carbs_g': 'g', 'fiber_g': 'g', 'sodium_mg': 'mg'}
@@ -49,8 +49,9 @@ def _grams(amount, unit, item, path, missing):
         if density is None:
             missing.append(path + '.density')
             return None
-        if (not density.food_ref or density.food_ref != item.food_ref
-                or not density.source_ref or not density.source_version):
+        if (any(not isinstance(ref, str) or not ref.strip()
+                for ref in (density.food_ref, density.source_ref, density.source_version))
+                or density.food_ref != item.food_ref):
             raise NutritionError('INVALID_DENSITY_REFERENCE', path + '.density')
         number = _positive(density.grams_per_ml, 'g/ml', path + '.density')
         if number is None:
@@ -123,6 +124,11 @@ def calculate(items: list[Item] | tuple[Item, ...], versions: Versions) -> Resul
         for index, item in enumerate(items):
             if (not isinstance(item, Item) or not isinstance(item.basis, Basis)
                     or not isinstance(item.quantity, Quantity)):
+                raise NutritionError('INVALID_ITEM', f'items.{index}')
+            if (not isinstance(item.basis.kind, str)
+                    or item.basis.unit is not None and not isinstance(item.basis.unit, str)
+                    or item.quantity.unit is not None and not isinstance(item.quantity.unit, str)
+                    or item.density is not None and not isinstance(item.density, Density)):
                 raise NutritionError('INVALID_ITEM', f'items.{index}')
             if not hasattr(item.nutrients, 'items') or any(
                     not isinstance(n, Nutrient) for n in item.nutrients.values()):

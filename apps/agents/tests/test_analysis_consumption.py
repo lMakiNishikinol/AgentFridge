@@ -351,3 +351,12 @@ def test_graph_uses_unique_applicable_storage_rule(payload):
     assert result.reference_queries['storage']['status']=='matched'
     assert result.storage_advice.rule_id=='storage-0'
     assert result.storage_advice.recommended_use_by_max.isoformat()=='2026-11-11T08:00:00+00:00'
+
+
+@pytest.mark.parametrize('field,value', [('as_of',42),('as_of',None),
+    ('leftover_history',True),('leftover_history',42),('leftover_history',3.5)])
+def test_malformed_effective_facts_return_error_not_python_exception(payload,field,value):
+    payload['effective_input'][field]=value
+    result=run(payload)
+    assert result.status=='error'
+    assert result.error.code in {'INVALID_INPUT','FIXED_AS_OF_REQUIRED'}
