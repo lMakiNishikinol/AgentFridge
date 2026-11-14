@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 from edge.cli import main
+from edge.pipeline import Pipeline
+from edge.synthetic import SyntheticCropper
+from edge.tracker import PassthroughTracker
+from support import crossing_frames
 
 
 def test_selftest_publishes_and_verifies_one_packet(tmp_path, capsys):
@@ -69,3 +74,52 @@ def test_run_refuses_a_missing_model(tmp_path, capsys):
 
     assert main(["run", "--config", str(config)]) == 2
     assert json.loads(capsys.readouterr().out)["ok"] is False
+
+
+def test_replay_consumes_full_crossing_in_media_time(tmp_path, monkeypatch, capsys):
+    frames = crossing_frames((40, 40, 85, 90, 130, 135))
+    analysed = []
+    capture_options = {}
+
+    def source(**options):
+        capture_options.update(options)
+        return SimpleNamespace(frames=lambda: (frame for frame in frames))
+
+    class Detector:
+        version = "test"
+
+        def __init__(self, **options):
+            pass
+
+        def detect(self, frame):
+            analysed.append(frame.frame_id)
+            return list(frame.detections)
+
+    def no_motion(**options):
+        return None
+
+    monkeypatch.setattr("edge.capture.Cv2Source", source)
+    monkeypatch.setattr("edge.detector.YoloOnnxDetector", Detector)
+    monkeypatch.setattr("edge.motion.Mog2Motion", no_motion)
+    monkeypatch.setattr("edge.tracker.make_tracker", lambda *args, **kwargs: PassthroughTracker())
+    # The test source emits real PNGs. Use the corresponding cropper and packet media type.
+    def pipeline(**options):
+        options.update(cropper=SyntheticCropper(), media_type="image/png")
+        return Pipeline(**options)
+
+    monkeypatch.setattr("edge.pipeline.Pipeline", pipeline)
+    model = tmp_path / "test.onnx"
+    model.touch()
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f'[source]\nread_timeout_s = 0.7\n[detector]\nmodel_path = "{model.as_posix()}"\n'
+        f'[publish]\ndata_dir = "{(tmp_path / "data").as_posix()}"\n',
+        encoding="utf-8",
+    )
+
+    assert main(["replay", "--video", "synthetic.mp4", "--config", str(config)]) == 0
+    report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert report["stats"]["frames"] == len(frames)
+    assert analysed == [frame.frame_id for frame in frames]
+    assert report["stats"]["published"] == 1
+    assert capture_options["read_timeout_s"] == 0.7
