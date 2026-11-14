@@ -128,3 +128,51 @@ FastAPI 应用验证；没有执行 PostgreSQL SQL，不证明实际数据库的
 （本目录专项 **23** 项、既有 analysis_data **152** 项），Ruff 通过。
 此计数为目录分支本地验证，与主协调报告的①局部适配 175 项是不同测试集合。
 当前源码、样例、测试沿用本模块新 DTO；公共发布、可信调用层及最终整合由 A 接入。
+
+## 2026-11-11 种子校验缺陷修复
+
+只读核对最新 main `a1c57c53228732c572ceb248ead68b8bcd65b042`：目录已通过
+PR #24 合入，①局部消费适配已通过 PR #25 合入；目录模块和专项测试与前次交付
+完全一致，仍有以下两处缺陷。因此从该 main 新建
+`fix/catalog-seed-validation-20261111`，未跨分支合并或修改其他进程文件。
+
+- 两个不同 alias_id 的全局别名，在名称规范化后相同且指向同一 food_id 时，
+  SeedDraft 原先允许通过，但违反已有全局别名唯一索引。
+  现按 `(normalized_name, locale, food_id)` 提前拒绝重复，涵盖首尾空白、
+  NFKC 全角转换、casefold 和内部空白折叠。不同 food_id 的同名别名继续允许。
+- 空种子没有食品或别名时，原先跳过 locale 校验。现 locale 字段始终复用
+  当前 CatalogQuery 格式校验，不改变公共 DTO 或查询字段。
+
+证据：新增 `tests/catalog/test_seed_validation.py` 13 项参数化用例，
+修复前 **9 failed, 4 passed**，失败均为应拒绝的数据没有引发 ValidationError。
+本次不引入种子导入、写库、迁移或来源优先覆盖；保持三类命中候选并集策略。
+修复后在最新 main 的新工作区复验：**188 passed**（目录专项 **36** 项、
+既有 analysis_data **152** 项），Ruff 与 `git diff --check` 通过。
+
+修复分支复验时，将上方命令的 `$root` 改为
+`F:\smart_yolo\worktrees\catalog-seed-validation-20261111`，
+pytest 范围为 `tests/catalog tests/analysis_data`。所有临时文件、缓存均在该
+工作区 `.tmp`，沿用 F 盘解释器。数据库、可信调用层及真实端口均未执行验证。
+
+具体剩余项由 A 接入：公共 DTO 发布与可信服务身份调用、路由/ORM 注册、正式迁移
+及授权后的 PostgreSQL 租户隔离/约束验证。本修复不依赖这些入口即可离线交付。
+
+## 2026-11-11 不可存储文本的输入校验
+
+进一步离线核查发现：`CatalogQuery(name="番\u0000茄")` 原先校验通过，
+但 `psycopg.adapt.Transformer().as_literal()` 在没有任何连接的情况下直接抛出
+`DataError: PostgreSQL text fields cannot contain NUL (0x00) bytes`。
+原查询会进入数据库调用路径；种子的名称、分类和来源字段也未阻止这种内容。
+
+现 normalize_name 提前拒绝 NUL，查询端返回 422 / `VALIDATION_ERROR` 且不打开
+数据库会话；种子各类名称与来源字段也在校验阶段拒绝 NUL，不删除字符或猜替代名称。
+DTO 字段、匹配并集策略和合法文本的规范化算法保持不变，仍使用原规范化版本。
+`responses.example.json` 增加从独立测试应用实际采集的 422 Envelope；专项测试
+逐字段比对该样例。503 继续专门表示查询失败，422 不是 unmatched。
+
+新增 `test_storage_text.py` 14 项用例，修复前 **9 failed, 5 passed**：
+包含驱动离线拒绝证据、查询/种子拒绝、路由不访问数据库、正常文本兼容性。
+初次路由复现缺少测试应用 request_id 中间件，修正测试装配后重新复现，
+确认失败为无效输入到达会话工厂。无真实端口、数据库或收费调用。
+最终回归 `tests/catalog tests/analysis_data`：**202 passed**（目录专项 **50** 项、
+既有 analysis_data **152** 项）；Ruff 和差异检查通过。

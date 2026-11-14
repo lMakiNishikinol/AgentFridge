@@ -12,6 +12,8 @@ Version = Annotated[int, Field(strict=True, ge=1)]
 
 
 def normalize_name(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("Food name cannot contain NUL")
     normalized = " ".join(unicodedata.normalize("NFKC", value).casefold().split())
     if not normalized or len(normalized) > 255:
         raise ValueError("Invalid normalized food name")
