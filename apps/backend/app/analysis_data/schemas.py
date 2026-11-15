@@ -435,15 +435,30 @@ class ResultSubmission(InternalDTO):
         queries = self.payload.get("reference_queries", {})
         if not isinstance(queries, dict):
             raise ValueError("Analysis reference_queries must be an object")
-        for query in queries.values():
+        for query_name, query in queries.items():
             if not isinstance(query, dict) or not isinstance(query.get("candidates", []), list):
                 raise ValueError("Invalid analysis reference query")
+            expected_kind = {"nutrition": "nutrition_record", "storage": "storage_rule"}.get(
+                query_name
+            )
+            candidate_keys = set()
             for candidate in query.get("candidates", []):
                 if not isinstance(candidate, dict):
                     raise ValueError("Invalid analysis reference candidate")
                 ref = ManifestRef.model_validate(candidate.get("ref"))
                 if available.get(ref.key()) != ref:
                     raise ValueError("ANALYSIS_QUERY_REFERENCE_MISMATCH")
+                if ref.kind != expected_kind:
+                    raise ValueError("ANALYSIS_QUERY_KIND_MISMATCH")
+                if ref.key() in candidate_keys:
+                    raise ValueError("ANALYSIS_DUPLICATE_QUERY_REFERENCE")
+                candidate_keys.add(ref.key())
+                CandidateEligibility(
+                    eligibility=candidate.get("eligibility"),
+                    missing_fields=candidate.get("missing_fields", []),
+                    reasons=candidate.get("reasons", []),
+                    assessment_version=candidate.get("assessment_version", "legacy-unversioned"),
+                )
         # Candidate membership is evidence, never an instruction to select that record.
         final_ids = {
             "nutrition_record": self.payload.get("nutrition_record_id"),
@@ -473,6 +488,16 @@ class ResultSubmission(InternalDTO):
                 or chosen[0].get("eligibility") != "eligible"
             ):
                 raise ValueError("ANALYSIS_SELECTION_NOT_MATCHED")
+            # Explicit selection narrows applicability to that ID, as in the consumer.
+            # Without it, every eligible or pending record is a competing candidate.
+            competitors = [
+                c
+                for c in query.get("candidates", [])
+                if (requested is None or c["ref"]["id"] == requested)
+                and c["eligibility"] in {"eligible", "needs_input"}
+            ]
+            if len(competitors) != 1 or competitors[0] != chosen[0]:
+                raise ValueError("ANALYSIS_SELECTION_AMBIGUOUS")
 
     def request_digest(self):
         return canonical_digest(self.snapshot_payload())
