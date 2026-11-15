@@ -28,7 +28,7 @@
 - 修复后的两步演示复跑通过：一次Mock请求；第一步营养null，第二步按合成每100g 25 kcal及250g得到62.50 kcal。两步原输入相同，backend_confirmed始终false。
 - 名称覆盖统计独立复算为2/0/276；JSON/CSV均278条且ID集合一致。报告中字段逐项一致属于专项核对，不是重新审核外部网页营养值。
 
-以上验证使用现有隔离解释器和本集成src明确PYTHONPATH，不能冒称本集成树已重新安装全新wheel。原②交付有wheel证据；本轮独立复验侧重修复后的源码行为。
+上述496项及327项是源码复验记录。后续已重新构建bridge/core/agents wheel，在新建隔离环境正常安装，去掉PYTHONPATH后完整agents/core回归 **498 passed**；不是沿用旧wheel。后端环境按锁离线安装。
 
 ## 功能与运行边界
 
@@ -54,3 +54,19 @@ python -B -m pytest tests/analysis_data tests/catalog tests/nutrition_core ../..
 ```
 
 未调用HTTP服务、Milvus、摄像头、YOLO、模型或真实数据库，未执行迁移、发布、ACK或库存变更。可选择本集成PR收口或原专项PR分别整合，避免重复合入。
+
+## 新增：含边缘事件包的一键离线演示
+
+在本检出根目录，已安装的两个隔离环境可直接运行：
+
+```powershell
+& .local/wheel-venv/Scripts/python.exe -B docs/协作/食品分析/交付/verify_local_pipeline.py run --with-edge --workspace-root . --output-dir .local/edge-demo
+```
+
+每次创建独立的runs子目录并输出summary.json路径。所有阶段在禁网子进程执行，缓存、临时文件及日志重定向到本次目录，不设置PYTHONPATH。预检记录实际包安装位置，缺依赖、阶段失败或超时即停止。
+
+本次实跑五阶段全部通过：真实edge契约验证器和①适配器校验合成PNG事件包；①图使用合成Provider；目录使用真实查询服务和替身数据；②使用真实分析图及共享算术；最后由真实归档服务配合内存仓库回读。三类分析案例均保留edge来源、固定观察摘要和食品项关联，并验证完整回读、重试幂等、内容变化拒绝、无核验端口读取阻断、当前指针不变。
+
+本地证据：`.local/edge-demo/runs/20261115T071849-d2be6a63fa1b4bf2a88c86b8e1d5ca8d/summary.json`，仅留本机，不纳入Git。运行报告为passed，edge_packet_linked均为true；backend_acceptance_verified、inventory_applied和real_authority_verified始终为false。
+
+本演示不会启动Publisher、SQLite、相机、YOLO或模型，不连接PostgreSQL；其中合成direction=in不是实际放入判断，内存归档不代表已真实写库或发布。两步营养候选选择仍由独立nutrition_choice_demo.py验证，本命令不冒称包含人工选择交互。

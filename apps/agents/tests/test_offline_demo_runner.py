@@ -68,10 +68,12 @@ def test_failed_dependency_check_does_not_start_phases(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize('timeout', [False, True])
-def test_failure_stops_pipeline_and_records_logs(monkeypatch, tmp_path, timeout):
+@pytest.mark.parametrize('with_edge', [False, True])
+def test_failure_stops_pipeline_and_records_logs(monkeypatch, tmp_path, timeout, with_edge):
     output = tmp_path / 'output'
+    extra = ('--with-edge',) if with_edge else ()
     module = load(monkeypatch, output, '--agent-python', sys.executable,
-                  '--backend-python', sys.executable, workspace_root=tmp_path)
+                  '--backend-python', sys.executable, *extra, workspace_root=tmp_path)
     calls = []
 
     def execute(command, **kwargs):
@@ -84,7 +86,7 @@ def test_failure_stops_pipeline_and_records_logs(monkeypatch, tmp_path, timeout)
         assert kwargs['env']['LANGSMITH_TRACING'] == 'false'
         for key in ('TEMP', 'TMP', 'APPDATA', 'LOCALAPPDATA', 'PIP_CACHE_DIR'):
             assert Path(kwargs['env'][key]).is_relative_to(output)
-        if len(calls) == 3:  # after both dependency checks, fail at vision
+        if len(calls) == 3:  # after both dependency checks, fail at the first phase
             if timeout:
                 raise subprocess.TimeoutExpired(command, kwargs['timeout'])
             return SimpleNamespace(returncode=7)
@@ -97,6 +99,6 @@ def test_failure_stops_pipeline_and_records_logs(monkeypatch, tmp_path, timeout)
     report = json.loads(report_path.read_text(encoding='utf-8'))
     assert len(calls) == 3
     assert report['status'] == 'failed'
-    assert report['stages'][-1]['stage'] == 'vision'
+    assert report['stages'][-1]['stage'] == ('edge' if with_edge else 'vision')
     assert report['stages'][-1]['status'] == 'failed'
     assert all(Path(stage['log']).is_file() for stage in report['stages'])

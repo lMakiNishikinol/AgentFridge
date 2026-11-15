@@ -12,7 +12,8 @@ from pathlib import Path
 
 import argparse
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('phase', choices=['run', 'vision', 'catalog', 'generate', 'receive'])
+parser.add_argument('phase', choices=['run', 'edge', 'vision', 'catalog', 'generate', 'receive'])
+parser.add_argument('--with-edge', action='store_true', help='Prepend synthetic edge packet adaptation')
 parser.add_argument('--workspace-root', type=Path, required=True)
 parser.add_argument('--output-dir', type=Path, required=True)
 parser.add_argument('--agent-python', type=Path)
@@ -38,6 +39,7 @@ if not (AGENT / 'apps/agents').is_dir() or not (BACKEND / 'apps/backend').is_dir
 CAPTURE = HERE / 'fresh-analysis-cases.json'
 VISION_CAPTURE = HERE / 'fresh-vision-cases.json'
 CATALOG_CAPTURE = HERE / 'fresh-catalog-cases.json'
+EDGE_CAPTURE = HERE / 'fresh-edge-adapter.json'
 
 
 def run_pipeline():
@@ -113,6 +115,8 @@ def run_pipeline():
                       'langchain_core', 'langgraph', 'PIL', 'pydantic'],
             'backend': ['pytest', 'fridge_bridge.analysis', 'sqlalchemy', 'psycopg', 'fastapi'],
         }
+        if args.with_edge:
+            dependencies['agent'].append('fridge_agents.vision.edge_adapter')
         for role, modules in dependencies.items():
             code = ('import importlib,importlib.util,json,sys; modules=' + repr(modules) + '; '
                     'missing=[m for m in modules if importlib.util.find_spec(m) is None]; '
@@ -126,8 +130,10 @@ def run_pipeline():
             summary.setdefault('environments', {})[role] = json.loads(
                 preflight.read_text(encoding='utf-8').splitlines()[-1])
             save()
-        for phase, role in [('vision', 'agent'), ('catalog', 'backend'),
-                            ('generate', 'agent'), ('receive', 'backend')]:
+        phases = [('vision', 'agent'), ('catalog', 'backend'), ('generate', 'agent'), ('receive', 'backend')]
+        if args.with_edge:
+            phases.insert(0, ('edge', 'agent'))
+        for phase, role in phases:
             argv = [str(Path(__file__).resolve()), phase, '--workspace-root', str(ROOT),
                     '--output-dir', str(run_dir)]
             code = ('import runpy,sys; sys.argv=' + repr(argv) + '; '
@@ -137,6 +143,14 @@ def run_pipeline():
         if report.get('mode') != 'four_module_offline_pipeline' or len(report.get('checks', [])) != 3:
             raise RuntimeError('INCOMPLETE_PIPELINE_REPORT')
         summary.update(status='passed', pipeline_report=report)
+        if args.with_edge:
+            edge_result = json.loads((run_dir / EDGE_CAPTURE.name).read_text(encoding='utf-8'))
+            if not edge_result.get('fixture_only') or edge_result['sidecar']['backend_acceptance_verified']:
+                raise RuntimeError('INVALID_EDGE_DEMO_BOUNDARY')
+            if not all(check.get('edge_packet_linked') for check in report['checks']):
+                raise RuntimeError('EDGE_NOT_LINKED_TO_ARCHIVE')
+            summary['edge_adapter'] = {'fixture_only': True, 'crop_frame_id': edge_result['sidecar']['selected_crop_frame_id'],
+                                       'backend_acceptance_verified': False, 'inventory_applied': False}
     except Exception as exc:
         summary.update(status='failed', error=str(exc))
     finally:
@@ -150,12 +164,51 @@ def write_capture(path, cases):
                               ensure_ascii=False, indent=2), encoding='utf-8')
 
 
+def edge():
+    """Use the actual validator and adapter, without importing edge Publisher."""
+    from PIL import Image
+    from fridge_agents.config import Workspace
+    from fridge_agents.vision.edge_adapter import adapt_edge_packet
+    path = ROOT / 'apps/backend/edge/edge/contract.py'
+    spec = importlib.util.spec_from_file_location('_demo_edge_contract', path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    packet = HERE / 'edge-packet'
+    packet.mkdir(exist_ok=False)
+    for name, size in [('crop', (12, 10)), ('origin', (24, 20))]:
+        Image.new('RGB', size, 'green').save(packet / (name + '.png'))
+    at = datetime(2026, 11, 15, tzinfo=timezone.utc)
+    material = module.EventMaterial(event_id='synthetic_edge_event', occurred_at=at, direction='in',
+        direction_state='confirmed', zones=('outside', 'gate', 'inside'), motion_observed=True,
+        detector_version='synthetic', tracker_version='synthetic', crop_frame_id='crop',
+        crop_captured_at=at, crop_width=12, crop_height=10, crop=(packet / 'crop.png').read_bytes(),
+        origin_frame_id='origin', origin_captured_at=at, origin_width=24, origin_height=20,
+        origin=(packet / 'origin.png').read_bytes(), media_type='image/png')
+    metadata = module.build_metadata(material)
+    source = dict(event_id=material.event_id, direction='in', zones=['outside', 'gate', 'inside'],
+                  crop_frame_id='crop', origin_frame_id='origin', fixture_only=True)
+    for name, value in [('metadata', metadata), ('source', source)]:
+        (packet / (name + '.json')).write_text(json.dumps(value), encoding='utf-8')
+    binding = dict(request_id='synthetic-request', task_id='synthetic-task', event_id=material.event_id,
+                   observed_event_version=1, inference_run_id='synthetic-run')
+    value = adapt_edge_packet(packet, workspace=Workspace(HERE), binding=binding, crop_frame_id='crop',
+        media_refs={'crop': 'synthetic_crop_media', 'origin': 'synthetic_origin_media'},
+        validate_packet=module.validate_packet)
+    assert len(value.vision_input.request.images) == 1
+    assert not value.sidecar['backend_acceptance_verified'] and not value.sidecar['inventory_applied']
+    EDGE_CAPTURE.write_text(json.dumps({'fixture_only': True, **value.model_dump(mode='json')},
+                                      ensure_ascii=False, indent=2), encoding='utf-8')
+    print(json.dumps({'edge_packet_adapted': True, 'capture': str(EDGE_CAPTURE)}))
+
+
 def vision():
     """Run the actual vision graph with a synthetic provider and synthetic image."""
     from fridge_agents.config import Workspace
     from fridge_bridge.contracts import digest
     helpers = runpy.run_path(str(AGENT / 'apps/agents/tests/test_vision_quality.py'))
     invoke = helpers['run_case'].__wrapped__(Workspace(HERE))
+    edge_result = json.loads(EDGE_CAPTURE.read_text(encoding='utf-8')) if EDGE_CAPTURE.exists() else None
     cases = {}
     for name, raw in {
         'matched': helpers['food'](),
@@ -165,10 +218,28 @@ def vision():
         'uncertain': helpers['food'](food_name='不确定', category='不确定',
                                     status='uncertain', count=None),
     }.items():
-        result, request, _ = invoke([raw])
+        if edge_result is None:
+            result, request, _ = invoke([raw])
+        else:
+            from fridge_agents.vision.schemas import VisionInput
+            from fridge_agents.vision.graph import build_vision_agent
+            from fridge_agents.vision.providers import ProviderReply
+            assert edge_result['fixture_only'] is True
+            class Provider:
+                mode = 'test'
+                def describe(self, image, prompt):
+                    return ProviderReply(json.dumps({'foods': [raw]}, ensure_ascii=False),
+                                         'synthetic-model', 'synthetic-request', datetime(2000, 1, 1, tzinfo=timezone.utc))
+            adapted = VisionInput.model_validate(edge_result['vision_input'])
+            result = build_vision_agent(Provider(), Workspace(HERE)).invoke({'input': adapted})['result']
+            request = adapted.request.model_dump(mode='json')
+            assert result.error is None
+            assert result.response.items[0].evidence_frame_ids == ['crop']
         assert result.error is None
         observation = {'items': result.response.model_dump(mode='json')['items'],
                        'vision_result': result.model_dump(mode='json'), 'request': request}
+        if edge_result is not None:
+            observation['edge_sidecar'] = edge_result['sidecar']
         cases[name] = {'observation': observation, 'observation_digest': digest(observation)}
     write_capture(VISION_CAPTURE, cases)
     print(json.dumps({'vision_cases_generated': len(cases), 'capture': str(VISION_CAPTURE)}))
@@ -359,6 +430,7 @@ def receive():
         assert restored['snapshot']['payload'] == case['result']
         assert restored['currentness_checked'] is False
         assert restored['result_digest'] == canonical_digest(case['result'])
+        edge_linked = False
         if 'observation' in case:
             catalog_snapshot = restored['snapshot']['payload']['catalog_snapshot']
             assert catalog_snapshot['binding']['observation_digest'] == canonical_digest(case['observation'])
@@ -366,6 +438,12 @@ def receive():
             assert selected['food_id'] == restored['snapshot']['frozen_input']['effective_input']['food_id']
             assert case['observation']['vision_result']['foods'][0]['raw_model_name'] == '西红柿'
             assert case['observation']['vision_result']['foods'][0]['standard_name'] == selected['name']
+            if 'edge_sidecar' in case['observation']:
+                sidecar = case['observation']['edge_sidecar']
+                assert sidecar['metadata']['event_id'] == submission.binding.event_id
+                assert sidecar['selected_crop_frame_id'] in case['observation']['items'][0]['evidence_frame_ids']
+                assert not sidecar['backend_acceptance_verified'] and not sidecar['inventory_applied']
+                edge_linked = True
         replay = service.archive_analysis_result(identity, submission, archive_authority=permission)
         assert replay['idempotent_hit'] is True
         assert len(repo.staged) == 1 and repo.current is None
@@ -388,7 +466,7 @@ def receive():
             raise AssertionError('Read accepted without authority implementation')
         checks.append({'case': name, 'archive_read_exact': True, 'replay_idempotent': True,
                        'changed_result_rejected': True, 'unverified_read_blocked': True,
-                       'current_pointer_unchanged': True})
+                       'current_pointer_unchanged': True, 'edge_packet_linked': edge_linked})
     report = {'mode': 'fresh_two_environment_offline_pipeline', 'checks': checks,
               'database_used': False, 'real_authority_verified': False,
               'notice': 'Synthetic inputs and in-memory repository; not SQL, transaction or live integration evidence.'}
@@ -412,4 +490,4 @@ def receive():
 if __name__ == '__main__':
     if args.phase == 'run':
         raise SystemExit(run_pipeline())
-    {'vision': vision, 'catalog': catalog, 'generate': generate, 'receive': receive}[args.phase]()
+    {'edge': edge, 'vision': vision, 'catalog': catalog, 'generate': generate, 'receive': receive}[args.phase]()
