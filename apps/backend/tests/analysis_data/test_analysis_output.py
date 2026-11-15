@@ -28,6 +28,69 @@ def captured_case(name="partial_nutrition"):
     return capture["cases"][name]
 
 
+@pytest.mark.parametrize("change", ["extra_candidate", "ambiguous", "ineligible"])
+def test_unselected_candidates_cannot_be_final_references(change):
+    raw = receive(captured_case()).snapshot_payload()
+    if change == "extra_candidate":
+        manifest = raw["payload"]["input_snapshot"]["manifest"]
+        raw["selected_refs"].append(manifest["storage_rules"][0]["ref"])
+    else:
+        query = raw["payload"]["reference_queries"]["nutrition"]
+        if change == "ambiguous":
+            query["status"] = "ambiguous"
+        else:
+            query["candidates"][0]["eligibility"] = "ineligible"
+    raw["payload_digest"] = canonical_digest(raw["payload"])
+    with pytest.raises(ValidationError):
+        ResultSubmission.model_validate(raw)
+
+
+def test_ambiguous_candidate_history_preserved_without_promoting_selection():
+    raw = receive(captured_case()).snapshot_payload()
+    output = raw["payload"]
+    output["nutrition_candidates"] = [output["nutrition_record_id"]]
+    output["nutrition_record_id"] = None
+    output["nutrition_for_weight"] = output["nutrition_per_100g"] = None
+    output["nutrition_sources"] = []
+    output["calculation_versions"] = None
+    output["reference_queries"]["nutrition"]["status"] = "ambiguous"
+    raw["selected_refs"] = []
+    raw["payload_digest"] = canonical_digest(output)
+    restored = ResultSubmission.model_validate_json(json.dumps(raw))
+    assert restored.payload == output and restored.selected_refs == []
+    assert restored.frozen_input.raw_input == raw["frozen_input"]["raw_input"]
+
+
+def test_unbound_demo_output_is_not_a_production_submission():
+    output = captured_case()["result"]
+    output["input_snapshot"] = None
+    with pytest.raises(ValidationError):
+        ResultSubmission.model_validate(output)
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_explicit_input_selection_remains_distinct_from_final_basis(conflict):
+    case = captured_case()
+    output = case["result"]
+    identifier = "different-reference" if conflict else output["nutrition_record_id"]
+    context = case["context"]
+    context["authority"]["raw_request"]["nutrition_record_id"] = identifier
+    context["authority"]["provided_fields"].append("nutrition_record_id")
+    context["effective_input"]["nutrition_record_id"] = identifier
+    snapshot = output["input_snapshot"]
+    snapshot["raw_input"]["nutrition_record_id"] = identifier
+    snapshot["provided_fields"].append("nutrition_record_id")
+    snapshot["effective_input"]["nutrition_record_id"] = identifier
+    if conflict:
+        with pytest.raises(ValidationError, match="EXPLICIT_SELECTION_MISMATCH"):
+            receive(case)
+    else:
+        restored = receive(case)
+        assert restored.frozen_input.raw_input["nutrition_record_id"] == identifier
+        assert restored.payload["nutrition_record_id"] == identifier
+        assert restored.selected_refs[0].id == identifier
+
+
 def receive(case):
     """Only adapt actual output; never select a first candidate or compute nutrition."""
     context, output = case["context"], case["result"]
