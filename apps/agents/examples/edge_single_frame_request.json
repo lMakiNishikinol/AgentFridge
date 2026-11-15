@@ -1,0 +1,16 @@
+{
+  "example_only": true,
+  "packet_dir": ".local/edge-example/packet",
+  "binding": {
+    "request_id": "request",
+    "task_id": "task",
+    "event_id": "edge_event",
+    "observed_event_version": 3,
+    "inference_run_id": "run"
+  },
+  "crop_frame_id": "crop",
+  "media_refs": {
+    "crop": "private_crop",
+    "origin": "private_origin"
+  }
+}
