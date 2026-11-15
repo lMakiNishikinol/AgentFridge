@@ -15,6 +15,8 @@ def _facts(catalog, raw):
 
 
 def discover(raw: dict, catalog_raw: dict) -> dict:
+    if not isinstance(raw, dict) or not isinstance(catalog_raw, dict):
+        raise ValueError('INPUT_AND_CATALOG_MUST_BE_OBJECTS')
     value = AnalysisInput.model_validate(raw)
     if 'as_of' not in raw:
         raise ValueError('FIXED_AS_OF_REQUIRED')
@@ -34,6 +36,8 @@ def discover(raw: dict, catalog_raw: dict) -> dict:
 
 
 def select(raw: dict, catalog_raw: dict, session: dict, choice: dict) -> dict:
+    if not all(isinstance(value, dict) for value in (raw, catalog_raw, session, choice)):
+        raise ValueError('INPUT_CATALOG_SESSION_CHOICE_MUST_BE_OBJECTS')
     catalog = Catalog.model_validate(catalog_raw)
     fallback = _facts(catalog, raw)
     fallback['provided_fields'] = capture_provided_fields(raw)

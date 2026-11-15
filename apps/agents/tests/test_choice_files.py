@@ -12,6 +12,36 @@ RAW = dict(request_id='files-demo',food_name='未命中名称',food_state='raw',
            as_of='2026-11-15T00:00:00Z')
 
 
+@pytest.mark.parametrize('position', range(4))
+@pytest.mark.parametrize('bad', [[], None, True, 'invalid'])
+def test_nonobject_top_levels_rejected(position,bad):
+    values=[{}, {}, {}, {}]
+    values[position]=bad
+    with pytest.raises(ValueError,match='MUST_BE_OBJECTS'):
+        select(*values)
+
+
+def test_script_resolved_workspace_boundary():
+    import runpy
+    module=runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/nutrition_choice_files.py'))
+    root=module['WORKSPACE']
+    assert module['path'](root/'examples'/'a.json').is_relative_to(root)
+    for outside in ['F:/outside-smart-yolo/result.json', root/'..'/'escape.json']:
+        with pytest.raises(ValueError,match='PROJECT_WORKSPACE'):
+            module['path'](outside)
+
+
+def test_script_rejects_nonobject_without_output(tmp_path):
+    script=Path(__file__).resolve().parents[1]/'scripts/nutrition_choice_files.py'
+    bad=tmp_path/'bad.json';bad.write_text('[]',encoding='utf-8')
+    output=tmp_path/'must-not-exist.json'
+    result=subprocess.run([sys.executable,'-B',str(script),'discover','--input',str(bad),
+        '--catalog',str(bad),'--output',str(output)],capture_output=True)
+    assert result.returncode!=0
+    assert b'top-level objects' in result.stderr
+    assert not output.exists()
+
+
 def setup(catalog, raw=None):
     raw=deepcopy(raw or RAW)
     records=catalog.model_dump(mode='json')
