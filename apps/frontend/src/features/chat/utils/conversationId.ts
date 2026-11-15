@@ -14,6 +14,6 @@ export function createConversationId(
   throw new Error('CONVERSATION_ID_COLLISION')
 }
 
-export function conversationPath(agent: string, id: string): string {
-  return `/chat/${encodeURIComponent(agent)}/${encodeURIComponent(id)}`
+export function conversationPath(id: string): string {
+  return `/chat/main/${encodeURIComponent(id)}`
 }

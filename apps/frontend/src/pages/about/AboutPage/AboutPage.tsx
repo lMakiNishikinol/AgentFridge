@@ -1,8 +1,8 @@
 import { NavLink } from 'react-router'
-import { ArrowUpRight, HeartPulse, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Sparkles } from 'lucide-react'
 import BrandMark from '@/shared/components/BrandMark/BrandMark'
 import { Button } from '@/shared/components/ui/Button/Button'
-import { agents } from '@/features/chat/config/agents'
+import { mainAgent } from '@/features/chat/config/agents'
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import styles from './AboutPage.module.css'
 
@@ -24,18 +24,16 @@ export default function AboutPage() {
         从一次简单的对话开始，把生活照顾得更好一点。
       </p>
       <div className={styles.agents}>
-        {agents.map((agent) => (
-          <section key={agent.slug}>
-            {agent.slug === 'main' ? <Sparkles size={21} /> : <HeartPulse size={21} />}
-            <h2>{agent.label}</h2>
-            <p>{agent.description}</p>
-            <Button asChild variant="ghost">
-              <NavLink to="/chat" onClick={() => resetDraft(agent.slug)}>
-                开始对话 <ArrowUpRight size={14} />
-              </NavLink>
-            </Button>
-          </section>
-        ))}
+        <section>
+          <Sparkles size={21} />
+          <h2>{mainAgent.label}</h2>
+          <p>{mainAgent.description}</p>
+          <Button asChild variant="ghost">
+            <NavLink to="/chat" onClick={resetDraft}>
+              开始对话 <ArrowUpRight size={14} />
+            </NavLink>
+          </Button>
+        </section>
       </div>
       <p className={styles.footer}>家庭共享空间 · AgentFridge</p>
     </main>

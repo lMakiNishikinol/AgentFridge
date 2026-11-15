@@ -1,0 +1,79 @@
+# 边缘端配置示例。复制为 config.toml 后按真机标定结果修改。
+log_level = "INFO"
+
+[source]
+# 二选一：实时流 http://127.0.0.1:8080/video（相机应用开在本机回环），或回放录像。
+url = "http://127.0.0.1:8080/video"
+# replay = "/data/data/com.termux/files/home/samples/door.mp4"
+read_timeout_s = 5.0
+reconnect_backoff_s = 2.0
+max_reconnect_backoff_s = 30.0
+
+[analysis]
+# 运动检测在缩略图上做，与采集分辨率解耦。
+thumb_width = 480
+thumb_height = 270
+# 检测频率上限；运动触发时按此频率跑，静止时降到 idle_detector_hz。
+detector_hz = 6.0
+# 静止时的最低检测频率：保证慢速放入不会因为"没有运动"而完全不检测。
+idle_detector_hz = 1.0
+motion_min_area_norm = 0.004
+motion_coast_s = 0.6
+sharpness_scale = 500.0
+# 运动块被人物框覆盖到该比例时不再作为候选；覆盖情况会写日志留痕。
+person_containment_threshold = 0.4
+# iou（内置兜底，无额外依赖）或 bytetrack（需要 supervision==0.27.0）。
+tracker = "iou"
+
+[zone]
+# 归一化纵向门槛：< top 为外侧，> bottom 为内侧，中间为门区。
+gate_top_norm = 0.42
+gate_bottom_norm = 0.58
+# 机位镜像时置 true。
+invert = false
+# 每侧至少两次实际观测才稳定；抖动不会立刻换区。
+min_stable_obs = 2
+max_gap_s = 1.5
+expire_s = 3.0
+
+[detector]
+# 电脑侧导出：yolo export model=yolov8n.pt format=onnx imgsz=416 opset=12 simplify=True nms=False
+model_path = "models/yolov8n-416.onnx"
+input_size = 416
+confidence = 0.25
+# 低分检测保留给跟踪第二阶段，不要与 confidence 合并。
+low_confidence = 0.10
+iou = 0.45
+person_class_ids = [0]
+threads = 2
+
+[select]
+pad_ratio = 0.12
+min_side = 128.0
+jpeg_quality = 88
+w_area = 1.0
+w_sharpness = 0.6
+w_margin = 0.2
+w_overlap = 0.5
+
+[publish]
+data_dir = "edge-data"
+max_queue_bytes = 2147483648
+ring_max_frames = 120
+ring_max_bytes = 314572800
+# 保留原帧（需求要求保留原帧来源），仅调试时可关。
+keep_origin = true
+# 已确认事件的保留数量上限（防止 events/ 无界增长）；超出按时间删除最旧。
+keep_acked_events = 200
+# candidates/ 与 failed/ 的保留上限；这两类目录同样随时间增长。
+keep_candidates = 200
+keep_failed_packets = 50
+# 纯运动候选（YOLO 零框）默认只写入 candidates/ 待核实，不发布 confirmed 事件。
+# 真机标定召回/误报后再考虑置 true。
+publish_motion_only = false
+
+[thermal]
+enabled = true
+warn_c = 42.0
+hot_c = 48.0
+critical_c = 54.0

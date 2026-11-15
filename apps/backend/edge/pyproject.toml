@@ -1,0 +1,29 @@
+[project]
+name = "fridge-edge"
+version = "0.1.0"
+description = "AgentFridge edge capture + YOLO/tracking/crop pipeline (Android/Termux)"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.9"]
+
+[project.optional-dependencies]
+# Runtime vision stack is installed by the platform, not by pip, on Termux/bionic.
+vision = ["numpy>=1.26", "opencv-python>=4.9"]
+tracker = ["supervision==0.27.0"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+fridge-edge = "edge.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["edge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# tmpdir is replaced in tests/conftest.py: the sandbox denies listing of
+# tempfile-style 0700 directories, which pytest's own tmp_path relies on.
+addopts = "-q -p no:cacheprovider -p no:tmpdir"
+filterwarnings = ["error::DeprecationWarning:edge.*"]

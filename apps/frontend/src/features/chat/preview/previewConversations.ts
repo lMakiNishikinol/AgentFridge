@@ -4,8 +4,6 @@ const examples = [
   ['a3f18c02', 'main', '冰箱里的食材，今晚怎么搭配？'],
   ['c7d402ab', 'main', '周末采购清单'],
   ['91e6b8d4', 'main', '剩下的番茄还能怎么用'],
-  ['d21b47e9', 'health', '把少盐吃得更有滋味'],
-  ['b5a706cf', 'health', '关于我的饮食偏好'],
 ] as const
 
 export function makePreviewConversations(): Conversation[] {

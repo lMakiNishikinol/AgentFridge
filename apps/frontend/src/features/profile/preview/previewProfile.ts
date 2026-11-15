@@ -24,7 +24,7 @@ export function makePreviewProfile(scenario: 'default' | 'personalized'): Health
         },
         {
           title: '饮食限制与偏好',
-          description: '尚无已确认的个性化资料，可与健康助手讨论后审阅保存。',
+          description: '尚无已确认的个性化资料，可在冰箱助手中讨论后审阅保存。',
           source: '默认，未个性化',
           state: 'reference',
         },

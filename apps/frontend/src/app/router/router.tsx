@@ -1,18 +1,17 @@
 import { createBrowserRouter, type LoaderFunctionArgs, type RouteObject } from 'react-router'
 import AuthEntryLayout from '@/app/layouts/AuthEntryLayout/AuthEntryLayout'
 import ProtectedLayout from '@/app/layouts/ProtectedLayout/ProtectedLayout'
-import { findAgent } from '@/features/chat/config/agents'
 import { isConversationId } from '@/features/chat/utils/conversationId'
 import NotFoundPage from '@/pages/error/NotFoundPage/NotFoundPage'
 import RouteErrorPage from '@/pages/error/RouteErrorPage/RouteErrorPage'
 
 function validateConversationRoute({ params }: LoaderFunctionArgs) {
-  if (!findAgent(params.agent) || !isConversationId(params.id)) {
+  if (!isConversationId(params.id)) {
     throw {
       kind: 'appRouteError',
       status: 404,
       title: '没有找到这段对话',
-      message: '请检查助手名称和对话地址，或返回入口开始新对话。',
+      message: '请检查对话地址，或返回入口开始新对话。',
       retryable: false,
     } satisfies AppRouteError
   }
@@ -93,7 +92,7 @@ export const router = createBrowserRouter([
                       })),
                   },
                   {
-                    path: ':agent/:id',
+                    path: 'main/:id',
                     loader: validateConversationRoute,
                     lazy: () =>
                       import('@/pages/chat/ChatPage/ChatPage').then(({ default: Component }) => ({

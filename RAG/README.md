@@ -2,6 +2,8 @@
 
 本目录由 **A** 建设和维护。当前使用本机 Docker **Milvus Standalone 3.0.4**，配套 etcd、MinIO 和持久卷；DeepSeek 整理菜谱，阿里云百炼生成向量，FastAPI 向高代码智能体提供检索。A 购买云端服务后自行迁移。
 
+Agent2 营养候选检索使用同一服务的 `POST /v1/nutrition/search` 与独立集合 `af_nutrition_v1`。运行 `nutrition-index` 导入参考目录并建立向量索引。[营养目录、导入命令和 Agent2 接入方式](../apps/agents/agent2/营养参考库字段提案.md)
+
 批量建设已扩展至八大菜系加东北菜，并补充普通家庭可制作的西餐、日式、东南亚、印度菜。最终条数、菜系列表和来源见 [批量采集验收](docs/批量菜谱采集验收.md)，机器可读验收结果位于 `data/batch/acceptance-report.json`。
 
 菜谱公开输出严格采用 `cuisine`、`name`、`materials`、`step`、`preference` 五个键。该采集库供②/④调用；②保存规则、③膳食指南仍须使用各自有来源与适用范围的资料。业务事实和正式画像由现有业务数据库负责。[智能体功能需求](../docs/方案/智能体功能需求.md#rag-knowledge)

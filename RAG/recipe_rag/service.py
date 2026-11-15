@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from .providers import Embeddings
 from .store import RecipeStore
 from .models import RagError
+from .nutrition import NutritionIndex
 
 
 class RetrievalService:
@@ -13,6 +14,10 @@ class RetrievalService:
             self.resources.callback(self.store.close)
             self.embeddings = Embeddings(settings)
             self.resources.callback(self.embeddings.close)
+            self.nutrition = NutritionIndex(settings, self.store.client)
+            self.nutrition_embeddings = Embeddings(settings, profile=self.nutrition.profile)
+            self.resources.callback(self.nutrition_embeddings.close)
+            self.nutrition_ready = False
         except Exception:
             self.resources.close()
             raise
@@ -35,3 +40,14 @@ class RetrievalService:
                     "embedding_profile": self.store.settings.embedding_profile}
         except Exception as exc:
             raise RagError("MILVUS_UNAVAILABLE", "Milvus is not ready") from exc
+
+    def search_nutrition(self, request):
+        try:
+            if not self.nutrition_ready:
+                self.nutrition.ensure_schema()
+                self.nutrition_ready = True
+            return self.nutrition.search(request, self.nutrition_embeddings)
+        except RagError:
+            raise
+        except Exception as exc:
+            raise RagError("NUTRITION_SEARCH_FAILED", "Nutrition retrieval is temporarily unavailable") from exc
