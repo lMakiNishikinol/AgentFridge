@@ -5,7 +5,8 @@ import {
   isConversationId,
   conversationPath,
 } from '../src/features/chat/utils/conversationId.ts'
-import { agents, defaultAgentSlug, findAgent } from '../src/features/chat/config/agents.ts'
+import { mainAgent } from '../src/features/chat/config/agents.ts'
+import { previewHistoryKey } from '../src/shared/utils/previewStorage.ts'
 import { profileValues } from '../src/features/profile/utils/profileValues.ts'
 import {
   previewChatGateway,
@@ -62,12 +63,9 @@ test('ID collisions are regenerated and repeated collisions fail after bounded a
   assert.equal(attempts, 32)
 })
 
-test('agent registry defaults to main and rejects unknown names', () => {
-  assert.equal(defaultAgentSlug, 'main')
-  assert.equal(findAgent('health').slug, 'health')
-  assert.equal(findAgent('missing'), undefined)
-  assert.equal(new Set(agents.map((agent) => agent.slug)).size, agents.length)
-  assert.equal(conversationPath('health', '12ab34cd'), '/chat/health/12ab34cd')
+test('conversation links use the single main route', () => {
+  assert.equal(mainAgent.slug, 'main')
+  assert.equal(conversationPath('12ab34cd'), '/chat/main/12ab34cd')
 })
 
 test('profile values preserve unknown, empty and zero without fabricated targets', () => {
@@ -77,7 +75,7 @@ test('profile values preserve unknown, empty and zero without fabricated targets
   assert.deepEqual(profileValues({ sodium: '0.00' }), ['钠：0.00'])
 })
 
-test('preview chat creates unique route IDs, preserves follow-ups and isolates agents', async () => {
+test('preview chat preserves main follow-ups and discards obsolete health records', async () => {
   const storage = new Map()
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
@@ -89,16 +87,20 @@ test('preview chat creates unique route IDs, preserves follow-ups and isolates a
   })
   resetPreviewConversations()
   const before = await previewChatGateway.list()
-  const conversation = await previewChatGateway.send({ agent: 'health', message: '新的健康对话' })
+  const conversation = await previewChatGateway.send({ agent: 'main', message: '新的家庭对话' })
   assert.equal(isConversationId(conversation.id), true)
   assert.equal(
     before.some((entry) => entry.id === conversation.id),
     false,
   )
   assert.equal((await previewChatGateway.list()).length, before.length + 1)
-  assert.equal(await previewChatGateway.get('main', conversation.id), null)
+  const saved = JSON.parse(storage.get(previewHistoryKey))
+  storage.set(previewHistoryKey, JSON.stringify([{ ...conversation, agent: 'health' }, ...saved]))
+  assert.deepEqual(await previewChatGateway.get('main', conversation.id), conversation)
+  assert.equal(await previewChatGateway.get('health', conversation.id), null)
+  assert.deepEqual(JSON.parse(storage.get(previewHistoryKey)), saved)
   const next = await previewChatGateway.send({
-    agent: 'health',
+    agent: 'main',
     conversationId: conversation.id,
     message: '继续补充',
   })
@@ -106,15 +108,15 @@ test('preview chat creates unique route IDs, preserves follow-ups and isolates a
   assert.equal(next.messages.length, 4)
   assert.equal(conversation.messages.length, 2)
   assert.match(next.messages[3].content, /界面预览/)
-  await previewChatGateway.pin('health', conversation.id)
-  assert.equal((await previewChatGateway.get('health', conversation.id)).pinned, true)
+  await previewChatGateway.pin('main', conversation.id)
+  assert.equal((await previewChatGateway.get('main', conversation.id)).pinned, true)
   await assert.rejects(
     previewChatGateway.send({
-      agent: 'main',
+      agent: 'health',
       conversationId: conversation.id,
       message: 'wrong agent',
     }),
-    /NOT_FOUND/,
+    /UNSUPPORTED_CHAT_AGENT/,
   )
   storage.clear()
   resetPreviewConversations()

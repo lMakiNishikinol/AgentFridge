@@ -63,7 +63,7 @@ export default function RecipesPage() {
           刷新
         </Button>
         <Button asChild size="sm">
-          <NavLink to="/chat" onClick={() => resetDraft('main')}>
+          <NavLink to="/chat" onClick={resetDraft}>
             和助手规划一餐
             <ArrowUpRight size={14} />
           </NavLink>

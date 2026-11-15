@@ -41,25 +41,24 @@ npm run dev
 | 路径 | 行为 |
 | --- | --- |
 | `/`、`/login` | 共用登录布局；已登录自动进入 `/chat` |
-| `/chat` | 新对话，初始默认 main；显式选择助手后使用所选助手，首次发送前不建历史 URL |
-| `/chat/main/:id` | 主助手历史，id 为八位小写十六进制 |
-| `/chat/health/:id` | 健康助手历史，同样使用八位 ID |
+| `/chat` | 冰箱助手的新对话入口，首次发送前不建历史 URL |
+| `/chat/main/:id` | 聊天记录，id 为八位小写十六进制 |
 | `/fridge` | 冰箱批次卡片、临期提示、资料与修改弹窗 |
 | `/recipes` | 菜谱历史、确认摄入与营养概览、偏好及食用记录 |
 | `/profile` | 大幅人体与健康需求、明确偏好／限制、默认／个性化演示；无 user_id 参数 |
 | `/about` | 项目与助手说明 |
 | `/__dev/error` | 仅开发环境主动 throw，验证完整错误页 |
-| `*`、非法助手或 ID | 404；实际记录缺失时显示聊天资源状态 |
+| `*`、非法历史 ID | 404；实际记录缺失时显示聊天资源状态 |
 
 受保护页面检查后端 Cookie 会话，未登录进入 `/login`。局域网地址不替代会话；前端不选择用户 ID，家庭范围由后端确定。
 
 **普通导航一律用 NavLink。** 按用户本轮要求，仅 AuthEntryLayout、ProtectedLayout、ChatPage 可使用声明式 Navigate，分别处理入口跳转、登录保护、首次创建会话后的 URL。ESLint 只对三个文件放行；Link、useNavigate、redirect、浏览器地址 API 等仍被禁止。提交、展开和刷新使用按钮。
 
-点击“新对话”或主导航“对话”重置默认 main；助手菜单或“与健康助手聊聊”可显式选择 health。新增助手修改 `features/chat/config/agents.ts`，不复制路由。
+点击“新对话”、主导航“对话”、菜谱规划或健康需求入口，均进入 `/chat`。旧 `/chat/health/:id` 地址显示 404。开发预览会清除本标签页缓存中的旧分支示例，并保留有效的 main 记录。此前的旧路由兼容方案由本次决定替代。
 
 ## 3. 横竖屏布局
 
-- 横屏：应用导航在左侧；聊天区域额外并排放历史栏。历史按助手分组，采用缩进、截断标题、选中状态，支持前端预览搜索、折叠和置顶。
+- 横屏：应用导航在左侧，聊天区旁显示统一历史列表，支持前端预览搜索、选中状态和置顶。
 - 竖屏：应用导航置顶；聊天页左上角按钮打开占满屏幕的历史面板。Radix Dialog 提供焦点约束，选中记录后导航并关闭，关闭按钮和 Esc 可退出。
 - 主切换使用 CSS `orientation: portrait`，兼容竖屏平板；窄横屏缩窄历史栏。视口使用 100dvh，内容独立滚动。
 - 竖屏主导航横向滚动，主题与退出固定可达；普通业务页不使用聊天历史布局。健康页横屏人体左／需求右，竖屏上下排列。
@@ -155,7 +154,7 @@ W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Dec
 
 `FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前仍抛 PendingContractError，不发请求、不回假成功。后端已有[页面接口增量](../../docs/接口规范/接口规范_v0.1.md#web-pages)，未接线方法按该契约在对应 feature 的 API adapter 中继续实现，仍统一使用 Axios。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口；本次 W07 读取修复不等于上述写入方法已接线。
 
-ChatGateway、W08 传输函数及缺口见[接口协调](docs/聊天历史与助手选择接口协调_待确认_20261027.md)。历史和多助手映射未冻结，真实 adapter 明确报告未接入；不自造 HTTP 路径，不把八位 ID 当 thread_id，不用本地回复冒充服务端结果。
+前端的 W08 请求和受理解析只接受 `agent=main`。真实发送及历史 Gateway 仍处于接口预留状态，开发预览提供本地演示。八位 route_id 和服务端 thread_id 分开保存。Web 共享契约和后端续聊映射留待后续对接。
 
 SSE 沿用 W13 `/api/v1/updates` 同源 EventSource。SessionRuntime 在真实会话有效后建立唯一订阅，未登录、预览或退出不连接。原生 EventSource 负责重连，应用不另开并行连接。
 
@@ -253,7 +252,7 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 
 不修改全局README。交付前检查类型、Lint、测试、构建以及登录入口、默认助手、八位ID、刷新恢复、横竖屏、全屏历史、画像数据边界和退出。真实接口、浏览器模拟和本地预览分开记录，不能互相替代。
 
-当前 43 项测试覆盖退出观察者回归、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、Query 写入不重试、RHF/Zod、到期边界、不同版本分页、Decimal 精度、实际份量及预览清理，并新增真实库存扩展字段／风险保留、recipes.updated 失效回归。本次 [检查与修复记录](../../docs/开发/开发与联调记录.md#backend-validation)记录真实登录及双标签同步；[三页面记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)、[路由记录](docs/前端路由布局确认与实现_20261027.md)及[基础配置](docs/组件基础设施配置记录_20261027.md)保留当时状态。
+当前 45 项测试覆盖单一 main 入口、旧分支预览缓存清理、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、表单、库存和摄入。[检查与修复记录](../../docs/开发/开发与联调记录.md#backend-validation)保留此前的真实登录及双标签同步记录。
 
 官方参考：[Navigate](https://reactrouter.com/7.18.4/api/components/Navigate)、[Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)、[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)、[shadcn Vite](https://ui.shadcn.com/docs/installation/vite)、[RHF resolver](https://github.com/react-hook-form/resolvers#typescript)。
 

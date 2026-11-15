@@ -7,6 +7,7 @@ import uuid
 
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
+from fridge_bridge.nutrition_rag import NutritionIdentity
 import httpx
 from markdown_it import MarkdownIt
 from pydantic import SecretStr, ValidationError
@@ -17,8 +18,9 @@ from recipe_rag.config import Settings
 from recipe_rag.crawler import PublicPages, canonical_url, crawl, extract_recipe, markdown_materials, SITES
 from recipe_rag.migration import export_snapshot, import_snapshot, validate_snapshot
 from recipe_rag.models import Recipe, RecipeDocument, RagError, SearchData, SearchRequest, digest
+from recipe_rag.nutrition import NutritionIndex
 from recipe_rag.providers import Embeddings, Summarizer, validate_vector
-from recipe_rag.store import RecipeStore
+from recipe_rag.store import RecipeStore, open_milvus
 
 
 MARKDOWN = """# 蒜香土豆的做法
@@ -218,6 +220,45 @@ def test_real_milvus_persistence_filters_profile_guard_and_snapshot(tmp_path, do
     truncated.write_text('\n'.join(snapshot.read_text(encoding="utf-8").splitlines()[:-1])+'\n', encoding="utf-8")
     with truncated.open(encoding="utf-8") as stream, pytest.raises(RagError, match="incomplete"):
         validate_snapshot(settings, stream)
+
+
+def test_nutrition_search_scopes_catalog_and_food_state(tmp_path, monkeypatch):
+    class EmbeddingsStub:
+        def encode(self, texts, cache=True):
+            return [[1.0, 0.0, 0.0] for _ in texts]
+
+        def close(self):
+            pass
+
+    settings = Settings(data_dir=tmp_path, milvus_uri=str(tmp_path / "nutrition.db"),
+                        embedding_dim=3, api_token=SecretStr("a" * 32))
+    records = [
+        NutritionIdentity(record_id="broccoli_raw", food_name="西兰花", food_state="raw"),
+        NutritionIdentity(record_id="broccoli_cooked", food_name="水煮西兰花", food_state="cooked"),
+    ]
+    milvus = open_milvus(settings)
+    try:
+        index = NutritionIndex(settings, milvus)
+        index.ensure_schema(create=True)
+        imported = index.import_catalog(records, EmbeddingsStub())
+        assert index.import_catalog(records, EmbeddingsStub()) == imported
+        index.import_catalog(records[1:], EmbeddingsStub())
+    finally:
+        milvus.close()
+
+    monkeypatch.setattr("recipe_rag.service.Embeddings", lambda *args, **kwargs: EmbeddingsStub())
+    headers = {"Authorization": "Bearer " + "a" * 32}
+    body = {"query": "水煮西兰花", "food_state": "cooked",
+            "catalog_id": imported["catalog_id"], "catalog_size": 2}
+    with TestClient(create_app(settings)) as client:
+        endpoint = "/v1/nutrition/search"
+        assert client.post(endpoint, json=body).status_code == 401
+        response = client.post(endpoint, headers=headers, json=body)
+        assert response.status_code == 200
+        assert [hit["record_id"] for hit in response.json()["data"]] == ["broccoli_cooked"]
+        mismatch = client.post(endpoint, headers=headers, json={**body, "catalog_size": 3})
+        assert mismatch.status_code == 409
+        assert mismatch.json()["error"]["code"] == "NUTRITION_CATALOG_MISMATCH"
 
 
 @pytest.mark.skipif(os.getenv("RAG_RUN_SERVER_TESTS") != "1", reason="Explicit local Docker Milvus test")

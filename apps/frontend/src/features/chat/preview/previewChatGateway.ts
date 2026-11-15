@@ -14,8 +14,18 @@ function read(): Conversation[] {
   const raw = readSessionValue(previewHistoryKey)
   if (raw) {
     try {
-      const result = z.array(conversationSchema).safeParse(JSON.parse(raw))
-      if (result.success) return result.data
+      const result = z.array(z.unknown()).safeParse(JSON.parse(raw))
+      if (result.success) {
+        const conversations = result.data.flatMap((entry) => {
+          const parsed = conversationSchema.safeParse(entry)
+          return parsed.success ? [parsed.data] : []
+        })
+        // Remove obsolete demo routes without discarding valid main conversations.
+        if (conversations.length !== result.data.length) {
+          writeSessionValue(previewHistoryKey, JSON.stringify(conversations))
+        }
+        return conversations
+      }
     } catch {
       /* Discard malformed preview storage rather than trusting it. */
     }
@@ -40,6 +50,7 @@ export const previewChatGateway: ChatGateway = {
   get: async (agent, id) =>
     read().find((entry) => entry.agent === agent && entry.id === id) ?? null,
   send: async ({ agent, conversationId, message }) => {
+    if (agent !== 'main') throw new Error('UNSUPPORTED_CHAT_AGENT')
     const conversations = read()
     let conversation = conversationId
       ? conversations.find((entry) => entry.id === conversationId && entry.agent === agent)
@@ -68,10 +79,7 @@ export const previewChatGateway: ChatGateway = {
       id: crypto.randomUUID(),
       role: 'assistant',
       createdAt: now,
-      content:
-        agent === 'health'
-          ? '我会先了解你的饮食偏好，再结合家庭健康资料一起讨论。\n\n当前是界面预览，这条回复未读取真实健康数据，也不构成健康建议。'
-          : '收到，我们可以从这一餐开始。你可以继续补充食材、人数或口味偏好。\n\n当前是界面预览，这条回复未读取真实库存，也没有调用云端助手。',
+      content: '收到，我们可以从这一餐开始。你可以继续补充食材、人数或饮食需求。\n\n当前是界面预览，这条回复未读取真实库存或健康画像，也没有调用云端助手。',
     })
     conversation.updatedAt = now
     save(conversations)

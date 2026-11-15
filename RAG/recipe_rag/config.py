@@ -16,6 +16,7 @@ class Settings(Model):
     milvus_password: SecretStr = SecretStr("")
     database: str = Field(default="agentfridge_rag", pattern=r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")
     collection: str = Field(default="af_recipes_v1", pattern=r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")
+    nutrition_collection: str = Field(default="af_nutrition_v1", pattern=r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")
     deepseek_base_url: HttpUrl = "https://api.deepseek.com/v1"
     deepseek_api_key: SecretStr = SecretStr("")
     summary_model: str = "deepseek-flash"
@@ -28,6 +29,8 @@ class Settings(Model):
 
     @model_validator(mode="after")
     def official_endpoints(self):
+        if self.nutrition_collection == self.collection:
+            raise ValueError("Recipe and nutrition collections must be distinct")
         if not self.data_dir.is_absolute():
             self.data_dir = (ROOT / self.data_dir).resolve()
         for url in (self.deepseek_base_url, self.bailian_base_url):
@@ -47,7 +50,8 @@ class Settings(Model):
         names = {
             "data_dir": "RAG_DATA_DIR", "milvus_uri": "RAG_MILVUS_URI",
             "milvus_password": "RAG_MILVUS_ROOT_PASSWORD", "database": "RAG_MILVUS_DATABASE",
-            "collection": "RAG_RECIPE_COLLECTION", "deepseek_base_url": "DEEPSEEK_BASE_URL",
+            "collection": "RAG_RECIPE_COLLECTION", "nutrition_collection": "RAG_NUTRITION_COLLECTION",
+            "deepseek_base_url": "DEEPSEEK_BASE_URL",
             "deepseek_api_key": "DEEPSEEK_API_KEY", "summary_model": "DEEPSEEK_MODEL",
             "bailian_base_url": "BAILIAN_BASE_URL", "bailian_api_key": "DASHSCOPE_API_KEY",
             "embedding_model": "RAG_EMBEDDING_MODEL", "embedding_revision": "RAG_EMBEDDING_REVISION",
@@ -61,8 +65,11 @@ class Settings(Model):
 
     @property
     def embedding_profile(self):
+        return self.profile_for("recipe-json-v1")
+
+    def profile_for(self, text_format):
         return digest({
             "endpoint": str(self.bailian_base_url).rstrip("/"), "model": self.embedding_model,
             "revision": self.embedding_revision, "dimension": self.embedding_dim,
-            "text_format": "recipe-json-v1",
+            "text_format": text_format,
         })

@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
   "agentfridge-bridge-contracts>=0.1,<0.2",
   "agentfridge-nutrition-core>=0.1,<0.2",
+  "httpx>=0.28,<0.29",
   "langchain>=1,<2",
   "langgraph>=1,<2",
   "pillow>=11,<13",

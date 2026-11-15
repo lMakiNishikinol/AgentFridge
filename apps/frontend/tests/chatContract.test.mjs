@@ -7,15 +7,16 @@ const fixtures = JSON.parse(readFileSync(new URL(
   '../../../packages/bridge-contracts/fixtures/business_v0.2.json', import.meta.url,
 ), 'utf8'))
 
-test('shared W08 packet preserves health selection and both conversation identifiers', () => {
-  const request = chatRequestSchema.parse(fixtures.chat)
-  assert.equal(request.agent, 'health')
+test('frontend W08 accepts main and preserves both conversation identifiers', () => {
+  const request = chatRequestSchema.parse({ ...fixtures.chat, agent: 'main' })
+  assert.equal(chatRequestSchema.safeParse(fixtures.chat).success, false)
   const existing = { ...request, route_id: '1234abcd', thread_id: 'thread_1',
     reply_to_request_id: 'previous_request' }
   assert.deepEqual(chatRequestSchema.parse(existing), existing)
   const accepted = { request_id: 'request_1', task_id: 'task_1', thread_id: 'thread_1',
-    agent: 'health', route_id: '1234abcd', state: 'queued' }
+    agent: 'main', route_id: '1234abcd', state: 'queued' }
   assert.deepEqual(acceptedSchema.parse(accepted), accepted)
+  assert.equal(acceptedSchema.safeParse({ ...accepted, agent: 'health' }).success, false)
   assert.equal(acceptedSchema.safeParse({ ...accepted, state: 'succeeded' }).success, false)
   assert.equal(acceptedSchema.safeParse({ ...accepted, route_id: 'not-a-route' }).success, false)
 })

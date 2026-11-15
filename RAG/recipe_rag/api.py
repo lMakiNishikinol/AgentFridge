@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.exceptions import HTTPException
 
+from fridge_bridge.nutrition_rag import NutritionSearchRequest, NutritionSearchResponse
+
 from .config import Settings
 from .models import Model, RagError, SearchData, SearchRequest, TASTE_LABELS
 from .service import RetrievalService
@@ -32,7 +34,7 @@ def create_app(settings=None, service_factory=RetrievalService):
         finally:
             service.close()
 
-    app = FastAPI(title="AgentFridge Recipe RAG", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="AgentFridge RAG", version="0.1.0", lifespan=lifespan)
     bearer = HTTPBearer(auto_error=False)
 
     def authorize(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
@@ -57,7 +59,7 @@ def create_app(settings=None, service_factory=RetrievalService):
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request, exc):
-        return error(request, "INVALID_REQUEST", "Request does not match the recipe search schema", 422)
+        return error(request, "INVALID_REQUEST", "Request does not match the endpoint schema", 422)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
@@ -65,7 +67,7 @@ def create_app(settings=None, service_factory=RetrievalService):
 
     @app.exception_handler(Exception)
     async def internal_error(request, exc):
-        return error(request, "INTERNAL_ERROR", "Recipe retrieval is temporarily unavailable", 500)
+        return error(request, "INTERNAL_ERROR", "Retrieval is temporarily unavailable", 500)
 
     @app.get("/health/live")
     def live():
@@ -82,5 +84,10 @@ def create_app(settings=None, service_factory=RetrievalService):
     @app.post("/v1/recipes/search", response_model=SearchResponse, dependencies=[Depends(authorize)])
     def search(body: SearchRequest, request: Request):
         return SearchResponse(data=request.app.state.service.search(body), request_id=request.state.request_id)
+
+    @app.post("/v1/nutrition/search", response_model=NutritionSearchResponse, dependencies=[Depends(authorize)])
+    def search_nutrition(body: NutritionSearchRequest, request: Request):
+        return NutritionSearchResponse(data=request.app.state.service.search_nutrition(body),
+                                       request_id=request.state.request_id)
 
     return app
