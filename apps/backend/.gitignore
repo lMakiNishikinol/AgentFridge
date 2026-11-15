@@ -24,3 +24,7 @@ edge/*.pt
 edge/probe.json
 edge/.probe-check.json
 edge/config.toml
+edge/.build/
+edge/dist/
+edge/fridge-edge-*.tar.gz
+edge/fridge-edge-*.tar.gz.sha256
