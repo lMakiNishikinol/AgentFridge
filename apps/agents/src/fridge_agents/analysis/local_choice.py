@@ -2,7 +2,8 @@
 from copy import deepcopy
 from fridge_bridge.contracts import digest
 from .graph import build_analysis_agent
-from .schemas import AnalysisInput, AnalysisResult, Catalog
+from .schemas import AnalysisInput, AnalysisResult, Catalog, StorageAdvice
+from .leftovers import assess_leftovers
 from .tools import build_catalog_tools
 
 
@@ -34,8 +35,15 @@ def analyse_choice(catalog: Catalog, raw_input: dict, *, choice: dict | None = N
             status = 'selected_local_record'
             effective.update(food_name=selected.food_name, nutrition_record_id=selected.record_id)
         if selected is None:
+            # A nutrition selection failure does not invalidate independent facts.
+            label = StorageAdvice(label_expiry_date=value.label_expiry_date,
+                                  sources=[value.label_source] if value.label_source is not None else [])
+            if value.confirmed_leftover:
+                label.notice += " 包装日期按原样保留；与剩菜建议窗口分别展示，不自动合成或延长任何适用期限。"
             result = AnalysisResult(request_id=value.request_id, food_name=value.food_name,
-                                    mode=catalog.mode, status='needs_input', missing_fields=missing)
+                                    mode=catalog.mode, status='needs_input', missing_fields=missing,
+                                    weight_g=value.weight_g, storage_advice=label,
+                                    leftover_advice=assess_leftovers(value) if value.confirmed_leftover else None)
     elif value.nutrition_record_id is not None:
         raise ValueError('EXPLICIT_CHOICE_REQUIRED')
     state = {} if result is not None else build_analysis_agent(
