@@ -414,18 +414,20 @@ class AnalysisDataService:
             if record is None or record.ref != ref:
                 raise BlockedOperation("SCOPE_MISMATCH")
             selected.append(record)
+        live_deadline = manifest.expires_at
         if require_live:
             deadlines = self._lock_records(identity, manifest.records)
             locked = self.repo.view(identity.household_id, row.id, lock=True)
             if locked is None or locked.manifest_digest != manifest.digest():
                 raise BlockedOperation("VERSION_CONFLICT")
-            if self.repo.now() >= min([manifest.expires_at, *deadlines]):
+            live_deadline = min([manifest.expires_at, *deadlines])
+            if self.repo.now() >= live_deadline:
                 raise BlockedOperation("VIEW_EXPIRED")
             # Explicit IDs still require applicability assessment in the frozen scope.
             assessments = self._assess(selected, submission.frozen_input.model_dump(mode="json"))
             if any(c["eligibility"] != "eligible" for c in assessments):
                 raise BlockedOperation("CONFIRMATION_REQUIRED")
-        return row, manifest
+        return row, manifest, live_deadline
 
     def _save_result(self, identity, submission, action, receipt):
         ref = new_id("ares")
@@ -542,7 +544,7 @@ class AnalysisDataService:
             or canonical_digest(attempt.frozen_input) != attempt.input_digest
         ):
             raise BlockedOperation("VERSION_CONFLICT")
-        _, manifest = self._bound_result(identity, submission, require_live=True)
+        _, manifest, live_deadline = self._bound_result(identity, submission, require_live=True)
         pointer = self.repo.pointer(submission.binding)
         version = pointer.pointer_version if pointer else 0
         if version != submission.expected_pointer_version:
@@ -551,6 +553,9 @@ class AnalysisDataService:
         decision = self._guard(
             identity, submission.binding, submission.expected, "analysis:publish"
         )
+        publication_deadline = min(live_deadline, decision.valid_until)
+        if self.repo.now() >= publication_deadline:
+            raise BlockedOperation("VIEW_EXPIRED")
         receipt = {
             "history_status": "saved",
             "published_current": True,
@@ -563,7 +568,7 @@ class AnalysisDataService:
             submission.expected,
             result_ref,
             version,
-            min(manifest.expires_at, decision.valid_until),
+            publication_deadline,
         )
         try:
             complete_task(self.repo.db, identity, submission, result_ref)
