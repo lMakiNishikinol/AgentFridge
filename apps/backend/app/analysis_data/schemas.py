@@ -444,6 +444,35 @@ class ResultSubmission(InternalDTO):
                 ref = ManifestRef.model_validate(candidate.get("ref"))
                 if available.get(ref.key()) != ref:
                     raise ValueError("ANALYSIS_QUERY_REFERENCE_MISMATCH")
+        # Candidate membership is evidence, never an instruction to select that record.
+        final_ids = {
+            "nutrition_record": self.payload.get("nutrition_record_id"),
+            "storage_rule": (storage or {}).get("rule_id"),
+        }
+        if any(final_ids.get(ref.kind) != ref.id for ref in self.selected_refs):
+            raise ValueError("ANALYSIS_UNSELECTED_REFERENCE")
+        for kind, query_name in (("nutrition_record", "nutrition"), ("storage_rule", "storage")):
+            identifier = final_ids[kind]
+            if identifier is None:
+                continue
+            requested = self.frozen_input.effective_input.get(
+                "nutrition_record_id" if kind == "nutrition_record" else "storage_rule_id"
+            )
+            if requested is not None and requested != identifier:
+                raise ValueError("ANALYSIS_EXPLICIT_SELECTION_MISMATCH")
+            selected = [ref for ref in self.selected_refs if ref.kind == kind]
+            if len(selected) != 1:
+                raise ValueError("ANALYSIS_SELECTED_REFERENCE_MISMATCH")
+            query = queries.get(query_name, {})
+            chosen = [
+                c for c in query.get("candidates", []) if c["ref"] == selected[0].model_dump()
+            ]
+            if (
+                query.get("status") != "matched"
+                or len(chosen) != 1
+                or chosen[0].get("eligibility") != "eligible"
+            ):
+                raise ValueError("ANALYSIS_SELECTION_NOT_MATCHED")
 
     def request_digest(self):
         return canonical_digest(self.snapshot_payload())
