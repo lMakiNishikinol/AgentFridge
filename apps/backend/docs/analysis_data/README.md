@@ -1,5 +1,25 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-15 营养候选与明确选择的存储边界
+
+基线main 2c628462feddc4f9846c018a9350a69371a9c792，独立fix/b-analysis-selection-storage-20261115分支。只读对照②工作区61903776266d14e1d978fc06f7e80d5e3ee8394e及验收工作区92230372911cb688e9f2e30bb7719835e80f9d5a（源码工作区干净）；没有复制、合并或修改②文件。
+
+| 信息 | ②实际字段 | 现有持久化位置/边界 |
+| --- | --- | --- |
+| 原始输入和字段存在性 | input_snapshot.raw_input/provided_fields | frozen_input与完整payload双份一致性校验，不从候选生成 |
+| 生效输入及明确选择 | input_snapshot.effective_input.nutrition_record_id | 原样保存；未提供不自动补为用户选择 |
+| 候选/适用性 | nutrition_candidates；reference_queries.nutrition.candidates | payload完整保留，候选不是selected_refs |
+| 最终依据 | nutrition_record_id、storage_advice.rule_id | 与selected_refs精确对应；固定清单内引用且对应查询matched/候选eligible |
+| 完整资料/来源 | input_snapshot.data_view.manifest与input_snapshot.manifest | 原样保存ref+record、来源闭包、版本类型及摘要；不靠展示sources替代 |
+| 食品项和版本 | binding、data_view_ref、manifest_digest | 沿用任务/观察/food_index/input_version/固定视图校验，不伪造演示绑定 |
+| 数值 | nutrition_per_100g/nutrition_for_weight | 沿用十进制字符串、null、真实零及fiber_g往返测试，不新增计算 |
+
+当前实际输出没有新增独立的“候选卡/选择对象”DTO，明确选择在输入nutrition_record_id，最终采用记录在结果同名字段，二者语义分别保存。固定视图唯一匹配可生成最终依据，不等于用户明确选择。后续若②交付新字段形状，需再按实际样本核对，不能声称尚未交付的字段已联通。
+
+发现并复现三个缺口：额外候选可混入selected_refs、歧义查询却宣称选定、ineligible候选却宣称采用。修复前3项反例均错误放行；内部ResultSubmission现在拒绝这些矛盾，并核对输入明确选择与最终依据。未知/缺资料输出可保存候选且selected_refs为空；无上下文演示输出不能直接构成ResultSubmission。检查仅用于结构一致性，matched/eligible陈述不替代真实权限、版本及适用性核验。
+
+新增7项离线测试，复用已有完整manifest、原始输入、null/零/fiber和历史归档往返测试，无新增表/公共DTO/算法。专项179项离线检查通过（163项单元/操作记录、16项SQL构造/编译）；真实端口、数据库、迁移及发布执行均为0项。解释器复用既有环境，PYTHONPATH指向本新工作区，所有缓存/临时文件仅在本工作区.tmp。
+
 ## 2026-11-11 适用性端口返回值加固
 
 继续检查AnalysisAttempt创建：原先只比对binding JSON及input_digest，未比对独立保存的id/task_id/subject_user_id/input_version/confirmation_version/execution_generation/lease_generation；摘要正确但provided_fields非法的冻结输入也能暂存。八项反例修复前均错误放行。现核对这些字段与binding/expected一致，并复用FrozenInput验证结构，不改变原始内容或摘要。新增九项回归（含正常创建），累计172项离线检查通过（156项纯单元/操作记录，16项SQL构造/编译），没有真实端口或数据库操作。
