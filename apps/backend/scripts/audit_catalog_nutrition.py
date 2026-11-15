@@ -16,8 +16,8 @@ sys.dont_write_bytecode = True
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.catalog.schemas import NORMALIZER_VERSION, normalize_name
-from app.catalog.seed import SeedDraft
+from app.catalog.schemas import NORMALIZER_VERSION, normalize_name  # noqa: E402 - bootstrap path first
+from app.catalog.seed import SeedDraft  # noqa: E402 - bootstrap path first
 
 AUDIT_VERSION = "catalog-nutrition-identity-audit-v1"
 WORKSPACE = Path(__file__).resolve().parents[3]
