@@ -2,16 +2,76 @@ import csv
 import hashlib
 import io
 import json
+import os
 import socket
+import subprocess
+import tempfile
 from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
+from scripts import audit_catalog_nutrition as tool
 from scripts.audit_catalog_nutrition import AUDIT_VERSION, audit, main, markdown
 
 ROOT = Path(__file__).resolve().parents[4]
 SEED = ROOT / "apps/backend/docs/catalog/seed.draft.json"
+
+
+@pytest.mark.parametrize("position", [1, 3, 5, 7, 9])
+def test_external_path_rejected_before_any_input_read(tmp_path, monkeypatch, position):
+    paths = write_inputs(tmp_path)
+    argv = args(paths, tmp_path)
+    argv[position] = str(tmp_path.parent / "outside-project-file")
+    monkeypatch.setattr(tool, "WORKSPACE", tmp_path)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("must reject before reading files")
+
+    monkeypatch.setattr(Path, "read_bytes", forbidden)
+    assert main(argv) == 2
+    assert not (tmp_path / "out.json").exists()
+    assert not (tmp_path / "out.md").exists()
+    assert not (tmp_path / ".tmp").exists()
+
+
+def test_dotdot_escape_rejected(tmp_path, monkeypatch):
+    paths = write_inputs(tmp_path)
+    monkeypatch.setattr(tool, "WORKSPACE", tmp_path)
+    argv = args(paths, tmp_path)
+    argv[9] = str(tmp_path / ".." / "escaped-report.md")
+    assert main(argv) == 2
+    assert not (tmp_path / "out.json").exists()
+
+
+def test_symlink_escape_rejected(tmp_path, monkeypatch):
+    paths = write_inputs(tmp_path)
+    root = tmp_path / "workspace"
+    root.mkdir()
+    link = root / "escape"
+    try:
+        link.symlink_to(tmp_path, target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            raise
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(tmp_path)],
+            check=True,
+            capture_output=True,
+        )
+    monkeypatch.setattr(tool, "WORKSPACE", root)
+    with pytest.raises(ValueError, match="workspace"):
+        audit(link / paths[0].name, link / paths[1].name, link / paths[2].name)
+    assert not (root / ".tmp").exists()
+
+
+def test_runtime_directories_stay_inside_workspace(tmp_path, monkeypatch):
+    paths = write_inputs(tmp_path)
+    monkeypatch.setattr(tool, "WORKSPACE", tmp_path)
+    assert main(args(paths, tmp_path)) == 0
+    for key in ("TEMP", "TMP", "TMPDIR", "XDG_CACHE_HOME", "RUFF_CACHE_DIR", "PYTHONPYCACHEPREFIX"):
+        assert Path(os.environ[key]).resolve().is_relative_to(tmp_path)
+    assert Path(tempfile.tempdir).is_relative_to(tmp_path)
 
 
 @pytest.fixture(autouse=True)

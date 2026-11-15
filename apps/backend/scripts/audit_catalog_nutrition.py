@@ -5,11 +5,14 @@ import csv
 import hashlib
 import io
 import json
+import os
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
 # Support direct invocation without installing or modifying a shared environment.
+sys.dont_write_bytecode = True
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -17,6 +20,34 @@ from app.catalog.schemas import NORMALIZER_VERSION, normalize_name
 from app.catalog.seed import SeedDraft
 
 AUDIT_VERSION = "catalog-nutrition-identity-audit-v1"
+WORKSPACE = Path(__file__).resolve().parents[3]
+
+
+def _workspace_paths(paths):
+    root = WORKSPACE.resolve(strict=True)
+    resolved = [path.resolve() for path in paths]
+    if any(not path.is_relative_to(root) for path in resolved):
+        raise ValueError("All paths must stay inside the project workspace")
+    return resolved
+
+
+def _runtime_dirs():
+    temporary, cache = _workspace_paths([WORKSPACE / ".tmp/audit", WORKSPACE / ".tmp/audit-cache"])
+    for path in (temporary, cache):
+        path.mkdir(parents=True, exist_ok=True)
+    os.environ.update(
+        TEMP=str(temporary),
+        TMP=str(temporary),
+        TMPDIR=str(temporary),
+        XDG_CACHE_HOME=str(cache),
+        RUFF_CACHE_DIR=str(cache / "ruff"),
+        PYTHONPYCACHEPREFIX=str(cache / "python"),
+        PYTHONDONTWRITEBYTECODE="1",
+    )
+    tempfile.tempdir = str(temporary)
+    sys.dont_write_bytecode = True
+
+
 STATUSES = ("unique_name_candidate", "ambiguous", "uncovered")
 CSV_FIELDS = ("record_id", "food_name", "food_state", "source_url", "source_version")
 
@@ -120,6 +151,10 @@ def _status(count):
 
 
 def audit(nutrition_path: Path, sources_path: Path, seed_path: Path) -> dict:
+    nutrition_path, sources_path, seed_path = _workspace_paths(
+        [nutrition_path, sources_path, seed_path]
+    )
+    _runtime_dirs()
     inputs = {}
     contents = {}
     for kind, path in (
@@ -353,13 +388,15 @@ def main(argv=None):
     inputs = [args.nutrition_json, args.sources_csv, args.seed]
     outputs = [args.output_json, args.output_md]
     try:
-        paths = [path.resolve() for path in inputs + outputs]
+        paths = _workspace_paths(inputs + outputs)
+        inputs, outputs = paths[:3], paths[3:]
         if len(set(paths)) != len(paths):
             raise ValueError("Input/output paths must be distinct")
         for output in outputs:
             for other in inputs + [p for p in outputs if p != output]:
                 if output.exists() and other.exists() and output.samefile(other):
                     raise ValueError("Output must not alias an input or another output")
+        _runtime_dirs()
         report = audit(*inputs)
         json_text = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
         md_text = markdown(report)
