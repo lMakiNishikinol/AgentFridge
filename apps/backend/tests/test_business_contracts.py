@@ -48,6 +48,7 @@ from fridge_bridge.lifecycle import (
     transition_candidate,
 )
 from fridge_bridge.runtime import (
+    ChatAccepted,
     ChatRequest,
     CloudImageGrant,
     NightRequest,
@@ -372,6 +373,29 @@ def test_frontend_cloud_and_night_mappings_are_distinct():
         )
     with pytest.raises(ValidationError):
         ChatRequest(agent="health", route_id="0123abcd", query="question")
+
+
+def test_legacy_health_namespace_is_not_a_new_chat_or_runtime_entry():
+    with pytest.raises(ValidationError, match="agent"):
+        ChatRequest.model_validate({**PACKETS["chat"], "agent": "health"})
+    with pytest.raises(ValidationError, match="agent"):
+        ChatAccepted(
+            agent="health",
+            request_id="req_1",
+            route_id="0123abcd",
+            task_id="task_1",
+            thread_id="thread_1",
+            state="queued",
+        )
+    with pytest.raises(ValidationError, match="agent"):
+        PlannerRequest(
+            **runtime_identity(),
+            agent="health",
+            route_id="0123abcd",
+            thread_id="thread_1",
+            checkpoint_id="checkpoint_1",
+            query="请调整健康目标",
+        )
 
 
 def test_cloud_media_grants_are_bounded_and_authority_owned():

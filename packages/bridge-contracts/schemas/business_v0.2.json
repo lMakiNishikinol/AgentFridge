@@ -28,7 +28,7 @@
       "response_schema": "FoodEvent"
     },
     {
-      "auth": "device_or_user",
+      "auth": "user",
       "enabled": false,
       "method": "POST",
       "path": "/api/v1/food-events/{event_id}/reshoot",
@@ -466,10 +466,7 @@
       "additionalProperties": false,
       "properties": {
         "agent": {
-          "enum": [
-            "main",
-            "health"
-          ],
+          "const": "main",
           "title": "Agent",
           "type": "string"
         },
@@ -514,10 +511,7 @@
       "additionalProperties": false,
       "properties": {
         "agent": {
-          "enum": [
-            "main",
-            "health"
-          ],
+          "const": "main",
           "title": "Agent",
           "type": "string"
         },
@@ -2164,7 +2158,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Reserved W04 multipart metadata; files are separate and receiver-side verified.",
+      "description": "Reserved W04 metadata for one object and its single initial cropped image.",
       "properties": {
         "contract_version": {
           "const": "vision-reservation-0.1",
@@ -2201,7 +2195,7 @@
           "items": {
             "$ref": "#/$defs/FrameManifest"
           },
-          "maxItems": 3,
+          "maxItems": 1,
           "minItems": 1,
           "title": "Frames",
           "type": "array"
@@ -5160,10 +5154,7 @@
       "additionalProperties": false,
       "properties": {
         "agent": {
-          "enum": [
-            "main",
-            "health"
-          ],
+          "const": "main",
           "title": "Agent",
           "type": "string"
         },
@@ -8645,7 +8636,7 @@
           "items": {
             "$ref": "#/$defs/RecognitionImage"
           },
-          "maxItems": 3,
+          "maxItems": 1,
           "minItems": 1,
           "title": "Images",
           "type": "array"

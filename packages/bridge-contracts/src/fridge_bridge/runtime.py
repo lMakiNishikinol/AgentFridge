@@ -9,12 +9,12 @@ from fridge_bridge.contracts import DTO, ID, Digest, ErrorBody, RequestID
 from fridge_bridge.vision import VisionObservation, VisionRequest
 
 RouteID = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{8}$")]
-Agent = Literal["main", "health"]
+MainEntry = Literal["main"]
 Query = Annotated[str, StringConstraints(min_length=1, max_length=16000, pattern=r"\S")]
 
 
 class ChatRequest(DTO):
-    agent: Agent
+    agent: MainEntry
     route_id: RouteID | None = None
     thread_id: ID | None = None
     query: Query
@@ -35,7 +35,7 @@ class ChatAccepted(DTO):
     request_id: RequestID
     task_id: ID
     thread_id: ID
-    agent: Agent
+    agent: MainEntry
     route_id: RouteID
     state: Literal["queued"]
 
@@ -57,7 +57,7 @@ class RuntimeIdentity(DTO):
 
 
 class PlannerRequest(RuntimeIdentity):
-    agent: Agent
+    agent: MainEntry
     route_id: RouteID
     thread_id: ID
     checkpoint_id: ID

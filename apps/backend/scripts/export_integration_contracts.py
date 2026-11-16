@@ -18,7 +18,7 @@ def contract_document():
             "path": "/api/v1/food-events",
             "content_type": "multipart/form-data",
             "metadata": "EdgeEventMetadata JSON",
-            "files": "1-3 images matched by frame_id",
+            "files": "one cropped object image matched by frame_id",
         },
         "schemas": {
             model.__name__: model.model_json_schema()
