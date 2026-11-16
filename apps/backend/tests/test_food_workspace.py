@@ -372,15 +372,37 @@ def test_intake_rejects_untrusted_scope_and_bad_basis(logged_in, recipes, patch)
 
 def test_recipe_delete_retains_independent_intake_and_audit(logged_in, recipes, database):
     client, session = logged_in
-    client.post("/api/v1/intakes", json=intake_body(recipe_id="recipe_a"), headers=headers(session))
+    intake = intake_body(recipe_id="recipe_a")
+    recorded = client.post("/api/v1/intakes", json=intake, headers=headers(session))
+    assert recorded.status_code == 200
+    intake_id = recorded.json()["data"]["item"]["id"]
     url = "/api/v1/recipes/recipe_a/deletion"
     body = {"expected_version": 0, "reason": "删除历史"}
     assert client.post(url, json=body, headers=headers(session, "delete")).status_code == 200
     assert client.get("/api/v1/recipes/recipe_a").status_code == 404
     assert client.get("/api/v1/intakes/summary").json()["data"]["record_count"] == 1
+    assert (
+        client.post(
+            "/api/v1/intakes", json=intake, headers=headers(session, "new-intake")
+        ).status_code
+        == 404
+    )
+    correction = {**intake, "expected_version": 0, "reason": "核对份量", "portion": "半碗"}
+    path = f"/api/v1/intakes/{intake_id}/corrections"
+    foreign = {**correction, "recipe_id": "recipe_other"}
+    assert client.post(path, json=foreign, headers=headers(session, "foreign")).status_code == 404
+    corrected = client.post(path, json=correction, headers=headers(session, "fix-intake"))
+    assert corrected.status_code == 200
+    item = corrected.json()["data"]["item"]
+    assert (item["recipe_id"], item["origin"], item["portion"], item["version"]) == (
+        "recipe_a",
+        "recipe",
+        "半碗",
+        1,
+    )
     with database() as db:
         assert db.get(RecipeHistory, "recipe_a").deleted_at is not None
-        assert db.scalar(select(func.count()).select_from(AuditEntry)) == 2
+        assert db.scalar(select(func.count()).select_from(AuditEntry)) == 3
 
 
 def test_profile_default_personalized_and_cross_family(logged_in, database, identities):
@@ -388,29 +410,39 @@ def test_profile_default_personalized_and_cross_family(logged_in, database, iden
     initial = client.get("/api/v1/profile").json()["data"]
     assert initial["mode"] == "default" and initial["label"] == "默认，未个性化"
     assert initial["targets"] == [] and initial["default_reference"]["targets"] == []
+    assert "一般成年人" in initial["default_reference"]["applicable_to"]
+    assert any("均衡" in item["title"] for item in initial["default_reference"]["needs"])
     with database.begin() as db:
-        db.add(
-            HouseholdProfile(
-                household_id=identities["first"],
-                personalized=True,
-                restrictions=["用户明确限制"],
-                sources=["fixture"],
-                inferred=[
-                    {
-                        "title": "推测",
-                        "description": "有待核对",
-                        "source": "fixture",
-                        "evidence_refs": ["fixture_message"],
-                        "updated_at": utcnow().isoformat(),
-                    }
-                ],
-            )
+        row = HouseholdProfile(
+            household_id=identities["first"],
+            personalized=False,
+            targets=[{"label": "未确认目标", "value": "1800", "unit": "kcal", "source": "fixture"}],
         )
+        db.add(row)
+    assert client.get("/api/v1/profile").json()["data"]["targets"] == []
+    with database.begin() as db:
+        row = db.get(HouseholdProfile, identities["first"])
+        row.personalized = True
+        row.targets = [
+            {"label": "已确认目标", "value": "1800", "unit": "kcal", "source": "fixture"}
+        ]
+        row.restrictions = ["用户明确限制"]
+        row.sources = ["fixture"]
+        row.inferred = [
+            {
+                "title": "推测",
+                "description": "有待核对",
+                "source": "fixture",
+                "evidence_refs": ["fixture_message"],
+                "updated_at": utcnow().isoformat(),
+            }
+        ]
         db.add(HouseholdProfile(household_id=identities["second"], restrictions=["他人隐私"]))
         db.get(Household, identities["first"]).profile_version += 1
     response = client.get("/api/v1/profile")
     data = response.json()["data"]
     assert data["mode"] == "personalized" and data["profile_version"] == 1
+    assert data["targets"][0]["value"] == "1800"
     assert data["inferred"][0]["state"] == "pending_confirmation"
     assert "他人隐私" not in response.text
 
