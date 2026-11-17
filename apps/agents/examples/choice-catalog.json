@@ -1,0 +1,25 @@
+{
+  "mode": "fixture",
+  "nutrition": [
+    {
+      "record_id": "demo-raw",
+      "food_name": "番茄",
+      "food_state": "raw",
+      "nutrients": {
+        "energy_kcal": "25",
+        "protein_g": "1",
+        "fat_g": "0",
+        "carbohydrate_g": "4",
+        "fiber_g": "1",
+        "sodium_mg": "2"
+      },
+      "source": {
+        "source_id": "synthetic",
+        "title": "Synthetic only",
+        "url": "https://example.invalid/synthetic",
+        "version": "v1"
+      }
+    }
+  ],
+  "storage": []
+}
