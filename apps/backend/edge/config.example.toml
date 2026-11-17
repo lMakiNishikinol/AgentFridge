@@ -61,8 +61,7 @@ data_dir = "edge-data"
 max_queue_bytes = 2147483648
 ring_max_frames = 120
 ring_max_bytes = 314572800
-# 保留原帧（需求要求保留原帧来源），仅调试时可关。
-keep_origin = true
+# 每个事件保存一张裁剪图，原帧来源写入 source.json。
 # 已确认事件的保留数量上限（防止 events/ 无界增长）；超出按时间删除最旧。
 keep_acked_events = 200
 # candidates/ 与 failed/ 的保留上限；这两类目录同样随时间增长。

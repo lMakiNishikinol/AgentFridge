@@ -17,7 +17,7 @@ def read_profile(session_factory, household_id, reference):
             label="已保存的家庭健康资料" if personalized else "默认，未个性化",
             explicit_preferences=row.explicit_preferences if row else [],
             restrictions=row.restrictions if row else [],
-            targets=row.targets if row else [],
+            targets=row.targets if personalized else [],
             inferred=row.inferred if row else [],
             sources=row.sources if row else [],
             default_reference=reference,

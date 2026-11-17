@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.core.protocol import DTO
 from app.nutrition.schemas import DecimalString
@@ -37,6 +37,13 @@ class DefaultReference(DTO):
     source: str
     targets: list[HealthTarget]
     needs: list[ReferenceNeed]
+
+    @field_validator("targets")
+    @classmethod
+    def no_universal_numeric_targets(cls, targets):
+        if any(target.value is not None for target in targets):
+            raise ValueError("Default adults reference cannot set universal numeric targets")
+        return targets
 
 
 class ProfileData(DTO):

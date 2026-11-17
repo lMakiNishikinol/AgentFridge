@@ -23,13 +23,7 @@ class VisionRequest(DTO):
     event_id: Identifier
     observed_event_version: int = Field(ge=0, strict=True)
     inference_run_id: Identifier
-    images: list[RecognitionImage] = Field(min_length=1, max_length=3)
-
-    @model_validator(mode="after")
-    def unique_frames(self):
-        if len({image.frame_id for image in self.images}) != len(self.images):
-            raise ValueError("Recognition frame IDs must be unique")
-        return self
+    images: list[RecognitionImage] = Field(min_length=1, max_length=1)
 
 
 class RecognizedFood(DTO):

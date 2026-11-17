@@ -153,7 +153,6 @@ class PublishConfig:
     max_queue_bytes: int = 2048 * MEBIBYTE
     ring_max_frames: int = 120
     ring_max_bytes: int = 300 * MEBIBYTE
-    keep_origin: bool = True
     keep_acked_events: int = 200
     keep_candidates: int = 200
     keep_failed_packets: int = 50
@@ -323,7 +322,6 @@ class Config:
                 ring_max_bytes=_integer(
                     publish, "ring_max_bytes", 300 * MEBIBYTE, path="publish", minimum=MEBIBYTE
                 ),
-                keep_origin=_boolean(publish, "keep_origin", True, path="publish"),
                 keep_acked_events=_integer(
                     publish, "keep_acked_events", 200, path="publish", minimum=0
                 ),

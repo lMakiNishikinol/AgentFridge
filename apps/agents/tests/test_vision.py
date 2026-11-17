@@ -5,7 +5,9 @@ import json
 from datetime import UTC, datetime
 
 import pytest
+from fridge_bridge.vision import VisionRequest
 from PIL import Image
+from pydantic import ValidationError
 
 from fridge_agents.errors import AgentFailure
 from fridge_agents.vision.graph import build_vision_agent
@@ -106,12 +108,28 @@ def test_image_changed_during_model_call_has_no_r01(workspace, vision_input):
     assert result.response is None
 
 
-def test_multiframe_rejected_without_duplicate_counting(workspace, vision_input):
-    frame = dict(vision_input["request"]["images"][0], frame_id="f2", media_ref="m2")
-    vision_input["request"]["images"].append(frame)
+def test_multiframe_rejected_before_recognition(workspace, vision_input):
+    second_image = workspace.root / "second.png"
+    Image.new("RGB", (12, 12), "blue").save(second_image)
+    request = vision_input["request"]
+    request["images"].append({
+        "frame_id": "f2", "media_ref": "m2",
+        "sha256": hashlib.sha256(second_image.read_bytes()).hexdigest(),
+    })
+    vision_input["local_images"]["m2"] = second_image
+
+    with pytest.raises(ValidationError) as rejected:
+        VisionRequest.model_validate(request)
+    assert [(error["loc"], error["type"]) for error in rejected.value.errors()] == [
+        (("images",), "too_long"),
+    ]
+
     provider = StubProvider(food_json())
-    result = build_vision_agent(provider, workspace).invoke({"input": vision_input})["result"]
-    assert result.error.code == "MULTIFRAME_UNSUPPORTED"
+    state = build_vision_agent(provider, workspace).invoke({"input": vision_input})
+    result = state["result"]
+    assert result.error.code == "INVALID_INPUT"
+    assert result.response is None
+    assert state["trace"] == ["check_input"]
     assert provider.calls == 0
 
 

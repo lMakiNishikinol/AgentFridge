@@ -18,7 +18,7 @@ def contract_document():
         (
             "POST",
             "/food-events/{event_id}/reshoot",
-            "device_or_user",
+            "user",
             "ReshootMetadata",
             "EventAccepted",
         ),

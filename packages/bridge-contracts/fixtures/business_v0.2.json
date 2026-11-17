@@ -5,7 +5,7 @@
     "profile_version": 2
   },
   "chat": {
-    "agent": "health",
+    "agent": "main",
     "query": "希望调整蛋白质目标",
     "route_id": null,
     "thread_id": null,
@@ -314,7 +314,7 @@
       "reply_to_request_id": null
     },
     {
-      "agent": "health",
+      "agent": "main",
       "query": "q",
       "route_id": null,
       "thread_id": null,

@@ -1,9 +1,21 @@
 {
-  "config_version": "2026-10-28.1",
-  "applicable_to": "尚未建立个性化资料的授权家庭；不是任何成员的医学或营养处方",
-  "source": "项目已确认的资料不足与默认展示规则；无统一适用的数值目标",
+  "config_version": "2026-11-16.1",
+  "applicable_to": "尚未建立个性化资料的家庭，按一般成年人膳食原则参考",
+  "source": "世界卫生组织《健康膳食》 https://www.who.int/news-room/fact-sheets/detail/healthy-diet",
   "targets": [],
   "needs": [
+    {
+      "title": "食物多样，搭配均衡",
+      "description": "结合可用食材搭配蔬菜水果、全谷物、豆类和其他蛋白质来源，兼顾充足、均衡与多样。",
+      "source": "世界卫生组织《健康膳食》",
+      "state": "reference"
+    },
+    {
+      "title": "适量用盐和添加糖",
+      "description": "选择较少加工的食物，烹饪时适量用盐和添加糖，并考虑家庭已明确的饮食限制。",
+      "source": "世界卫生组织《健康膳食》及项目家庭限制规则",
+      "state": "reference"
+    },
     {
       "title": "完善基础资料与明确限制",
       "description": "通过健康对话补充适用人群、明确饮食限制及目标，再审阅并确认个性化修改。",
