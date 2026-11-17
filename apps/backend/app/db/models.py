@@ -2,6 +2,8 @@
 
 # Bridge storage is a draft without approved migrations; keep it out of this registry.
 
+from sqlalchemy import MetaData
+
 from app.analysis_data.models import (
     AnalysisAttempt,
     AnalysisAuthority,
@@ -15,6 +17,7 @@ from app.analysis_data.models import (
     AnalysisSourceVersion,
 )
 from app.chat.models import Conversation, Message
+from app.db.base import Base
 from app.db.operations import AuditEntry, Operation
 from app.inventory.models import FoodLot, InventoryAdjustment
 from app.jobs.models import Job
@@ -50,3 +53,13 @@ __all__ = [
     "Intake",
     "RecipeHistory",
 ]
+
+
+def migration_metadata() -> MetaData:
+    """Return only the tables registered for the business migration graph."""
+    metadata = MetaData(naming_convention=Base.metadata.naming_convention)
+    registered = {globals()[name].__table__ for name in __all__}
+    for table in Base.metadata.sorted_tables:
+        if table in registered:
+            table.to_metadata(metadata)
+    return metadata

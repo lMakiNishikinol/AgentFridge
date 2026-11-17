@@ -1,8 +1,8 @@
 from alembic import context
 
 from app.core.config import Settings
-from app.db import models  # noqa: F401
-from app.db.base import Base, UTCDateTime
+from app.db.base import UTCDateTime
+from app.db.models import migration_metadata
 from app.db.session import create_database
 
 
@@ -14,7 +14,7 @@ def render_item(type_, obj, autogen_context):
 
 
 settings = Settings()
-options = {"target_metadata": Base.metadata, "compare_type": True, "render_item": render_item}
+options = {"target_metadata": migration_metadata(), "compare_type": True, "render_item": render_item}
 if context.is_offline_mode():
     context.configure(
         url=settings.database_url.get_secret_value(),

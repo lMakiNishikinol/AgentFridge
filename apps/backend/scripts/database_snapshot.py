@@ -17,11 +17,12 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import JSON, Boolean, Date, LargeBinary, Numeric, null, select, text
 
 from app.core.config import BACKEND_ROOT, Settings
-from app.db import models  # noqa: F401
-from app.db.base import Base, UTCDateTime
+from app.db.base import UTCDateTime
+from app.db.models import migration_metadata
 from app.db.session import create_database
 
 FORMAT = "agentfridge-relational-snapshot-v1"
+BUSINESS_METADATA = migration_metadata()
 
 
 def canonical(value):
@@ -102,7 +103,7 @@ def table_packet(table, rows):
 
 def capture(connection):
     tables = {}
-    for table in Base.metadata.sorted_tables:
+    for table in BUSINESS_METADATA.sorted_tables:
         json_flags = [
             c.is_(None).label(f"__sql_null_{c.name}")
             for c in table.columns
@@ -126,10 +127,10 @@ def capture(connection):
 
 def validate(snapshot):
     if snapshot.get("format") != FORMAT or set(snapshot.get("tables", {})) != set(
-        Base.metadata.tables
+        BUSINESS_METADATA.tables
     ):
         raise ValueError("Snapshot must contain exactly the registered business tables")
-    for table in Base.metadata.sorted_tables:
+    for table in BUSINESS_METADATA.sorted_tables:
         packet = snapshot["tables"][table.name]
         if packet["columns"] != {c.name: value_kind(c) for c in table.columns}:
             raise ValueError(f"Snapshot schema mismatch: {table.name}")
@@ -162,7 +163,7 @@ def summary(snapshot):
 def apply_snapshot(connection, snapshot, expected_target_digest):
     validate(snapshot)
     quoted = ", ".join(
-        connection.dialect.identifier_preparer.quote(t.name) for t in Base.metadata.sorted_tables
+        connection.dialect.identifier_preparer.quote(t.name) for t in BUSINESS_METADATA.sorted_tables
     )
     connection.execute(text(f"LOCK TABLE {quoted}, alembic_version IN ACCESS EXCLUSIVE MODE"))
     expected_head = ScriptDirectory.from_config(
@@ -173,9 +174,9 @@ def apply_snapshot(connection, snapshot, expected_target_digest):
     before = capture(connection)
     if digest(before) != expected_target_digest:
         raise ValueError("Target changed since backup; import refused without modifying rows")
-    for table in reversed(Base.metadata.sorted_tables):
+    for table in reversed(BUSINESS_METADATA.sorted_tables):
         connection.execute(table.delete())
-    for table in Base.metadata.sorted_tables:
+    for table in BUSINESS_METADATA.sorted_tables:
         for row in snapshot["tables"][table.name]["rows"]:
             connection.execute(
                 table.insert().values(
