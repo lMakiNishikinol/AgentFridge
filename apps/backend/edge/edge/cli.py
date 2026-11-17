@@ -213,7 +213,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
     pipeline = Pipeline(
         config=config,
         tracker=make_tracker(config.analysis.tracker, max_age_s=config.zone.max_gap_s),
-        cropper=Cv2Cropper(jpeg_quality=config.select.jpeg_quality),
+        cropper=Cv2Cropper(),
         publisher=publisher,
         detector_version=detector.version,
         tracker_version=f"{config.analysis.tracker}-v1",

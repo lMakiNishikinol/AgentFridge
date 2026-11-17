@@ -50,11 +50,13 @@ def test_one_complete_crossing_publishes_exactly_one_packet(tmp_path):
 
     metadata = json.loads((published[0].path / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["frames"][0]["frame_id"].endswith("_crop")
-    assert metadata["frames"][1]["frame_id"] in {"f_0002", "f_0003", "f_0004", "f_0005"}
+    assert len(metadata["frames"]) == 1
+    source = json.loads((published[0].path / "source.json").read_text(encoding="utf-8"))
+    assert source["source_frame_id"] in {"f_0002", "f_0003", "f_0004", "f_0005"}
     assert metadata["direction"] == "in"
     assert metadata["evidence"]["zones"] == ["outside", "gate", "inside"]
-    assert metadata["frames"][1]["detections"][0]["track_id"] == "trk_1"
-    assert metadata["frames"][1]["detections"][0]["detector_label"] == "bottle"
+    assert source["detections"][0]["track_id"] == "trk_1"
+    assert source["detections"][0]["detector_label"] == "bottle"
 
 
 def test_retreat_publishes_nothing(tmp_path):
@@ -84,8 +86,8 @@ def test_unknown_object_without_a_known_class_is_kept(tmp_path):
 
     published = [outcome for outcome in outcomes if outcome.published]
     assert len(published) == 1
-    metadata = json.loads((published[0].path / "metadata.json").read_text(encoding="utf-8"))
-    assert metadata["frames"][1]["detections"][0]["class_id"] is None
+    source = json.loads((published[0].path / "source.json").read_text(encoding="utf-8"))
+    assert source["detections"][0]["class_id"] is None
 
 
 def test_tiny_object_is_not_published(tmp_path):
@@ -174,8 +176,8 @@ def test_motion_only_can_be_published_when_explicitly_enabled(tmp_path):
 
     published = [outcome for outcome in outcomes if outcome.contract_mode]
     assert len(published) == 1
-    metadata = json.loads((published[0].path / "metadata.json").read_text(encoding="utf-8"))
-    assert metadata["frames"][1]["detections"][0]["class_id"] is None
+    source = json.loads((published[0].path / "source.json").read_text(encoding="utf-8"))
+    assert source["detections"][0]["class_id"] is None
 
 
 def test_person_motion_never_becomes_a_candidate(tmp_path):
@@ -287,8 +289,8 @@ def test_two_classes_on_one_object_publish_one_event(tmp_path):
 
     published = [outcome for outcome in outcomes if outcome.published]
     assert len(published) == 1
-    metadata = json.loads((published[0].path / "metadata.json").read_text(encoding="utf-8"))
-    assert len(metadata["frames"][1]["detections"]) == 1
+    source = json.loads((published[0].path / "source.json").read_text(encoding="utf-8"))
+    assert len(source["detections"]) == 1
 
 
 def test_evicted_frame_falls_back_to_a_frame_that_still_sees_the_track(tmp_path):

@@ -16,7 +16,7 @@ from typing import Any
 from .candidates import MotionCandidates, explain_motion, person_coverage
 from .config import Config
 from .contract import ID_PATTERN, EventMaterial
-from .geometry import crop_box, margin_norm, zone_of
+from .geometry import crop_box, crop_pixels, margin_norm, zone_of
 from .publish import Publisher, QueueFull
 from .ring import FrameRing
 from .select import SelectWeights, choose, sharpness_score
@@ -267,16 +267,13 @@ class Pipeline:
 
         box = best.box.clamp(frame.width, frame.height)
         try:
+            padded = crop_box(box, frame_width=frame.width, frame_height=frame.height,
+                              pad_ratio=self.config.select.pad_ratio,
+                              min_side=self.config.select.min_side)
+            crop_xyxy = crop_pixels(padded, frame.width, frame.height)
             crop_bytes, crop_width, crop_height = self.cropper.crop(
-                frame, crop_box(box, frame_width=frame.width, frame_height=frame.height,
-                                pad_ratio=self.config.select.pad_ratio,
-                                min_side=self.config.select.min_side),
-                self.config.select.jpeg_quality,
+                frame, Box(*crop_xyxy), self.config.select.jpeg_quality,
             )
-            if self.config.publish.keep_origin:
-                origin_bytes, origin_width, origin_height = self.cropper.origin(frame)
-            else:
-                origin_bytes, origin_width, origin_height = None, None, None
         except Exception as exc:  # noqa: BLE001 - a bad crop must not kill capture
             self._log("error", "crop_failed", error=str(exc), track_id=decision.track_id)
             return StepOutcome(decision, error=f"crop_failed:{exc}")
@@ -316,12 +313,9 @@ class Pipeline:
             crop_width=crop_width,
             crop_height=crop_height,
             crop=crop_bytes,
-            origin_frame_id=frame.frame_id if origin_bytes is not None else None,
-            origin_captured_at=frame.captured_at if origin_bytes is not None else None,
-            origin_width=origin_width,
-            origin_height=origin_height,
-            origin=origin_bytes,
-            detections=detections if origin_bytes is not None else (),
+            source_frame=frame,
+            crop_xyxy=crop_xyxy,
+            detections=detections,
             media_type=self.media_type,
         )
         source = {
