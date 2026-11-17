@@ -99,9 +99,17 @@ def change_recipe(session_factory, principal, recipe_id, body, key, action):
     )
 
 
-def intake_values(db, household_id, body):
+def intake_values(db, household_id, body, *, existing_recipe_id=None):
     if body.recipe_id:
-        require_row(repository.recipe(db, household_id, body.recipe_id))
+        # A correction can retain its historical source after that recipe is soft deleted.
+        require_row(
+            repository.recipe(
+                db,
+                household_id,
+                body.recipe_id,
+                include_deleted=body.recipe_id == existing_recipe_id,
+            )
+        )
     # These numbers describe this actual portion, never a silent scaling of recipe nutrition.
     values = body.model_dump(exclude={"nutrition", "expected_version", "reason"})
     values["nutrition"] = Nutrition(
@@ -140,7 +148,8 @@ def change_intake(session_factory, principal, intake_id, body, key, delete=False
         if delete:
             row.deleted_at = utcnow()
         else:
-            for name, value in intake_values(db, home.id, body).items():
+            values = intake_values(db, home.id, body, existing_recipe_id=row.recipe_id)
+            for name, value in values.items():
                 setattr(row, name, value)
         row.version += 1
         home.recipes_version += 1

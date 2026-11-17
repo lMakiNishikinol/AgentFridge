@@ -30,9 +30,6 @@ class Cropper(Protocol):
 
     def crop(self, frame: Frame, box: Box, jpeg_quality: int) -> tuple[bytes, int, int]: ...
 
-    def origin(self, frame: Frame) -> tuple[bytes, int, int]: ...
-
-
 class Tracker(Protocol):
     def update(self, detections: list[Detection], at: datetime) -> list[Detection]: ...
 

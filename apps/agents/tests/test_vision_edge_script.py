@@ -33,7 +33,7 @@ def test_script_validate_only_and_no_overwrite(operation):
     assert report["real_model_called"] is False
     assert report["backend_acceptance_verified"] is False and report["inventory_applied"] is False
     assert json.loads((output / "observation.json").read_text(encoding="utf-8")) is None
-    assert json.loads((output / "sidecar.json").read_text(encoding="utf-8"))["source"]["origin_frame_id"] == "origin"
+    assert json.loads((output / "sidecar.json").read_text(encoding="utf-8"))["source"]["source_frame_id"] == "origin"
     assert {path.name: path.read_bytes() for path in root.iterdir()} == before
     saved = (output / "result.json").read_bytes()
     assert main([*args, "--output-dir", str(output)]) == 2
@@ -47,7 +47,7 @@ def test_script_failures_never_leave_success_marker(operation, fault):
     if fault == "missing":
         (root / "crop.png").unlink()
     elif fault == "digest":
-        (root / "origin.png").write_bytes(b"bad")
+        (root / "crop.png").write_bytes(b"bad")
     elif fault == "binding":
         path = work / "binding.json"
         data = json.loads(path.read_text()); data["event_id"] = "wrong"

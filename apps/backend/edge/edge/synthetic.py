@@ -78,9 +78,6 @@ class SyntheticCropper:
         height = max(1, int(round(box.height)))
         return make_png(width, height), width, height
 
-    def origin(self, frame) -> tuple[bytes, int, int]:
-        return frame.image, frame.width, frame.height
-
 
 def make_webp_vp8l(width: int, height: int) -> bytes:
     """RIFF/WEBP container with a VP8L header carrying the dimensions."""

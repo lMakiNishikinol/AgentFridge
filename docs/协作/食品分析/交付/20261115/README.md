@@ -43,7 +43,6 @@
 在本检出根目录，先把TEMP/TMP/cache指向项目内，关闭tracing和自动pytest插件，并将本检出agents/bridge/core源码目录加入PYTHONPATH。使用现有Python 3.12环境：
 
 ```powershell
-$env:AGENTFRIDGE_EDGE_CONTRACT = "$PWD/apps/backend/edge/edge/contract.py"
 python -B -m pytest apps/agents/tests packages/nutrition-core/tests -q -p no:cacheprovider --basetemp=.local/pytest-agents
 ```
 

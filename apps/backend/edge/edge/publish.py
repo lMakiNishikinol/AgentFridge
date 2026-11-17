@@ -23,7 +23,10 @@ from pathlib import Path
 from typing import Any
 
 from .config import PublishConfig
-from .contract import EXTENSIONS, EventMaterial, build_metadata, sha256_hex, validate_packet
+from .contract import (
+    EXTENSIONS, ContractViolation, EventMaterial, build_metadata, sha256_hex,
+    validate_files, validate_metadata, validate_packet, validate_source,
+)
 
 TMP_PREFIX = ".tmp-"
 
@@ -322,8 +325,20 @@ class Publisher:
         metadata = build_metadata(material)
         files = material.frame_files()
         mode = validate_packet(metadata, files)
+        source_record = {
+            "contract_mode": mode,
+            "event_id": material.event_id,
+            "direction": material.direction,
+            "zones": list(material.zones),
+            "crop_frame_id": material.crop_frame_id,
+            **material.source_record(),
+            "extras": source or {},
+        }
+        validate_source(source_record, metadata)
 
-        incoming = sum(len(payload) for _, payload, _ in files) + 4096
+        metadata_text = _dumps(metadata)
+        source_text = _dumps(source_record)
+        incoming = len(material.crop) + len(metadata_text.encode("utf-8")) + len(source_text.encode("utf-8"))
         queue_bytes = self.pending_bytes()
         if queue_bytes + incoming > self._config.max_queue_bytes:
             raise QueueFull(
@@ -340,21 +355,8 @@ class Publisher:
         try:
             for frame_id, payload, media_type in files:
                 _write_bytes(tmp / f"{frame_id}{EXTENSIONS[media_type]}", payload)
-            _write_text(tmp / "metadata.json", _dumps(metadata))
-            _write_text(
-                tmp / "source.json",
-                _dumps(
-                    {
-                        "contract_mode": mode,
-                        "event_id": material.event_id,
-                        "direction": material.direction,
-                        "zones": list(material.zones),
-                        "crop_frame_id": material.crop_frame_id,
-                        "origin_frame_id": material.origin_frame_id,
-                        "extras": source or {},
-                    }
-                ),
-            )
+            _write_text(tmp / "metadata.json", metadata_text)
+            _write_text(tmp / "source.json", source_text)
             _fsync_dir(tmp)
             os.replace(tmp, target)
         except BaseException:
@@ -412,6 +414,8 @@ class Publisher:
             "motion_observed": material.motion_observed,
             "detector_version": material.detector_version,
             "tracker_version": material.tracker_version,
+            "crop_frame_id": material.crop_frame_id,
+            **material.source_record(),
             "extras": source or {},
         }
         tmp = self._root / f"{TMP_PREFIX}{uuid.uuid4().hex}"
@@ -420,11 +424,6 @@ class Publisher:
             _write_bytes(
                 tmp / f"{material.crop_frame_id}{EXTENSIONS[material.media_type]}", material.crop
             )
-            if material.origin is not None and material.origin_frame_id is not None:
-                _write_bytes(
-                    tmp / f"{material.origin_frame_id}{EXTENSIONS[material.media_type]}",
-                    material.origin,
-                )
             _write_text(tmp / "candidate.json", _dumps(payload))
             _fsync_dir(tmp)
             os.replace(tmp, target)
@@ -456,11 +455,6 @@ class Publisher:
                 target / f"{material.crop_frame_id}{EXTENSIONS[material.media_type]}",
                 material.crop,
             )
-            if material.origin is not None and material.origin_frame_id is not None:
-                _write_bytes(
-                    target / f"{material.origin_frame_id}{EXTENSIONS[material.media_type]}",
-                    material.origin,
-                )
             _write_text(
                 target / "failure.json",
                 _dumps(
@@ -471,6 +465,8 @@ class Publisher:
                         "direction": material.direction,
                         "zones": list(material.zones),
                         "crop_sha256": sha256_hex(material.crop),
+                        "crop_frame_id": material.crop_frame_id,
+                        **material.source_record(),
                     }
                 ),
             )
@@ -490,12 +486,17 @@ class Publisher:
 
 def verify_packet_dir(path: Path) -> str:
     metadata = json.loads((path / "metadata.json").read_text(encoding="utf-8"))
-    files: list[tuple[str, bytes, str]] = []
-    for frame in metadata["frames"]:
-        media_type = frame["media_type"]
-        frame_path = path / f"{frame['frame_id']}{EXTENSIONS[media_type]}"
-        files.append((frame["frame_id"], frame_path.read_bytes(), media_type))
-    return validate_packet(metadata, files)
+    mode = validate_metadata(metadata)
+    frame = metadata["frames"][0]
+    media_type = frame["media_type"]
+    frame_path = path / f"{frame['frame_id']}{EXTENSIONS[media_type]}"
+    images = {entry for entry in path.iterdir() if entry.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}}
+    if images != {frame_path}:
+        raise ContractViolation("FRAME_SET_MISMATCH: 事件目录必须只含声明的裁剪图")
+    validate_files(metadata, [(frame["frame_id"], frame_path.read_bytes(), media_type)])
+    source = json.loads((path / "source.json").read_text(encoding="utf-8"))
+    validate_source(source, metadata)
+    return mode
 
 
 def _dir_bytes(path: Path) -> int:

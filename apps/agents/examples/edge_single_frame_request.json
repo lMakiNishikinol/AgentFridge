@@ -10,7 +10,6 @@
   },
   "crop_frame_id": "crop",
   "media_refs": {
-    "crop": "private_crop",
-    "origin": "private_origin"
+    "crop": "private_crop"
   }
 }

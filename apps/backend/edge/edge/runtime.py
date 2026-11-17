@@ -94,8 +94,6 @@ class Runner:
                 "motion_unavailable",
                 note="运动检测不可用：事件将不带运动证据，且纯运动候选无法生成",
             )
-        if not self.config.publish.keep_origin:
-            self._log("warning", "keep_origin_disabled", note="事件包将缺少原帧来源，仅调试用")
         action = action_for(
             None,
             self.config.thermal,

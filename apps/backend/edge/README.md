@@ -20,7 +20,7 @@ edge/
 │   ├── select.py       选帧评分
 │   ├── ring.py         有界帧缓冲
 │   ├── threaded.py     采集线程：只留最新帧，积压即丢旧帧
-│   ├── contract.py     两帧契约投影 + 字节级校验（含图片头嗅探，无需 Pillow）
+│   ├── contract.py     单图契约投影、来源映射与字节校验
 │   ├── publish.py      原子发布 + sqlite outbox + 容量上限
 │   ├── pipeline.py     编排：帧 → 跟踪 → 区域 → 裁剪 → 事件包
 │   ├── runtime.py      实时/回放循环、检测预算、热控降级、清理
@@ -65,16 +65,15 @@ edge/
 
 ```
 <data_dir>/events/<event_id>/
-    metadata.json   # EdgeEventMetadata；frames[0]=裁剪图，frames[1]=原帧（带原帧归一化检测框）
+    metadata.json   # EdgeEventMetadata；frames 恰好一条，对应裁剪图
     <crop frame_id>.jpg
-    <origin frame_id>.jpg
-    source.json     # 本地来源记录：主轨迹、区域窗口、机位配置版本、契约校验模式
+    source.json     # 原帧 ID、时间、尺寸、摘要、像素裁剪框和原帧检测证据
 <data_dir>/candidates/<candidate_id>/   # 纯运动候选（不伪造方向）：candidate.json + 裁剪图
 <data_dir>/failed/<event_id>/           # 发布失败但保留字节，等人工处理
 <data_dir>/state.db                     # outbox：pending/acked/failed
 ```
 
-发布顺序：校验 → 写 `.tmp-<uuid>` → fsync → rename → 插入 outbox（含字节数）→ fsync 父目录。半写包永远不可见；没有队列行的事件包会被回滚删除。崩溃后启动时 `reconcile()` 双向对账：有包无行 → 先按字节复核再入队；有行无包 → 标记 `failed`，不会把已投递事件重新入队。
+发布顺序：校验 → 写 `.tmp-<uuid>` → fsync → rename → 插入 outbox（含字节数）→ fsync 父目录。崩溃后启动时 `reconcile()` 复核字节和来源记录。有包无行时将合法事件重新入队，有行无包时标记 `failed`。旧双图事件会按无效包处理并留存供核对。旧配置中的 `keep_origin` 可删除，输出固定为单图。
 
 ## 设备侧（Termux）
 
@@ -109,7 +108,7 @@ python -m edge run --config config.toml
 
 ```bash
 cd apps/backend/edge
-python -m pytest -q     # 131 个用例，不需要相机/模型/opencv
+python -m pytest -q     # 不需要相机、模型或 OpenCV
 ```
 
 测试不需要相机、模型或 opencv：跨区用例用 `PassthroughTracker`/`SingleTrackTracker` + `SyntheticCropper` 生成真实 PNG，因此契约校验（含 sha256/尺寸/媒体类型）跑的是真路径。注意 `pyproject.toml` 用 `-p no:tmpdir`：本机沙箱不允许列出 `tempfile` 那种 0700 目录，测试改用 `tests/conftest.py` 里的普通权限临时目录。
@@ -118,5 +117,4 @@ python -m pytest -q     # 131 个用例，不需要相机/模型/opencv
 
 - W04 上传与设备凭据（路由未注册，代码里没有）；
 - ByteTrack 之外的跟踪优化、NPU 后端；
-- 开机自启与无人值守拉起（用看门狗脚本另行处理）；
-- 原帧长期归档策略（当前随事件保留 `origin.jpg`）。
+- 开机自启与无人值守拉起（用看门狗脚本另行处理）。

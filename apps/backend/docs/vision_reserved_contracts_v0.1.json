@@ -3,7 +3,7 @@
   "http_routes_registered": false,
   "reserved_http_binding": {
     "content_type": "multipart/form-data",
-    "files": "1-3 images matched by frame_id",
+    "files": "one cropped object image matched by frame_id",
     "metadata": "EdgeEventMetadata JSON",
     "method": "POST",
     "path": "/api/v1/food-events"
@@ -236,7 +236,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Reserved W04 multipart metadata; files are separate and receiver-side verified.",
+      "description": "Reserved W04 metadata for one object and its single initial cropped image.",
       "properties": {
         "contract_version": {
           "const": "vision-reservation-0.1",
@@ -273,7 +273,7 @@
           "items": {
             "$ref": "#/$defs/FrameManifest"
           },
-          "maxItems": 3,
+          "maxItems": 1,
           "minItems": 1,
           "title": "Frames",
           "type": "array"
@@ -597,7 +597,7 @@
           "items": {
             "$ref": "#/$defs/RecognitionImage"
           },
-          "maxItems": 3,
+          "maxItems": 1,
           "minItems": 1,
           "title": "Images",
           "type": "array"

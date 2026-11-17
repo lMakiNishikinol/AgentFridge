@@ -71,6 +71,17 @@ def test_unknown_motion_is_not_filtered_by_detector_labels():
     assert event.evidence.motion_observed and event.frames[0].detections == []
 
 
+def test_initial_event_and_r01_reject_two_distinct_images():
+    event = event_payload()
+    event["frames"].append({**event["frames"][0], "frame_id": "frame_2"})
+    with pytest.raises(ValidationError):
+        EdgeEventMetadata.model_validate(event)
+    request = vision_request().model_dump()
+    request["images"].append({**request["images"][0], "frame_id": "frame_2"})
+    with pytest.raises(ValidationError):
+        VisionRequest.model_validate(request)
+
+
 @pytest.mark.parametrize("field", ["household_id", "device_id", "model_url", "items"])
 def test_edge_payload_cannot_supply_authority_or_semantic_identity(field):
     with pytest.raises(ValidationError):

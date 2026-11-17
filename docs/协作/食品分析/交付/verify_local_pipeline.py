@@ -166,35 +166,34 @@ def write_capture(path, cases):
 
 def edge():
     """Use the actual validator and adapter, without importing edge Publisher."""
+    from io import BytesIO
     from PIL import Image
     from fridge_agents.config import Workspace
     from fridge_agents.vision.edge_adapter import adapt_edge_packet
-    path = ROOT / 'apps/backend/edge/edge/contract.py'
-    spec = importlib.util.spec_from_file_location('_demo_edge_contract', path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    sys.path.insert(0, str(BACKEND / 'apps/backend/edge'))
+    from edge.contract import EventMaterial, build_metadata, validate_packet
+    from edge.types import Frame
     packet = HERE / 'edge-packet'
     packet.mkdir(exist_ok=False)
-    for name, size in [('crop', (12, 10)), ('origin', (24, 20))]:
-        Image.new('RGB', size, 'green').save(packet / (name + '.png'))
+    Image.new('RGB', (12, 10), 'green').save(packet / 'crop.png')
+    origin = BytesIO()
+    Image.new('RGB', (24, 20), 'green').save(origin, format='PNG')
     at = datetime(2026, 11, 15, tzinfo=timezone.utc)
-    material = module.EventMaterial(event_id='synthetic_edge_event', occurred_at=at, direction='in',
+    material = EventMaterial(event_id='synthetic_edge_event', occurred_at=at, direction='in',
         direction_state='confirmed', zones=('outside', 'gate', 'inside'), motion_observed=True,
         detector_version='synthetic', tracker_version='synthetic', crop_frame_id='crop',
         crop_captured_at=at, crop_width=12, crop_height=10, crop=(packet / 'crop.png').read_bytes(),
-        origin_frame_id='origin', origin_captured_at=at, origin_width=24, origin_height=20,
-        origin=(packet / 'origin.png').read_bytes(), media_type='image/png')
-    metadata = module.build_metadata(material)
+        source_frame=Frame('origin', at, 24, 20, origin.getvalue(), 'image/png'),
+        crop_xyxy=(6, 5, 18, 15), media_type='image/png')
+    metadata = build_metadata(material)
     source = dict(event_id=material.event_id, direction='in', zones=['outside', 'gate', 'inside'],
-                  crop_frame_id='crop', origin_frame_id='origin', fixture_only=True)
+                  crop_frame_id='crop', fixture_only=True, **material.source_record())
     for name, value in [('metadata', metadata), ('source', source)]:
         (packet / (name + '.json')).write_text(json.dumps(value), encoding='utf-8')
     binding = dict(request_id='synthetic-request', task_id='synthetic-task', event_id=material.event_id,
                    observed_event_version=1, inference_run_id='synthetic-run')
     value = adapt_edge_packet(packet, workspace=Workspace(HERE), binding=binding, crop_frame_id='crop',
-        media_refs={'crop': 'synthetic_crop_media', 'origin': 'synthetic_origin_media'},
-        validate_packet=module.validate_packet)
+        media_refs={'crop': 'synthetic_crop_media'}, validate_packet=validate_packet)
     assert len(value.vision_input.request.images) == 1
     assert not value.sidecar['backend_acceptance_verified'] and not value.sidecar['inventory_applied']
     EDGE_CAPTURE.write_text(json.dumps({'fixture_only': True, **value.model_dump(mode='json')},

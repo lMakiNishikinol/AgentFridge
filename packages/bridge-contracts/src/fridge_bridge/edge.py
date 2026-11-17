@@ -53,7 +53,7 @@ class MotionEvidence(DTO):
 
 
 class EdgeEventMetadata(DTO):
-    """Reserved W04 multipart metadata; files are separate and receiver-side verified."""
+    """Reserved W04 metadata for one object and its single initial cropped image."""
 
     contract_version: Literal["vision-reservation-0.1"] = "vision-reservation-0.1"
     event_id: Identifier
@@ -61,14 +61,12 @@ class EdgeEventMetadata(DTO):
     direction: Literal["in", "out", "ambiguous"]
     direction_state: Literal["confirmed", "ambiguous"]
     evidence: MotionEvidence
-    frames: list[FrameManifest] = Field(min_length=1, max_length=3)
+    frames: list[FrameManifest] = Field(min_length=1, max_length=1)
 
     @model_validator(mode="after")
     def consistent(self):
         if (self.direction == "ambiguous") != (self.direction_state == "ambiguous"):
             raise ValueError("Ambiguous direction and state must agree")
-        if len({frame.frame_id for frame in self.frames}) != len(self.frames):
-            raise ValueError("Frame IDs must be unique within an event")
         return self
 
 
