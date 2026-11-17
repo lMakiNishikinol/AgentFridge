@@ -11,7 +11,7 @@ from sqlalchemy.engine import make_url
 from app.application import create_app
 from app.core.config import BACKEND_ROOT, Settings
 from app.core.security import PASSWORD_HASHER, new_id
-from app.db import models  # noqa: F401
+from app.db import models
 from app.db.base import Base
 from app.db.session import create_database
 from app.sessions.models import Household, User
@@ -68,9 +68,12 @@ def postgres_settings():
 @pytest.fixture
 def database(postgres_settings):
     engine, sessions = create_database(postgres_settings)
+    registered = {getattr(models, name).__table__ for name in models.__all__}
     with sessions.begin() as db:
         for table in reversed(Base.metadata.sorted_tables):
-            db.execute(delete(table))
+            # Tests may import draft models that are outside the migration registry.
+            if table in registered:
+                db.execute(delete(table))
     yield sessions
     engine.dispose()
 
