@@ -19,10 +19,11 @@ from test_vision import StubProvider, food_json
 
 @pytest.fixture
 def packet(workspace):
-    reference = os.environ.get("AGENTFRIDGE_EDGE_CONTRACT")
-    if not reference:
-        pytest.skip("设置 AGENTFRIDGE_EDGE_CONTRACT 指向实际 edge/contract.py 运行集成回归")
-    spec = importlib.util.spec_from_file_location("vision_edge_contract_reference", reference)
+    default = Path(__file__).resolve().parents[3] / "apps/backend/edge/edge/contract.py"
+    reference = Path(os.environ.get("AGENTFRIDGE_EDGE_CONTRACT", str(default)))
+    spec = importlib.util.spec_from_file_location(
+        "vision_edge_contract_reference", reference, submodule_search_locations=[str(reference.parent)],
+    )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
