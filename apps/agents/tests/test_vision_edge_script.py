@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import runpy
 
@@ -19,9 +18,7 @@ def operation(packet):
     binding.write_text(json.dumps(options["binding"]), encoding="utf-8")
     refs.write_text(json.dumps(options["media_refs"]), encoding="utf-8")
     args = ["--workspace", str(workspace), "--packet-dir", str(root), "--binding", str(binding),
-            "--media-refs", str(refs), "--crop-frame-id", "crop", "--edge-contract", os.environ["AGENTFRIDGE_EDGE_CONTRACT"]]
-    # 实际校验器在外部只读checkout；用户工作区应包含两个checkout。
-    args[1] = "F:/smart_yolo"
+            "--media-refs", str(refs), "--crop-frame-id", "crop"]
     main = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/run_edge_vision.py"))["main"]
     return root, workspace, args, main
 
@@ -58,7 +55,7 @@ def test_script_failures_never_leave_success_marker(operation, fault):
     elif fault == "mapping":
         (work / "refs.json").write_text("{}")
     elif fault == "outside":
-        output = Path("D:/not-allowed-edge-output")
+        output = work.parent / f"{work.name}-outside-output"
     elif fault == "inside_packet":
         output = root / "result"
     else:

@@ -11,12 +11,14 @@ import uuid
 # 直接运行脚本也必须导入本 checkout，避免共享 editable 环境指向旧代码。
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "apps/agents/src"), str(ROOT / "packages/bridge-contracts/src")]
+EDGE_CONTRACT = ROOT / "apps/backend/edge/edge/contract.py"
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ["workspace", "packet-dir", "binding", "media-refs", "edge-contract", "output-dir"]:
+    for name in ["workspace", "packet-dir", "binding", "media-refs", "output-dir"]:
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--edge-contract", type=Path, help="可信校验模块，默认使用当前 checkout")
     parser.add_argument("--crop-frame-id", required=True)
     parser.add_argument("--replay-response", type=Path)
     parser.add_argument("--replay-metadata", type=Path)
@@ -26,8 +28,6 @@ def main(argv=None):
     stage = None
     try:
         workspace = Workspace(args.workspace)
-        if not workspace.root.is_relative_to(Path("F:/smart_yolo").resolve()):
-            raise ValueError("工作区必须位于 F:/smart_yolo 内")
         workspace.configure_process()
         output = workspace.inside(args.output_dir)
         packet = workspace.inside(args.packet_dir)
@@ -56,18 +56,22 @@ def main(argv=None):
 
             binding = read_json(args.binding, "绑定")
             refs = read_json(args.media_refs, "媒体映射")
-            contract = workspace.inside(args.edge_contract)
+            contract = workspace.inside(args.edge_contract) if args.edge_contract else EDGE_CONTRACT
             if not contract.is_file():
                 raise AgentFailure("EDGE_VALIDATOR_MISSING", "缺少实际 edge/contract.py")
             # 显式可信代码路径；只加载 contract.py，不触发 edge 包运行时初始化。
             module_name = f"vision_edge_contract_{uuid.uuid4().hex}"
-            spec = importlib.util.spec_from_file_location(module_name, contract)
+            spec = importlib.util.spec_from_file_location(
+                module_name, contract, submodule_search_locations=[str(contract.parent)],
+            )
             module = importlib.util.module_from_spec(spec)
             sys.modules[module_name] = module
             try:
                 spec.loader.exec_module(module)
             finally:
-                sys.modules.pop(module_name, None)
+                for name in tuple(sys.modules):
+                    if name == module_name or name.startswith(module_name + "."):
+                        sys.modules.pop(name)
             from fridge_agents.vision.edge_adapter import adapt_edge_packet
             adapted = adapt_edge_packet(packet, workspace=workspace, binding=binding,
                 crop_frame_id=args.crop_frame_id, media_refs=refs, validate_packet=module.validate_packet)
