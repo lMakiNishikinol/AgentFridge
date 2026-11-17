@@ -11,8 +11,7 @@ from sqlalchemy.engine import make_url
 from app.application import create_app
 from app.core.config import BACKEND_ROOT, Settings
 from app.core.security import PASSWORD_HASHER, new_id
-from app.db import models  # noqa: F401
-from app.db.base import Base
+from app.db.models import migration_metadata
 from app.db.session import create_database
 from app.sessions.models import Household, User
 
@@ -68,11 +67,13 @@ def postgres_settings():
 @pytest.fixture
 def database(postgres_settings):
     engine, sessions = create_database(postgres_settings)
-    with sessions.begin() as db:
-        for table in reversed(Base.metadata.sorted_tables):
-            db.execute(delete(table))
-    yield sessions
-    engine.dispose()
+    try:
+        with sessions.begin() as db:
+            for table in reversed(migration_metadata().sorted_tables):
+                db.execute(delete(table))
+        yield sessions
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(scope="session")

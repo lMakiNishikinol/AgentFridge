@@ -628,3 +628,60 @@ def test_unknown_or_naive_authority_deadline_blocks(setup, deadline):
     with pytest.raises(BlockedOperation, match="UNVERIFIABLE"):
         setup.service.publish_analysis_result(setup.identity, setup.request)
     assert setup.repo.staged == []
+
+
+@pytest.mark.parametrize("expires_during_assessment", [False, True])
+def test_shortened_source_deadline_survives_assessment_and_guards_pointer(
+    setup, expires_during_assessment
+):
+    """Synthetic authority/clock only; does not establish database concurrency correctness."""
+    deadline = datetime.fromisoformat("2026-11-09T08:01:01+00:00")
+    source = next(row for key, row in setup.repo.refs.items() if key[0] == "source_version")
+    source.valid_until = deadline  # Shortened after the immutable view was frozen.
+    original_pointer = SimpleNamespace(pointer_version=1, result_ref="previous-result")
+    setup.repo.current = original_pointer
+    setup.request.expected_pointer_version = 1
+    assess = setup.assessor.assess
+
+    def delayed_assessment(*args):
+        result = assess(*args)
+        if expires_during_assessment:
+            setup.repo.clock = datetime.fromisoformat("2026-11-09T08:01:02+00:00")
+        return result
+
+    setup.assessor.assess = delayed_assessment
+    advance = setup.repo.advance_pointer
+    deadlines = []
+
+    def recorded_advance(*args):
+        deadlines.append(args[-1])
+        return advance(*args)
+
+    setup.repo.advance_pointer = recorded_advance
+    if expires_during_assessment:
+        with pytest.raises(BlockedOperation, match="VIEW_EXPIRED"):
+            setup.service.publish_analysis_result(setup.identity, setup.request)
+        assert setup.repo.current is original_pointer
+        assert setup.repo.staged == [] and setup.authority.completed == 0
+        assert deadlines == []
+    else:
+        setup.service.publish_analysis_result(setup.identity, setup.request)
+        assert deadlines == [deadline]  # Clock guard must also reach the SQL boundary.
+
+
+def test_archive_receipt_failure_never_moves_existing_current_pointer(setup):
+    original = SimpleNamespace(pointer_version=7, result_ref="previous-result")
+    setup.repo.current = original
+
+    def failed_receipt(*args):
+        raise RuntimeError("synthetic receipt storage failure")
+
+    setup.repo.save_receipt = failed_receipt
+    with pytest.raises(RuntimeError, match="synthetic receipt storage failure"):
+        setup.service.archive_analysis_result(
+            setup.identity, setup.request, archive_authority=setup.request.expected
+        )
+    assert setup.repo.current is original and setup.authority.completed == 0
+    # The result was staged; the real caller MUST roll back the complete transaction.
+    # This double does not simulate rollback or prove atomic persistence.
+    assert len(setup.repo.staged) == 1

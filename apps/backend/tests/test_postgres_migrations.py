@@ -12,7 +12,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import BACKEND_ROOT
-from app.db.base import Base
+from app.db.models import migration_metadata
 from app.inventory.models import FoodLot
 from app.sessions.models import LoginBucket, User
 from app.sessions.repository import increment_bucket
@@ -37,7 +37,7 @@ def test_empty_database_upgrade_downgrade_and_metadata_match(database, postgres_
                     db.scalar(text("SELECT version_num FROM alembic_version"))
                     == ScriptDirectory.from_config(config).get_current_head()
                 )
-                assert set(inspect(db.bind).get_table_names()) == set(Base.metadata.tables) | {
+                assert set(inspect(db.bind).get_table_names()) == set(migration_metadata().tables) | {
                     "alembic_version"
                 }
                 assert db.scalar(text("SHOW server_encoding")) == "UTF8"
