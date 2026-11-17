@@ -1,5 +1,25 @@
 # ②数据库 PostgreSQL 内部实现
 
+## 2026-11-15 跨步骤拒收与当前指针检查
+
+只读核实PR #34、#36均已合并；基线main e0b4d8637132dbc4216bebf9fd7c6fd323f238a0。新隔离工作区F:/smart_yolo/AgentFridge-b-analysis-cross-step、分支fix/b-analysis-cross-step-expiry-20261115，保留原各工作区。#36已补查询候选完整性、同ID多版本与未决竞争者检查，本批不重复实现。
+
+| 请求场景 | 复用已有证据 |
+| --- | --- |
+| 输入版本/观察绑定改变 | test_actual_output_rejects_inconsistent_embedded_metadata的binding反例、test_wrong_food_index_cannot_attach_result_to_another_observed_item、权威VERSION_CONFLICT拒收 |
+| 明确选择/最终记录/selected_refs矛盾 | test_explicit_input_selection_remains_distinct_from_final_basis、test_unselected_candidates_cannot_be_final_references及test_selection_ambiguity.py |
+| 固定清单、资料版本、来源改变 | manifest摘要/来源闭包测试、完整来源依赖重建的幂等冲突、视图外引用拒收与withdrawal测试 |
+| 同操作不同结果/依赖 | test_same_operation_different_complete_content_conflicts及test_same_operation_changed_complete_source_dependency_conflicts |
+| 适用性/权威/版本/租约不可用 | 缺失/NotImplemented端口、非法评估返回值、缺失核验版本、过期/未知/无时区截止时间等已有测试 |
+
+发现真实缺口：固定视图创建后来源有效期可缩短；_bound_result虽在适用性评估前核验较短截止时间，但发布时只传manifest.expires_at和授权截止时间给指针SQL，丢失实时来源截止时间。两个离线反例修复前失败：未过期时SQL边界收到过晚期限；评估过程中来源过期时仍放行并改变替身指针。
+
+最小修复仅内部service：_bound_result返回已核实的最早有效期，发布最终核验后、暂存结果前再次检查，并把该期限传给现有数据库clock/CAS语句。未新增权威核验、公共字段或算法。新增归档回执存储失败反例，确认历史归档从不修改已有当前指针；异常继续向调用方传播。
+
+本批仅新增3项测试。专项194项离线检查通过（178项单元/操作记录、16项SQL构造/编译），Ruff和差异检查通过。所有权威结果/时间变化均为合成替身；归档失败可能已有暂存结果，调用方必须回滚整个事务，不能把替身指针未动解读为真实数据库已回滚。发布在指针写入之后的任务终态或回执失败，同样必须依靠真实事务回滚。
+
+待真实数据库验证：来源行锁与撤回/有效期缩短的并发互斥、SQL执行时跨截止时间的拒写、CAS竞争、结果/指针/任务/回执的原子回滚。真实授权、版本、租约和适用性端口仍需独立验证；本轮均未执行。演示两步选择不提供生产权威绑定；消费结构未交付部分仍待实际字段，不发明DTO。
+
 ## 2026-11-15 营养候选与明确选择的存储边界
 
 基线main 2c628462feddc4f9846c018a9350a69371a9c792，独立fix/b-analysis-selection-storage-20261115分支。只读对照②工作区61903776266d14e1d978fc06f7e80d5e3ee8394e及验收工作区92230372911cb688e9f2e30bb7719835e80f9d5a（源码工作区干净）；没有复制、合并或修改②文件。

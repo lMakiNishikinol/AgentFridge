@@ -36,8 +36,10 @@ def adapt_edge_packet(packet_dir: Path, *, workspace: Workspace, binding: Mappin
 
         def read_local(name, limit):
             path = workspace.inside(root / name)
-            if not path.is_relative_to(root) or not path.is_file():
-                raise ValueError("包内文件不存在或路径逃逸")
+            if not path.is_relative_to(root):
+                raise AgentFailure("EDGE_PATH_REJECTED", "事件包文件路径逃逸")
+            if not path.is_file():
+                raise AgentFailure("EDGE_FILE_MISSING", "事件包缺少必要元数据、来源或图片文件")
             with path.open("rb") as stream:
                 content = stream.read(limit + 1)
             if len(content) > limit:
@@ -51,12 +53,12 @@ def adapt_edge_packet(packet_dir: Path, *, workspace: Workspace, binding: Mappin
         if (metadata["event_id"] != binding["event_id"] or source["event_id"] != binding["event_id"]
                 or source["crop_frame_id"] != crop_frame_id
                 or source["direction"] != metadata["direction"] or source["zones"] != metadata["evidence"]["zones"]):
-            raise ValueError("事件或来源关联不一致")
+            raise AgentFailure("EDGE_BINDING_MISMATCH", "事件包绑定、选帧或来源关联不一致")
         frames = metadata["frames"]
         ids = [frame["frame_id"] for frame in frames]
         if (len(ids) != len(set(ids)) or set(media_refs) != set(ids)
                 or crop_frame_id not in ids or len(set(media_refs.values())) != len(ids)):
-            raise ValueError("帧选择或媒体映射不完整")
+            raise AgentFailure("EDGE_MEDIA_MAPPING_INVALID", "事件包帧选择或媒体映射不完整")
         origin = source.get("origin_frame_id")
         if origin is not None and (origin not in ids or origin == crop_frame_id):
             raise ValueError("原帧来源不一致")
@@ -73,7 +75,10 @@ def adapt_edge_packet(packet_dir: Path, *, workspace: Workspace, binding: Mappin
             # 包中所有媒体引用也按现有公共图片字段验证，不自行发明 ID。
             VisionRequest.model_validate({**binding, "images": [{"frame_id": frame_id,
                 "media_ref": media_refs[frame_id], "sha256": frame["sha256"]}]})
-        mode = validate_packet(metadata, files)
+        try:
+            mode = validate_packet(metadata, files)
+        except Exception as exc:
+            raise AgentFailure("EDGE_PACKET_INTEGRITY_FAILED", "事件包元数据或图片SHA256、尺寸、类型、大小校验失败") from exc
         # edge 嗅探器只检查头；额外确保完整图片可解码（不复制 edge 校验规则）。
         from io import BytesIO
         for _, data, _ in files:
