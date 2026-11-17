@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from .types import Box, Zone
 
 
@@ -48,6 +50,11 @@ def crop_box(
 ) -> Box:
     """Padded, clamped crop box with a minimum side so clouds are never sent."""
     return detection.pad(pad_ratio).ensure_min_side(min_side, frame_width, frame_height)
+
+
+def crop_pixels(box: Box, width: int, height: int) -> tuple[int, int, int, int]:
+    box = box.clamp(width, height)
+    return math.floor(box.x1), math.floor(box.y1), math.ceil(box.x2), math.ceil(box.y2)
 
 
 def margin_norm(detection: Box, frame_width: int, frame_height: int) -> float:

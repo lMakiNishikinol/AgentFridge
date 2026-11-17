@@ -7,10 +7,7 @@ situation on a Termux box before the probe passes.
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass
-
-from .contract import MAX_FRAME_BYTES, sniff_image
+from .geometry import crop_pixels
 from .letterbox import compute
 from .types import Box, Frame
 
@@ -81,56 +78,17 @@ def laplacian_variance(cv2, array) -> float:
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
-@dataclass
 class Cv2Cropper:
-    """Decode-once cropper with bounded origin re-encoding."""
-
-    jpeg_quality: int = 88
-    origin_max_side: int = 1920
-    origin_max_bytes: int = MAX_FRAME_BYTES
+    """Encode a crop from the selected source frame."""
 
     def crop(self, frame: Frame, box: Box, jpeg_quality: int) -> tuple[bytes, int, int]:
         cv2 = require_cv2()
         array = decode(cv2, frame.image)
-        x1 = max(0, math.floor(box.x1))
-        y1 = max(0, math.floor(box.y1))
-        x2 = min(array.shape[1], math.ceil(box.x2))
-        y2 = min(array.shape[0], math.ceil(box.y2))
+        if array.shape[:2] != (frame.height, frame.width):
+            raise ValueError("SOURCE_FRAME_DIMENSIONS_MISMATCH")
+        x1, y1, x2, y2 = crop_pixels(box, frame.width, frame.height)
         if x2 <= x1 or y2 <= y1:
             raise ValueError("CROP_EMPTY")
         patch = array[y1:y2, x1:x2]
         payload = encode(cv2, patch, jpeg_quality)
         return payload, int(patch.shape[1]), int(patch.shape[0])
-
-    def origin(self, frame: Frame) -> tuple[bytes, int, int]:
-        """Prefer the captured bytes; re-encode only when they break the contract."""
-        try:
-            media_type, width, height = sniff_image(frame.image)
-        except Exception:  # noqa: BLE001 - undecodable payload falls through
-            media_type, width, height = "", 0, 0
-        if (
-            media_type == frame.media_type == "image/jpeg"
-            and len(frame.image) <= self.origin_max_bytes
-            and (width, height) == (frame.width, frame.height)
-        ):
-            return frame.image, width, height
-
-        cv2 = require_cv2()
-        array = decode(cv2, frame.image)
-        height, width = array.shape[:2]
-        longest = max(width, height)
-        if longest > self.origin_max_side:
-            ratio = self.origin_max_side / float(longest)
-            array = cv2.resize(
-                array,
-                (max(1, int(width * ratio)), max(1, int(height * ratio))),
-                interpolation=cv2.INTER_AREA,
-            )
-            height, width = array.shape[:2]
-        quality = self.jpeg_quality
-        while quality >= 50:
-            payload = encode(cv2, array, quality)
-            if len(payload) <= self.origin_max_bytes:
-                return payload, int(width), int(height)
-            quality -= 10
-        raise ValueError("ORIGIN_FRAME_TOO_LARGE")

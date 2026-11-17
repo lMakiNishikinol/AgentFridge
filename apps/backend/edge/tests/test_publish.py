@@ -8,6 +8,7 @@ import shutil
 import pytest
 
 import edge.publish as publish_module
+from edge.contract import ContractViolation, sha256_hex
 from edge.config import PublishConfig
 from edge.publish import DuplicateEvent, Publisher, QueueFull, verify_packet_dir
 from support import event_material
@@ -27,16 +28,23 @@ def test_publish_writes_files_and_queue_row(tmp_path):
     assert result.contract_mode == "strict"
     assert (result.path / "metadata.json").is_file()
     assert (result.path / "f_0001_crop.png").is_file()
-    assert (result.path / "f_0001.png").is_file()
+    assert sorted(path.name for path in result.path.iterdir()) == [
+        "f_0001_crop.png", "metadata.json", "source.json",
+    ]
     assert (result.path / "source.json").is_file()
     assert [row["event_id"] for row in instance.pending()] == [result.event_id]
     assert instance.verify(result.event_id) == "strict"
 
     metadata = json.loads((result.path / "metadata.json").read_text(encoding="utf-8"))
     source = json.loads((result.path / "source.json").read_text(encoding="utf-8"))
-    assert metadata["frames"][1]["detections"][0]["class_id"] == 39
+    assert len(metadata["frames"]) == 1
+    assert metadata["frames"][0]["detections"] == []
+    assert source["detections"][0]["class_id"] == 39
     assert source["extras"]["track_id"] == "trk_1"
-    assert source["origin_frame_id"] == "f_0001"
+    assert source["source_frame_id"] == "f_0001"
+    assert (source["source_width"], source["source_height"]) == (320, 180)
+    assert source["source_sha256"] == sha256_hex(event_material().source_frame.image)
+    assert source["crop_xyxy"] == [140, 60, 180, 120]
     assert source["contract_mode"] == "strict"
 
 
@@ -58,21 +66,21 @@ def test_queue_budget_is_enforced_before_writing(tmp_path):
     assert list((tmp_path / "data" / "events").iterdir()) == []
 
 
-def test_keep_origin_false_publishes_a_single_frame(tmp_path):
+def test_inspection_rejects_extra_image_and_incorrect_crop_mapping(tmp_path):
     instance = publisher(tmp_path)
-    material = event_material(
-        origin=None,
-        origin_frame_id=None,
-        origin_captured_at=None,
-        origin_width=None,
-        origin_height=None,
-        detections=(),
-    )
-    result = instance.publish(material)
-    metadata = json.loads((result.path / "metadata.json").read_text(encoding="utf-8"))
+    result = instance.publish(event_material())
+    extra = result.path / "f_0001.png"
+    extra.write_bytes(event_material().source_frame.image)
+    with pytest.raises(ContractViolation, match="FRAME_SET_MISMATCH"):
+        verify_packet_dir(result.path)
 
-    assert len(metadata["frames"]) == 1
-    assert not (result.path / "f_0001.png").exists()
+    extra.unlink()
+    source_path = result.path / "source.json"
+    source = json.loads(source_path.read_text(encoding="utf-8"))
+    source["crop_xyxy"][2] += 1
+    source_path.write_text(json.dumps(source), encoding="utf-8")
+    with pytest.raises(ContractViolation, match="裁剪坐标与图片尺寸"):
+        verify_packet_dir(result.path)
 
 
 def test_failed_write_leaves_no_packet_and_no_queue_row(tmp_path, monkeypatch):
@@ -127,9 +135,9 @@ def test_verify_detects_tampering(tmp_path):
 def test_verify_rejects_a_packet_with_missing_files(tmp_path):
     instance = publisher(tmp_path)
     result = instance.publish(event_material())
-    (result.path / "f_0001.png").unlink()
+    (result.path / "f_0001_crop.png").unlink()
 
-    with pytest.raises(OSError):
+    with pytest.raises(ContractViolation, match="FRAME_SET_MISMATCH"):
         verify_packet_dir(result.path)
 
 
@@ -224,7 +232,7 @@ def test_reconcile_refuses_an_invalid_orphan_packet(tmp_path):
     result = instance.publish(event_material())
     with instance._connect() as connection:
         connection.execute("DELETE FROM outbox")
-    (result.path / "f_0001.png").unlink()
+    (result.path / "f_0001_crop.png").unlink()
 
     assert instance.reconcile() == 0
     assert instance.pending() == []

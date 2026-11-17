@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 from edge.contract import EventMaterial
@@ -16,7 +17,7 @@ def at(seconds: float) -> datetime:
 
 
 def event_material(**overrides) -> EventMaterial:
-    """A complete two-frame packet material (crop + origin, both real PNG)."""
+    """A one-image packet and its buffered source."""
     data = dict(
         event_id="evt_20260101T120000_abcd1234",
         occurred_at=BASE,
@@ -31,11 +32,8 @@ def event_material(**overrides) -> EventMaterial:
         crop_width=40,
         crop_height=60,
         crop=make_png(40, 60),
-        origin_frame_id="f_0001",
-        origin_captured_at=BASE,
-        origin_width=320,
-        origin_height=180,
-        origin=make_png(320, 180),
+        source_frame=replace(frame(1), captured_at=BASE),
+        crop_xyxy=(140, 60, 180, 120),
         detections=(
             {
                 "box": {"x1": 0.4, "y1": 0.3, "x2": 0.6, "y2": 0.8},
@@ -108,10 +106,6 @@ class NoisyCropper:
         width = max(1, int(round(box.width)))
         height = max(1, int(round(box.height)))
         return make_noisy_png(width, height), width, height
-
-    def origin(self, frame) -> tuple[bytes, int, int]:
-        return frame.image, frame.width, frame.height
-
 
 class SingleTrackTracker:
     """Assign one stable id to everything (motion-only runs have no detector ids)."""

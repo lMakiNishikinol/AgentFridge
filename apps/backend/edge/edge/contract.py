@@ -1,10 +1,6 @@
 """Contract projection and byte-level verification.
 
-Projection: ``frames[0]`` is the crop (the R01 main image), ``frames[1]`` is the
-original frame carrying normalized detections. Both are legal within the 1-3
-frame limit and keep the contract sentence "boxes are normalized xyxy against
-the original frame" meaningful. A crop-only packet stays supported because the
-DTO allows it.
+W04 carries one crop. Original-frame evidence belongs in the local source record.
 
 Verification never trusts declared values: sizes, digests, real media type and
 pixel dimensions are recomputed from the bytes with a small header sniffer, so
@@ -16,19 +12,19 @@ same documented constraints and the packet records which mode ran.
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 
+from .types import Frame
+
 CONTRACT_VERSION = "vision-reservation-0.1"
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 DIGEST_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 MAX_FRAME_BYTES = 5 * 1024 * 1024
 MAX_SIDE = 16384
-MAX_FRAMES = 3
 MEDIA_TYPES: tuple[str, ...] = ("image/jpeg", "image/png", "image/webp")
 EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 ZONES: tuple[str, ...] = ("outside", "gate", "inside")
@@ -168,19 +164,27 @@ class EventMaterial:
     crop_width: int
     crop_height: int
     crop: bytes
-    origin_frame_id: str | None = None
-    origin_captured_at: datetime | None = None
-    origin_width: int | None = None
-    origin_height: int | None = None
-    origin: bytes | None = None
+    source_frame: Frame
+    crop_xyxy: tuple[int, int, int, int]
     detections: tuple[dict[str, Any], ...] = ()
     media_type: str = "image/jpeg"
 
     def frame_files(self) -> list[tuple[str, bytes, str]]:
-        files = [(self.crop_frame_id, self.crop, self.media_type)]
-        if self.origin is not None and self.origin_frame_id is not None:
-            files.append((self.origin_frame_id, self.origin, self.media_type))
-        return files
+        return [(self.crop_frame_id, self.crop, self.media_type)]
+
+    def source_record(self) -> dict[str, Any]:
+        frame = self.source_frame
+        return {
+            "source_frame_id": frame.frame_id,
+            "captured_at": _iso(frame.captured_at, "source.captured_at"),
+            "source_width": frame.width,
+            "source_height": frame.height,
+            "source_sha256": sha256_hex(frame.image),
+            "source_digest_basis": "frame.image",
+            "source_media_type": frame.media_type,
+            "crop_xyxy": list(self.crop_xyxy),
+            "detections": list(self.detections),
+        }
 
 
 def _iso(value: datetime, where: str) -> str:
@@ -205,23 +209,6 @@ def build_metadata(material: EventMaterial) -> dict[str, Any]:
         "sha256": sha256_hex(material.crop),
         "detections": [],
     }
-    frames = [crop]
-    if material.origin is not None and material.origin_frame_id is not None:
-        if material.origin_captured_at is None:
-            raise ContractViolation("origin 帧缺少 captured_at")
-        frames.append(
-            {
-                "frame_id": material.origin_frame_id,
-                "captured_at": _iso(material.origin_captured_at, "origin.captured_at"),
-                "width": int(material.origin_width or 0),
-                "height": int(material.origin_height or 0),
-                "media_type": material.media_type,
-                "byte_size": len(material.origin),
-                "sha256": sha256_hex(material.origin),
-                "detections": [copy.deepcopy(item) for item in material.detections],
-            }
-        )
-
     return {
         "contract_version": CONTRACT_VERSION,
         "event_id": material.event_id,
@@ -234,7 +221,7 @@ def build_metadata(material: EventMaterial) -> dict[str, Any]:
             "detector_version": material.detector_version,
             "tracker_version": material.tracker_version,
         },
-        "frames": frames,
+        "frames": [crop],
     }
 
 
@@ -309,18 +296,14 @@ def validate_local(metadata: dict[str, Any]) -> None:
             raise ContractViolation(f"evidence.{key} 必须是长度不超过 100 的字符串或 null")
 
     frames = metadata.get("frames")
-    if not isinstance(frames, list) or not 1 <= len(frames) <= MAX_FRAMES:
-        raise ContractViolation(f"frames 必须有 1—{MAX_FRAMES} 帧")
-    seen: set[str] = set()
+    if not isinstance(frames, list) or len(frames) != 1:
+        raise ContractViolation("frames 必须恰好有 1 张裁剪图")
     for frame in frames:
         if not isinstance(frame, dict):
             raise ContractViolation("frame 必须是对象")
         _check_keys(frame, _FRAME_KEYS, "frame")
         frame_id = frame.get("frame_id")
         _check_id(frame_id, "frames[].frame_id")
-        if frame_id in seen:
-            raise ContractViolation("frames[].frame_id 必须唯一")
-        seen.add(frame_id)
         _check_time(frame.get("captured_at"), "frames[].captured_at")
         for key in ("width", "height"):
             value = frame.get(key)
@@ -375,6 +358,9 @@ def validate_metadata(metadata: dict[str, Any]) -> str:
 
     Returns the mode that ran (``"strict"`` or ``"local"``).
     """
+    frames = metadata.get("frames")
+    if not isinstance(frames, list) or len(frames) != 1:
+        raise ContractViolation("frames 必须恰好有 1 张裁剪图")
     if _SharedMetadata is not None:
         try:
             _SharedMetadata.model_validate(metadata)
@@ -383,6 +369,36 @@ def validate_metadata(metadata: dict[str, Any]) -> str:
         return "strict"
     validate_local(metadata)
     return "local"
+
+
+def validate_source(source: dict[str, Any], metadata: dict[str, Any]) -> None:
+    crop = metadata["frames"][0]
+    if source.get("event_id") != metadata["event_id"] or source.get("crop_frame_id") != crop["frame_id"]:
+        raise ContractViolation("source.json 与事件或裁剪图标识不符")
+    _check_id(source.get("source_frame_id"), "source.source_frame_id")
+    _check_time(source.get("captured_at"), "source.captured_at")
+    if source["captured_at"] != crop["captured_at"]:
+        raise ContractViolation("source.json 与裁剪图采集时间不符")
+    digest = source.get("source_sha256")
+    if (
+        source.get("source_digest_basis") != "frame.image"
+        or not isinstance(digest, str)
+        or not DIGEST_PATTERN.fullmatch(digest)
+    ):
+        raise ContractViolation("source.json 原帧摘要不合法")
+    width, height = source.get("source_width"), source.get("source_height")
+    bounds = source.get("crop_xyxy")
+    if (
+        type(width) is not int or type(height) is not int
+        or not isinstance(bounds, list) or len(bounds) != 4
+        or any(type(value) is not int for value in bounds)
+    ):
+        raise ContractViolation("source.json 原帧尺寸或裁剪坐标不合法")
+    x1, y1, x2, y2 = bounds
+    if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
+        raise ContractViolation("source.json 裁剪坐标超出原帧")
+    if (x2 - x1, y2 - y1) != (crop["width"], crop["height"]):
+        raise ContractViolation("source.json 裁剪坐标与图片尺寸不符")
 
 
 def validate_files(
@@ -415,7 +431,12 @@ def validate_files(
             )
 
 
-def validate_packet(metadata: dict[str, Any], files: list[tuple[str, bytes, str]]) -> str:
+def validate_packet(
+    metadata: dict[str, Any], files: list[tuple[str, bytes, str]],
+    *, source: dict[str, Any] | None = None,
+) -> str:
     mode = validate_metadata(metadata)
     validate_files(metadata, files)
+    if source is not None:
+        validate_source(source, metadata)
     return mode
