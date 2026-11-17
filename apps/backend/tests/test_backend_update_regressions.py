@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import inspect
 
-from app.db.base import Base
+from app.db.models import migration_metadata
 from app.inventory.models import FoodLot
 from app.inventory.schemas import LotCorrection
 from app.vision.contracts import RecognizedFood
@@ -15,9 +15,13 @@ from tests.conftest import ORIGIN
 
 @pytest.mark.postgres
 def test_business_metadata_matches_the_migrated_schema(database):
+    from app.catalog.models import CatalogFood
+
+    registered = set(migration_metadata().tables)
     with database() as db:
         migrated = set(inspect(db.bind).get_table_names()) - {"alembic_version"}
-    assert set(Base.metadata.tables) == migrated
+    assert registered == migrated
+    assert CatalogFood.__tablename__ not in registered
 
 
 @pytest.mark.postgres
