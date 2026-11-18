@@ -210,19 +210,33 @@ class AgentRuntime:
             if NightRequest.model_validate(snapshot.values["request"]) != request:
                 raise ValueError("NIGHT_BATCH_CONFLICT")
             extracted = snapshot.values.get("result")
+            response = snapshot.values.get("response")
             pending = (
                 extracted is not None
                 and extracted.inference is not None
-                and self._unknown_outcome(snapshot.values.get("response"))
+                and (
+                    self._unknown_outcome(response)
+                    or (response is None and snapshot.next == ("commit_night",))
+                )
             )
-            if not snapshot.next:
-                response = RuntimeResponse.model_validate(snapshot.values["response"])
-                if not pending:
-                    return response
+            if pending:
+                if response is None:
+                    # 回调异常或进程中断后，commit 节点可能已发送，须沿原操作对账。
+                    response = _response(
+                        request,
+                        error=ErrorBody(
+                            code="OUTCOME_UNKNOWN",
+                            message="夜间写回结果未确认，请沿原操作标识对账",
+                        ),
+                    )
+                if snapshot.values.get("response") is None or not snapshot.next:
+                    self.night_graph.update_state(
+                        config, {"response": response}, as_node="prepare_night_response"
+                    )
                 if self._expired(request) and self.reconcile_night is None:
-                    return response
-                # 保留提取结果和未知回执，仅重新调度写回节点进行原操作对账。
-                self.night_graph.update_state(config, {}, as_node="prepare_night_response")
+                    return RuntimeResponse.model_validate(response)
+            elif not snapshot.next:
+                return RuntimeResponse.model_validate(response)
         if self._expired(request) and not pending:
             return _response(
                 request, error=ErrorBody(code="EXECUTION_EXPIRED", message="夜间调用已过执行期限")
