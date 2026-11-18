@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, field_serializer, model_validator
 
 from fridge_agents.errors import AgentError
 from fridge_agents.analysis.rag.schemas import RagResult
@@ -24,6 +24,11 @@ class Source(Model):
     title: str = Field(min_length=1)
     url: HttpUrl
     version: str = Field(min_length=1)
+
+    @field_serializer("url")
+    def serialize_url(self, value: HttpUrl) -> str:
+        """来源随图状态写入 checkpoint 时使用字符串表示。"""
+        return str(value)
 
 
 class Nutrients(Model):
