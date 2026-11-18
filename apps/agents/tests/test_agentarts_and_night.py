@@ -6,6 +6,7 @@ import httpx
 import pytest
 from fridge_bridge.business import InferencePayload
 from fridge_bridge.contracts import ErrorBody, digest
+from langgraph.checkpoint.memory import InMemorySaver
 from test_main_runtime import clock as clock
 from test_main_runtime import main_input as main_input
 from test_meal_orchestration import candidates as candidates
@@ -184,8 +185,9 @@ def test_night_recovers_extracted_inference_before_retrying_commit(
 
 
 @pytest.mark.parametrize("reconciliation", ["committed", "not_started"])
+@pytest.mark.parametrize("callback_result", ["returned", "raised"])
 def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
-    assemble_tools, night_request, tmp_path, clock, reconciliation
+    assemble_tools, night_request, tmp_path, clock, reconciliation, callback_result
 ):
     assemble, _ = assemble_tools
     extractions, sent, reconciled = [], [], []
@@ -252,6 +254,8 @@ def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
             },
             logical_id="night-commit",
         )
+        if callback_result == "raised" and not reconciled:
+            raise OSError("回调中断，写回结果未确认")
         return _response(request, reply="已写回") if result.ok else _response(request, error=result.error)
 
     def runner():
@@ -266,7 +270,11 @@ def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
         )
 
     first = runner()
-    assert first.run_once([night_request])[0]["response"]["error"]["code"] == "OUTCOME_UNKNOWN"
+    if callback_result == "raised":
+        with pytest.raises(OSError):
+            first.run_once([night_request])
+    else:
+        assert first.run_once([night_request])[0]["response"]["error"]["code"] == "OUTCOME_UNKNOWN"
     missing_commit = AgentRuntime(
         assemble(night_handler=extract),
         checkpointer=FileCheckpointSaver(tmp_path / "checkpoints"),
@@ -286,8 +294,10 @@ def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
 
 
 @pytest.mark.parametrize("outcome", ["committed", "not_started", "unavailable"])
+@pytest.mark.parametrize("callback_result", ["returned", "raised"])
+@pytest.mark.parametrize("checkpoint_kind", ["memory", "file"])
 def test_expired_unknown_night_commit_only_reconciles(
-    assemble_tools, night_request, tmp_path, clock, outcome
+    assemble_tools, night_request, tmp_path, clock, outcome, callback_result, checkpoint_kind
 ):
     assemble, _ = assemble_tools
     extractions, sent, reconciled = [], [], []
@@ -347,26 +357,42 @@ def test_expired_unknown_night_commit_only_reconciles(
             logical_id="night-commit",
             reconcile_only=reconcile_only,
         )
+        if callback_result == "raised" and not reconcile_only:
+            raise OSError("写回执行后回调中断")
         return _response(request, reply="已写回") if result.ok else _response(request, error=result.error)
+
+    memory = InMemorySaver()
 
     def runtime(**kwargs):
         return AgentRuntime(
             assemble(night_handler=extract),
-            checkpointer=FileCheckpointSaver(tmp_path / "checkpoints"),
+            checkpointer=(
+                memory if checkpoint_kind == "memory" else FileCheckpointSaver(tmp_path / "checkpoints")
+            ),
             commit_night=commit,
             **kwargs,
         )
 
-    unknown = runtime(clock=clock).night(night_request)
+    if callback_result == "raised":
+        with pytest.raises(OSError):
+            runtime(clock=clock).night(night_request)
+        unknown = _response(
+            night_request,
+            error=ErrorBody(code="OUTCOME_UNKNOWN", message="夜间写回结果未确认，请沿原操作标识对账"),
+        )
+    else:
+        unknown = runtime(clock=clock).night(night_request)
     assert unknown.error.code == "OUTCOME_UNKNOWN"
 
     # 过期且无只读对账器时保留待核对结果，不能重新发送。
     def expired():
         return night_request.execution_not_after
 
-    assert runtime(clock=expired).night(night_request) == unknown
-    assert len(sent) == 1 and reconciled == []
     if outcome == "unavailable":
+        assert runtime(clock=expired).night(night_request) == unknown
+        assert runtime(clock=expired).night(night_request) == unknown
+        assert len(sent) == 1 and reconciled == []
+        assert extractions == [night_request.batch_id]
         return
     restored = runtime(
         clock=expired,
@@ -379,6 +405,110 @@ def test_expired_unknown_night_commit_only_reconciles(
         assert response.error.code == "NOT_STARTED"
     assert restored.night(night_request) == response
     assert len(sent) == len(reconciled) == len(extractions) == 1
+
+
+@pytest.mark.parametrize("checkpoint_kind", ["memory", "file"])
+def test_failed_night_callback_without_a_registered_send_only_reconciles_after_expiry(
+    assemble_tools, night_request, tmp_path, clock, checkpoint_kind
+):
+    assemble, _ = assemble_tools
+    calls = []
+    inference = InferencePayload(
+        summary="固定偏好",
+        evidence_ids=["event-1"],
+        inferred_updates=[{"key": "food_preference", "value": "清淡", "evidence_ids": ["event-1"]}],
+    )
+    memory = InMemorySaver()
+
+    def extract(request):
+        calls.append("extract")
+        return NightResult(inference=inference)
+
+    def before_send(*args):
+        calls.append("commit")
+        raise OSError("尚未登记或发送工具调用时中断")
+
+    def unexpected(*args):
+        pytest.fail("过期恢复不能发送或对账不存在的操作")
+
+    def reconcile(request, payload):
+        calls.append("reconcile")
+        assert payload == inference
+        executor = ToolExecutor(
+            tmp_path / "operations", request.request_id, request.context_id, unexpected, reconcile=unexpected
+        )
+        result = executor.execute(
+            "fridge_profile_commit",
+            {
+                "result_ref": "night-draft",
+                "expected_proposal_version": 1,
+                "payload_hash": digest(payload.model_dump(mode="json")),
+                "batch_id": request.batch_id,
+                "expected_profile_version": request.expected_profile_version,
+            },
+            logical_id="night-commit",
+            reconcile_only=True,
+        )
+        assert result.error.code == "OUTCOME_UNKNOWN"
+        return _response(request, error=result.error)
+
+    def runtime(**kwargs):
+        return AgentRuntime(
+            assemble(night_handler=extract),
+            checkpointer=(
+                memory if checkpoint_kind == "memory" else FileCheckpointSaver(tmp_path / "checkpoints")
+            ),
+            commit_night=before_send,
+            **kwargs,
+        )
+
+    with pytest.raises(OSError):
+        runtime(clock=clock).night(night_request)
+
+    def expired():
+        return night_request.execution_not_after
+
+    restored = runtime(clock=expired, reconcile_night=reconcile)
+    assert restored.night(night_request).error.code == "OUTCOME_UNKNOWN"
+    assert restored.night(night_request).error.code == "OUTCOME_UNKNOWN"
+    assert list((tmp_path / "operations").iterdir()) == []
+    assert calls == ["extract", "commit", "reconcile", "reconcile"]
+
+
+def test_expiry_during_extraction_never_starts_or_reconciles_commit(
+    assemble_tools, night_request, tmp_path, clock
+):
+    assemble, _ = assemble_tools
+    now = [clock()]
+    calls = []
+
+    def extract(request):
+        calls.append("extract")
+        now[0] = request.execution_not_after
+        return NightResult(
+            inference=InferencePayload(
+                summary="固定偏好",
+                evidence_ids=["event-1"],
+                inferred_updates=[{"key": "food_preference", "value": "清淡", "evidence_ids": ["event-1"]}],
+            )
+        )
+
+    def unexpected(*args):
+        pytest.fail("提取期间过期且写回尚未启动时，不能发送或对账")
+
+    def runtime():
+        return AgentRuntime(
+            assemble(night_handler=extract),
+            checkpointer=FileCheckpointSaver(tmp_path),
+            commit_night=unexpected,
+            reconcile_night=unexpected,
+            clock=lambda: now[0],
+        )
+
+    response = runtime().night(night_request)
+    assert response.error.code == "EXECUTION_EXPIRED"
+    assert runtime().night(night_request) == response
+    assert calls == ["extract"]
 
 
 def test_unknown_extraction_does_not_start_a_commit(assemble_tools, night_request, tmp_path, clock):
