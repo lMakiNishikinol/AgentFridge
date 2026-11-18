@@ -1,0 +1,17 @@
+**
+!packages
+!packages/bridge-contracts
+!packages/bridge-contracts/**
+!packages/nutrition-core
+!packages/nutrition-core/**
+!apps
+!apps/agents
+!apps/agents/**
+**/.git
+**/.venv
+**/.venv-*
+**/.local
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
