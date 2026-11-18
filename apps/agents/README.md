@@ -62,9 +62,9 @@ response = runtime.plan(main_input)
 
 - `review.py` 提供 `build_review_graph(ReviewServices(...))`，可作为 `MainServices.proposal_graph` 接入。回调依次保存草稿、执行规则、取得可信独立复核调用身份、复核并记录证据。校验同一提案引用／版本／哈希，复核通过项不能超出规则合格项。自动修订最多一次，修订后重新跑两关。每个分支的草稿及结果保存在 `results`／`proposal_results`；默认无复核实现时草稿标为 `draft/blocked`。这些 DTO 为图内接口，未修改公共 T04/T05 机器契约，也未实现 W11 事务。
 - `checkpoints.py` 提供本地 `FileCheckpointSaver(Path(...))`，原子保存 checkpoint 与 pending writes，使用具名读取模型和显式序列化允许列表。新建运行时可恢复已汇合的读取和当前补问。扩展自定义状态类型时传入自己的 `serde`。文件目录需放在持久卷；默认内存 saver 仅用于单进程开发。
-- `runtime.py` 的 `AgentRuntime` 提供 `plan`、`resume`、`recognize`、`review`、`night`。相同请求重放复用结果，同任务异内容冲突，补答只消费当前等待回合。未完成的过期调用不继续执行。进程内按任务加锁；多实例的租约代次、认领和回执去重由业务 worker 提供，文件 saver 不替代分布式调度。
-- `adapters.py` 的 `RecipeSearchClient` 调用已有 `/v1/recipes/search`；`StreamableMCPClient` 支持本项目业务工具所需的初始化、可选会话头、JSON／SSE 回执及协议版本核对。`ToolExecutor` 在发送前登记稳定 `execution_id`／`operation_id`；未知写入只沿原标识对账，确认 `NOT_STARTED` 才以同一标识重试。启动时注入端点、令牌和对账函数，每轮使用对应请求／上下文的执行器。
-- `night.py` 的 `NightBatchRunner.run_once(requests)` 接收授权证据批，⑤未启用时跳过且不消耗增量。`AgentRuntime.night` 持久保存提取结果后再调 `commit_night(request, inference)`，中断后无需重新提取；实际 T07 适配须经上述稳定操作标识对账。定时触发、PostgreSQL 增量读取与业务事务由本地调度／后端接入。
+- `runtime.py` 的 `AgentRuntime` 提供 `plan`、`resume`、`recognize`、`review`、`night`。主图在产生响应的同一 checkpoint 保存逐轮输入与响应。后续补答完成后，重放首轮 `plan` 或任一已处理的 `resume` 返回该轮原响应，同键换内容冲突，补答只消费当前等待回合。恢复时核对原输入锚点，拒绝复用已完成回合的调用标识。旧 checkpoint 可从保留的历史读取实际已完成响应，历史被裁剪时仍需业务层回执。W08 的 HTTP 202 幂等受理回执由后端持久保存，worker 仍须拒绝用旧轮响应推进当前版本。未完成的过期调用不继续执行。进程内按任务加锁，多实例的租约代次、认领和回执去重由业务 worker 提供。
+- `adapters.py` 的 `RecipeSearchClient` 调用已有 `/v1/recipes/search`；`StreamableMCPClient` 支持本项目业务工具所需的初始化、可选会话头、JSON／SSE 回执及协议版本核对。`ToolExecutor` 在发送前登记稳定 `execution_id`／`operation_id`；未知写入只沿原标识对账，确认 `NOT_STARTED` 才以同一标识重试。`execute(..., reconcile_only=True)` 只读登记及对账结果，确认未开始时也不会发送或登记新的调用。启动时注入端点、令牌和对账函数，每轮使用对应请求／上下文的执行器。
+- `night.py` 的 `NightBatchRunner.run_once(requests)` 接收授权证据批，⑤未启用时跳过且不消耗增量。`AgentRuntime.night` 保存提取结果后调用 `commit_night(request, inference)`。写回返回 `OUTCOME_UNKNOWN` 时保持待对账，重建运行时后仅重新调度写回节点，复用提取结果与原操作标识。`commit_night` 须通过上述 `ToolExecutor` 或等价持久操作日志对账。执行期限内，只有确认 `NOT_STARTED` 才允许原标识重试。期限后可注入只读的 `reconcile_night(request, inference)`，该回调应使用 `reconcile_only=True`，只返回已提交、未开始或仍未知的结果；未配置时保留未知结果。定时触发、PostgreSQL 增量读取与业务事务由本地调度／后端接入。
 
 LangGraph 的[中断与恢复](https://docs.langchain.com/oss/python/langgraph/interrupts)及[图 API](https://docs.langchain.com/oss/python/langgraph/use-graph-api)可用于继续增加审查、人工等待和协作节点。`AgentRuntime.resume` 当前处理主图的用户补答；自定义子图的其他中断须由对应入口扩展恢复协议。
 

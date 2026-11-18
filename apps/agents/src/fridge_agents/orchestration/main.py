@@ -52,6 +52,13 @@ class MainReply(DTO):
     scope: RunScope
     conditions: dict[str, JsonValue] | None = None
 
+    def validate_history(self, receipts: dict[str, dict]):
+        if self.request.request_id in receipts or any(
+            item["input"]["request"]["invocation_id"] == self.request.invocation_id
+            for item in receipts.values()
+        ):
+            raise ValueError("TASK_INPUT_CONFLICT")
+
     def validate_against(self, value: MainInput):
         old, new = value.request, self.request
         if (self.scope.household_id, self.scope.task_id, new.task_id, new.thread_id, new.route_id) != (
@@ -109,6 +116,21 @@ class MainState(TypedDict):
     proposal_results: NotRequired[dict[str, dict]]
     response: NotRequired[EntryResponse | None]
     last_reply: NotRequired[dict | None]
+    round_receipts: NotRequired[dict[str, dict]]
+
+
+def _record_response(state: MainState, response: EntryResponse):
+    """在产生本轮响应的同一 checkpoint 保存输入与回执。"""
+    value = state["input"]
+    receipt = {
+        "input": value.model_dump(mode="json"),
+        "reply": state.get("last_reply"),
+        "response": response.model_dump(mode="json"),
+    }
+    return {
+        "response": response,
+        "round_receipts": {**state.get("round_receipts", {}), value.request.request_id: receipt},
+    }
 
 
 def build_main_graph(
@@ -128,6 +150,7 @@ def build_main_graph(
             "results": {},
             "proposal_results": {},
             "response": None,
+            "round_receipts": {},
         }
 
     def run_branch(state: MainState):
@@ -154,7 +177,8 @@ def build_main_graph(
             elif route == "query":
                 if services.query_handler is None:
                     result = PlanningResult(
-                        reply="你想查询冰箱内容、修改饮食设置，还是安排一顿饭？", missing_fields=["intent"]
+                        reply="你想查询冰箱内容、修改饮食设置，还是安排一顿饭？",
+                        missing_fields=["intent"],
                     )
                 else:
                     result = services.query_handler(value.model_copy(update={"request": effective}))
@@ -175,7 +199,9 @@ def build_main_graph(
         results = {**state["results"], route: result}
         if result.missing_fields:
             response = _response(value.request, reply=result.reply, missing_fields=result.missing_fields)
-            return {"response": EntryResponse(**response.model_dump(), domain=route, stage="waiting_user")}
+            return _record_response(
+                state, EntryResponse(**response.model_dump(), domain=route, stage="waiting_user")
+            )
         return {"results": results, "pending_routes": state["pending_routes"][1:]}
 
     def continue_after_collect(state: MainState):
@@ -195,6 +221,7 @@ def build_main_graph(
             "missing_fields": state["result"].missing_fields,
         }
         reply = MainReply.model_validate(interrupt(payload))
+        reply.validate_history(state.get("round_receipts", {}))
         reply.validate_against(value)
         updated = MainInput(
             request=reply.request,
@@ -268,7 +295,7 @@ def build_main_graph(
             output.review_status = "passed" if output.stage == "reviewed" else "blocked"
             if len(outcomes) == 1 and outcomes[0].saved is not None:
                 output.result_ref = outcomes[0].saved.result_ref
-        return {"response": output}
+        return _record_response(state, output)
 
     graph = StateGraph(MainState)
     for name, node in (

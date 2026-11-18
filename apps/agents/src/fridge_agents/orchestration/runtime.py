@@ -39,6 +39,7 @@ class AgentRuntime:
         checkpointer=None,
         reviewer: Callable[[ReviewerRequest], RuntimeResponse] | None = None,
         commit_night: Callable[[NightRequest, object], RuntimeResponse] | None = None,
+        reconcile_night: Callable[[NightRequest, object], RuntimeResponse] | None = None,
         clock: Callable[[], datetime] | None = None,
     ):
         self.tools = tools
@@ -46,6 +47,7 @@ class AgentRuntime:
         self.main = build_main_graph(tools, services).compile(checkpointer=self.checkpointer)
         self.reviewer = reviewer
         self.commit_night = commit_night
+        self.reconcile_night = reconcile_night
         night = build_night_graph(tools)
         night.add_node("commit_night", self._commit_night)
         night.add_edge("prepare_night_response", "commit_night")
@@ -75,10 +77,39 @@ class AgentRuntime:
         with self._lock_guard:
             return self._locks.setdefault(key, Lock())
 
+    def _round_receipts(self, config, snapshot):
+        receipts = dict(snapshot.values.get("round_receipts", {}))
+        if len(receipts) >= len(snapshot.values.get("user_turns", [])):
+            return receipts
+        # 兼容尚未保存逐轮回执的旧 checkpoint，仅重放历史中确实完成的响应。
+        for previous in self.main.get_state_history(config):
+            response = previous.values.get("response")
+            value = previous.values.get("input")
+            if response is None or value is None:
+                continue
+            value = MainInput.model_validate(value)
+            response = EntryResponse.model_validate(response)
+            if value.request.request_id == response.request_id:
+                correlate_runtime(value.request, response)
+                receipts.setdefault(
+                    value.request.request_id,
+                    {
+                        "input": value.model_dump(mode="json"),
+                        "reply": previous.values.get("last_reply"),
+                        "response": response.model_dump(mode="json"),
+                    },
+                )
+        return receipts
+
     def _plan(self, value: MainInput) -> EntryResponse:
         config = self.config(value)
         previous = self.main.get_state(config)
         if previous.values:
+            receipt = self._round_receipts(config, previous).get(value.request.request_id)
+            if receipt is not None:
+                if MainInput.model_validate(receipt["input"]) != value:
+                    raise ValueError("TASK_INPUT_CONFLICT")
+                return EntryResponse.model_validate(receipt["response"])
             stored = MainInput.model_validate(previous.values["input"])
             if stored != value:
                 raise ValueError("TASK_INPUT_CONFLICT")
@@ -116,6 +147,15 @@ class AgentRuntime:
         if not snapshot.values:
             raise ValueError("TASK_NOT_WAITING")
         waiting = MainInput.model_validate(snapshot.values["input"])
+        receipts = self._round_receipts(config, snapshot)
+        anchor = receipts.get(value.request.request_id)
+        if value != waiting and (anchor is None or MainInput.model_validate(anchor["input"]) != value):
+            raise ValueError("TASK_INPUT_CONFLICT")
+        receipt = receipts.get(reply.request.request_id)
+        if receipt is not None:
+            if receipt["reply"] != reply.model_dump(mode="json"):
+                raise ValueError("TASK_INPUT_CONFLICT")
+            return EntryResponse.model_validate(receipt["response"])
         if waiting.request == reply.request and waiting.scope == reply.scope:
             if snapshot.values.get("last_reply") != reply.model_dump(mode="json"):
                 raise ValueError("TASK_INPUT_CONFLICT")
@@ -127,10 +167,13 @@ class AgentRuntime:
             return EntryResponse.model_validate(result["response"])
         if snapshot.next != ("wait_for_reply",):
             raise ValueError("TASK_NOT_WAITING")
+        reply.validate_history(receipts)
         reply.validate_against(waiting)
         if self._expired(reply.request):
             raise ValueError("EXECUTION_EXPIRED")
-        result = self.main.invoke(Command(resume=reply.model_dump(mode="json")), config)
+        result = self.main.invoke(
+            Command(resume=reply.model_dump(mode="json"), update={"round_receipts": receipts}), config
+        )
         return EntryResponse.model_validate(result["response"])
 
     def recognize(self, request: VisionInput | dict):
@@ -162,35 +205,65 @@ class AgentRuntime:
 
     def _night(self, request, config):
         snapshot = self.night_graph.get_state(config)
+        pending = False
         if snapshot.values:
             if NightRequest.model_validate(snapshot.values["request"]) != request:
                 raise ValueError("NIGHT_BATCH_CONFLICT")
+            extracted = snapshot.values.get("result")
+            pending = (
+                extracted is not None
+                and extracted.inference is not None
+                and self._unknown_outcome(snapshot.values.get("response"))
+            )
             if not snapshot.next:
-                return RuntimeResponse.model_validate(snapshot.values["response"])
-        if self._expired(request):
+                response = RuntimeResponse.model_validate(snapshot.values["response"])
+                if not pending:
+                    return response
+                if self._expired(request) and self.reconcile_night is None:
+                    return response
+                # 保留提取结果和未知回执，仅重新调度写回节点进行原操作对账。
+                self.night_graph.update_state(config, {}, as_node="prepare_night_response")
+        if self._expired(request) and not pending:
             return _response(
                 request, error=ErrorBody(code="EXECUTION_EXPIRED", message="夜间调用已过执行期限")
             )
         result = self.night_graph.invoke(None if snapshot.values else {"request": request}, config)
         return RuntimeResponse.model_validate(result["response"])
 
+    @staticmethod
+    def _unknown_outcome(response):
+        if response is None:
+            return False
+        response = RuntimeResponse.model_validate(response)
+        return response.error is not None and response.error.code == "OUTCOME_UNKNOWN"
+
     def _commit_night(self, state):
-        if state["response"] is not None:
+        pending = state["result"].inference is not None and self._unknown_outcome(state["response"])
+        if state["response"] is not None and not pending:
             return {}
         request = state["request"]
-        if self.commit_night is None:
-            return {
-                "response": _response(
-                    request, error=ErrorBody(code="CONTRACT_NOT_ENABLED", message="夜间偏好写回暂未接入")
-                )
-            }
-        if self._expired(request):
+        commit = self.commit_night
+        if self._expired(request) and pending:
+            # 过期后只能只读对账，禁止通过普通写回回调重新发送。
+            commit = self.reconcile_night
+            if commit is None:
+                return {}
+        elif self._expired(request):
             return {
                 "response": _response(
                     request, error=ErrorBody(code="EXECUTION_EXPIRED", message="夜间写回已过执行期限")
                 )
             }
+        if commit is None:
+            if pending:
+                return {}
+            return {
+                "response": _response(
+                    request,
+                    error=ErrorBody(code="CONTRACT_NOT_ENABLED", message="夜间偏好写回暂未接入"),
+                )
+            }
         # 提取结果已经 checkpoint；写回适配器须用稳定 operation_id 对账。
-        response = RuntimeResponse.model_validate(self.commit_night(request, state["result"].inference))
+        response = RuntimeResponse.model_validate(commit(request, state["result"].inference))
         correlate_runtime(request, response)
         return {"response": response}

@@ -94,6 +94,176 @@ def test_same_task_changed_input_is_conflict(assemble_tools, main_input, clock):
         runtime.plan(changed)
 
 
+def test_all_round_receipts_replay_after_multiple_answers_and_restart(
+    assemble_tools, main_input, clock, tmp_path
+):
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append(request.request_id)
+        if "两人" not in request.query:
+            return PlanningResult(reply="几个人？", missing_fields=["servings"])
+        if "清淡" not in request.query:
+            return PlanningResult(reply="什么口味？", missing_fields=["taste"])
+        return PlanningResult(reply="两人清淡菜谱")
+
+    def runtime():
+        return AgentRuntime(
+            assemble(meal_handler=meal), checkpointer=FileCheckpointSaver(tmp_path), clock=clock
+        )
+
+    first = runtime().plan(main_input)
+    second_reply = MainReply(
+        request=main_input.request.model_copy(
+            update={
+                "request_id": "reply-2",
+                "invocation_id": "invocation-2",
+                "query": "两人",
+                "reply_to_request_id": main_input.request.request_id,
+            }
+        ),
+        scope=main_input.scope.model_copy(update={"input_version": 2}),
+        conditions={"servings": 2},
+    )
+    second = runtime().resume(main_input, second_reply)
+    assert runtime().plan(main_input) == first
+    assert runtime().resume(main_input, second_reply) == second
+    third_reply = MainReply(
+        request=second_reply.request.model_copy(
+            update={
+                "request_id": "reply-3",
+                "invocation_id": "invocation-3",
+                "query": "清淡",
+                "reply_to_request_id": second_reply.request.request_id,
+            }
+        ),
+        scope=main_input.scope.model_copy(update={"input_version": 3}),
+        conditions={"taste": "清淡"},
+    )
+    reused_invocation = third_reply.model_copy(
+        update={
+            "request": third_reply.request.model_copy(
+                update={"invocation_id": main_input.request.invocation_id}
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        runtime().resume(main_input, reused_invocation)
+    third = runtime().resume(main_input, third_reply)
+    assert (first.state, second.state, third.state) == ("needs_input", "needs_input", "succeeded")
+    restored = runtime()
+    assert restored.plan(main_input) == first
+    assert restored.resume(main_input, second_reply) == second
+    assert restored.resume(main_input, third_reply) == third
+    changed = main_input.model_copy(update={"conditions": {"servings": 9}})
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        restored.plan(changed)
+    for reply in (second_reply, third_reply):
+        with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+            restored.resume(main_input, reply.model_copy(update={"conditions": {"servings": 9}}))
+        altered_request = reply.request.model_copy(update={"query": "同键换内容"})
+        with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+            restored.resume(main_input, reply.model_copy(update={"request": altered_request}))
+    assert calls == [main_input.request.request_id, "reply-2", "reply-3"]
+
+
+def test_resume_rejects_changed_original_anchor(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(
+        assemble(
+            meal_handler=lambda request, context: PlanningResult(
+                reply="几个人？", missing_fields=["servings"]
+            )
+        ),
+        clock=clock,
+    )
+    runtime.plan(main_input)
+    altered = main_input.model_copy(update={"conditions": {"foreign": True}})
+    reply = MainReply(
+        request=main_input.request.model_copy(
+            update={
+                "request_id": "reply-2",
+                "invocation_id": "invocation-2",
+                "query": "两人",
+                "reply_to_request_id": main_input.request.request_id,
+            }
+        ),
+        scope=main_input.scope.model_copy(update={"input_version": 2}),
+    )
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        runtime.resume(altered, reply)
+
+
+def test_legacy_checkpoints_replay_recorded_rounds_after_upgrade(
+    assemble_tools, main_input, clock, tmp_path, monkeypatch
+):
+    from fridge_agents.orchestration import main
+
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append(request.request_id)
+        if "两人" not in request.query:
+            return PlanningResult(reply="几个人？", missing_fields=["servings"])
+        if "清淡" not in request.query:
+            return PlanningResult(reply="什么口味？", missing_fields=["taste"])
+        return PlanningResult(reply="两人菜谱")
+
+    def runtime():
+        return AgentRuntime(
+            assemble(meal_handler=meal), checkpointer=FileCheckpointSaver(tmp_path), clock=clock
+        )
+
+    reply = MainReply(
+        request=main_input.request.model_copy(
+            update={
+                "request_id": "reply-2",
+                "invocation_id": "invocation-2",
+                "query": "两人",
+                "reply_to_request_id": main_input.request.request_id,
+            }
+        ),
+        scope=main_input.scope.model_copy(update={"input_version": 2}),
+    )
+    # 模拟旧版节点仅保存当前响应，没有逐轮回执。
+    with monkeypatch.context() as patch:
+        patch.setattr(main, "_record_response", lambda state, response: {"response": response})
+        first = runtime().plan(main_input)
+        second = runtime().resume(main_input, reply)
+    upgraded = runtime()
+    assert upgraded.plan(main_input) == first
+    assert upgraded.resume(main_input, reply) == second
+    third = MainReply(
+        request=reply.request.model_copy(
+            update={
+                "request_id": "reply-3",
+                "invocation_id": "invocation-3",
+                "query": "清淡",
+                "reply_to_request_id": reply.request.request_id,
+            }
+        ),
+        scope=main_input.scope.model_copy(update={"input_version": 3}),
+    )
+    reused = third.model_copy(
+        update={
+            "request": third.request.model_copy(
+                update={
+                    "invocation_id": main_input.request.invocation_id,
+                }
+            )
+        }
+    )
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        upgraded.resume(main_input, reused)
+    response = upgraded.resume(main_input, third)
+    assert response.state == "succeeded"
+    assert runtime().resume(main_input, third) == response
+    assert runtime().plan(main_input) == first
+    assert calls == [main_input.request.request_id, reply.request.request_id, third.request.request_id]
+
+
 def test_composite_routes_run_meal_then_health(assemble_tools, main_input, clock):
     assemble, _ = assemble_tools
     calls = []
