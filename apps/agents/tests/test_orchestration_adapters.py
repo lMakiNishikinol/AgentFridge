@@ -187,5 +187,24 @@ def test_confirmed_not_started_retries_using_same_operation(tmp_path, proposal):
         }
 
     executor = ToolExecutor(tmp_path, "request-1", "context-1", success, reconcile=reconcile)
+    assert (
+        executor.execute(
+            "fridge_proposal_create", business, logical_id="save", reconcile_only=True
+        ).error.code
+        == "NOT_STARTED"
+    )
+    assert len(sent) == 1
     assert executor.execute("fridge_proposal_create", business, logical_id="save").ok
     assert len(sent) == 2 and sent[0] == sent[1]
+
+
+def test_reconcile_only_does_not_register_or_send_a_new_operation(tmp_path, proposal):
+    def unexpected(*args):
+        pytest.fail("没有已登记操作时不能发起工具调用")
+
+    executor = ToolExecutor(tmp_path, "request-1", "context-1", unexpected, reconcile=unexpected)
+    result = executor.execute(
+        "fridge_proposal_create", proposal.model_dump(mode="json"), logical_id="save", reconcile_only=True
+    )
+    assert result.error.code == "OUTCOME_UNKNOWN"
+    assert list(tmp_path.iterdir()) == []

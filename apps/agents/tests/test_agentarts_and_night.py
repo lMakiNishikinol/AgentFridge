@@ -5,6 +5,7 @@ import asyncio
 import httpx
 import pytest
 from fridge_bridge.business import InferencePayload
+from fridge_bridge.contracts import ErrorBody, digest
 from test_main_runtime import clock as clock
 from test_main_runtime import main_input as main_input
 from test_meal_orchestration import candidates as candidates
@@ -15,6 +16,7 @@ from test_orchestration import identity as identity
 from test_orchestration import night_request as night_request
 from test_orchestration import planner_request as planner_request
 
+from fridge_agents.orchestration.adapters import ToolExecutor
 from fridge_agents.orchestration.agentarts import create_agentarts_app
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.graph import _response
@@ -51,6 +53,24 @@ def test_sdk_entrypoint_authorizes_before_dispatch(assemble_tools, main_input, c
     assert seen == ["trusted-context"]
     assert response["error"]["code"] == "CONTRACT_NOT_ENABLED"
     assert app.health() == "Healthy"
+
+
+@pytest.mark.parametrize("entry", ["R01", "R02", "review", "night", "resume"])
+def test_sdk_authorization_failure_never_dispatches(assemble_tools, clock, monkeypatch, entry):
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(assemble(), clock=clock)
+
+    def denied(command, context):
+        raise PermissionError("未授权")
+
+    def unexpected(*args):
+        pytest.fail("授权失败后不能调用运行时")
+
+    for method in ("recognize", "plan", "review", "night", "resume"):
+        monkeypatch.setattr(runtime, method, unexpected)
+    app = create_agentarts_app(runtime, denied, app_factory=LocalSDKApp)
+    with pytest.raises(PermissionError):
+        asyncio.run(app.handler({"entry": entry, "input": {}}, "untrusted"))
 
 
 def test_real_agentarts_sdk_http_invocation(assemble_tools, main_input, clock):
@@ -161,3 +181,245 @@ def test_night_recovers_extracted_inference_before_retrying_commit(
     assert second.night(night_request).state == "succeeded"
     assert second.night(night_request).state == "succeeded"
     assert calls == ["batch-1"]
+
+
+@pytest.mark.parametrize("reconciliation", ["committed", "not_started"])
+def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
+    assemble_tools, night_request, tmp_path, clock, reconciliation
+):
+    assemble, _ = assemble_tools
+    extractions, sent, reconciled = [], [], []
+    inference = InferencePayload(
+        summary="固定偏好",
+        evidence_ids=["event-1"],
+        inferred_updates=[{"key": "food_preference", "value": "清淡", "evidence_ids": ["event-1"]}],
+    )
+
+    def extract(request):
+        extractions.append(request.batch_id)
+        return NightResult(inference=inference)
+
+    def success():
+        return {
+            "ok": True,
+            "request_id": night_request.request_id,
+            "error": None,
+            "data": {
+                "result_ref": "night-draft",
+                "batch_id": night_request.batch_id,
+                "outcome": "changed",
+                "profile_version": 3,
+            },
+        }
+
+    def transport(name, call):
+        sent.append(call)
+        if len(sent) == 1:
+            raise httpx.ReadTimeout("首次写回回执丢失")
+        return success()
+
+    def reconcile(name, call):
+        assert call == sent[0]
+        reconciled.append(call)
+        if len(reconciled) == 1:
+            return None
+        if reconciliation == "not_started":
+            return {
+                "ok": False,
+                "request_id": night_request.request_id,
+                "data": None,
+                "error": {"code": "NOT_STARTED", "message": "确认未开始"},
+            }
+        return success()
+
+    def commit(request, payload):
+        assert payload == inference
+        executor = ToolExecutor(
+            tmp_path / "operations",
+            request.request_id,
+            request.context_id,
+            transport,
+            reconcile=reconcile,
+        )
+        result = executor.execute(
+            "fridge_profile_commit",
+            {
+                "result_ref": "night-draft",
+                "expected_proposal_version": 1,
+                "payload_hash": digest(payload.model_dump(mode="json")),
+                "batch_id": request.batch_id,
+                "expected_profile_version": request.expected_profile_version,
+            },
+            logical_id="night-commit",
+        )
+        return _response(request, reply="已写回") if result.ok else _response(request, error=result.error)
+
+    def runner():
+        return NightBatchRunner(
+            AgentRuntime(
+                assemble(night_handler=extract),
+                checkpointer=FileCheckpointSaver(tmp_path / "checkpoints"),
+                commit_night=commit,
+                clock=clock,
+            ),
+            tmp_path / "batches",
+        )
+
+    first = runner()
+    assert first.run_once([night_request])[0]["response"]["error"]["code"] == "OUTCOME_UNKNOWN"
+    missing_commit = AgentRuntime(
+        assemble(night_handler=extract),
+        checkpointer=FileCheckpointSaver(tmp_path / "checkpoints"),
+        clock=clock,
+    )
+    assert missing_commit.night(night_request).error.code == "OUTCOME_UNKNOWN"
+    with pytest.raises(ValueError, match="NIGHT_BATCH_CONFLICT"):
+        first.runtime.night(night_request.model_copy(update={"expected_profile_version": 3}))
+    assert runner().run_once([night_request])[0]["response"]["error"]["code"] == "OUTCOME_UNKNOWN"
+    assert len(sent) == 1
+    response = runner().run_once([night_request])[0]["response"]
+    assert response["state"] == "succeeded"
+    assert runner().run_once([night_request])[0]["response"] == response
+    assert extractions == [night_request.batch_id]
+    assert len(sent) == (2 if reconciliation == "not_started" else 1)
+    assert all(call == sent[0] for call in [*sent, *reconciled])
+
+
+@pytest.mark.parametrize("outcome", ["committed", "not_started", "unavailable"])
+def test_expired_unknown_night_commit_only_reconciles(
+    assemble_tools, night_request, tmp_path, clock, outcome
+):
+    assemble, _ = assemble_tools
+    extractions, sent, reconciled = [], [], []
+    inference = InferencePayload(
+        summary="固定偏好",
+        evidence_ids=["event-1"],
+        inferred_updates=[{"key": "food_preference", "value": "清淡", "evidence_ids": ["event-1"]}],
+    )
+
+    def extract(request):
+        extractions.append(request.batch_id)
+        return NightResult(inference=inference)
+
+    def transport(name, call):
+        sent.append(call)
+        raise httpx.ReadTimeout("回执丢失")
+
+    def reconcile(name, call):
+        reconciled.append(call)
+        assert call == sent[0]
+        if outcome == "not_started":
+            return {
+                "ok": False,
+                "request_id": night_request.request_id,
+                "data": None,
+                "error": {"code": "NOT_STARTED", "message": "确认未开始"},
+            }
+        return {
+            "ok": True,
+            "request_id": night_request.request_id,
+            "error": None,
+            "data": {
+                "result_ref": "night-draft",
+                "batch_id": night_request.batch_id,
+                "outcome": "changed",
+                "profile_version": 3,
+            },
+        }
+
+    def commit(request, payload, *, reconcile_only=False):
+        executor = ToolExecutor(
+            tmp_path / "operations",
+            request.request_id,
+            request.context_id,
+            transport,
+            reconcile=reconcile,
+        )
+        result = executor.execute(
+            "fridge_profile_commit",
+            {
+                "result_ref": "night-draft",
+                "expected_proposal_version": 1,
+                "payload_hash": digest(payload.model_dump(mode="json")),
+                "batch_id": request.batch_id,
+                "expected_profile_version": request.expected_profile_version,
+            },
+            logical_id="night-commit",
+            reconcile_only=reconcile_only,
+        )
+        return _response(request, reply="已写回") if result.ok else _response(request, error=result.error)
+
+    def runtime(**kwargs):
+        return AgentRuntime(
+            assemble(night_handler=extract),
+            checkpointer=FileCheckpointSaver(tmp_path / "checkpoints"),
+            commit_night=commit,
+            **kwargs,
+        )
+
+    unknown = runtime(clock=clock).night(night_request)
+    assert unknown.error.code == "OUTCOME_UNKNOWN"
+
+    # 过期且无只读对账器时保留待核对结果，不能重新发送。
+    def expired():
+        return night_request.execution_not_after
+
+    assert runtime(clock=expired).night(night_request) == unknown
+    assert len(sent) == 1 and reconciled == []
+    if outcome == "unavailable":
+        return
+    restored = runtime(
+        clock=expired,
+        reconcile_night=lambda request, payload: commit(request, payload, reconcile_only=True),
+    )
+    response = restored.night(night_request)
+    if outcome == "committed":
+        assert response.state == "succeeded"
+    else:
+        assert response.error.code == "NOT_STARTED"
+    assert restored.night(night_request) == response
+    assert len(sent) == len(reconciled) == len(extractions) == 1
+
+
+def test_unknown_extraction_does_not_start_a_commit(assemble_tools, night_request, tmp_path, clock):
+    assemble, _ = assemble_tools
+    calls = []
+
+    def extract(request):
+        calls.append("extract")
+        return NightResult(error=ErrorBody(code="OUTCOME_UNKNOWN", message="提取失败"))
+
+    def commit(*args):
+        pytest.fail("没有提取结果，不能写回")
+
+    for _ in range(2):
+        runtime = AgentRuntime(
+            assemble(night_handler=extract),
+            checkpointer=FileCheckpointSaver(tmp_path),
+            commit_night=commit,
+            clock=clock,
+        )
+        assert runtime.night(night_request).error.code == "OUTCOME_UNKNOWN"
+    assert calls == ["extract"]
+
+
+def test_night_resumes_when_extraction_did_not_finish(assemble_tools, night_request, tmp_path, clock):
+    assemble, _ = assemble_tools
+    calls = []
+
+    def extract(request):
+        calls.append(request.batch_id)
+        if len(calls) == 1:
+            raise OSError("提取尚未完成")
+        return NightResult()
+
+    def runtime():
+        return AgentRuntime(
+            assemble(night_handler=extract), checkpointer=FileCheckpointSaver(tmp_path), clock=clock
+        )
+
+    with pytest.raises(OSError):
+        runtime().night(night_request)
+    assert runtime().night(night_request).state == "succeeded"
+    assert runtime().night(night_request).state == "succeeded"
+    assert calls == [night_request.batch_id, night_request.batch_id]

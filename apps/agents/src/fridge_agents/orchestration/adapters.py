@@ -184,11 +184,13 @@ class ToolExecutor:
         self.transport, self.reconcile = transport, reconcile
         self._lock = Lock()
 
-    def execute(self, tool: str, business: dict, *, logical_id: str) -> BusinessResult:
+    def execute(
+        self, tool: str, business: dict, *, logical_id: str, reconcile_only: bool = False
+    ) -> BusinessResult:
         with self._lock:
-            return self._execute(tool, business, logical_id=logical_id)
+            return self._execute(tool, business, logical_id=logical_id, reconcile_only=reconcile_only)
 
-    def _execute(self, tool: str, business: dict, *, logical_id: str) -> BusinessResult:
+    def _execute(self, tool: str, business: dict, *, logical_id: str, reconcile_only: bool) -> BusinessResult:
         key = digest([self.context_id, self.request_id, logical_id])
         path = self.directory / f"{key}.json"
         call = prepare_tool_call(
@@ -206,6 +208,8 @@ class ToolExecutor:
             if saved.get("result") is not None:
                 return self._validate(tool, call, saved["result"])
         else:
+            if reconcile_only:
+                return self._unknown()
             # 并发相同登记只允许相同内容，跨 worker 认领仍由业务租约控制。
             FileCheckpointSaver._write(
                 path, {"checkpoint": checkpoint.model_dump(mode="json"), "result": None}, replace=False
@@ -217,15 +221,23 @@ class ToolExecutor:
                     return self._unknown()
                 result = self._validate(tool, call, recovered)
                 if not result.ok and result.error.code == "NOT_STARTED":
+                    if reconcile_only:
+                        return result
                     result = self._validate(tool, call, self.transport(tool, call))
             else:
+                if reconcile_only:
+                    return self._unknown()
                 result = self._validate(tool, call, self.transport(tool, call))
         except (OSError, httpx.HTTPError, ValueError):
             return self._unknown()
         if not result.ok and result.error.code == "OUTCOME_UNKNOWN":
             return result
         FileCheckpointSaver._write(
-            path, {"checkpoint": checkpoint.model_dump(mode="json"), "result": result.model_dump(mode="json")}
+            path,
+            {
+                "checkpoint": checkpoint.model_dump(mode="json"),
+                "result": result.model_dump(mode="json"),
+            },
         )
         return result
 
