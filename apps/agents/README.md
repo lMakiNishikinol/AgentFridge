@@ -14,13 +14,15 @@
 
 | 图构建器 | 调用输入 | 图内结果 |
 | --- | --- | --- |
-| `build_device_graph(tools)` | `{"input": {"vision": vision_input, "analysis_conditions": conditions}}`。`vision_input` 用 B 的 `VisionInput`，`conditions` 可省略，由可信设备适配器提供已知的重量、保存等事实。 | ①输出 `vision_result`。明确识别单个物体后，用本次请求 ID 和识别名称构造②的输入，输出 `analysis_result`。信息不足时保留①观察结果。人工补录后的分析可直接调用 `tools.analyze`。 |
+| `build_device_graph(tools)` | `{"input": {"vision": vision_input, "analysis_conditions": conditions}}`。`vision_input` 用 B 的 `VisionInput`，`conditions` 可省略，由可信设备适配器提供已知的重量、保存等事实。 | ①输出 `vision_result`。单一食品具名且已完成必要身份确认时，即使缺件数也调用②，输出 `analysis_result`。已确认剩菜沿用 B 的剩菜分析。新增 `outcome` 汇总本轮 `succeeded`／`waiting_user`／`failed`、缺项和错误，多目标及无明确食品时缺项含 `food_identity`。②校验或调用失败仍保留①观察，异常详情转为脱敏错误。人工补录后的分析可直接调用 `tools.analyze`。 |
 | `build_chat_graph(tools)` | `{"input": {"request": planner_request, "route": "health"}}` 或 `route="meal"`。本地由可信调用方选路，`context` 可选。 | ③④输出 `PlanningResult`。回复、补问和失败在 `response` 中映射为 `EntryResponse`。草稿保留在 `result.proposal`，等候业务流程处理。 |
 | `build_night_graph(tools)` | `{"request": night_request}`，用共享 `NightRequest`。 | ⑤输出 `NightResult`。偏好推测保留在 `result.inference`，等候受控写回。明确无变更或失败映射为 `RuntimeResponse`。 |
 
 ③④⑤目前保留占位，默认返回 `CONTRACT_NOT_ENABLED`。接入 C 的实现时，组装可传入 `health_handler(request, context)`、`meal_handler(request, context)` 或 `night_handler(request)`。A 可先注入固定 `meal_handler` 验证编排。先运行图构建器，再调用 `.compile()`。正式 Router、worker、复核与业务写回待接线。[主编排程序开发方案](../../docs/方案/专题/主编排程序开发方案.md)
 
 安装项目依赖后，在 `apps/agents` 运行 `python -m pytest tests/test_orchestration.py --basetemp <非 C 盘专用测试目录>`，用离线识图提供方和目录样例验证①②及占位行为。pytest 会清空所指定的测试目录。
+
+设备图的 `finish_device` 汇总流程结果，后续业务适配可由该节点接页面与写回。原始观察继续保存事件、版本和帧引用，当前数据库版本由业务接收端核对。图编译时可注入 checkpointer，测试覆盖②工具内暂停后恢复、原事件①调用一次及含来源 URL 的②结果序列化。正式持久恢复由 worker 与 AgentArts 接线后验收。
 
 ## 已有子图与部署
 
