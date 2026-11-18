@@ -1,7 +1,7 @@
 [project]
 name = "agentfridge-subagents"
 version = "0.1.0"
-description = "B 的食品识图与食品分析子智能体（LangChain + LangGraph）"
+description = "智能冰箱子智能体及 LangGraph 主编排"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "agentfridge-bridge-contracts>=0.1,<0.2",
@@ -14,9 +14,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
+agentarts = ["agentarts-sdk==0.1.10"]
 
 [project.scripts]
 fridge-agents = "fridge_agents.cli:main"
+fridge-agentarts = "fridge_agents.orchestration.serve:main"
+fridge-orchestration-demo = "fridge_agents.orchestration.demo:main"
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

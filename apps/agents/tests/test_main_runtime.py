@@ -1,0 +1,260 @@
+"""补问、持久恢复、复合请求和隔离。"""
+
+from datetime import datetime
+
+import pytest
+from test_meal_orchestration import candidates as candidates
+from test_meal_orchestration import context as context
+from test_meal_orchestration import services as services
+from test_orchestration import assemble_tools as assemble_tools
+from test_orchestration import identity as identity
+from test_orchestration import night_request as night_request
+from test_orchestration import planner_request as planner_request
+from test_proposal_orchestration import proposal as proposal
+from test_proposal_orchestration import review_services as review_services
+
+from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
+from fridge_agents.orchestration.main import MainInput, MainReply, MainServices
+from fridge_agents.orchestration.meal import RetrievalPlan, RunScope, build_meal_graph
+from fridge_agents.orchestration.review import build_review_graph
+from fridge_agents.orchestration.runtime import AgentRuntime
+from fridge_agents.orchestration.tools import PlanningResult
+
+
+@pytest.fixture
+def main_input(planner_request):
+    return MainInput(
+        request=planner_request,
+        route="meal",
+        scope=RunScope(household_id="house-1", task_id=planner_request.task_id, input_version=1),
+    )
+
+
+@pytest.fixture
+def clock():
+    return lambda: datetime.fromisoformat("2026-11-17T11:00:00+08:00")
+
+
+def test_main_placeholders_and_night_are_explicit(assemble_tools, main_input, night_request, clock):
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(assemble(), clock=clock)
+    assert runtime.plan(main_input).error.code == "CONTRACT_NOT_ENABLED"
+    assert runtime.night(night_request).error.code == "CONTRACT_NOT_ENABLED"
+
+
+def test_resume_across_new_runtime_instances_uses_current_waiting_round(
+    assemble_tools, main_input, clock, tmp_path
+):
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append(request.query)
+        if "两个人" not in request.query:
+            return PlanningResult(reply="几个人吃？", missing_fields=["servings"])
+        return PlanningResult(reply="为两人准备菜谱。")
+
+    location = tmp_path / "checkpoints"
+    first = AgentRuntime(assemble(meal_handler=meal), checkpointer=FileCheckpointSaver(location), clock=clock)
+    assert first.plan(main_input).state == "needs_input"
+    assert first.plan(main_input).state == "needs_input"
+    assert len(calls) == 1
+
+    request = main_input.request.model_copy(
+        update={
+            "request_id": "reply-2",
+            "invocation_id": "invocation-2",
+            "query": "两个人",
+            "reply_to_request_id": main_input.request.request_id,
+        }
+    )
+    reply = MainReply(request=request, scope=main_input.scope.model_copy(update={"input_version": 2}))
+    second = AgentRuntime(
+        assemble(meal_handler=meal), checkpointer=FileCheckpointSaver(location), clock=clock
+    )
+    foreign = reply.model_copy(update={"scope": reply.scope.model_copy(update={"household_id": "other"})})
+    with pytest.raises(ValueError):
+        second.resume(main_input, foreign)
+    response = second.resume(main_input, reply)
+    assert response.state == "succeeded" and response.request_id == "reply-2"
+    assert len(calls) == 2
+    assert "试试主编排" in calls[1] and "两个人" in calls[1]
+    assert second.resume(main_input, reply) == response
+    assert len(calls) == 2
+
+
+def test_same_task_changed_input_is_conflict(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(assemble(), clock=clock)
+    runtime.plan(main_input)
+    changed = main_input.model_copy(
+        update={"request": main_input.request.model_copy(update={"query": "替换内容"})}
+    )
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        runtime.plan(changed)
+
+
+def test_composite_routes_run_meal_then_health(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append("meal")
+        return PlanningResult(reply="本顿按要求安排。")
+
+    def health(request, context):
+        calls.append("health")
+        return PlanningResult(reply="长期设置另行确认。")
+
+    request = main_input.request.model_copy(update={"query": "今晚晚饭清淡一点，以后也记住"})
+    runtime = AgentRuntime(assemble(meal_handler=meal, health_handler=health), clock=clock)
+    result = runtime.plan(main_input.model_copy(update={"request": request, "route": "auto"}))
+    assert calls == ["meal", "health"]
+    assert "本顿" in result.reply and "长期" in result.reply
+
+
+def test_query_can_be_clarified_into_meal_route(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    value = main_input.model_copy(update={"route": "auto"})
+    runtime = AgentRuntime(
+        assemble(meal_handler=lambda request, context: PlanningResult(reply="菜谱分支")), clock=clock
+    )
+    assert runtime.plan(value).state == "needs_input"
+    request = value.request.model_copy(
+        update={
+            "request_id": "r2",
+            "invocation_id": "i2",
+            "query": "晚饭吃什么",
+            "reply_to_request_id": value.request.request_id,
+        }
+    )
+    response = runtime.resume(
+        value, MainReply(request=request, scope=value.scope.model_copy(update={"input_version": 2}))
+    )
+    assert response.reply == "菜谱分支"
+
+
+def test_main_meal_workflow_can_attach_independent_review(
+    assemble_tools,
+    main_input,
+    clock,
+    services,
+    proposal,
+    review_services,
+):
+    from dataclasses import replace
+
+    assemble, _ = assemble_tools
+    services = replace(services, meal_handler=lambda *args: PlanningResult(proposal=proposal))
+    runtime = AgentRuntime(
+        assemble(),
+        MainServices(
+            meal_graph=build_meal_graph(services).compile(),
+            retrieval=lambda value: RetrievalPlan(mode="parallel", query="两人家常菜"),
+            proposal_graph=build_review_graph(review_services).compile(),
+        ),
+        clock=clock,
+    )
+    response = runtime.plan(main_input)
+    assert response.state == "succeeded" and response.stage == "reviewed"
+    assert response.review_status == "passed" and response.result_ref == "draft-1"
+    snapshot = runtime.main.get_state(runtime.config(main_input))
+    assert snapshot.values["proposal_results"]["meal"]["outcome"].confirmable_option_ids == ["good"]
+
+
+def test_concurrent_duplicate_runtime_calls_only_advance_once(assemble_tools, main_input, clock):
+    from concurrent.futures import ThreadPoolExecutor
+
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append(request.request_id)
+        return PlanningResult(reply="已生成回复")
+
+    runtime = AgentRuntime(assemble(meal_handler=meal), clock=clock)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: runtime.plan(main_input), range(2)))
+    assert responses[0] == responses[1]
+    assert calls == [main_input.request.request_id]
+
+
+def test_resumed_conditions_cannot_change_on_replay(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(
+        assemble(
+            meal_handler=lambda request, context: (
+                PlanningResult(reply="已处理")
+                if "两人" in request.query
+                else PlanningResult(reply="几个人？", missing_fields=["servings"])
+            )
+        ),
+        clock=clock,
+    )
+    runtime.plan(main_input)
+    request = main_input.request.model_copy(
+        update={
+            "request_id": "r2",
+            "invocation_id": "i2",
+            "query": "两人",
+            "reply_to_request_id": main_input.request.request_id,
+        }
+    )
+    reply = MainReply(
+        request=request,
+        scope=main_input.scope.model_copy(update={"input_version": 2}),
+        conditions={"servings": 2},
+    )
+    assert runtime.resume(main_input, reply).state == "succeeded"
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        runtime.resume(main_input, reply.model_copy(update={"conditions": {"servings": 3}}))
+
+
+def test_composite_reply_replans_earlier_branch_at_new_input_version(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append(request.query)
+        return PlanningResult(reply="新条件菜谱" if "不吃鸡蛋" in request.query else "旧条件菜谱")
+
+    def health(request, context):
+        if "不吃鸡蛋" not in request.query:
+            return PlanningResult(reply="还有什么限制？", missing_fields=["restrictions"])
+        return PlanningResult(reply="长期限制需单独确认")
+
+    value = main_input.model_copy(update={"route": "composite"})
+    runtime = AgentRuntime(assemble(meal_handler=meal, health_handler=health), clock=clock)
+    assert runtime.plan(value).state == "needs_input"
+    request = value.request.model_copy(
+        update={
+            "request_id": "r2",
+            "invocation_id": "i2",
+            "query": "不吃鸡蛋",
+            "reply_to_request_id": value.request.request_id,
+        }
+    )
+    response = runtime.resume(
+        value,
+        MainReply(
+            request=request,
+            scope=value.scope.model_copy(update={"input_version": 2}),
+            conditions={"restrictions": ["egg"]},
+        ),
+    )
+    assert len(calls) == 2
+    assert "新条件菜谱" in response.reply and "旧条件菜谱" not in response.reply
+
+
+def test_expired_incomplete_checkpoint_does_not_execute_new_nodes(assemble_tools, main_input, clock):
+    from fridge_agents.orchestration.main import build_main_graph
+
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(assemble(), clock=clock)
+    graph = build_main_graph(runtime.tools).compile(
+        checkpointer=runtime.checkpointer, interrupt_before=["run_branch"]
+    )
+    graph.invoke({"input": main_input}, runtime.config(main_input))
+    runtime.clock = lambda: main_input.request.execution_not_after
+    with pytest.raises(ValueError, match="EXECUTION_EXPIRED"):
+        runtime.plan(main_input)

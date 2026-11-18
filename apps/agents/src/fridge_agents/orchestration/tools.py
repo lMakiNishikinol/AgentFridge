@@ -60,6 +60,7 @@ class OrchestrationTools:
     health: BaseTool
     meal: BaseTool
     night: BaseTool
+    enabled: frozenset[str] = frozenset({"recognize", "analyze"})
 
 
 def _not_enabled(capability: str) -> ErrorBody:
@@ -127,4 +128,8 @@ def build_orchestration_tools(
             raise ValueError("偏好推测包含当前批次之外的证据")
         return result
 
-    return OrchestrationTools(recognize, analyze, health, meal, night)
+    enabled = {"recognize", "analyze"}
+    for name, handler in (("health", health_handler), ("meal", meal_handler), ("night", night_handler)):
+        if handler is not None:
+            enabled.add(name)
+    return OrchestrationTools(recognize, analyze, health, meal, night, frozenset(enabled))
