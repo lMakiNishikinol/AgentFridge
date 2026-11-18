@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl, field_serializer, model_validator
 
 from fridge_agents.errors import AgentError
 
@@ -18,6 +18,11 @@ class KnowledgeSource(Model):
     url: HttpUrl
     version: str = Field(min_length=1)
     locator: str = Field(min_length=1, description="章节、表格行或页码")
+
+    @field_serializer("url")
+    def serialize_url(self, value: HttpUrl) -> str:
+        """检索来源随图状态写入 checkpoint 时使用字符串表示。"""
+        return str(value)
 
 
 class Conditions(Model):

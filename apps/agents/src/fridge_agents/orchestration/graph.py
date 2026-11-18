@@ -12,7 +12,8 @@ from fridge_bridge.runtime import (
     RuntimeResponse,
 )
 from langgraph.graph import END, START, StateGraph
-from pydantic import Field
+from langgraph.errors import GraphBubbleUp
+from pydantic import Field, ValidationError
 
 from fridge_agents.analysis.schemas import AnalysisInput, AnalysisResult
 from fridge_agents.orchestration.tools import NightResult, OrchestrationTools, PlanningResult
@@ -24,10 +25,19 @@ class DeviceInput(DTO):
     analysis_conditions: dict[str, object] = Field(default_factory=dict)
 
 
+class DeviceOutcome(DTO):
+    """本轮设备处理的结果，供业务入口关联原事件后映射。"""
+
+    state: Literal["succeeded", "waiting_user", "failed"]
+    missing_fields: list[str] = Field(default_factory=list)
+    error: ErrorBody | None = None
+
+
 class DeviceState(TypedDict):
     input: DeviceInput
-    vision_result: NotRequired[VisionResult]
+    vision_result: NotRequired[VisionResult | None]
     analysis_result: NotRequired[AnalysisResult | None]
+    outcome: NotRequired[DeviceOutcome | None]
 
 
 class ChatInput(DTO):
@@ -74,42 +84,110 @@ def _response(
 
 
 def build_device_graph(tools: OrchestrationTools) -> StateGraph[DeviceState]:
-    """单图识别后，仅对明确命名的单个物体继续分析。"""
+    """单一食品身份明确时分析已有信息，保留观察及独立失败。"""
 
     def recognize(state: DeviceState):
         value = DeviceInput.model_validate(state["input"])
-        result = tools.recognize.invoke({"request": value.vision})
-        return {"input": value, "vision_result": result, "analysis_result": None}
+        result, outcome = None, None
+        try:
+            result = tools.recognize.invoke({"request": value.vision})
+        except GraphBubbleUp:
+            raise
+        except ValueError:
+            outcome = DeviceOutcome(state="failed", error=ErrorBody(
+                code="INVALID_VISION_RESULT", message="识图结果校验或原事件关联失败",
+            ))
+        except Exception:
+            outcome = DeviceOutcome(state="failed", error=ErrorBody(
+                code="VISION_CALL_FAILED", message="识图调用失败",
+            ))
+        return {"input": value, "vision_result": result, "analysis_result": None, "outcome": outcome}
 
     def after_recognition(state: DeviceState):
         result = state["vision_result"]
+        if result is None:
+            return "finish_device"
         observation = result.response
         if (
             result.error is None
             and observation is not None
-            and observation.state == "identified"
             and len(observation.items) == 1
+            and observation.items[0].name
+            and "leftover_confirmation" not in observation.missing_fields
+            and "leftover_confirmation" not in observation.items[0].information_gaps
         ):
             return "analyze"
-        return END
+        return "finish_device"
 
     def analyze(state: DeviceState):
         value = state["input"]
-        observation = state["vision_result"].response
+        vision = state["vision_result"]
+        assert vision is not None
+        observation = vision.response
         assert observation is not None
-        request = AnalysisInput.model_validate({
-            **value.analysis_conditions,
-            "request_id": value.vision.request.request_id,
-            "food_name": observation.items[0].name,
-        })
-        return {"analysis_result": tools.analyze.invoke({"request": request})}
+        conditions = dict(value.analysis_conditions)
+        if observation.items[0].category == "leftover":
+            conditions["confirmed_leftover"] = True
+        try:
+            request = AnalysisInput.model_validate({
+                **conditions,
+                "request_id": value.vision.request.request_id,
+                "food_name": observation.items[0].name,
+            })
+        except ValidationError:
+            return {"outcome": DeviceOutcome(state="failed", error=ErrorBody(
+                code="INVALID_ANALYSIS_INPUT", message="食品分析条件校验失败，请核对重量、保存或日期信息",
+            ))}
+        try:
+            result = tools.analyze.invoke({"request": request})
+        except GraphBubbleUp:
+            raise
+        except Exception:
+            return {"outcome": DeviceOutcome(state="failed", error=ErrorBody(
+                code="ANALYSIS_CALL_FAILED", message="食品分析调用失败",
+            ))}
+        return {"analysis_result": result}
+
+    def finish_device(state: DeviceState):
+        if state["outcome"] is not None:
+            return {}
+        vision = state["vision_result"]
+        assert vision is not None
+        if vision.error is not None:
+            return {"outcome": DeviceOutcome(
+                state="failed", error=ErrorBody(**vision.error.model_dump()),
+            )}
+        observation = vision.response
+        if observation is None:
+            return {"outcome": DeviceOutcome(state="failed", error=ErrorBody(
+                code="INVALID_VISION_RESULT", message="识图未返回有效观察",
+            ))}
+        missing = set(observation.missing_fields)
+        for item in observation.items:
+            missing.update(item.information_gaps)
+        if len(observation.items) != 1 or not observation.items[0].name:
+            missing.add("food_identity")
+        analysis = state["analysis_result"]
+        if analysis is not None:
+            missing.update(analysis.missing_fields)
+            if analysis.status == "error" or analysis.error is not None:
+                error = ErrorBody(code="ANALYSIS_FAILED", message="食品分析失败")
+                if analysis.error is not None:
+                    error = ErrorBody(**analysis.error.model_dump())
+                return {"outcome": DeviceOutcome(state="failed", missing_fields=sorted(missing), error=error)}
+        outcome = "waiting_user" if missing else "succeeded"
+        return {"outcome": DeviceOutcome(state=outcome, missing_fields=sorted(missing))}
 
     graph = StateGraph(DeviceState)
     graph.add_node("recognize", recognize)
     graph.add_node("analyze", analyze)
+    graph.add_node("finish_device", finish_device)
     graph.add_edge(START, "recognize")
-    graph.add_conditional_edges("recognize", after_recognition, {"analyze": "analyze", END: END})
-    graph.add_edge("analyze", END)
+    graph.add_conditional_edges(
+        "recognize", after_recognition, {"analyze": "analyze", "finish_device": "finish_device"},
+    )
+    graph.add_edge("analyze", "finish_device")
+    graph.add_edge("finish_device", END)
     return graph
 
 

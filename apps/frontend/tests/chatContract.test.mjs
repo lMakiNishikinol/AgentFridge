@@ -8,8 +8,9 @@ const fixtures = JSON.parse(readFileSync(new URL(
 ), 'utf8'))
 
 test('frontend W08 accepts main and preserves both conversation identifiers', () => {
-  const request = chatRequestSchema.parse({ ...fixtures.chat, agent: 'main' })
-  assert.equal(chatRequestSchema.safeParse(fixtures.chat).success, false)
+  const request = chatRequestSchema.parse(fixtures.chat)
+  assert.equal(request.agent, 'main')
+  assert.equal(chatRequestSchema.safeParse({ ...request, agent: 'health' }).success, false)
   const existing = { ...request, route_id: '1234abcd', thread_id: 'thread_1',
     reply_to_request_id: 'previous_request' }
   assert.deepEqual(chatRequestSchema.parse(existing), existing)
