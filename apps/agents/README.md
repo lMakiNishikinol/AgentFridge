@@ -18,11 +18,80 @@
 | `build_chat_graph(tools)` | `{"input": {"request": planner_request, "route": "health"}}` 或 `route="meal"`。本地由可信调用方选路，`context` 可选。 | ③④输出 `PlanningResult`。回复、补问和失败在 `response` 中映射为 `EntryResponse`。草稿保留在 `result.proposal`，等候业务流程处理。 |
 | `build_night_graph(tools)` | `{"request": night_request}`，用共享 `NightRequest`。 | ⑤输出 `NightResult`。偏好推测保留在 `result.inference`，等候受控写回。明确无变更或失败映射为 `RuntimeResponse`。 |
 
-③④⑤目前保留占位，默认返回 `CONTRACT_NOT_ENABLED`。接入 C 的实现时，组装可传入 `health_handler(request, context)`、`meal_handler(request, context)` 或 `night_handler(request)`。A 可先注入固定 `meal_handler` 验证编排。先运行图构建器，再调用 `.compile()`。正式 Router、worker、复核与业务写回待接线。[主编排程序开发方案](../../docs/方案/专题/主编排程序开发方案.md)
+③④⑤目前保留占位，默认返回 `CONTRACT_NOT_ENABLED`。接入 C 的实现时，组装可传入 `health_handler(request, context)`、`meal_handler(request, context)` 或 `night_handler(request)`。`tools.enabled` 表示已绑定的处理函数。原 `build_chat_graph` 保留兼容，新增主程序使用下方的 `build_main_graph` 和 `AgentRuntime`。[主编排程序开发方案](../../docs/方案/专题/主编排程序开发方案.md)
 
 安装项目依赖后，在 `apps/agents` 运行 `python -m pytest tests/test_orchestration.py --basetemp <非 C 盘专用测试目录>`，用离线识图提供方和目录样例验证①②及占位行为。pytest 会清空所指定的测试目录。
 
 设备图的 `finish_device` 汇总流程结果，后续业务适配可由该节点接页面与写回。原始观察继续保存事件、版本和帧引用，当前数据库版本由业务接收端核对。图编译时可注入 checkpointer，测试覆盖②工具内暂停后恢复、原事件①调用一次及含来源 URL 的②结果序列化。正式持久恢复由 worker 与 AgentArts 接线后验收。
+
+## 主入口与④读取编排
+
+`orchestration/main.py` 的 `build_main_graph(tools, services)` 返回未编译的 `StateGraph`，可继续添加节点、条件边及子图，再注入 checkpointer。内置规则 Router 支持普通查询、③、④及④→③复合请求；可用 `MainServices.router` 换成结构化模型路由。普通查询未绑定 `query_handler` 时先澄清意图。真实查询、③④⑤规划及独立复核仍由对应处理函数提供。
+
+`MainInput` 包含既有 `PlannerRequest`、可信 `RunScope(household_id, task_id, input_version)`、可选上下文和当次条件。家庭作用域须由鉴权适配器提供。`MainReply` 要求新请求与调用标识、相同家庭／任务／会话、当前 `reply_to_request_id` 及递增一版的输入。主图使用原生 `interrupt`／`Command`；补答保留历轮原话、合并当次条件并清除旧上下文和未保存草稿，复合请求按新版本重新规划。
+
+`orchestration/meal.py` 的 `build_meal_graph(MealServices(...))` 有两条互斥路径。
+
+| `RetrievalPlan.mode` | 执行与汇合 |
+| --- | --- |
+| `parallel` | 事先提供查询，同时启动 T01 和菜谱检索；使用多前驱边，两路完成后仅汇合一次。 |
+| `dependent` | 先取本轮 T01，核对作用域和必要条件，再构造查询并检索。T01 失败或关键缺项时不检索。 |
+
+两路输出必须匹配同一家庭、任务和输入版本，T01 还须匹配授权 `context_id`。读取失败、缺必要信息、无候选及可选历史缺失分别处理。菜谱草稿须绑定本轮库存／画像版本。
+
+```python
+from fridge_agents.orchestration.main import MainServices
+from fridge_agents.orchestration.meal import MealServices, build_meal_graph
+from fridge_agents.orchestration.runtime import AgentRuntime
+
+meal = build_meal_graph(MealServices(
+    read_context=read_context,           # (MealInput) -> ScopedRead[ContextResult]
+    search=search,                       # (MealInput, query) -> ScopedRead[RecipeSearchData]
+    build_query=build_query,             # (MealInput, ContextResult) -> str
+    meal_handler=meal_handler,           # (MealInput, ContextResult, RecipeSearchData) -> PlanningResult
+    check_requirements=check_requirements,  # 可省略；返回补问、失败或 None
+)).compile()
+runtime = AgentRuntime(tools, MainServices(meal_graph=meal, retrieval=retrieval_plan))
+response = runtime.plan(main_input)
+# 收到当前回合补答后：runtime.resume(main_input, main_reply)
+```
+
+此读取编排的 `meal_handler` 接收完整候选，属于④的内部规划回调；原五工具工厂的两参数 `meal_handler(request, context)` 继续兼容。默认装配不启用新 meal 子图，固定样例明确注入它。C 后续替换 `retrieval`、`build_query`、`check_requirements` 和规划回调，无须重写汇合或恢复逻辑。
+
+## 复核、恢复和外部适配
+
+- `review.py` 提供 `build_review_graph(ReviewServices(...))`，可作为 `MainServices.proposal_graph` 接入。回调依次保存草稿、执行规则、取得可信独立复核调用身份、复核并记录证据。校验同一提案引用／版本／哈希，复核通过项不能超出规则合格项。自动修订最多一次，修订后重新跑两关。每个分支的草稿及结果保存在 `results`／`proposal_results`；默认无复核实现时草稿标为 `draft/blocked`。这些 DTO 为图内接口，未修改公共 T04/T05 机器契约，也未实现 W11 事务。
+- `checkpoints.py` 提供本地 `FileCheckpointSaver(Path(...))`，原子保存 checkpoint 与 pending writes，使用具名读取模型和显式序列化允许列表。新建运行时可恢复已汇合的读取和当前补问。扩展自定义状态类型时传入自己的 `serde`。文件目录需放在持久卷；默认内存 saver 仅用于单进程开发。
+- `runtime.py` 的 `AgentRuntime` 提供 `plan`、`resume`、`recognize`、`review`、`night`。相同请求重放复用结果，同任务异内容冲突，补答只消费当前等待回合。未完成的过期调用不继续执行。进程内按任务加锁；多实例的租约代次、认领和回执去重由业务 worker 提供，文件 saver 不替代分布式调度。
+- `adapters.py` 的 `RecipeSearchClient` 调用已有 `/v1/recipes/search`；`StreamableMCPClient` 支持本项目业务工具所需的初始化、可选会话头、JSON／SSE 回执及协议版本核对。`ToolExecutor` 在发送前登记稳定 `execution_id`／`operation_id`；未知写入只沿原标识对账，确认 `NOT_STARTED` 才以同一标识重试。启动时注入端点、令牌和对账函数，每轮使用对应请求／上下文的执行器。
+- `night.py` 的 `NightBatchRunner.run_once(requests)` 接收授权证据批，⑤未启用时跳过且不消耗增量。`AgentRuntime.night` 持久保存提取结果后再调 `commit_night(request, inference)`，中断后无需重新提取；实际 T07 适配须经上述稳定操作标识对账。定时触发、PostgreSQL 增量读取与业务事务由本地调度／后端接入。
+
+LangGraph 的[中断与恢复](https://docs.langchain.com/oss/python/langgraph/interrupts)及[图 API](https://docs.langchain.com/oss/python/langgraph/use-graph-api)可用于继续增加审查、人工等待和协作节点。`AgentRuntime.resume` 当前处理主图的用户补答；自定义子图的其他中断须由对应入口扩展恢复协议。
+
+## 本地复现与 AgentArts 镜像
+
+在 `apps/agents` 安装本包及本地公共包后运行，固定样例无模型或业务网络调用，默认③④⑤工具仍未启用。
+
+```powershell
+python -m fridge_agents.orchestration.demo --mode parallel --checkpoint-dir .local/demo-parallel
+python -m fridge_agents.orchestration.demo --mode dependent --checkpoint-dir .local/demo-dependent
+New-Item -ItemType Directory -Force .local | Out-Null
+python -B -m pytest tests ../../packages/nutrition-core/tests -q --basetemp "$PWD/.local/tests"
+```
+
+并行样例输出 `reads_overlapped=true`，依赖串行输出 `false`。两者以相同固定候选产生待复核草稿，响应为 `draft/blocked`，不是已确认菜谱。pytest 会清理指定的专用测试目录。测试包括①②调用、③④⑤占位、双路完成次序、作用域冲突、关键缺项、无候选、文件恢复、补答重放、复合请求条件更新、独立复核身份／哈希／选项、未知写入对账和夜间恢复。
+
+`agentarts.py` 通过可选依赖 `agentarts-sdk==0.1.10` 装配实际 SDK。安装 `.[dev,agentarts]` 可运行 `/invocations` 的本地 HTTP 测试；没有 SDK 时该项跳过。启动工厂由 `AGENTFRIDGE_RUNTIME_FACTORY=模块:函数` 指定，返回 `(AgentRuntime, authorize)`。`authorize(Invocation, RequestContext)` 必须校验平台身份及请求归属，绑定可信家庭、工具授权和媒体映射后返回 `Invocation`，不要使用示例中的测试放行函数部署。支持 `R01`、`R02`、`review`、`night`、`resume` 分发；`resume.input` 为 `{original, reply}`。R01 在授权／媒体适配后使用 B 的 `VisionInput`，公共 `VisionRequest` 的媒体下载与解析仍需目标环境提供。
+
+从仓库根构建与验证 Linux 镜像。
+
+```powershell
+docker build -f apps/agents/Dockerfile -t agentfridge-agents:local .
+docker run --rm agentfridge-agents:local python -m fridge_agents.orchestration.demo --mode parallel --checkpoint-dir /tmp/demo
+# 配好应用工厂、环境配置和持久卷后，以默认 CMD 启动 SDK。
+```
+
+Dockerfile 的上下文白名单排除 `.env`、`.local`、虚拟环境和缓存。现有依赖快照基于 Windows／Python 3.12，SDK 固定为 0.1.10，SDK 间接依赖尚非带哈希的跨平台锁。目标云架构、SWR 仓库、运行时身份、MCP／RAG 端点和媒体访问配置需在发布时核对。镜像本地验证、AgentArts 发布和真实云地联调分别记录。[SDK 入口文档](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_038.html)
 
 ## 已有子图与部署
 
