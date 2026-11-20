@@ -12,9 +12,6 @@ from app.core.config import BACKEND_ROOT
 
 def contract_document():
     bindings = [
-        ("POST", "/food-events", "device", "EdgeEventMetadata", "EventAccepted"),
-        ("GET", "/food-events/{event_id}", "user", None, "FoodEvent"),
-        ("POST", "/food-events/{event_id}/resolve", "user", "EventResolution", "FoodEvent"),
         (
             "POST",
             "/food-events/{event_id}/reshoot",

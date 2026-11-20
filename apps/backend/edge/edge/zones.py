@@ -241,7 +241,9 @@ class ZoneStateMachine:
                 reason="gate_missing",
             )
 
-        direction = direction_for(state.origin, zone, invert=self._config.invert)
+        # Observation.zone already contains the mount inversion applied by zone_of.
+        # Both values here are semantic inside/outside, not raw image coordinates.
+        direction = direction_for(state.origin, zone)
         if direction == "ambiguous":
             state.origin = zone
             state.origin_at = at
