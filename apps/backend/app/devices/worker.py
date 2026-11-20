@@ -150,7 +150,7 @@ class DeviceProcessor:
 
         device = build_device_graph(
             build_orchestration_tools(RunnableLambda(recognize), self.analysis)
-        )
+        ).compile()
         media_ref = event.receipt_id
         started = perf_counter()
         with TemporaryDirectory(prefix="crop-", dir=self.stage) as temp:
