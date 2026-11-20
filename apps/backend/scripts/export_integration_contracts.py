@@ -1,4 +1,4 @@
-"""Export reserved boundary schemas separately from implemented HTTP OpenAPI."""
+"""Export device and vision boundary schemas separately from HTTP OpenAPI."""
 
 import argparse
 import json
@@ -11,14 +11,15 @@ from app.vision.contracts import VisionObservation, VisionRequest
 def contract_document():
     return {
         "contract_version": "vision-reservation-0.1",
-        "status": "reserved_not_enabled",
-        "http_routes_registered": False,
-        "reserved_http_binding": {
+        "status": "w04_enabled",
+        "http_routes_registered": True,
+        "http_binding": {
             "method": "POST",
             "path": "/api/v1/food-events",
             "content_type": "multipart/form-data",
             "metadata": "EdgeEventMetadata JSON",
             "files": "one cropped object image matched by frame_id",
+            "source": "optional crop provenance JSON",
         },
         "schemas": {
             model.__name__: model.model_json_schema()
@@ -34,7 +35,7 @@ def contract_document():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Export disabled device/vision integration contracts"
+        description="Export device and vision integration contracts"
     )
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -43,10 +44,10 @@ def main():
     if args.check:
         if not target.exists() or target.read_text(encoding="utf-8") != content:
             raise SystemExit("Reserved integration schema snapshot is stale")
-        print("Reserved integration schemas match; no HTTP endpoints were registered.")
+        print("Device and vision integration schemas match.")
     else:
         target.write_text(content, encoding="utf-8", newline="\n")
-        print("Exported reserved integration schemas (not implemented HTTP routes).")
+        print("Exported device and vision integration schemas.")
 
 
 if __name__ == "__main__":

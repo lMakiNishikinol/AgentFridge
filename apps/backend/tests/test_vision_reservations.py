@@ -160,8 +160,7 @@ def test_reserved_implementations_fail_without_creating_an_acceptance():
     assert second.value.status == 503
 
 
-def test_reserved_contracts_do_not_change_the_implemented_http_surface(unit_client):
+def test_device_binding_is_registered_and_mcp_remains_reserved(unit_client):
     paths = unit_client.get("/openapi.json").json()["paths"]
-    assert len(paths) == 24 and sum(len(operations) for operations in paths.values()) == 26
-    assert "/api/v1/food-events" not in paths and "/mcp" not in paths
-    assert contract_document()["http_routes_registered"] is False
+    assert "post" in paths["/api/v1/food-events"] and "/mcp" not in paths
+    assert contract_document()["http_routes_registered"] is True
