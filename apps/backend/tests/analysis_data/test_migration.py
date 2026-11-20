@@ -33,7 +33,8 @@ def recorded_revision():
 
 def test_revision_has_one_business_head_and_expected_parent():
     graph, revision, _, _ = recorded_revision()
-    assert graph.get_heads() == ["20261110_pg_0002"]
+    assert graph.get_heads() == ["20261119_pg_0003"]
+    assert graph.get_revision("20261119_pg_0003").down_revision == "20261110_pg_0002"
     assert revision.down_revision == "20261109_pg_0001"
     assert len([r for r in graph.walk_revisions() if r.revision == revision.revision]) == 1
 
