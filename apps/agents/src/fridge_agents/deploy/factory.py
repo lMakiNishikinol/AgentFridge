@@ -1,0 +1,211 @@
+"""AgentArts 运行时装配。
+
+入口：`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build`
+（见 orchestration/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
+
+未实现的子智能体不注入假 handler：③④⑤保持 `CONTRACT_NOT_ENABLED`，由
+`AGENTFRIDGE_MEAL_SERVICES` / `AGENTFRIDGE_REVIEW_ADAPTER` / `AGENTFRIDGE_NIGHT_ADAPTER`
+按模块:函数接入。
+"""
+
+import importlib
+import logging
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+from pydantic import SecretStr
+
+from fridge_agents.analysis.graph import build_analysis_agent
+from fridge_agents.analysis.tools import build_catalog_tools, load_catalog
+from fridge_agents.config import Workspace
+from fridge_agents.deploy.auth import (
+    AuthorizationRegistry,
+    StaticAuthorizationRegistry,
+    build_authorizer,
+    parse_dev_registry,
+)
+from fridge_agents.deploy.media import MediaFetcher
+from fridge_agents.deploy.models import BailianHttpConnection, HttpVisionProvider
+from fridge_agents.deploy.settings import Settings, SettingsError
+from fridge_agents.orchestration.adapters import StreamableMCPClient, ToolExecutor
+from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
+from fridge_agents.orchestration.main import MainServices
+from fridge_agents.orchestration.meal import MealInput, MealServices, ScopedRead, build_meal_graph
+from fridge_agents.orchestration.runtime import AgentRuntime
+from fridge_agents.orchestration.tools import build_orchestration_tools
+from fridge_agents.vision.graph import build_vision_agent
+
+log = logging.getLogger("fridge_agents.deploy")
+
+
+def load_target(target: str) -> object:
+    """解析 `模块:函数` 形式的注入表达式。"""
+    module, separator, function = target.partition(":")
+    if not separator or not module or not function:
+        raise SettingsError(f"注入表达式必须是 模块:函数，收到 {target!r}")
+    try:
+        resolved = getattr(importlib.import_module(module), function)
+    except (ImportError, AttributeError) as exc:
+        raise SettingsError(f"无法加载注入对象 {target}") from exc
+    if not callable(resolved):
+        raise SettingsError(f"注入对象 {target} 不可调用")
+    return resolved
+
+
+def instantiate(target: str) -> object:
+    """加载并调用注入对象；构造失败统一转成配置错误，便于在启动阶段定位。"""
+    factory = load_target(target)
+    try:
+        return factory()
+    except SettingsError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - 注入对象的任意异常都应表现为配置错误
+        raise SettingsError(f"注入对象 {target} 构造失败：{type(exc).__name__}") from exc
+
+
+def build_registry(settings: Settings) -> AuthorizationRegistry:
+    if settings.registry_factory:
+        registry = instantiate(settings.registry_factory)
+        if not hasattr(registry, "lookup"):
+            raise SettingsError("授权登记工厂必须返回带 lookup(identity) 的对象")
+        return registry
+    log.warning("使用 AGENTFRIDGE_DEV_REGISTRY 联调登记表；正式演示前必须换成真实授权登记")
+    return StaticAuthorizationRegistry(parse_dev_registry(settings.dev_registry))
+
+
+def mcp_client(settings: Settings) -> StreamableMCPClient:
+    """每轮新建：会话状态属于单次调用，不能跨轮复用。"""
+    if settings.mcp is None:
+        raise SettingsError("未配置 AGENTFRIDGE_MCP_ENDPOINT，无法发起业务工具调用")
+    return StreamableMCPClient(
+        settings.mcp.endpoint,
+        SecretStr(settings.mcp.token),
+        protocol_version=settings.mcp.protocol_version,
+        timeout=settings.mcp.timeout,
+    )
+
+
+def make_read_context(settings: Settings) -> Callable[[MealInput], ScopedRead]:
+    """T01 授权上下文读取；④的 MealServices 可直接注入本函数。"""
+
+    def read_context(value: MealInput) -> ScopedRead:
+        executor = ToolExecutor(
+            settings.tool_state_dir,
+            value.request.request_id,
+            value.request.context_id,
+            transport=mcp_client(settings),
+        )
+        return executor.read_context(value)
+
+    return read_context
+
+
+def _rag_service(settings: Settings, workspace: Workspace):
+    """进程内知识检索（B 的 food RAG）；仅在配置索引文件时启用。"""
+    if settings.rag is None or settings.rag.index_path is None:
+        return None
+    from fridge_agents.analysis.rag.chain import BailianAnswerProvider, FoodRagService
+    from fridge_agents.analysis.rag.embeddings import BailianEmbeddings
+    from fridge_agents.analysis.rag.retriever import FoodRetriever
+
+    connection = BailianHttpConnection(
+        settings.model.base_url, settings.model.api_key, timeout=settings.model.timeout
+    )
+    embeddings = BailianEmbeddings(connection)
+    retriever = FoodRetriever.load(workspace, settings.rag.index_path, embeddings)
+    return FoodRagService(retriever, BailianAnswerProvider(connection))
+
+
+def _nutrition_rag(settings: Settings, catalog):
+    """营养候选检索（A 的 RAG API）；需要正式参考目录。"""
+    if settings.rag is None:
+        return None
+    from fridge_agents.analysis.nutrition_rag import NutritionRagClient
+
+    return NutritionRagClient(settings.rag.base_url, settings.rag.api_token, catalog)
+
+
+def _meal_graph(settings: Settings):
+    if settings.meal_services is None:
+        return None
+    services = instantiate(settings.meal_services)
+    if not isinstance(services, MealServices):
+        raise SettingsError("AGENTFRIDGE_MEAL_SERVICES 必须返回 MealServices")
+    return build_meal_graph(services).compile()
+
+
+def _review_adapter(settings: Settings):
+    if settings.review_adapter is None:
+        return None
+    reviewer = instantiate(settings.review_adapter)
+    if not callable(reviewer):
+        raise SettingsError("AGENTFRIDGE_REVIEW_ADAPTER 必须返回可调用对象")
+    return reviewer
+
+
+def _night_adapter(settings: Settings) -> tuple:
+    if settings.night_adapter is None:
+        return None, None, None
+    adapter = instantiate(settings.night_adapter)
+    if not isinstance(adapter, Mapping):
+        raise SettingsError("AGENTFRIDGE_NIGHT_ADAPTER 必须返回 {handler, commit, reconcile} 映射")
+    return adapter.get("handler"), adapter.get("commit"), adapter.get("reconcile")
+
+
+def _identity_factory(settings: Settings):
+    if settings.identity_factory is None:
+        return None
+    factory = instantiate(settings.identity_factory)
+    if not callable(factory):
+        raise SettingsError("AGENTFRIDGE_IDENTITY_FACTORY 必须返回可调用对象")
+    return factory
+
+
+def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
+    settings = settings or Settings.from_env()
+    workspace = Workspace(settings.workspace)
+    # 必须在导入 LangChain / Pillow 之后、首次使用之前调用，缓存才会落在工作区。
+    workspace.configure_process()
+
+    catalog = load_catalog(workspace, settings.catalog)
+    vision = build_vision_agent(
+        HttpVisionProvider(
+            settings.model.base_url,
+            settings.model.api_key,
+            model=settings.model.vision_model,
+            timeout=settings.model.timeout,
+        ),
+        workspace,
+    )
+    analysis = build_analysis_agent(
+        build_catalog_tools(catalog),
+        _rag_service(settings, workspace),
+        nutrition_rag=_nutrition_rag(settings, catalog),
+    )
+
+    night_handler, commit_night, reconcile_night = _night_adapter(settings)
+    tools = build_orchestration_tools(vision, analysis, night_handler=night_handler)
+    runtime = AgentRuntime(
+        tools,
+        MainServices(meal_graph=_meal_graph(settings)),
+        checkpointer=FileCheckpointSaver(Path(settings.checkpoint_dir)),
+        reviewer=_review_adapter(settings),
+        commit_night=commit_night,
+        reconcile_night=reconcile_night,
+    )
+
+    fetcher = MediaFetcher(settings.media)
+    authorize = build_authorizer(
+        build_registry(settings),
+        fetcher,
+        settings.identity_field,
+        identity_factory=_identity_factory(settings),
+    )
+    log.info(
+        "AgentArts 运行时已装配：workspace=%s model=%s enabled=%s 工具=%s",
+        workspace.root,
+        settings.model.vision_model,
+        sorted(tools.enabled),
+        settings.entry_flags,
+    )
+    return runtime, authorize

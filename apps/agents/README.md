@@ -81,17 +81,37 @@ python -B -m pytest tests ../../packages/nutrition-core/tests -q --basetemp "$PW
 
 并行样例输出 `reads_overlapped=true`，依赖串行输出 `false`。两者以相同固定候选产生待复核草稿，响应为 `draft/blocked`，不是已确认菜谱。pytest 会清理指定的专用测试目录。测试包括①②调用、③④⑤占位、双路完成次序、作用域冲突、关键缺项、无候选、文件恢复、补答重放、复合请求条件更新、独立复核身份／哈希／选项、未知写入对账和夜间恢复。
 
-`agentarts.py` 通过可选依赖 `agentarts-sdk==0.1.10` 装配实际 SDK。安装 `.[dev,agentarts]` 可运行 `/invocations` 的本地 HTTP 测试；没有 SDK 时该项跳过。启动工厂由 `AGENTFRIDGE_RUNTIME_FACTORY=模块:函数` 指定，返回 `(AgentRuntime, authorize)`。`authorize(Invocation, RequestContext)` 必须校验平台身份及请求归属，绑定可信家庭、工具授权和媒体映射后返回 `Invocation`，不要使用示例中的测试放行函数部署。支持 `R01`、`R02`、`review`、`night`、`resume` 分发；`resume.input` 为 `{original, reply}`。R01 在授权／媒体适配后使用 B 的 `VisionInput`，公共 `VisionRequest` 的媒体下载与解析仍需目标环境提供。
+`agentarts.py` 通过可选依赖 `agentarts-sdk==0.1.10` 装配实际 SDK。安装 `.[dev,agentarts]` 可运行 `/invocations` 的本地 HTTP 测试；没有 SDK 时该项跳过。启动工厂由 `AGENTFRIDGE_RUNTIME_FACTORY=模块:函数` 指定，返回 `(AgentRuntime, authorize)`；本项目默认装配为 `fridge_agents.deploy.factory:build`（见下节）。`authorize(Invocation, RequestContext)` 必须校验平台身份及请求归属，绑定可信家庭、工具授权和媒体映射后返回 `Invocation`，不要使用示例中的测试放行函数部署。支持 `R01`、`R02`、`review`、`night`、`resume` 分发；`resume.input` 为 `{original, reply}`。R01 在授权／媒体适配后使用 B 的 `VisionInput`，公共 `VisionRequest` 的媒体下载与解析仍需目标环境提供。
 
 从仓库根构建与验证 Linux 镜像。
 
 ```powershell
-docker build -f apps/agents/Dockerfile -t agentfridge-agents:local .
+docker buildx build --platform linux/arm64 -f apps/agents/Dockerfile -t agentfridge-agents:local --load .
 docker run --rm agentfridge-agents:local python -m fridge_agents.orchestration.demo --mode parallel --checkpoint-dir /tmp/demo
-# 配好应用工厂、环境配置和持久卷后，以默认 CMD 启动 SDK。
+docker run --rm --env-file apps/agents/deploy.env agentfridge-agents:local python -m fridge_agents.deploy.smoke
 ```
 
 Dockerfile 的上下文白名单排除 `.env`、`.local`、虚拟环境和缓存。现有依赖快照基于 Windows／Python 3.12，SDK 固定为 0.1.10，SDK 间接依赖尚非带哈希的跨平台锁。目标云架构、SWR 仓库、运行时身份、MCP／RAG 端点和媒体访问配置需在发布时核对。镜像本地验证、AgentArts 发布和真实云地联调分别记录。[SDK 入口文档](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_038.html)
+
+### 部署装配（`deploy` 包）
+
+`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build` 时，`serve.py` 用 `deploy.factory` 装配真实运行时并返回 `(AgentRuntime, authorize)`。环境变量模板见 [deploy.env.example](deploy.env.example)，变量含义与验收步骤见[上云部署清单](../../../deliverables/智能冰箱/AgentArts上云部署清单_20261121.md)。
+
+| 模块 | 职责 |
+| --- | --- |
+| `deploy/settings.py` | 只读环境变量；缺项一次性报全量名字并启动失败，凭据不进 `repr`／日志 |
+| `deploy/models.py` | `HttpVisionProvider` 与 `BailianHttpConnection`：把原 Windows 百炼 CLI 换成 HTTPS，端点白名单、请求体与错误码对齐 `bailian_bridge.mjs`，识图复用 `read_completion` |
+| `deploy/media.py` | OBS 图片下载：https + 域名白名单 + 大小上限 + SHA-256 校验，落盘到工作区内供识图节点使用 |
+| `deploy/auth.py` | `authorize`：平台身份 → 登记 → 入口／作用域／任务／图片授权校验，未登记即拒绝；无放行分支 |
+| `deploy/factory.py` | 装配运行图、检查点卷、模型连接与授权；输出 `make_read_context`（T01 读取）供④注入 |
+| `deploy/smoke.py` | 容器冒烟：只验证配置与装配，不发外部请求、不启动 SDK |
+
+接入规则：
+
+- ③④⑤未实现时保持 `CONTRACT_NOT_ENABLED`。用 `AGENTFRIDGE_MEAL_SERVICES`、`AGENTFRIDGE_REVIEW_ADAPTER`、`AGENTFRIDGE_NIGHT_ADAPTER`（均为 `模块:函数`）注入真实实现，不写占位 handler。
+- 授权登记必须二选一：`AGENTFRIDGE_REGISTRY_FACTORY`（真实登记）或 `AGENTFRIDGE_DEV_REGISTRY`（联调 JSON，启动时打印警告，不得用于正式演示）。两者皆缺则启动失败。
+- 平台身份字段由 `AGENTFRIDGE_IDENTITY_FIELD` 指定；`RequestContext` 的实际字段名须在装好 SDK 后核对，取不到身份即拒绝，绝不匿名放行。字段差异较大时用 `AGENTFRIDGE_IDENTITY_FACTORY` 替换提取逻辑。
+- 图片目录必须位于工作区内（`workspace.inside` 会校验），默认 `.local/media`；检查点与工具登记须挂持久卷，且第一阶段实例数固定为 1（文件型 checkpointer 单写者）。
 
 ## 已有子图与部署
 
