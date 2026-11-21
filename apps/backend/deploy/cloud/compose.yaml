@@ -1,0 +1,70 @@
+# 云服务器（单机）部署编排：PostgreSQL + 业务后端 + MCP 中转 + RAG 检索 API。
+# 前端静态站与 TLS 由宿主 nginx 承担（见 nginx.site.conf）。
+#
+# 使用：把仓库源码解压到 ./repo 后
+#   docker compose --env-file ./env/compose.env up -d --build
+name: agentfridge-cloud
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C --auth-host=scram-sha-256"
+    command: ["postgres", "-c", "timezone=UTC", "-c", "shared_buffers=192MB", "-c", "max_connections=80"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./repo
+      dockerfile: apps/backend/Dockerfile
+    image: agentfridge-backend:local
+    env_file: ./env/backend.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - backend_data:/data
+    restart: unless-stopped
+
+  relay:
+    build:
+      context: ./repo
+      dockerfile: apps/relay/Dockerfile
+    image: agentfridge-relay:local
+    env_file: ./env/relay.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8010:8010"
+    restart: unless-stopped
+
+  rag:
+    build:
+      context: ./repo
+      dockerfile: RAG/Dockerfile
+    image: agentfridge-rag:local
+    env_file: ./env/rag.env
+    volumes:
+      - rag_data:/data
+    ports:
+      - "127.0.0.1:8092:8092"
+    restart: unless-stopped
+
+volumes:
+  # 复用已初始化的数据卷，迁移时不重建数据库。
+  postgres_data:
+    external: true
+    name: agentfridge-postgres_postgres_data
+  backend_data:
+  rag_data:
