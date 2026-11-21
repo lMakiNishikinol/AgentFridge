@@ -105,7 +105,11 @@ def extract_identity(context, field: str) -> str:
 
 
 def _candidates(context):
-    """依次列出可能携带身份字段的映射。只按固定顺序查找，不猜业务字段。"""
+    """依次列出可能携带身份字段的映射。只按固定顺序查找，不猜业务字段。
+
+    AgentArts SDK 0.1.10 的 `RequestContext` 只有 request_id／session_id／request
+    三个字段，因此 `context.request.headers` 必须覆盖。
+    """
     found: list[Mapping] = []
 
     def push(value) -> None:
@@ -116,6 +120,10 @@ def _candidates(context):
         value = getattr(context, name, None)
         push(getattr(value, "headers", None))
         push(value)
+    request = getattr(context, "request", None)
+    if request is not None:
+        push(getattr(request, "headers", None))
+        push(request)
     push(context)
     if isinstance(context, Mapping):
         push(context.get("headers"))
