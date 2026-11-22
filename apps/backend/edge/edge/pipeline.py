@@ -248,7 +248,22 @@ class Pipeline:
 
     # -- publication -----------------------------------------------------
     def _publish(self, decision: Decision, *, degraded: str | None = None) -> StepOutcome:
-        best = choose(self._qualities.get(decision.track_id, []), self.weights)  # type: ignore[arg-type]
+        history = self._qualities.get(decision.track_id, [])
+        if not self.config.publish.publish_motion_only:
+            # Use only evidence from this crossing. A detector frame from an
+            # earlier crossing or an evicted frame cannot justify publication.
+            detected = [
+                quality for quality in history
+                if quality.area_norm >= self.min_publish_area_norm
+                and (buffered := self.ring.get(quality.frame_id)) is not None
+                and any(
+                    item.track_id == decision.track_id and item.origin == "detector"
+                    for item in buffered.detections
+                )
+            ]
+            if detected:
+                history = detected
+        best = choose(history, self.weights)  # type: ignore[arg-type]
         if best is None:
             self._log("warning", "no_frame", track_id=decision.track_id)
             return StepOutcome(decision, error="no_frame")

@@ -14,6 +14,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.protocol import Envelope, success
 from app.db.session import create_database
+from app.devices.router import router as devices_router
 from app.inventory.router import router as inventory_router
 from app.jobs.router import router as tasks_router
 from app.jobs.updates import router as updates_router
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
     app.include_router(sessions_router)
     app.include_router(inventory_router)
     app.include_router(tasks_router)
+    app.include_router(devices_router)
     app.include_router(updates_router)
     app.include_router(media_router)
     app.include_router(profile_router)
