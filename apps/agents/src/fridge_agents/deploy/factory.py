@@ -149,7 +149,10 @@ def _night_adapter(settings: Settings) -> tuple:
     adapter = instantiate(settings.night_adapter)
     if not isinstance(adapter, Mapping):
         raise SettingsError("AGENTFRIDGE_NIGHT_ADAPTER 必须返回 {handler, commit, reconcile} 映射")
-    return adapter.get("handler"), adapter.get("commit"), adapter.get("reconcile")
+    handler = adapter.get("handler")
+    if not callable(handler):
+        raise SettingsError("AGENTFRIDGE_NIGHT_ADAPTER 的 handler 必须为可调用对象")
+    return handler, adapter.get("commit"), adapter.get("reconcile")
 
 
 def _identity_factory(settings: Settings):
