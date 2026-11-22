@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import pytest
 from dataclasses import replace
 from datetime import timedelta
 
@@ -15,8 +16,9 @@ from edge.tracker import PassthroughTracker
 from support import SingleTrackTracker, crossing_frames, detection, frame
 
 
-def build(tmp_path, tracker=None):
+def build(tmp_path, tracker=None, *, invert=False):
     config = default_config(str(tmp_path / "data"))
+    config = replace(config, zone=replace(config.zone, invert=invert))
     publisher = Publisher(config.publish)
     publisher.ensure_layout()
     pipeline = Pipeline(
@@ -57,6 +59,20 @@ def test_one_complete_crossing_publishes_exactly_one_packet(tmp_path):
     assert metadata["evidence"]["zones"] == ["outside", "gate", "inside"]
     assert source["detections"][0]["track_id"] == "trk_1"
     assert source["detections"][0]["detector_label"] == "bottle"
+
+
+@pytest.mark.parametrize('centers,direction,zones', [
+    ((135,130,90,85,40,40), 'in', ['outside','gate','inside']),
+    ((40,40,85,90,130,135), 'out', ['inside','gate','outside']),
+])
+def test_top_down_door_mount_keeps_semantic_direction(tmp_path, centers, direction, zones):
+    publisher, pipeline = build(tmp_path, invert=True)
+    outcomes = run(pipeline, crossing_frames(centers))
+    published = [outcome for outcome in outcomes if outcome.published]
+    assert len(published) == 1, [(o.decision.direction, o.error) for o in outcomes]
+    metadata = json.loads((published[0].path / 'metadata.json').read_bytes())
+    assert metadata['direction'] == direction
+    assert metadata['evidence']['zones'] == zones
 
 
 def test_retreat_publishes_nothing(tmp_path):
@@ -366,8 +382,8 @@ def test_rejected_crossings_are_written_to_the_log(tmp_path):
     assert rejected and rejected[0]["reason"] == "retreat"
 
 
-def test_origin_uses_the_published_frame_not_sticky_track_history(tmp_path):
-    """Detector hit, then only motion blobs: it must become a candidate."""
+def test_selects_available_detector_frame_when_motion_completes_crossing(tmp_path):
+    """The crop and its detector evidence come from the same buffered frame."""
     publisher, pipeline = build(tmp_path, tracker=SingleTrackTracker())
     centers = (40, 40, 85, 90, 130, 135)
     outcomes = []
@@ -384,8 +400,12 @@ def test_origin_uses_the_published_frame_not_sticky_track_history(tmp_path):
             )
         )
 
-    assert not [outcome for outcome in outcomes if outcome.contract_mode]
-    assert [outcome for outcome in outcomes if outcome.published]
+    published = [outcome for outcome in outcomes if outcome.contract_mode]
+    assert len(published) == 1
+    source = json.loads((published[0].path / "source.json").read_bytes())
+    assert source["source_frame_id"] in {
+        frame(index, center_y=center).frame_id for index, center in enumerate(centers[:2])
+    }
 
 
 def test_container_and_item_are_not_merged_when_both_are_real(tmp_path):

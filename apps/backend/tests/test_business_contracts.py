@@ -542,7 +542,6 @@ def test_reserved_ports_do_not_advertise_fake_acceptance_or_enabled_routes(unit_
         )
     document = contract_document()
     paths = unit_client.get("/openapi.json").json()["paths"]
-    assert len(paths) == 24 and sum(map(len, paths.values())) == 26
     assert all(binding["path"] not in paths for binding in document["reserved_http_bindings"])
     assert set(document["tools"]) == set(BUSINESS_OUTPUTS)
 

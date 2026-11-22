@@ -19,6 +19,7 @@ from app.analysis_data.models import (
 from app.chat.models import Conversation, Message
 from app.db.base import Base
 from app.db.operations import AuditEntry, Operation
+from app.devices.models import EdgeDevice, ReceivedEdgeEvent
 from app.inventory.models import FoodLot, InventoryAdjustment
 from app.jobs.models import Job
 from app.media.models import LotPhoto
@@ -41,6 +42,8 @@ __all__ = [
     "Message",
     "InventoryAdjustment",
     "FoodLot",
+    "EdgeDevice",
+    "ReceivedEdgeEvent",
     "Household",
     "Job",
     "LoginBucket",

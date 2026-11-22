@@ -4,30 +4,6 @@
   "http_routes_registered": false,
   "reserved_http_bindings": [
     {
-      "auth": "device",
-      "enabled": false,
-      "method": "POST",
-      "path": "/api/v1/food-events",
-      "request_schema": "EdgeEventMetadata",
-      "response_schema": "EventAccepted"
-    },
-    {
-      "auth": "user",
-      "enabled": false,
-      "method": "GET",
-      "path": "/api/v1/food-events/{event_id}",
-      "request_schema": null,
-      "response_schema": "FoodEvent"
-    },
-    {
-      "auth": "user",
-      "enabled": false,
-      "method": "POST",
-      "path": "/api/v1/food-events/{event_id}/resolve",
-      "request_schema": "EventResolution",
-      "response_schema": "FoodEvent"
-    },
-    {
       "auth": "user",
       "enabled": false,
       "method": "POST",
