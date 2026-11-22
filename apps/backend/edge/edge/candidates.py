@@ -99,4 +99,10 @@ def explain_motion(
     """True when this detection is backed by motion evidence in this frame."""
     if detection.origin == "motion":
         return True
-    return any(iou(detection.box, motion) >= overlap_threshold for motion in motion_boxes)
+    # A held object can occupy only a small part of an arm-sized foreground
+    # component. IoU alone incorrectly removes its actual motion evidence.
+    return any(
+        iou(detection.box, motion) >= overlap_threshold
+        or intersection_ratio(detection.box, motion) >= DEFAULT_CONTAINMENT_THRESHOLD
+        for motion in motion_boxes
+    )

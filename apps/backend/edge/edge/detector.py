@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .imaging import decode, letterbox_image, require_cv2, require_numpy
-from .types import Box, Detection, Frame
+from .imaging import decode, encode, letterbox_image, require_cv2, require_numpy
+from .types import Box, Detection, Frame, iou
 
 
 @dataclass
@@ -23,6 +23,7 @@ class YoloOnnxDetector:
     iou: float = 0.45
     threads: int = 2
     labels: tuple[str, ...] = ()
+    person_class_ids: tuple[int, ...] = (0,)
 
     def __post_init__(self) -> None:
         cv2 = require_cv2()
@@ -38,7 +39,7 @@ class YoloOnnxDetector:
     @property
     def version(self) -> str:
         stem = self.model_path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-        return f"{stem}-{self.input_size}"
+        return f"{stem}-{self.input_size}-roi2"
 
     def detect(self, frame: Frame) -> list[Detection]:
         cv2 = self._cv2
@@ -100,6 +101,49 @@ class YoloOnnxDetector:
                     )
                 )
         return detections
+
+    def detect_motion(self, frame: Frame, regions: tuple[Box, ...]) -> list[Detection]:
+        """Refine at most two compact moving regions at native crop resolution.
+
+        The whole-frame model remains responsible for context. Region proposals
+        come exclusively from foreground pixels, never a food label or test plan.
+        Coordinates are translated back before class-aware/cross-class merging.
+        """
+        from dataclasses import replace
+        from math import ceil, floor
+
+        detections = self.detect(frame)
+        self.last_roi_errors = []
+        area = frame.width * frame.height
+        compact = sorted((box for box in regions if .004 <= box.area/area <= .4),
+                         key=lambda box: box.area, reverse=True)
+        if not compact:
+            return detections
+        image = decode(self._cv2, frame.image)
+        selected = []
+        for box in compact:
+            if any(iou(box, used) > .5 for used in selected):
+                continue
+            selected.append(box)
+            if len(selected) == 2:
+                break
+        for box in selected:
+            try:
+                box = box.pad(.3).ensure_min_side(160, frame.width, frame.height)
+                x0, y0, x1, y1 = floor(box.x1), floor(box.y1), ceil(box.x2), ceil(box.y2)
+                sample = replace(frame, width=x1-x0, height=y1-y0,
+                                 image=encode(self._cv2, image[y0:y1,x0:x1],95), detections=())
+                for item in self.detect(sample):
+                    mapped = Box(item.box.x1+x0,item.box.y1+y0,item.box.x2+x0,item.box.y2+y0)
+                    detections.append(replace(item, box=mapped))
+            except Exception as exc:  # noqa: BLE001 - refinement cannot discard the full frame
+                self.last_roi_errors.append(type(exc).__name__)
+        from .pipeline import _merge_overlaps
+
+        people = [item for item in detections if item.class_id in self.person_class_ids]
+        objects = [item for item in detections if item.class_id not in self.person_class_ids]
+        merged, _ = _merge_overlaps(objects, self.iou)
+        return [*people, *merged]
 
 
 class NullDetector:

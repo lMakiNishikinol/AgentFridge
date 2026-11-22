@@ -291,6 +291,20 @@ def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
     assert len([outcome for outcome in outcomes if outcome.published]) == 1
 
 
+def test_small_food_inside_arm_sized_motion_still_has_zone_evidence(tmp_path):
+    from edge.types import Box
+
+    publisher, pipeline = build(tmp_path)
+    outcomes = []
+    for item in crossing_frames((40, 40, 85, 90, 130, 135)):
+        # A food-sized detector box has low IoU with the whole moving arm.
+        outcomes.extend(pipeline.step(
+            item, motion_supported=True, motion_boxes=(Box(90, 0, 230, 180),)
+        ))
+    assert len([outcome for outcome in outcomes if outcome.published]) == 1
+    assert len(publisher.pending()) == 1
+
+
 def test_two_classes_on_one_object_publish_one_event(tmp_path):
     """The detector runs NMS per class, so one bottle can arrive twice."""
     publisher, pipeline = build(tmp_path)

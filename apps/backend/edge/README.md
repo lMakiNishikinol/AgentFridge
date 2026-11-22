@@ -2,7 +2,7 @@
 
 **一句话边界**：持续读一路固定机位视频，判定独立物体的一次有效进出，从高清原帧裁出一张物体 JPEG，把事件与图片作为一个完整包原子写入本地待交付目录。
 
-不做：HTTP 上传、设备鉴权、识图、营养/到期、库存入库、前端补录、NPU 加速、多机位。W04 路由当前未注册，所以首版必须在"没有服务端"的前提下自证。
+边缘常驻进程负责取流和本地单图事件包；独立 `upload` 命令通过设备 Bearer 将待交付包发送到已注册的 W04，收到持久受理回执后才 ACK。设备凭据、识图、食品分析和库存确认由后端承担。NPU 加速及多机位尚未接入。
 
 依据：[设备侧进出事件](../../../docs/方案/智能体功能需求.md#edge-vision-requirements) · [跨业务契约 §10](../../../docs/接口规范/跨业务通信契约_v0.2.md#vision-reservation) · 边界冻结与落地方案见 `deliverables/智能冰箱/YOLO边缘视觉_边界冻结与落地方案_20261114.md`。
 
@@ -27,6 +27,7 @@ edge/
 │   ├── tracker.py      IouTracker（fallback）/ SupervisionTracker(ByteTrack) / Passthrough
 │   ├── motion.py       MotionGate（纯逻辑）+ MOG2 运动块
 │   ├── detector.py     YOLO ONNX（cv2.dnn）
+│   ├── flow.py         检测种子之间的实际像素光流续跟；不创建新对象
 │   ├── capture.py      opencv 取流/回放 + 重连
 │   ├── imaging.py      cv2/numpy 惰性封装与裁剪器
 │   ├── thermal.py      温度分档降级阶梯
@@ -34,13 +35,21 @@ edge/
 │   ├── synthetic.py    自检用合成图片与裁剪器
 │   ├── logs.py         JSONL 日志 + 轮转
 │   ├── __main__.py     `python -m edge`
-│   └── cli.py          probe / selftest / inspect / replay / run
+│   └── cli.py          probe / selftest / inspect / replay / run / upload
 ├── config.example.toml
 ├── pyproject.toml
-└── tests/              不需要相机、模型、opencv 的单元与集成测试
+└── tests/              规则测试无需视觉栈；像素/旋转回归需 OpenCV、numpy
 ```
 
-核心规则（状态机、选帧、契约、打包）**不依赖 numpy/opencv**，所以在电脑、CI 和手机上是同一份代码路径；只有 `capture/motion/detector/imaging/threaded` 需要视觉栈。
+核心规则（状态机、选帧、契约、打包）**不依赖 numpy/opencv**；`capture/motion/detector/imaging/flow` 在运行时加载视觉栈。
+
+### 2026-11-22 召回修复
+
+MOG2 前按画面中位亮度补偿全局曝光变化，整幅闪变不作为独立运动物体。食品检测框被较大的手臂运动块包含时也具有运动证据。运动候选与检测/光流轨迹分开关联，避免未推理帧的手臂运动块抢占食品轨迹。
+
+YOLO 正常温度下对最多两个紧凑运动区域补充局部推理，坐标映射回原帧后采用与主流水线相同的同类/跨类去重规则；单个区域失败保留其他检测并记错误。warn/hot 时关闭区域细化，继续按热控频率运行全帧推理；critical 停止模型与光流。实际功耗与锁屏持续运行仍须在 Neo5 上测量。
+
+光流只从真实非人体检测创建种子，通过双向 LK、RANSAC 内点及变换范围校验后提供当前帧的像素观测；种子超过三秒、取流间断超过 0.5 秒或像素失配即丢弃。四边形持续变换，避免连续旋转的外接框累计膨胀。门区状态机仍要求当前运动证据和完整跨区；纯运动候选保持本地待核实。裁剪始终来自未做亮度补偿的原帧，原帧摘要和裁剪坐标可独立复算。
 
 ## 判定规则（代码即口径）
 

@@ -40,6 +40,7 @@ class _Track:
     box: Box
     last_seen: datetime
     hits: int = 1
+    origin: str = "detector"
 
 
 @dataclass
@@ -85,6 +86,8 @@ class IouTracker:
             best_id: str | None = None
             best_score = self.iou_threshold
             for track_id, track in free.items():
+                if (detection.origin == "motion") != (track.origin == "motion"):
+                    continue
                 candidate = iou(detection.box, track.box)
                 if candidate >= best_score:
                     best_id, best_score = track_id, candidate
@@ -101,7 +104,9 @@ class IouTracker:
             if detection.track_id is not None:
                 assigned.append(detection)
                 continue
-            match_id = self._nearest(free, detection.box)
+            compatible = {key: value for key, value in free.items()
+                          if (detection.origin == "motion") == (value.origin == "motion")}
+            match_id = self._nearest(compatible, detection.box)
             if match_id is not None:
                 self._touch(free.pop(match_id), detection.box, at)
                 self.reused += 1
@@ -112,7 +117,7 @@ class IouTracker:
             self._counter += 1
             self.created += 1
             new_id = f"trk_{self._counter:06d}"
-            self._tracks[new_id] = _Track(new_id, detection.box, at)
+            self._tracks[new_id] = _Track(new_id, detection.box, at, origin=detection.origin)
             assigned.append(detection.with_track(new_id))
         return assigned
 

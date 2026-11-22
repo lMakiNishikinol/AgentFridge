@@ -71,6 +71,7 @@ class Runner:
     source_frames: Callable[[], Iterable[Frame]]
     detector: Any = field(default_factory=NullDetector)
     motion: Any = None
+    flow: Any = None
     gate: MotionGate | None = None
     thermal_monitor: ThermalMonitor | None = None
     logger: Any = None
@@ -163,13 +164,27 @@ class Runner:
                     last_detect = now
                     stats.analysed += 1
                     try:
-                        detections = self.detector.detect(frame)
+                        refine = getattr(self.detector, "detect_motion", None)
+                        detections = (refine(frame, motion_boxes)
+                                      if refine is not None and action.level == "normal"
+                                      else self.detector.detect(frame))
+                        roi_errors = (getattr(self.detector, "last_roi_errors", ())
+                                      if refine is not None and action.level == "normal" else ())
+                        for error in roi_errors:
+                            stats.errors += 1
+                            self._log("warning", "roi_failed", error=error, frame_id=frame.frame_id)
                         stats.detections += len(detections)
                         sharpness = self._sharpness(frame)
                     except Exception as exc:  # noqa: BLE001 - a bad frame must not stop capture
                         stats.errors += 1
                         self._log("error", "detect_failed", error=str(exc), frame_id=frame.frame_id)
 
+                if self.flow is not None and action.inference:
+                    try:
+                        detections = self.flow.update(frame, detections)
+                    except Exception as exc:  # noqa: BLE001
+                        stats.errors += 1
+                        self._log("error", "flow_failed", error=str(exc), frame_id=frame.frame_id)
                 enriched = frame.with_detections(tuple(detections))
                 outcomes = self.pipeline.step(
                     enriched,

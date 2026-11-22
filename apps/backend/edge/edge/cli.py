@@ -205,6 +205,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
     from .capture import CaptureError, Cv2Source
     from .config import Config
     from .detector import YoloOnnxDetector
+    from .flow import SparseObjectFlow
     from .imaging import Cv2Cropper
     from .logs import JsonlLogger
     from .motion import Mog2Motion
@@ -235,6 +236,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
         low_confidence=config.detector.low_confidence,
         iou=config.detector.iou,
         threads=config.detector.threads,
+        person_class_ids=config.detector.person_class_ids,
     )
     pipeline = Pipeline(
         config=config,
@@ -242,7 +244,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
         cropper=Cv2Cropper(),
         publisher=publisher,
         detector_version=detector.version,
-        tracker_version=f"{config.analysis.tracker}-v1",
+        tracker_version=f"{config.analysis.tracker}-v2-flow3",
         logger=logger,
     )
     source = Cv2Source(
@@ -280,6 +282,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
                 source_frames=source_frames,
                 detector=detector,
                 motion=motion,
+                flow=SparseObjectFlow(person_class_ids=config.detector.person_class_ids),
                 thermal_monitor=ThermalMonitor() if stream is not None else None,
                 logger=logger,
                 replay=replay is not None,
