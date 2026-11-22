@@ -236,7 +236,6 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
         low_confidence=config.detector.low_confidence,
         iou=config.detector.iou,
         threads=config.detector.threads,
-        person_class_ids=config.detector.person_class_ids,
     )
     pipeline = Pipeline(
         config=config,

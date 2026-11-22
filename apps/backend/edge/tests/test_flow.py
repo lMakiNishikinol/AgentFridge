@@ -3,7 +3,6 @@
 from datetime import timedelta
 
 import pytest
-from edge.detector import YoloOnnxDetector
 from edge.flow import SparseObjectFlow
 from edge.imaging import encode
 from edge.motion import Mog2Motion
@@ -88,67 +87,3 @@ def test_exposure_ramp_alone_does_not_generate_foreground_boxes():
         boxes = motion.boxes(image_at(tick, gain=0.6 + 0.6 * tick / 39, visible=False))
         if tick > 3:
             assert boxes == []
-
-
-def test_roi_failure_keeps_full_frame_detection():
-    detector = object.__new__(YoloOnnxDetector)
-    detector._cv2 = cv2
-    seed = Detection(Box(100, 50, 150, 100), confidence=0.8, class_id=47)
-    calls = []
-
-    def infer(frame):
-        calls.append(frame)
-        if len(calls) > 1:
-            raise RuntimeError("ROI inference failed")
-        return [seed]
-
-    detector.detect = infer
-    assert detector.detect_motion(image_at(0), (seed.box,)) == [seed]
-    assert detector.last_roi_errors == ["RuntimeError"]
-
-
-def test_roi_detection_is_mapped_back_to_the_original_frame_and_not_duplicated():
-    detector = object.__new__(YoloOnnxDetector)
-    detector._cv2 = cv2
-    source = image_at(0)
-    calls = []
-
-    def infer(frame):
-        calls.append(frame)
-        if len(calls) == 1:
-            return []
-        return [Detection(Box(50, 40, 100, 90), confidence=0.8, class_id=47)]
-
-    detector.detect = infer
-    result = detector.detect_motion(source, (Box(100, 50, 150, 100),))
-    # Proposal becomes a 160x160 crop with origin (45, 0), independent of
-    # the local model box and the source's 320x180 dimensions.
-    assert result[0].box == Box(95, 40, 145, 90)
-    full = result[0]
-    calls.clear()
-
-    def both(frame):
-        calls.append(frame)
-        return [full] if len(calls) == 1 else infer(frame)
-
-    detector.detect = both
-    assert detector.detect_motion(source, (Box(100, 50, 150, 100),)) == [full]
-
-
-def test_roi_retains_overlapping_different_classes_and_prefers_stronger_same_class():
-    detector = object.__new__(YoloOnnxDetector)
-    detector._cv2 = cv2
-    calls = []
-
-    def infer(frame):
-        calls.append(frame)
-        if len(calls) == 1:
-            return [Detection(Box(100, 50, 160, 110), confidence=0.8, class_id=47)]
-        return [
-            Detection(Box(75, 50, 135, 110), confidence=0.9, class_id=48),
-            Detection(Box(55, 50, 115, 110), confidence=0.95, class_id=47),
-        ]
-
-    detector.detect = infer
-    result = detector.detect_motion(image_at(0), (Box(100, 50, 150, 100),))
-    assert {(d.class_id, d.confidence) for d in result} == {(47, 0.95), (48, 0.9)}

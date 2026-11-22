@@ -164,15 +164,7 @@ class Runner:
                     last_detect = now
                     stats.analysed += 1
                     try:
-                        refine = getattr(self.detector, "detect_motion", None)
-                        detections = (refine(frame, motion_boxes)
-                                      if refine is not None and action.level == "normal"
-                                      else self.detector.detect(frame))
-                        roi_errors = (getattr(self.detector, "last_roi_errors", ())
-                                      if refine is not None and action.level == "normal" else ())
-                        for error in roi_errors:
-                            stats.errors += 1
-                            self._log("warning", "roi_failed", error=error, frame_id=frame.frame_id)
+                        detections = self.detector.detect(frame)
                         stats.detections += len(detections)
                         sharpness = self._sharpness(frame)
                     except Exception as exc:  # noqa: BLE001 - a bad frame must not stop capture
