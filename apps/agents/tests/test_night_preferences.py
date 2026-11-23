@@ -4,11 +4,15 @@
 家庭自然日锚定、逐批失败隔离、配置数字归一。
 """
 
+import sys
 from datetime import datetime, timedelta
 from decimal import Decimal
+from types import ModuleType
 
+import pytest
 from fridge_bridge.runtime import NightRequest
 
+from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.night import NightBatchRunner
 from fridge_agents.orchestration.preferences import (
     ExtractedPreference,
@@ -66,11 +70,21 @@ def _evidence_at(moment, kind, *, evidence_id="evidence-boundary", value="清淡
     )
 
 
-def _batch(evidence, *, invalidated=(), context_id="household-context"):
+def _batch(
+    evidence,
+    *,
+    invalidated=(),
+    context_id="household-context",
+    window_start=None,
+    window_end=None,
+):
+    moments = [item.occurred_at for item in evidence]
     return NightEvidenceBatch(
         batch_id="night-batch",
         context_id=context_id,
         expected_profile_version=5,
+        window_start=window_start or min(moments),
+        window_end=window_end or max(moments) + timedelta(seconds=1),
         evidence=evidence,
         invalidated_preferences=list(invalidated),
     )
@@ -185,14 +199,130 @@ def test_injected_offline_model_extracts_free_text_without_network():
 # --- 两轮复核提出的验收项 ---------------------------------------------------
 
 
-def test_night_adapter_is_zero_arg_and_exposes_handler():
+def test_night_adapter_is_zero_arg_and_exposes_handler(monkeypatch):
     """P0：AgentArts 用零参 instantiate 装配，必须返回三键映射。"""
+    monkeypatch.delenv("AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER", raising=False)
     adapter = night_adapter()
 
     assert set(adapter) == {"handler", "commit", "reconcile"}
     assert callable(adapter["handler"])
     assert adapter["commit"] is None
     assert adapter["reconcile"] is None
+    result = adapter["handler"](_request(["evidence-1"]))
+    assert result.error.code == "CONTRACT_NOT_ENABLED"
+
+
+def test_evidence_outside_batch_window_is_rejected():
+    evidence = [_evidence(0, "recipe_prepared")]
+
+    with pytest.raises(ValueError, match="证据发生时间必须落在批次窗口内"):
+        _batch(
+            evidence,
+            window_start=datetime.fromisoformat("2026-11-02T00:00:00+08:00"),
+            window_end=datetime.fromisoformat("2026-11-03T00:00:00+08:00"),
+        )
+
+
+def test_batch_window_start_must_be_before_end():
+    evidence = [_evidence(0, "recipe_prepared")]
+    moment = evidence[0].occurred_at
+
+    for window_start, window_end in (
+        (moment, moment),
+        (moment + timedelta(seconds=1), moment),
+    ):
+        with pytest.raises(ValueError, match="批次窗口起始时间必须早于结束时间"):
+            _batch(
+                evidence,
+                window_start=window_start,
+                window_end=window_end,
+            )
+
+
+def test_batch_window_cannot_exceed_thirty_one_days():
+    evidence = [_evidence(0, "recipe_prepared")]
+    window_start = evidence[0].occurred_at
+
+    with pytest.raises(ValueError, match="批次窗口跨度不得超过 31 天"):
+        _batch(
+            evidence,
+            window_start=window_start,
+            window_end=window_start + timedelta(days=31, seconds=1),
+        )
+
+
+def test_valid_window_includes_boundaries_and_counts_effective_days_inside_it():
+    window_start = datetime.fromisoformat("2026-11-01T00:00:00+08:00")
+    window_end = datetime.fromisoformat("2026-11-02T23:59:59+08:00")
+    evidence = [
+        _evidence_at(
+            window_start.isoformat(),
+            "recipe_prepared",
+            evidence_id="evidence-start",
+        ),
+        _evidence_at(
+            window_end.isoformat(),
+            "evaluation",
+            evidence_id="evidence-end",
+        ),
+        _evidence_at(
+            "2026-11-02T12:00:00+08:00",
+            "recipe_accepted",
+            evidence_id="evidence-weak",
+        ),
+    ]
+
+    batch = _batch(
+        evidence,
+        window_start=window_start,
+        window_end=window_end,
+    )
+
+    assert aggregate_preferences(batch).effective_days == 2
+
+
+def test_night_adapter_loads_evidence_provider_from_environment(monkeypatch):
+    evidence = [_evidence(index, "recipe_prepared") for index in range(7)]
+    request = _request([item.evidence_id for item in evidence])
+    calls = []
+    module = ModuleType("fake_night_evidence_provider")
+
+    def provide(received):
+        calls.append(received)
+        return _batch(evidence)
+
+    module.provide = provide
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setenv(
+        "AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER",
+        f"{module.__name__}:provide",
+    )
+
+    result = night_adapter()["handler"](request)
+
+    assert calls == [request]
+    assert result.inference is not None
+
+
+def test_night_adapter_rejects_invalid_provider_configuration(monkeypatch):
+    monkeypatch.setenv(
+        "AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER",
+        "missing_night_evidence_provider:provide",
+    )
+    with pytest.raises(AgentFailure) as missing:
+        night_adapter()
+    assert missing.value.detail.code == "NIGHT_PROVIDER_CONFIG_INVALID"
+
+    module = ModuleType("non_callable_night_evidence_provider")
+    module.provide = object()
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setenv(
+        "AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER",
+        f"{module.__name__}:provide",
+    )
+    with pytest.raises(AgentFailure) as non_callable:
+        night_adapter()
+    assert non_callable.value.detail.code == "NIGHT_PROVIDER_CONFIG_INVALID"
 
 
 def test_single_supporting_evidence_in_mature_batch_is_not_enough():
@@ -219,7 +349,8 @@ def test_opposing_evidence_is_not_reported_as_support():
     """反对证据必须与支持证据分开，不得混入 evidence_ids（P1）。"""
     support = [_evidence(index, "recipe_prepared") for index in range(7)]
     oppose = [
-        _evidence(100 + index, "recipe_prepared", stance="oppose") for index in range(2)
+        _evidence(100 + index, "recipe_prepared", day=index, stance="oppose")
+        for index in range(2)
     ]
     batch = _batch([*support, *oppose])
     candidate = aggregate_preferences(batch).candidates[0]

@@ -3,8 +3,16 @@
 已完成：纯聚合打分、handler、零参装配。
 未完成：PG 增量读取、证据批构造适配器、T07 写回、真实模型提取、
 本地调度触发、跨批墓碑、成熟度契约字段。
+
+批次窗口口径（**待 A 确认**）：提案采用 7 天滚动窗口，
+``window_start``／``window_end`` 由 A 的调度提供。``effective_days`` 固定表示
+窗口内强证据覆盖的家庭自然日数。理由是需求原文要求“七天按家庭有有效行为记录的
+自然日计算，不足七天时大幅降低影响”；若批次采用增量口径，每晚
+``effective_days`` 约为 1、成熟度恒为 0.20，历史总结将永远降权，与需求冲突。
 """
 
+import importlib
+import os
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -65,11 +73,23 @@ class NightEvidenceBatch(DTO):
     batch_id: ID
     context_id: ID
     expected_profile_version: Version
+    window_start: AwareDatetime
+    window_end: AwareDatetime
     evidence: list[NightEvidence] = Field(min_length=1, max_length=100)
     invalidated_preferences: list[InvalidatedPreference] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
-    def unique_evidence(self):
+    def validate_batch_window(self):
+        if self.window_start >= self.window_end:
+            raise ValueError("批次窗口起始时间必须早于结束时间")
+        if self.window_end - self.window_start > timedelta(days=31):
+            raise ValueError("批次窗口跨度不得超过 31 天")
+        if any(
+            item.occurred_at < self.window_start
+            or item.occurred_at > self.window_end
+            for item in self.evidence
+        ):
+            raise ValueError("证据发生时间必须落在批次窗口内")
         ids = [item.evidence_id for item in self.evidence]
         if len(ids) != len(set(ids)):
             raise ValueError("夜间证据引用必须唯一")
@@ -469,15 +489,37 @@ def build_night_handler(
 
 
 def night_adapter() -> dict[str, object | None]:
-    """AgentArts 零参装配入口；真实证据读取与 T07 仍由 A 的适配器替换。"""
+    """AgentArts 零参装配入口；T07 仍由 A 的适配器替换。"""
 
     def evidence_not_configured(_: NightRequest) -> NightEvidenceBatch:
         raise AgentFailure(
             "CONTRACT_NOT_ENABLED", "夜间证据批构造适配器暂未接入"
         )
 
+    evidence_provider: EvidenceProvider = evidence_not_configured
+    provider_path = os.environ.get("AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER")
+    if provider_path:
+        try:
+            module_name, separator, function_name = provider_path.partition(":")
+            if (
+                separator != ":"
+                or not module_name
+                or not function_name
+                or ":" in function_name
+            ):
+                raise ValueError("夜间证据 provider 必须使用 模块:函数 格式")
+            loaded = getattr(importlib.import_module(module_name), function_name)
+            if not callable(loaded):
+                raise TypeError("夜间证据 provider 不可调用")
+            evidence_provider = loaded
+        except Exception as exc:  # noqa: BLE001 - 配置加载失败必须阻止启动
+            raise AgentFailure(
+                "NIGHT_PROVIDER_CONFIG_INVALID",
+                "夜间证据 provider 配置无效",
+            ) from exc
+
     return {
-        "handler": build_night_handler(evidence_not_configured),
+        "handler": build_night_handler(evidence_provider),
         "commit": None,
         "reconcile": None,
     }
