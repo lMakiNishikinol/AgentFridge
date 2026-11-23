@@ -120,13 +120,13 @@ python -m edge run --config config.toml
 
 ```bash
 cd apps/backend/edge
-python -m pytest -q     # 不需要相机、模型或 OpenCV
+python -m pytest -q     # 不需要相机和模型；像素光流回归需要 OpenCV 与 numpy
 ```
 
-测试不需要相机、模型或 opencv：跨区用例用 `PassthroughTracker`/`SingleTrackTracker` + `SyntheticCropper` 生成真实 PNG，因此契约校验（含 sha256/尺寸/媒体类型）跑的是真路径。注意 `pyproject.toml` 用 `-p no:tmpdir`：本机沙箱不允许列出 `tempfile` 那种 0700 目录，测试改用 `tests/conftest.py` 里的普通权限临时目录。
+跨区与契约用例用 `PassthroughTracker`/`SingleTrackTracker` + `SyntheticCropper` 生成真实 PNG，检查 SHA-256、尺寸和媒体类型。安装 OpenCV 与 numpy 后才会运行光流与曝光补偿像素回归。测试使用工作树内的临时目录。
 
 ## 已知未做
 
-- W04 上传与设备凭据（路由未注册，代码里没有）；
-- ByteTrack 之外的跟踪优化、NPU 后端；
+- Neo5 真实机位、锁屏长时取流、温升和功耗验收；
+- NPU 后端；
 - 开机自启与无人值守拉起（用看门狗脚本另行处理）。
