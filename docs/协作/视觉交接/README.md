@@ -2,7 +2,7 @@
 
 交接日期为 2026-11-23。C 接续门口视觉的识别召回、误报复核、录像复验和 Neo5 标定。公共设备、业务和库存契约由 A 协调，①识图与②食品分析的语义或提示词变更与 B 对齐。C 原先负责的③④⑤需求继续沿用既有交接。
 
-从 [PR #47](https://github.com/lMakiNishikinol/AgentFridge/pull/47) 的交接内容开始。合并前可检出 `origin/fix/doorway-recall-20261122`，合并后从更新后的 `origin/main` 开自己的任务分支。边缘和百炼代码锚点为 `8a54d8c`，W04 正式接线由 [PR #46](https://github.com/lMakiNishikinol/AgentFridge/pull/46) 合入。合并代码即可交接，视觉达标与真机部署各自留证。
+从 [PR #47](https://github.com/lMakiNishikinol/AgentFridge/pull/47) 的交接内容开始；代码已随 squash 提交 `281360e` 进入 `main`，直接从 `origin/main` 开自己的任务分支。边缘与百炼代码锚点为 `8a54d8c`，其中**十段回放成绩对应 `1cd7ff9`**（`8a54d8c` 仅补启动互斥校验与测试，未改 pipeline 行为）。W04 正式接线由 [PR #46](https://github.com/lMakiNishikinol/AgentFridge/pull/46) 合入。合并代码即可交接，视觉达标与真机部署各自留证。
 
 [复验步骤、首轮待办和故障定位](复验与接手清单.md) · [可移交的动作明细和视频摘要](evidence/20261123.json)
 
@@ -11,8 +11,8 @@
 | 环节 | 现有行为及入口 |
 | --- | --- |
 | 采集与运动 | 摄像头固定于门框顶部，俯拍门口通道，判断取放方向。YOLO ONNX、全局曝光补偿、MOG2 运动候选、短时光流和 IoU 跟踪在本地运行。遮挡长间隔后重新积累证据。见[边缘指南](../../../apps/backend/edge/README.md)。 |
-| 单图包与发布 | 一次完整跨区产生一个事件，选本次同轨原帧裁出一张图。`source.json` 保存原帧 ID、捕获时间、像素尺寸、摘要和裁剪坐标。撤回、断流或发布失败会清掉该次证据，完整反向取放仍可独立上报。大背景框不能凭包含关系吞掉独立小运动；只有近期唯一且几何一致的运动轨迹才能交接起始侧。 |
-| 候选与误报 | 弱框可参与轨迹，弱检测或纯运动证据不足时保留本地候选。COCO 示例将仅有 class 26 手提包证据的动作留作人工复核。换模型要校对类别表，使用已有 COCO 配置时需要手动加 `review_only_class_ids = [26]`。仅命中该列表的候选不会入上传队列。 |
+| 单图包与发布 | 一次完整跨区产生一个事件，选本次同轨原帧裁出一张图。`source.json` 保存原帧 ID、捕获时间、像素尺寸、摘要和裁剪坐标。长间隔与发布失败会清掉该次证据；**撤回只清到触发撤回的那一帧**，若该帧是高置信度检测，理论上仍可能被下一次跨区选中为裁图来源（审查已登记为已知问题 1，见[清单](复验与接手清单.md)）。完整反向取放仍可独立上报。大背景框不能凭包含关系吞掉独立小运动；只有近期唯一且几何一致的运动轨迹才能交接起始侧。 |
+| 候选与误报 | 弱框可参与轨迹，弱检测或纯运动证据不足时保留本地候选。仓库示例 `config.example.toml` 已默认带 `review_only_class_ids = [26]`（COCO 手提包），只有已存在的旧 `config.toml` 才需要手动补这一行。换模型要按新类别表重设。仅命中该列表的候选不会入上传队列。 |
 | W04 到写库 | [设备路由](../../../apps/backend/app/devices/router.py)受理单图，校验设备身份、摘要、幂等键，持久化后返回 202。真实 worker 调用 B 的识图与食品分析子图，营养查找按条件走 RAG。W06 由用户确认，取出和放回显式关联原库存批次，保留原存放时间、有效期与营养。 |
 | 云端识图 | [视觉 Provider](../../../apps/agents/src/fridge_agents/vision/bailian_http.py)复用 HTTP 客户端，R01 严格校验单图与 JSON。提示词明确不确定食材和空容器分支。每个动作只启动一次初始识图，未知结果走人工标注或关联补拍。 |
 
@@ -29,7 +29,7 @@
 | 运行时与 CLI | 接入光流、曝光补偿与待审类别；`replay` 与 `run` 走同一流程 | `apps/backend/edge/edge/runtime.py`、`apps/backend/edge/edge/cli.py` |
 | 云端识图 | Provider 改为进程复用 HTTP 客户端；提示词增加不确定食材与空容器分支；Schema 校验失败返回字段级 `message` | `apps/agents/src/fridge_agents/vision/bailian_http.py`、`prompts.py`、`graph.py` |
 | 后端 | worker 退出时关闭 Provider 连接 | `apps/backend/app/devices/worker.py` |
-| 测试 | 边缘新增/更新曝光、光流、候选、区域、流水线、配置、运行时与 CLI 回归；智能体新增单图 HTTP 校验回归 | `apps/backend/edge/tests/`、`apps/agents/tests/test_bailian_vision_http.py` |
+| 测试 | 边缘新增/更新曝光、光流、候选、区域、流水线、配置、运行时与选择回归（`tests/test_cli.py` 本轮未改）；智能体新增单图 HTTP 校验回归 | `apps/backend/edge/tests/`、`apps/agents/tests/test_bailian_vision_http.py` |
 
 ## 复验结果与接手风险
 
@@ -41,7 +41,7 @@
 
 并行复审补回 5 个原漏报，同时丢失 7 个原命中。本地候选由 31 增至 75。剩余漏报集中在坚果、胡萝卜、袋装和遮挡物体。上轮单因素样本中，旧程序固定亮度后净补回 5 个动作，修复程序移除手臂后净补回 4 个，移除鞋子后净补回 1 个。以这些对照定位机制，整批成绩仍用原 MP4、原动作标签和原评分阈值。
 
-上轮在单家庭、单冰箱的实际 W04、PostgreSQL、百炼、营养 RAG 与 W06 中受理 159 个单图事件，并完成 150 次人工确认写库。62 次已有批次检查覆盖 42 个批次。已知模型消耗 206,400 token，7 次视觉连接超时未返回 usage。最新轮另用 5 张历史裁图发起独立百炼调用，均返回 200，4 张历史格式失败样本通过，空袋返回无食品证据。最新调用合计 7,115 token，其中图像输入 370 token。
+上轮在单家庭、单冰箱的实际 W04、PostgreSQL、百炼、营养 RAG 与 W06 中受理 159 个单图事件（`evidence/20261123.json` 的 `guard.published` 可复算），并完成 150 次人工确认写库、62 次已有批次检查覆盖 42 个批次——后三项的数据源是 A 工作区 `.local/doorway-recall-guard-20261123`，证据表未收录，接手时向 A 索取，不要试图在 JSON 里对账。已知模型消耗 206,400 token，7 次视觉连接超时未返回 usage。最新轮另用 5 张历史裁图发起独立百炼调用，均返回 200，其中 4 张此前按格式失败处理、空袋返回无食品证据（证据表只记 `historical_invalid_responses_rejected.rejected=10`，口径与本条不同，不构成矛盾）。最新调用合计 7,115 token，其中图像输入 370 token。
 
 边缘回归 172 项通过。智能体回归累计 515 项通过、3 项可选 SDK 跳过。当前证据覆盖合成俯拍视频、真实本地业务链路和云模型 HTTP。Neo5 实时取流、实际遮挡、热控、锁屏及 8h 稳定性仍待实机数据。真实 AgentArts 部署单独验收。
 
