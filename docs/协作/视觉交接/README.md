@@ -16,6 +16,21 @@
 | W04 到写库 | [设备路由](../../../apps/backend/app/devices/router.py)受理单图，校验设备身份、摘要、幂等键，持久化后返回 202。真实 worker 调用 B 的识图与食品分析子图，营养查找按条件走 RAG。W06 由用户确认，取出和放回显式关联原库存批次，保留原存放时间、有效期与营养。 |
 | 云端识图 | [视觉 Provider](../../../apps/agents/src/fridge_agents/vision/bailian_http.py)复用 HTTP 客户端，R01 严格校验单图与 JSON。提示词明确不确定食材和空容器分支。每个动作只启动一次初始识图，未知结果走人工标注或关联补拍。 |
 
+## 本轮代码改动清单
+
+| 位置 | 改动 | 关键入口 |
+| --- | --- | --- |
+| 光流续跟（新增文件） | 只从真实非人体检测建种子，双向 LK + RANSAC 内点与变换范围校验；种子超过 3 秒、取流间断超过 0.5 秒或像素失配即丢弃。不创建新对象 | `apps/backend/edge/edge/flow.py` `SparseObjectFlow` |
+| 运动与曝光 | MOG2 前按画面中位亮度补偿全局曝光变化，整幅闪变不作为独立运动物体；裁剪始终取未补偿的原帧 | `apps/backend/edge/edge/motion.py` |
+| 候选与包含关系 | 大背景框须不超过运动块 3 倍面积才能凭包含关系合并，独立小运动不再被吞；持物框用交并比或包含比判运动证据 | `apps/backend/edge/edge/candidates.py` |
+| 门区状态机 | 新增起始侧转移 `transfer_origin`（仅几何吻合且仍重看门区时生效）；长间隔后不沿用旧侧起始，返回 `gate_missing`；取消事件的时间戳只记录一次 | `apps/backend/edge/edge/zones.py` |
+| 主流程 | 运动候选与检测/光流轨迹分开关联，避免未推理帧的手臂块抢占食品轨迹；撤回、长间隔、发布失败清该次证据；裁图只取本次轨迹仍在环形缓冲内的原帧 | `apps/backend/edge/edge/pipeline.py` `_handoff_motion_origin`、`_publish` |
+| 配置 | 新增 `[detector] review_only_class_ids`（默认空）；与 `[publish] publish_motion_only=true` 启动期互斥 | `apps/backend/edge/edge/config.py` |
+| 运行时与 CLI | 接入光流、曝光补偿与待审类别；`replay` 与 `run` 走同一流程 | `apps/backend/edge/edge/runtime.py`、`apps/backend/edge/edge/cli.py` |
+| 云端识图 | Provider 改为进程复用 HTTP 客户端；提示词增加不确定食材与空容器分支；Schema 校验失败返回字段级 `message` | `apps/agents/src/fridge_agents/vision/bailian_http.py`、`prompts.py`、`graph.py` |
+| 后端 | worker 退出时关闭 Provider 连接 | `apps/backend/app/devices/worker.py` |
+| 测试 | 边缘新增/更新曝光、光流、候选、区域、流水线、配置、运行时与 CLI 回归；智能体新增单图 HTTP 校验回归 | `apps/backend/edge/tests/`、`apps/agents/tests/test_bailian_vision_http.py` |
+
 ## 复验结果与接手风险
 
 | 轮次 | 匹配 / 224 | 漏报 | 重复 | 未匹配上报 | 证据范围 |
@@ -29,3 +44,5 @@
 上轮在单家庭、单冰箱的实际 W04、PostgreSQL、百炼、营养 RAG 与 W06 中受理 159 个单图事件，并完成 150 次人工确认写库。62 次已有批次检查覆盖 42 个批次。已知模型消耗 206,400 token，7 次视觉连接超时未返回 usage。最新轮另用 5 张历史裁图发起独立百炼调用，均返回 200，4 张历史格式失败样本通过，空袋返回无食品证据。最新调用合计 7,115 token，其中图像输入 370 token。
 
 边缘回归 172 项通过。智能体回归累计 515 项通过、3 项可选 SDK 跳过。当前证据覆盖合成俯拍视频、真实本地业务链路和云模型 HTTP。Neo5 实时取流、实际遮挡、热控、锁屏及 8h 稳定性仍待实机数据。真实 AgentArts 部署单独验收。
+
+交接前复审在 Python 3.12.7 + opencv-python-headless 5.1 下重跑 `apps/backend/edge` 全量，172 项通过；未装 OpenCV 时 `tests/test_cli.py::test_replay_consumes_full_crossing_in_media_time` 会失败，复验前先按[清单](复验与接手清单.md)装视觉栈。
