@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     sse_max_connection_seconds: float = Field(default=300, ge=1, le=3600)
     sse_max_connections: int = Field(default=20, ge=1, le=1000)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    memory_enabled: bool = False
+    memory_space_id: str = ""
+    memory_api_key: SecretStr | None = None
     seed_account: str = "demo"
     seed_password: SecretStr | None = None
     local_media_dir: Path = BACKEND_ROOT / ".local" / "media"
@@ -76,4 +79,9 @@ class Settings(BaseSettings):
                 raise ValueError("Production origins must use HTTPS")
         if self.env == "production" and not self.cookie_secure:
             raise ValueError("Production requires AF_COOKIE_SECURE=true")
+        if self.memory_enabled:
+            if not self.memory_space_id.strip():
+                raise ValueError("AF_MEMORY_SPACE_ID is required when memory is enabled")
+            if self.memory_api_key is None or not self.memory_api_key.get_secret_value().strip():
+                raise ValueError("AF_MEMORY_API_KEY is required when memory is enabled")
         return self
