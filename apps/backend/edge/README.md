@@ -38,10 +38,10 @@ edge/
 │   └── cli.py          probe / selftest / inspect / replay / run / upload
 ├── config.example.toml
 ├── pyproject.toml
-└── tests/              规则测试无需视觉栈；像素/旋转回归需 OpenCV、numpy
+└── tests/              规则测试无需视觉栈；像素/光流回归与 CLI replay 用例需 OpenCV、numpy
 ```
 
-核心规则（状态机、选帧、契约、打包）**不依赖 numpy/opencv**；`capture/motion/detector/imaging/flow` 在运行时加载视觉栈。
+核心规则（状态机、选帧、契约、打包）**不依赖 numpy/opencv**；`capture/motion/detector/imaging/flow` 在运行时加载视觉栈。注意 `edge/cli.py` 的 `_run` 会无条件构造 `SparseObjectFlow`，所以未装 OpenCV 时 `replay`/`run` 无法启动，`tests/test_cli.py::test_replay_consumes_full_crossing_in_media_time` 也会失败（实测 167 通过 / 1 失败 / 5 跳过，装视觉栈后 172 全通过）。
 
 ### 2026-11-22 召回修复
 
@@ -51,7 +51,7 @@ YOLO 保持全帧上下文检测。局部运动区域额外推理在实测中把
 
 光流只从真实非人体检测创建种子，通过双向 LK、RANSAC 内点及变换范围校验后提供当前帧的像素观测；种子超过三秒、取流间断超过 0.5 秒或像素失配即丢弃。四边形持续变换，避免连续旋转的外接框累计膨胀。门区状态机仍要求当前运动证据和完整跨区；纯运动候选保持本地待核实。裁剪始终来自未做亮度补偿的原帧，原帧摘要和裁剪坐标可独立复算。
 
-已有 COCO 配置可在 `[detector]` 下添加 `review_only_class_ids = [26]`，将仅有手提包类证据的取放保留在本地。更换模型时按新模型的类别表设置。启用待审类别时，`[publish].publish_motion_only` 必须保持 `false`。
+已有 COCO 配置（`config.example.toml` 已默认带上）可在 `[detector]` 下设置 `review_only_class_ids = [26]`，将仅有手提包类证据的取放保留在本地；旧 `config.toml` 需要手动补这一行。更换模型时按新模型的类别表设置。启用待审类别时，`[publish].publish_motion_only` 必须保持 `false`。
 
 ## 判定规则（代码即口径）
 
@@ -120,10 +120,10 @@ python -m edge run --config config.toml
 
 ```bash
 cd apps/backend/edge
-python -m pytest -q     # 不需要相机和模型；像素光流回归需要 OpenCV 与 numpy
+python -m pytest -q     # 不需要相机和模型；光流像素回归与 CLI replay 用例需要 OpenCV 与 numpy
 ```
 
-跨区与契约用例用 `PassthroughTracker`/`SingleTrackTracker` + `SyntheticCropper` 生成真实 PNG，检查 SHA-256、尺寸和媒体类型。安装 OpenCV 与 numpy 后才会运行光流与曝光补偿像素回归。测试使用工作树内的临时目录。
+跨区与契约用例用 `PassthroughTracker`/`SingleTrackTracker` + `SyntheticCropper` 生成真实 PNG，检查 SHA-256、尺寸和媒体类型。安装 OpenCV 与 numpy 后才会运行光流与曝光补偿像素回归；未安装时 `tests/test_cli.py::test_replay_consumes_full_crossing_in_media_time` 会失败、`test_flow.py` 整体跳过（167 通过 / 1 失败 / 5 跳过），装上后 172 项全通过。测试使用工作树内的临时目录。
 
 ## 已知未做
 
