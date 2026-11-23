@@ -269,7 +269,8 @@ def test_weak_detection_without_motion_never_counts_as_a_crossing(tmp_path):
     assert not [outcome for outcome in outcomes if outcome.published]
 
 
-def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
+@pytest.mark.parametrize("strong_anchor", [False, True])
+def test_weak_detection_with_motion_needs_a_strong_frame_to_upload(tmp_path, strong_anchor):
     publisher, pipeline = build(tmp_path)
     centers = (40, 40, 85, 90, 130, 135)
 
@@ -278,7 +279,9 @@ def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
         weak = frame(
             index,
             center_y=center_y,
-            detections=(detection(center_y=center_y, confidence=0.12),),
+            detections=(detection(
+                center_y=center_y, confidence=0.8 if strong_anchor and index == 2 else 0.12
+            ),),
         )
         outcomes.extend(
             pipeline.step(
@@ -288,7 +291,15 @@ def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
             )
         )
 
-    assert len([outcome for outcome in outcomes if outcome.published]) == 1
+    [outcome] = [item for item in outcomes if item.published]
+    if strong_anchor:
+        assert outcome.contract_mode == "strict"
+        assert len(publisher.pending()) == 1
+    else:
+        assert outcome.error == "candidate_only"
+        assert publisher.pending() == []
+        candidate = json.loads((outcome.path / "candidate.json").read_bytes())
+        assert candidate["reason"] == "weak_detector_only"
 
 
 def test_small_food_inside_arm_sized_motion_still_has_zone_evidence(tmp_path):

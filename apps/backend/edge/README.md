@@ -63,7 +63,7 @@ YOLO 保持全帧上下文检测。局部运动区域额外推理在实测中把
 | 同向重复（弹跳）不会被状态机产生；因此没有额外冷却，避免压掉真实反向跨越 | `zones.py` `_accept` 注释 |
 | YOLO 零框但有运动 = 只写 `candidates/` 待核实，不伪造 confirmed 方向 | `pipeline.py` + `publish.write_candidate`（`publish_motion_only=true` 才升级为事件） |
 | 一个物理物体只有一条轨迹：跨类别重叠框合并 + 检测框/膨胀运动块按包含关系合并 | `pipeline._merge_overlaps` + `candidates._same_object` |
-| 弱检测（< `confidence`）只有被运动证据支撑才可作区域观测 | `pipeline.py` |
+| 弱检测（< `confidence`）须有运动证据才作区域观测。默认只把跨区时仍有高置信度检测帧的事件加入上传队列，其余保留本地候选 | `pipeline.py` |
 | 采集与推理解耦，积压只留最新帧 | `threaded.py` + `ring.py` |
 | 选帧帧被环形缓冲淘汰时，回退到仍看到该轨迹的最新帧 | `pipeline._frame_with_track` |
 | 高温降级只降检测频率；> `critical_c` 停推理但仍记录运动候选 | `thermal.py` + `runtime.py` |

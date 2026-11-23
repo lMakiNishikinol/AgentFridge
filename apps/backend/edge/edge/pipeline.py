@@ -249,6 +249,7 @@ class Pipeline:
     # -- publication -----------------------------------------------------
     def _publish(self, decision: Decision, *, degraded: str | None = None) -> StepOutcome:
         history = self._qualities.get(decision.track_id, [])
+        has_strong_detector_frame = False
         if not self.config.publish.publish_motion_only:
             # Use only evidence from this crossing. A detector frame from an
             # earlier crossing or an evicted frame cannot justify publication.
@@ -258,11 +259,14 @@ class Pipeline:
                 and (buffered := self.ring.get(quality.frame_id)) is not None
                 and any(
                     item.track_id == decision.track_id and item.origin == "detector"
+                    and (item.confidence is None
+                         or item.confidence >= self.config.detector.confidence)
                     for item in buffered.detections
                 )
             ]
             if detected:
                 history = detected
+                has_strong_detector_frame = True
         best = choose(history, self.weights)  # type: ignore[arg-type]
         if best is None:
             self._log("warning", "no_frame", track_id=decision.track_id)
@@ -344,11 +348,12 @@ class Pipeline:
             "merged_detections": list(self._merged_notes),
         }
 
-        if published_origin == "motion" and not self.config.publish.publish_motion_only:
-            # A motion blob is not an object trajectory: keep it as a reviewable
-            # local candidate instead of fabricating a confirmed direction.
+        if not self.config.publish.publish_motion_only and not has_strong_detector_frame:
+            # Weak boxes and motion can complete tracking without justifying an
+            # upload. Keep the crop locally for a person to review.
             try:
-                candidate = self.publisher.write_candidate(material, reason="motion_only", source=source)
+                reason = "motion_only" if published_origin == "motion" else "weak_detector_only"
+                candidate = self.publisher.write_candidate(material, reason=reason, source=source)
             except Exception as exc:  # noqa: BLE001
                 self._log("error", "candidate_failed", error=str(exc))
                 self._forget(decision.track_id)
