@@ -108,6 +108,9 @@ class Runner:
         last_thermal = 0.0
         clock = self.monotonic
         replay_start = None
+        # Replay positions are rounded to datetime's microsecond precision.
+        # A nominal 1/6 s interval can round down and skip a whole 12 FPS frame.
+        replay_timestamp_slack = 1e-6 if self.replay else 0.0
 
         for frame in self.source_frames():
             stats.frames += 1
@@ -157,7 +160,10 @@ class Runner:
                         stats.motion_frames += 1
 
                 target_hz = detect_hz if (motion_active or not motion_enabled) else idle_hz
-                should_detect = action.inference and (now - last_detect) >= 1.0 / max(target_hz, 0.05)
+                should_detect = (
+                    action.inference
+                    and now - last_detect + replay_timestamp_slack >= 1.0 / max(target_hz, 0.05)
+                )
                 detections: list[Detection] = []
                 sharpness = 0.0
                 if should_detect:

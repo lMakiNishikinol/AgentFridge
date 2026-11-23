@@ -316,6 +316,77 @@ def test_small_food_inside_arm_sized_motion_still_has_zone_evidence(tmp_path):
     assert len(publisher.pending()) == 1
 
 
+def test_retreat_cannot_lend_strong_evidence_to_the_next_crossing(tmp_path):
+    publisher, pipeline = build(tmp_path)
+    centers = (40, 40, 85, 90, 40, 40, 85, 90, 130, 135)
+    outcomes = []
+    for index, center_y in enumerate(centers):
+        item = detection(center_y=center_y, confidence=0.8 if index < 4 else 0.12)
+        outcomes.extend(pipeline.step(
+            frame(index, detections=(item,)),
+            motion_supported=True,
+            motion_boxes=(item.box,),
+        ))
+
+    assert [item.error for item in outcomes] == ["not_published:retreat", "candidate_only"]
+    assert publisher.pending() == []
+
+
+@pytest.mark.parametrize("other_detection", [False, True])
+def test_review_class_alone_is_local_but_mixed_evidence_can_upload(tmp_path, other_detection):
+    publisher, pipeline = build(tmp_path)
+    pipeline.config = replace(
+        pipeline.config, detector=replace(pipeline.config.detector, review_only_class_ids=(26,))
+    )
+    centers = (40, 40, 85, 90, 130, 135)
+    frames = [
+        frame(index, detections=(detection(
+            center_y=y, class_id=39 if other_detection and index == 2 else 26,
+        ),))
+        for index, y in enumerate(centers)
+    ]
+    outcome, = run(pipeline, frames)
+    if other_detection:
+        assert len(publisher.pending()) == 1
+        source = json.loads((outcome.path / "source.json").read_bytes())
+        assert source["detections"][0]["class_id"] == 39
+    else:
+        assert publisher.pending() == []
+        candidate = json.loads((outcome.path / "candidate.json").read_bytes())
+        assert candidate["reason"] == "detector_review_class"
+
+
+@pytest.mark.parametrize("gap", [0.1, 0.4])
+def test_gate_detection_can_inherit_only_recent_matching_motion_origin(tmp_path, gap):
+    from edge.tracker import IouTracker
+    from edge.types import Box
+    from support import at
+
+    publisher, pipeline = build(tmp_path, tracker=IouTracker())
+    outcomes = []
+    for index, y in enumerate((40, 55, 73, 78, 86, 110, 121)):
+        item = detection(center_y=y)
+        if index < 3:
+            # A large detection covering the scene is not this foreground object.
+            raw = (replace(item, box=Box(2, 2, 318, 178), class_id=68),)
+        else:
+            raw = (item,)
+        timestamp = index * 0.1 if index < 3 else 0.2 + gap + (index - 3) * 0.1
+        current = replace(frame(index, detections=raw), captured_at=at(timestamp))
+        outcomes.extend(pipeline.step(current, motion_supported=True, motion_boxes=(item.box,)))
+
+    published = [item for item in outcomes if item.contract_mode == "strict"]
+    if gap == 0.1:
+        [event] = published
+        assert event.decision.zones_path == ("outside", "gate", "inside")
+        assert len(publisher.pending()) == 1
+        source = json.loads((event.path / "source.json").read_bytes())
+        assert source["detections"][0]["class_id"] == 39
+    else:
+        assert published == []
+        assert publisher.pending() == []
+
+
 def test_two_classes_on_one_object_publish_one_event(tmp_path):
     """The detector runs NMS per class, so one bottle can arrive twice."""
     publisher, pipeline = build(tmp_path)
@@ -484,7 +555,6 @@ def test_sweep_forgets_state_of_expired_tracks(tmp_path):
 
     assert pipeline._qualities == {}
     assert pipeline._motion_evidence == {}
-    assert pipeline._origins == {}
 
 
 def test_sweep_reports_an_incomplete_attempt(tmp_path):

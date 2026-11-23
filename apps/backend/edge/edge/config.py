@@ -134,6 +134,7 @@ class DetectorConfig:
     iou: float = 0.45
     person_class_ids: tuple[int, ...] = (0,)
     threads: int = 2
+    review_only_class_ids: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,6 +198,8 @@ class Config:
             raise ConfigError("[detector] iou 需在 (0, 1]")
         if detector.threads < 1:
             raise ConfigError("[detector] threads 至少为 1")
+        if any(class_id < 0 for class_id in detector.review_only_class_ids):
+            raise ConfigError("[detector] review_only_class_ids 不接受负类别 ID")
 
         select = self.select
         if not 0.0 <= select.pad_ratio <= 1.0:
@@ -303,6 +306,9 @@ class Config:
                 iou=_number(detector, "iou", 0.45, path="detector", maximum=1.0),
                 person_class_ids=_int_list(detector, "person_class_ids", (0,), path="detector"),
                 threads=_integer(detector, "threads", 2, path="detector", minimum=1),
+                review_only_class_ids=_int_list(
+                    detector, "review_only_class_ids", (), path="detector"
+                ),
             ),
             select=SelectConfig(
                 pad_ratio=_number(select, "pad_ratio", 0.12, path="select", minimum=0.0, maximum=1.0),

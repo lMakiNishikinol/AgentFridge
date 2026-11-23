@@ -63,7 +63,12 @@ class MotionCandidates:
     def _same_object(self, motion: Box, detection: Box) -> bool:
         if iou(motion, detection) >= self.overlap_threshold:
             return True
-        if intersection_ratio(motion, detection) >= self.containment_threshold:
+        # A huge scene/background detection can contain a separate small
+        # moving object without being the same object.
+        if (
+            detection.area <= 3 * motion.area
+            and intersection_ratio(motion, detection) >= self.containment_threshold
+        ):
             return True
         return intersection_ratio(detection, motion) >= self.containment_threshold
 
