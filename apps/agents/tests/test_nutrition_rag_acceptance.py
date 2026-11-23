@@ -36,6 +36,8 @@ def offline_http(monkeypatch):
 
     def handle(request):
         calls.append(request)
+        if state.get('timeout'):
+            raise httpx.ReadTimeout('synthetic timeout', request=request)
         if 'content' in state:
             return httpx.Response(state['status'], content=state['content'])
         return httpx.Response(state['status'], json=state['body'])
@@ -68,6 +70,27 @@ def assert_no_nutrition_fact(state):
     assert result.nutrition_for_weight is None
     assert result.nutrition_sources == []
     assert 'nutrition_reference' in result.missing_fields
+
+
+@pytest.mark.parametrize('scenario,expected', [
+    ('empty', 'ok'), ('timeout', 'unavailable'),
+    ('renamed_data', 'unavailable'), ('object_data', 'unavailable'),
+])
+def test_api_boundary_never_supplies_nutrition_facts(synthetic_reference, offline_http, scenario, expected):
+    calls, response = offline_http
+    if scenario == 'empty':
+        response['body']['data'] = []
+    elif scenario == 'timeout':
+        response['timeout'] = True
+    elif scenario == 'renamed_data':
+        response['body']['items'] = response['body'].pop('data')
+    else:
+        response['body']['data'] = {'hits': response['body']['data']}
+    state = invoke(synthetic_reference, {})
+    assert_no_nutrition_fact(state)
+    assert state['nutrition_suggestions'].status == expected
+    assert state['nutrition_suggestions'].items == []
+    assert len(calls) == 1
 
 
 def test_candidate_discovery_does_not_fill_numeric_facts(synthetic_reference, offline_http):
