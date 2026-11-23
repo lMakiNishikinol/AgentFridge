@@ -212,6 +212,10 @@ class Config:
             raise ConfigError("[select] 权重不得为负")
 
         publish = self.publish
+        if publish.publish_motion_only and detector.review_only_class_ids:
+            raise ConfigError(
+                "[detector] review_only_class_ids 与 [publish] publish_motion_only=true 不能同时启用"
+            )
         if not publish.data_dir.strip():
             raise ConfigError("[publish] data_dir 不得为空")
         if publish.max_queue_bytes < MEBIBYTE:

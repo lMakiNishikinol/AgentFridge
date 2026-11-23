@@ -51,6 +51,8 @@ YOLO 保持全帧上下文检测。局部运动区域额外推理在实测中把
 
 光流只从真实非人体检测创建种子，通过双向 LK、RANSAC 内点及变换范围校验后提供当前帧的像素观测；种子超过三秒、取流间断超过 0.5 秒或像素失配即丢弃。四边形持续变换，避免连续旋转的外接框累计膨胀。门区状态机仍要求当前运动证据和完整跨区；纯运动候选保持本地待核实。裁剪始终来自未做亮度补偿的原帧，原帧摘要和裁剪坐标可独立复算。
 
+已有 COCO 配置可在 `[detector]` 下添加 `review_only_class_ids = [26]`，将仅有手提包类证据的取放保留在本地。更换模型时按新模型的类别表设置。启用待审类别时，`[publish].publish_motion_only` 必须保持 `false`。
+
 ## 判定规则（代码即口径）
 
 | 规则 | 落地位置 |
@@ -66,7 +68,7 @@ YOLO 保持全帧上下文检测。局部运动区域额外推理在实测中把
 | 默认只上传本次完整跨区中具有高置信度原始检测帧的事件。撤回、长间隔和发布失败后重新积累证据。弱检测及仅命中 `review_only_class_ids` 的轨迹保留为本地候选 | `pipeline.py`、`zones.py` |
 | 大背景检测不吞掉小运动块。目标首次在门区被 YOLO 检出时，若同帧运动框与近期唯一运动轨迹高度吻合，可沿用真实起始侧，门区和终点重新确认 | `candidates.py`、`pipeline.py` |
 | 采集与推理解耦，积压只留最新帧 | `threaded.py` + `ring.py` |
-| 选帧帧被环形缓冲淘汰时，回退到仍看到该轨迹的最新帧 | `pipeline._frame_with_track` |
+| 裁图只从仍在缓冲中的本次轨迹证据选取，使用同一帧的尺寸、坐标和评分 | `pipeline._publish` |
 | 高温降级只降检测频率；> `critical_c` 停推理但仍记录运动候选 | `thermal.py` + `runtime.py` |
 | 队列超限 = 字节写入 `failed/` 并继续采集（不丢包、不停机） | `pipeline._publish` + `runtime.py` `deferred`/`queue_overflow` |
 | 崩溃后包与 outbox 双向对账；`events/`、`candidates/`、`failed/` 都有保留上限 | `publish.reconcile` / `prune_*` |

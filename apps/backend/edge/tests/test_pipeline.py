@@ -332,6 +332,25 @@ def test_retreat_cannot_lend_strong_evidence_to_the_next_crossing(tmp_path):
     assert publisher.pending() == []
 
 
+def test_failed_publication_cannot_lend_strong_evidence_to_reverse(tmp_path, monkeypatch):
+    publisher, pipeline = build(tmp_path)
+    monkeypatch.setattr(publisher, "pending_bytes", lambda: 10**12)
+    centers = (40, 40, 85, 90, 130, 135, 90, 85, 40, 35)
+    outcomes = []
+    for index, center_y in enumerate(centers):
+        item = detection(center_y=center_y, confidence=0.8 if index < 4 else 0.12)
+        outcomes.extend(pipeline.step(
+            frame(index, detections=(item,)),
+            motion_supported=True,
+            motion_boxes=(item.box,),
+        ))
+
+    assert [(item.decision.direction, item.error) for item in outcomes] == [
+        ("in", "queue_full"), ("out", "candidate_only"),
+    ]
+    assert publisher.pending() == []
+
+
 @pytest.mark.parametrize("other_detection", [False, True])
 def test_review_class_alone_is_local_but_mixed_evidence_can_upload(tmp_path, other_detection):
     publisher, pipeline = build(tmp_path)
