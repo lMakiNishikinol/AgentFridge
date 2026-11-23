@@ -102,6 +102,7 @@ class YoloOnnxDetector:
         return detections
 
 
+
 class NullDetector:
     """Detector stand-in for motion-only runs and for tests."""
 

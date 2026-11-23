@@ -63,7 +63,12 @@ class MotionCandidates:
     def _same_object(self, motion: Box, detection: Box) -> bool:
         if iou(motion, detection) >= self.overlap_threshold:
             return True
-        if intersection_ratio(motion, detection) >= self.containment_threshold:
+        # A huge scene/background detection can contain a separate small
+        # moving object without being the same object.
+        if (
+            detection.area <= 3 * motion.area
+            and intersection_ratio(motion, detection) >= self.containment_threshold
+        ):
             return True
         return intersection_ratio(detection, motion) >= self.containment_threshold
 
@@ -99,4 +104,10 @@ def explain_motion(
     """True when this detection is backed by motion evidence in this frame."""
     if detection.origin == "motion":
         return True
-    return any(iou(detection.box, motion) >= overlap_threshold for motion in motion_boxes)
+    # A held object can occupy only a small part of an arm-sized foreground
+    # component. IoU alone incorrectly removes its actual motion evidence.
+    return any(
+        iou(detection.box, motion) >= overlap_threshold
+        or intersection_ratio(detection.box, motion) >= DEFAULT_CONTAINMENT_THRESHOLD
+        for motion in motion_boxes
+    )

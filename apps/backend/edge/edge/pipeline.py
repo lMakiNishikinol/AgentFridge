@@ -8,7 +8,7 @@ to be understood to reason about "how many events does one action produce".
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -57,7 +57,6 @@ class Pipeline:
     min_publish_area_norm: float = MIN_PUBLISH_AREA_NORM
     _qualities: dict[str, list[FrameQuality]] = field(default_factory=dict, init=False, repr=False)
     _motion_evidence: dict[str, bool] = field(default_factory=dict, init=False, repr=False)
-    _origins: dict[str, str] = field(default_factory=dict, init=False, repr=False)
     _merged_notes: list[dict[str, Any]] = field(default_factory=list, init=False, repr=False)
     _last_person_note: datetime | None = field(default=None, init=False, repr=False)
 
@@ -133,14 +132,16 @@ class Pipeline:
             moving = (
                 explain_motion(detection, motion_boxes) if motion_supported else True
             )
-            strong = (
-                detection.confidence is None
-                or detection.confidence >= self.config.detector.confidence
-            )
-            if not strong and not moving:
-                # A weak box with no motion behind it may only be tracked, never
-                # used as evidence for a crossing.
+            if not moving:
+                # Tracker continuity is useful, but a stationary detection
+                # cannot seed evidence for a later crossing.
                 continue
+            state = self.machine.state_of(detection.track_id)
+            if (
+                state is not None and state.last_seen is not None
+                and (moment - state.last_seen).total_seconds() > self.config.zone.max_gap_s
+            ):
+                self._forget(detection.track_id)
             center_x, center_y = detection.box.center
             zone = zone_of(
                 center_y / frame.height,
@@ -148,6 +149,8 @@ class Pipeline:
                 gate_bottom_norm=self.config.zone.gate_bottom_norm,
                 invert=self.config.zone.invert,
             )
+            if zone == "gate" and state is None and detection.origin == "detector":
+                self._handoff_motion_origin(detection, motion_boxes, tracked, moment)
             quality = FrameQuality(
                 frame_id=frame.frame_id,
                 captured_at=moment,
@@ -165,11 +168,6 @@ class Pipeline:
                 del history[: len(history) - QUALITY_HISTORY]
             if motion_supported and moving:
                 self._motion_evidence[detection.track_id] = True
-            if detection.origin == "detector":
-                self._origins[detection.track_id] = "detector"
-            else:
-                self._origins.setdefault(detection.track_id, "motion")
-
             decision = self.machine.observe(
                 Observation(
                     track_id=detection.track_id,
@@ -183,7 +181,10 @@ class Pipeline:
             if decision is None:
                 continue
             if decision.confirmed:
-                outcomes.append(self._publish(decision, degraded=degraded))
+                try:
+                    outcomes.append(self._publish(decision, degraded=degraded))
+                finally:
+                    self._forget(decision.track_id)
             else:
                 # Rejected crossings must be traceable: "no events today" has to
                 # be explainable from the log, not from guesswork.
@@ -195,7 +196,40 @@ class Pipeline:
                     zones=list(decision.zones_path),
                 )
                 outcomes.append(StepOutcome(decision, error=f"not_published:{decision.reason}"))
+                # The observation ending a retreat can begin a new attempt.
+                # Earlier frames belong to the rejected attempt.
+                self._qualities[detection.track_id] = [quality]
         return outcomes
+
+    def _handoff_motion_origin(
+        self, detection: Detection, motion_boxes: tuple[Box, ...],
+        tracked: list[Detection], moment: datetime,
+    ) -> None:
+        # The raw foreground must independently agree with the newly seen
+        # object. Do not join arm-sized blobs or compete for another track.
+        matching = [box for box in motion_boxes if iou(box, detection.box) >= 0.65]
+        if len(matching) != 1:
+            return
+        box, = matching
+        if sum(iou(item.box, box) >= 0.65 for item in tracked if item.origin != "motion") != 1:
+            return
+        active_ids = {item.track_id for item in tracked}
+        previous_ids = []
+        for track_id, history in self._qualities.items():
+            latest = history[-1]
+            gap = (moment - latest.captured_at).total_seconds()
+            if track_id in active_ids or not 0 < gap <= min(0.25, self.config.zone.max_gap_s):
+                continue
+            if iou(latest.box, box) < 0.65:
+                continue
+            buffered = self.ring.get(latest.frame_id)
+            if buffered is not None and any(
+                item.track_id == track_id and item.origin == "motion"
+                for item in buffered.detections
+            ):
+                previous_ids.append(track_id)
+        if len(previous_ids) == 1 and self.machine.transfer_origin(previous_ids[0], detection.track_id):
+            self._forget(previous_ids[0])
 
     def sweep(self, now: datetime) -> list[StepOutcome]:
         outcomes: list[StepOutcome] = []
@@ -210,7 +244,6 @@ class Pipeline:
     def _forget(self, track_id: str) -> None:
         self._qualities.pop(track_id, None)
         self._motion_evidence.pop(track_id, None)
-        self._origins.pop(track_id, None)
 
     def _note_person_motion(
         self, hidden: list[Box], persons: list[Box], moment: datetime
@@ -248,37 +281,53 @@ class Pipeline:
 
     # -- publication -----------------------------------------------------
     def _publish(self, decision: Decision, *, degraded: str | None = None) -> StepOutcome:
-        history = self._qualities.get(decision.track_id, [])
+        # Select from retained evidence as a whole. Never combine an expired
+        # frame's score/area with another frame's geometry.
+        history = [
+            quality for quality in self._qualities.get(decision.track_id, ())
+            if self.ring.get(quality.frame_id) is not None
+        ]
+        if history and not any(item.area_norm >= self.min_publish_area_norm for item in history):
+            self._log("warning", "object_too_small", track_id=decision.track_id)
+            return StepOutcome(decision, error="object_too_small")
+        history = [item for item in history if item.area_norm >= self.min_publish_area_norm]
+        candidate_reason: str | None = None
         if not self.config.publish.publish_motion_only:
             # Use only evidence from this crossing. A detector frame from an
             # earlier crossing or an evicted frame cannot justify publication.
-            detected = [
-                quality for quality in history
-                if quality.area_norm >= self.min_publish_area_norm
-                and (buffered := self.ring.get(quality.frame_id)) is not None
-                and any(
-                    item.track_id == decision.track_id and item.origin == "detector"
-                    for item in buffered.detections
-                )
-            ]
+            detected = []
+            review_only = []
+            for quality in history:
+                buffered = self.ring.get(quality.frame_id)
+                if buffered is None:
+                    continue
+                original = next((item for item in buffered.detections
+                                 if item.track_id == decision.track_id
+                                 and item.origin == "detector"), None)
+                if original is None or (
+                    original.confidence is not None
+                    and original.confidence < self.config.detector.confidence
+                ):
+                    continue
+                if original.class_id in self.config.detector.review_only_class_ids:
+                    review_only.append(quality)
+                else:
+                    detected.append(quality)
             if detected:
                 history = detected
+            elif review_only:
+                history = review_only
+                candidate_reason = "detector_review_class"
+            else:
+                candidate_reason = "weak_detector_only"
         best = choose(history, self.weights)  # type: ignore[arg-type]
         if best is None:
             self._log("warning", "no_frame", track_id=decision.track_id)
             return StepOutcome(decision, error="no_frame")
         frame = self.ring.get(best.frame_id) if self.ring else None
         if frame is None:
-            # The scored frame may have been evicted; any frame that still sees
-            # this track is a better answer than dropping the crossing.
-            frame = self._frame_with_track(decision.track_id)
-            if frame is None:
-                self._log("warning", "frame_evicted", track_id=decision.track_id)
-                return StepOutcome(decision, error="frame_evicted")
-            best = replace(best, frame_id=frame.frame_id, box=self._box_for(frame, decision.track_id) or best.box)
-        if best.area_norm < self.min_publish_area_norm:
-            self._log("warning", "object_too_small", area_norm=best.area_norm)
-            return StepOutcome(decision, error="object_too_small")
+            self._log("warning", "frame_evicted", track_id=decision.track_id)
+            return StepOutcome(decision, error="frame_evicted")
 
         box = best.box.clamp(frame.width, frame.height)
         try:
@@ -312,7 +361,7 @@ class Pipeline:
                 for detection in frame.detections
                 if detection.track_id == decision.track_id
             ),
-            self._origins.get(decision.track_id, "detector"),
+            "unknown",
         )
         material = EventMaterial(
             event_id=self._event_id(decision.occurred_at),
@@ -344,16 +393,15 @@ class Pipeline:
             "merged_detections": list(self._merged_notes),
         }
 
-        if published_origin == "motion" and not self.config.publish.publish_motion_only:
-            # A motion blob is not an object trajectory: keep it as a reviewable
-            # local candidate instead of fabricating a confirmed direction.
+        if candidate_reason is not None:
+            # Weak boxes and motion can complete tracking without justifying an
+            # upload. Keep the crop locally for a person to review.
             try:
-                candidate = self.publisher.write_candidate(material, reason="motion_only", source=source)
+                reason = "motion_only" if published_origin == "motion" else candidate_reason
+                candidate = self.publisher.write_candidate(material, reason=reason, source=source)
             except Exception as exc:  # noqa: BLE001
                 self._log("error", "candidate_failed", error=str(exc))
-                self._forget(decision.track_id)
                 return StepOutcome(decision, error=f"candidate_failed:{exc}")
-            self._forget(decision.track_id)
             self._log(
                 "info",
                 "candidate_recorded",
@@ -388,7 +436,6 @@ class Pipeline:
             )
             return StepOutcome(decision, error=f"publish_failed:{exc}")
 
-        self._forget(decision.track_id)
         self._log(
             "info",
             "event_confirmed",
@@ -400,21 +447,6 @@ class Pipeline:
         return StepOutcome(decision, path=result.path, contract_mode=result.contract_mode)
 
     # -- helpers ---------------------------------------------------------
-    def _frame_with_track(self, track_id: str) -> Frame | None:
-        if self.ring is None:
-            return None
-        for frame in reversed(tuple(self.ring)):
-            if any(detection.track_id == track_id for detection in frame.detections):
-                return frame
-        return None
-
-    @staticmethod
-    def _box_for(frame: Frame, track_id: str) -> Box | None:
-        for detection in frame.detections:
-            if detection.track_id == track_id:
-                return detection.box
-        return None
-
     @staticmethod
     def _overlap(box: Box, person: Box) -> float:
         ix1 = max(box.x1, person.x1)

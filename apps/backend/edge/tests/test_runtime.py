@@ -11,7 +11,7 @@ from edge.runtime import Runner
 from edge.synthetic import SyntheticCropper
 from edge.tracker import PassthroughTracker
 from edge.types import Frame
-from support import BASE, SingleTrackTracker, crossing_frames, detection
+from support import BASE, SingleTrackTracker, at, crossing_frames, detection
 
 CENTERS = (40, 40, 85, 90, 130, 135)
 
@@ -131,6 +131,21 @@ def test_detector_failure_does_not_stop_the_loop(tmp_path):
     assert stats.errors >= 1
     assert stats.confirmed == 0
     assert publisher.pending() == []
+
+
+def test_replay_does_not_skip_nominal_6hz_slots_at_12fps(tmp_path):
+    seen = []
+    detector = EchoDetector(on_call=lambda frame: seen.append(frame.frame_id))
+    _, runner, _ = build(tmp_path, detector=detector, detect_hz=6.0)
+    frames = crossing_frames(CENTERS * 2)
+    runner.replay = True
+    runner.source_frames = lambda: (
+        replace(item, captured_at=at(index / 12)) for index, item in enumerate(frames)
+    )
+
+    runner.run()
+
+    assert seen == [item.frame_id for item in frames[::2]]
 
 
 def test_motion_only_run_records_candidates_instead_of_events(tmp_path):

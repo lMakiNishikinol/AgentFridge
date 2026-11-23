@@ -45,6 +45,9 @@ confidence = 0.25
 low_confidence = 0.10
 iou = 0.45
 person_class_ids = [0]
+# 本示例使用 COCO 模型。仅检测到手提包类时保留本地候选，等待确认容器内容。
+# 换模型时请按模型的类别表设置；没有需要人工核对的类别时填 []。
+review_only_class_ids = [26]
 threads = 2
 
 [select]
