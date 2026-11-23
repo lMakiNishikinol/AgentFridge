@@ -34,6 +34,9 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - backend_data:/data
+    environment:
+      # 照片默认落镜像内 /app/.local/media，重建容器即丢；固定到卷里。
+      AF_LOCAL_MEDIA_DIR: /data/media
     restart: unless-stopped
 
   relay:
@@ -63,8 +66,10 @@ services:
 
 volumes:
   # 复用已初始化的数据卷，迁移时不重建数据库。
+  # 现网卷名为 agentfridge-postgres_postgres_data；换主机或改过项目名时
+  # 先用 `docker volume ls` 确认，再用 AF_POSTGRES_VOLUME 覆盖（见 README §3）。
   postgres_data:
     external: true
-    name: agentfridge-postgres_postgres_data
+    name: ${AF_POSTGRES_VOLUME:-agentfridge-postgres_postgres_data}
   backend_data:
   rag_data:
