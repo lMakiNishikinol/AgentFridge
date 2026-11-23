@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .imaging import decode
+from .imaging import decode, require_numpy
 from .types import Box, Frame
 
 
@@ -62,6 +62,11 @@ class Mog2Motion:
         array = decode(cv2, frame.image)
         thumb = cv2.resize(array, self._thumb, interpolation=cv2.INTER_AREA)
         gray = cv2.cvtColor(thumb, cv2.COLOR_BGR2GRAY)
+        # Camera auto-exposure changes every pixel together. Compensate that
+        # global gain before background subtraction so it does not turn the
+        # entire doorway (and a held item inside it) into one giant component.
+        median = float(require_numpy().median(gray))
+        gray = cv2.convertScaleAbs(gray, alpha=min(3.0, 128 / max(1.0, median)))
         mask = self._bg.apply(gray)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, self._kernel)
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -72,6 +77,6 @@ class Mog2Motion:
         for contour in contours:
             x, y, w, h = cv2.boundingRect(contour)
             box = Box(x * scale_x, y * scale_y, (x + w) * scale_x, (y + h) * scale_y)
-            if box.area / area >= self._min_area_norm:
+            if self._min_area_norm <= box.area / area <= .65:
                 boxes.append(box)
         return boxes

@@ -250,6 +250,7 @@ def main():
                 sleep(1)
     finally:
         engine.dispose()
+        processor.provider.close()
 
 
 if __name__ == "__main__":

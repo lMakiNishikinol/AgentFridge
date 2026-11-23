@@ -27,8 +27,13 @@ class BailianHTTPProvider:
         self._endpoint = str(url).rstrip("/") + "/chat/completions"
         self._api_key = api_key
         self._model = model
-        self._timeout = timeout
+        self._client = httpx.Client(
+            timeout=httpx.Timeout(timeout, connect=10), follow_redirects=False,
+        )
         self.diagnostics: dict = {}
+
+    def close(self) -> None:
+        self._client.close()
 
     def describe(self, image: Path, prompt):
         media_type = mimetypes.guess_type(image.name)[0]
@@ -45,12 +50,12 @@ class BailianHTTPProvider:
         self.diagnostics = {"requests": 1, "requested_model": self._model}
         started = perf_counter()
         try:
-            response = httpx.post(
+            response = self._client.post(
                 self._endpoint, headers={"Authorization": f"Bearer {self._api_key}"},
-                json=body, timeout=httpx.Timeout(self._timeout, connect=10),
-                follow_redirects=False,
+                json=body,
             )
         except httpx.HTTPError as exc:
+            self.diagnostics["transport_error"] = type(exc).__name__
             raise AgentFailure("BAILIAN_TRANSPORT_FAILED", type(exc).__name__) from exc
         finally:
             self.diagnostics["elapsed_s"] = perf_counter() - started
