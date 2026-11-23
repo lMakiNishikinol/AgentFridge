@@ -10,8 +10,9 @@
 | 查询接口 | `POST /v1/recipes/search` |
 | 鉴权 | `Authorization: Bearer <RAG_API_TOKEN>` |
 | 向量库 | 本机 Docker Milvus Standalone |
-| Milvus 数据库 / 集合 | `agentfridge_rag` / `af_recipes_v1` |
+| Milvus 数据库 / 集合 | `agentfridge_rag` / `af_recipes_v2`（检索卡向量；`af_recipes_v1` 为回滚点） |
 | 文档及查询向量 | 阿里云百炼 `text-embedding-v4`，1024 维 |
+| 重排 | 百炼 `gte-rerank-v2`，向量召回 20 条后重排，相关度闸门默认 0.20 |
 | 菜谱整理模型 | DeepSeek `deepseek-flash` |
 
 当前分类菜谱共 602 道，包含九类中餐 532 种及国际家常菜 70 道；另有 3 条未分类的初始真实样本。统计与筛选依据见 [批量采集验收](../../../RAG/docs/批量菜谱采集验收.md)。

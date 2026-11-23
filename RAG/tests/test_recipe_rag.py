@@ -275,3 +275,144 @@ def test_standalone_server_roundtrip_and_snapshot(tmp_path, document):
     finally:
         store.client.drop_collection(settings.collection)
         store.close()
+
+
+# ---------------------------------------------------------------- retrieval card
+def test_search_card_is_a_readable_line_without_steps(document):
+    recipe = document.recipe
+    assert recipe.search_card() == "菜名：蒜香土豆；菜系：家常；口味：蒜香/清淡；主料：土豆、蒜"
+    assert recipe.embedding_text() == recipe.search_card()
+    for step in recipe.step:
+        assert step not in recipe.search_card()
+    wide = recipe.model_copy(update={"materials": [recipe.materials[0]] * 12})
+    assert wide.search_card().count("、") == 7  # first eight materials only
+    assert Recipe.model_validate(recipe.model_dump()).search_card() == recipe.search_card()
+
+
+# ---------------------------------------------------------------- two-stage gate
+def _search_hits(document):
+    from recipe_rag.models import SearchHit
+    recipe = document.recipe
+    return [
+        SearchHit(recipe_id=hashlib.sha256(name.encode()).hexdigest(), recipe=recipe, source=document.source, score=score)
+        for name, score in (("first", 0.90), ("second", 0.80), ("third", 0.70))
+    ]
+
+
+class _StoreStub:
+    def __init__(self, hits, settings):
+        self.hits, self.settings = hits, settings
+        self.limits = []
+
+    def search(self, request, vector, limit=None):
+        self.limits.append(limit)
+        return SearchData(items=list(self.hits), embedding_model=self.settings.embedding_model,
+                          embedding_profile=self.settings.embedding_profile)
+
+
+class _EmbeddingsStub:
+    def encode(self, texts, cache=True):
+        return [[1.0, 0.0, 0.0] for _ in texts]
+
+
+class _RerankerStub:
+    def __init__(self, scores=None, error=None):
+        self.scores, self.error, self.calls = scores, error, 0
+
+    def score(self, query, documents):
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.scores
+
+
+def _service(settings, hits, reranker):
+    from recipe_rag.service import RetrievalService
+    service = RetrievalService.__new__(RetrievalService)
+    service.settings, service.store = settings, _StoreStub(hits, settings)
+    service.embeddings, service.reranker = _EmbeddingsStub(), reranker
+    return service
+
+
+def test_service_reranks_before_top_k_and_recalls_deeper(tmp_path, document):
+    settings = Settings(data_dir=tmp_path, recall_k=20)
+    hits = _search_hits(document)
+    reranker = _RerankerStub(scores=[0.21, 0.88, 0.40])
+    data = _service(settings, hits, reranker).search(SearchRequest(query="蒜香", top_k=2))
+    assert [item.recipe_id for item in data.items] == [hits[1].recipe_id, hits[2].recipe_id]
+    assert data.retrieval.reranked and not data.retrieval.rejected and not data.retrieval.degraded
+    assert data.retrieval.top_score == 0.88 and data.retrieval.threshold == settings.min_relevance
+    assert data.retrieval.recall_k == 20 and data.retrieval.recalled == 3
+
+
+def test_service_rejects_below_relevance_and_keeps_vector_score(document, tmp_path):
+    settings = Settings(data_dir=tmp_path)
+    hits = _search_hits(document)
+    data = _service(settings, hits, _RerankerStub(scores=[0.10, 0.04, 0.02])).search(
+        SearchRequest(query="术后流食", min_relevance=0.20))
+    assert data.items == []
+    assert data.retrieval.rejected and data.retrieval.reranked
+    # score keeps its cosine meaning; the ordering is the reranker's job
+    ordered = _service(settings, hits, _RerankerStub(scores=[0.21, 0.88, 0.40])).search(
+        SearchRequest(query="蒜香", min_relevance=0.0))
+    assert [item.score for item in ordered.items] == [0.80, 0.70, 0.90]
+
+
+def test_service_degrades_to_vector_order_when_reranker_fails(tmp_path, document):
+    settings = Settings(data_dir=tmp_path)
+    hits = _search_hits(document)
+    reranker = _RerankerStub(error=RagError("RERANK_UNAVAILABLE", "down"))
+    data = _service(settings, hits, reranker).search(SearchRequest(query="蒜香", top_k=3))
+    assert [item.recipe_id for item in data.items] == [hit.recipe_id for hit in hits]
+    assert data.retrieval.degraded and not data.retrieval.reranked
+    assert data.retrieval.threshold is None and data.retrieval.rejected is False
+    assert reranker.calls == 1
+
+
+def test_service_skips_rerank_when_recall_is_empty(tmp_path):
+    settings = Settings(data_dir=tmp_path)
+    reranker = _RerankerStub(scores=[])
+    data = _service(settings, [], reranker).search(SearchRequest(query="库里没有这个"))
+    assert data.items == [] and reranker.calls == 0
+    assert data.retrieval.reranked is False and data.retrieval.rejected is False
+
+
+def test_relevance_threshold_is_bounded_and_defaults_to_settings():
+    with pytest.raises(ValidationError):
+        SearchRequest(query="x", min_relevance=1.5)
+    assert SearchRequest(query="x").min_relevance is None
+    assert Settings().min_relevance == 0.20 and Settings().recall_k == 20
+
+
+def test_reranker_rejects_misaligned_response(tmp_path):
+    from recipe_rag.rerank import Reranker
+    settings = Settings(data_dir=tmp_path, bailian_api_key=SecretStr("k"))
+
+    def handler(request):
+        return httpx.Response(200, json={"output": {"results": [{"index": 0, "relevance_score": 0.5}]}})
+
+    reranker = Reranker(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    try:
+        with pytest.raises(RagError, match="unordered"):
+            reranker.score("蒜香", ["doc-a", "doc-b"])
+        assert reranker.score("蒜香", []) == []
+    finally:
+        reranker.close()
+
+
+def test_reranker_requires_key_and_reports_transport_failure(tmp_path):
+    from recipe_rag.rerank import Reranker
+    with pytest.raises(RagError, match="key"):
+        Reranker(Settings(data_dir=tmp_path), client=httpx.Client()).score("q", ["doc"])
+
+    def handler(request):
+        raise httpx.ConnectTimeout("timed out")
+
+    settings = Settings(data_dir=tmp_path, bailian_api_key=SecretStr("k"))
+    reranker = Reranker(settings, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    try:
+        with pytest.raises(RagError) as failure:
+            reranker.score("q", ["doc"])
+        assert failure.value.code == "RERANK_UNAVAILABLE"
+    finally:
+        reranker.close()

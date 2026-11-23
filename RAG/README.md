@@ -130,7 +130,7 @@ uv run --locked --env-file .env python -m recipe_rag init
 | --- | --- |
 | `RAG_MILVUS_URI` | `http://127.0.0.1:19530` |
 | `RAG_MILVUS_DATABASE` | `agentfridge_rag` |
-| `RAG_RECIPE_COLLECTION` | `af_recipes_v1` |
+| `RAG_RECIPE_COLLECTION` | `af_recipes_v2` |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` |
 | `DEEPSEEK_MODEL` | `deepseek-flash` |
 | `BAILIAN_BASE_URL` | `https://dashscope.aliyuncs.com/compatible-mode/v1`（本次调用成功） |
@@ -247,7 +247,29 @@ uv run --locked --env-file .env python -m recipe_rag acceptance
 
 单个 JSON 限制 60000 UTF-8 字节；向量检查维度、有限值和非零。集合字段、维度、索引或编码配置冲突时停止，不覆盖原集合。相同 URL 更新采用整行 upsert，避免重复及新旧字段混合。
 
-`embedding_profile` 绑定百炼 endpoint、模型名、应用 revision、维度和规范化 JSON 文本格式。文档和查询必须一致。更换这些配置需使用新集合并重新向量化；仅更换 Milvus 的本地/云端地址不改变 profile。模型服务别名的实际版本变化仍需 A 维护 revision 并重新评测。
+`embedding_profile` 绑定百炼 endpoint、模型名、应用 revision、维度和检索卡文本格式。文档和查询必须一致。更换这些配置需使用新集合并重新向量化；仅更换 Milvus 的本地/云端地址不改变 profile。模型服务别名的实际版本变化仍需 A 维护 revision 并重新评测。
+
+## 检索卡（向量文本）
+
+向量化和重排都使用 `Recipe.search_card()` 生成的一句话，**不含步骤**：
+
+```text
+菜名：火腿番茄蛋三明治；菜系：浙菜；口味：咸/鲜/蒜香；主料：吐司、火腿、鸡蛋、番茄、沙拉酱
+```
+
+主料取前 8 项，步骤只随上下文返回、不进向量。这不是风格偏好，是实测结论：在 605 条语料
+和 24 条固定问题上，把整份菜谱 JSON 换成这张卡后 `hit@1` 从 21/24 升到 24/24、`MRR` 从
+0.9306 升到 1.0000；把前两步加回向量则回落到 23/24。完整对照与阈值来源见
+[审查报告](../docs/审查/RAG_P0-2_P0-3_方案与实验.md)。
+
+该变更使 `embedding_profile` 改变，因此集合从 `af_recipes_v1` 迁到 `af_recipes_v2`，迁移用：
+
+```powershell
+uv run --locked --env-file .env python -m recipe_rag reindex --from af_recipes_v1
+```
+
+`reindex` 只重算向量、逐条按主键 upsert，文档内容原样复制；旧集合保留作回滚点，
+确认新集合验收通过后再单独清理。
 
 Docker 卷名为 `agentfridge-rag_etcd_data`、`agentfridge-rag_minio_data`、`agentfridge-rag_milvus_data`。etcd 和 MinIO 仅在 Compose 网络可见；Milvus 19530 和健康端口 9091 只映射本机。
 
@@ -264,11 +286,14 @@ Docker 卷名为 `agentfridge-rag_etcd_data`、`agentfridge-rag_minio_data`、`a
   "cuisine": null,
   "preference": ["garlicky", "mild"],
   "preference_match": "all",
-  "min_score": 0.2
+  "min_score": 0.2,
+  "min_relevance": 0.2
 }
 ```
 
-`query` 1–2000 字符，`top_k` 1–50。`cuisine` 为精确匹配，`preference_match` 可选 `any`/`all`；过滤条件在 Milvus 检索时执行。`min_score` 为余弦相似度阈值（-1 至 1），分数用于相关性排序。
+`query` 1–2000 字符，`top_k` 1–50。`cuisine` 为精确匹配，`preference_match` 可选 `any`/`all`；过滤条件在 Milvus 检索时执行。`min_score` 为余弦相似度阈值（-1 至 1）。
+
+`min_relevance` 是**两阶段检索的相关度闸门**，量纲是重排分数（0–1），不是余弦：不传则用服务端 `RAG_MIN_RELEVANCE`（默认 0.20），传 `0` 关闭闸门。服务端先按 `RAG_RECALL_K`（默认 20）做向量召回，再用百炼 `gte-rerank-v2` 重排；重排最高分低于闸门时返回 `items: []`，表示"库里没有合适答案"。重排不可用时降级为纯向量排序且**不施加闸门**，不会因为外部服务抖动把结果打成全空。
 
 响应形状：
 
@@ -277,11 +302,15 @@ Docker 卷名为 `agentfridge-rag_etcd_data`、`agentfridge-rag_minio_data`、`a
   "data": {
     "items": [{"recipe_id": "64位哈希", "recipe": "五字段对象", "source": "来源对象", "score": 0.7}],
     "embedding_model": "text-embedding-v4",
-    "embedding_profile": "64位哈希"
+    "embedding_profile": "64位哈希",
+    "retrieval": {"recall_k": 20, "recalled": 20, "reranked": true, "threshold": 0.2,
+                  "top_score": 0.44, "rejected": false, "degraded": false}
   },
   "request_id": "请求标识"
 }
 ```
+
+`score` 仍是余弦相似度，含义未变；但 `retrieval.reranked` 为真时**`items` 的顺序由重排决定**，调用方不要再按 `score` 重排。`retrieval.rejected` 为真表示闸门拦下了本次结果，此时 `items` 为空。
 
 该形状示意中的字符串占位实际返回为对象。完整输入输出由 OpenAPI `/docs` 和 [api.py](recipe_rag/api.py) 定义。`GET /health/live` 无需鉴权；`GET /health/ready`、`GET /v1/recipes/preferences` 需要鉴权。
 
