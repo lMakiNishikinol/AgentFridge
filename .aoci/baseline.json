@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:54:44Z",
-  "updated_at": "2026-11-24T14:01:54Z",
+  "updated_at": "2026-11-24T15:35:31Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -14,6 +14,12 @@
       "sha256": "160acc21a368907bd88646f887638af88feba30b45e185d2d65f659ef69c5864",
       "size": 1855,
       "normalized_sha256": "cdc0a619c41d4a2cca14f4908041be5fa7cc765236a322dc75502c351c803ae5"
+    },
+    ".github/workflows/docs-check.yml": {
+      "role": "index",
+      "sha256": "43c4a73a6f12f720e90852599b1c390770a637e3c76d1db9b498bea23b235a70",
+      "size": 699,
+      "normalized_sha256": "43c4a73a6f12f720e90852599b1c390770a637e3c76d1db9b498bea23b235a70"
     },
     ".gitignore": {
       "role": "index",
@@ -29,21 +35,21 @@
     },
     "CONTRIBUTING.md": {
       "role": "index",
-      "sha256": "984d8efe36a9760496bba0f2feebbe5a947d37937d5fee45c35b1995b1bf4726",
-      "size": 23244,
-      "normalized_sha256": "3d089ade94ae64edb33d2c4804ed2b86f216c0a22ee72a706dfb103c1c9ab86a"
+      "sha256": "9dd0d893cf337a49f1725496369091a863b7218edc3d5356fd93cd0734f27c11",
+      "size": 23823,
+      "normalized_sha256": "99d28b5d4bba9a200b4ad182839888c5de0f708cb2c82915a1eafdd01ad7400e"
     },
     "README.md": {
       "role": "index",
-      "sha256": "5fc49f83fc84eae45e1098c683a69f6436d0ae0d6ccdaa02135be474ce6dd56b",
-      "size": 5069,
-      "normalized_sha256": "a2c06f9e66f2405262be2bb152dc24d0e5a2ba170790a3c47a84572acf80cd2a"
+      "sha256": "6b6d7b24fda380651c905c7bb31f1745d3ab98c88ad1847775b1fd0cd6fc2959",
+      "size": 5219,
+      "normalized_sha256": "61b96297ad27c25090ef5c651f702e3cbf9101a86ef1875789abce4ac125430d"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "85d8fbb8fcda8ab04fabe017738013693efb714deba14af990be6309b2b826ff",
-      "size": 189351,
-      "normalized_sha256": "85d8fbb8fcda8ab04fabe017738013693efb714deba14af990be6309b2b826ff"
+      "sha256": "a43c259bb9fc04a22ec499f30ebe7182e4a7f5978146ec1fdb51f09c28561e32",
+      "size": 190883,
+      "normalized_sha256": "a43c259bb9fc04a22ec499f30ebe7182e4a7f5978146ec1fdb51f09c28561e32"
     },
     "aoci.database.txt": {
       "role": "index",
@@ -101,9 +107,9 @@
     },
     "apps/RAG/docs/批量菜谱采集验收.md": {
       "role": "index",
-      "sha256": "459a8235754debde5c5de73086533cb4d3b34331fb642f1371389499a635c2de",
-      "size": 3288,
-      "normalized_sha256": "459a8235754debde5c5de73086533cb4d3b34331fb642f1371389499a635c2de"
+      "sha256": "9c518edfdc720bdae6546ff38a87233d4322b5e4891111b5f7e9fd1c6155b9e2",
+      "size": 3274,
+      "normalized_sha256": "9c518edfdc720bdae6546ff38a87233d4322b5e4891111b5f7e9fd1c6155b9e2"
     },
     "apps/RAG/eval/README.md": {
       "role": "index",
@@ -6004,9 +6010,9 @@
     },
     "apps/backend/README.md": {
       "role": "index",
-      "sha256": "e0864c91ad9579c76b7141510efb11b207299df4fc87a2f024068beee4120546",
-      "size": 7640,
-      "normalized_sha256": "e0864c91ad9579c76b7141510efb11b207299df4fc87a2f024068beee4120546"
+      "sha256": "6d7bbbc4415e3f9d39025d7c0e5966a901ac03eebc4f8cc34ce5ae45bffe7d92",
+      "size": 7757,
+      "normalized_sha256": "6d7bbbc4415e3f9d39025d7c0e5966a901ac03eebc4f8cc34ce5ae45bffe7d92"
     },
     "apps/backend/alembic.ini": {
       "role": "index",
@@ -6671,9 +6677,9 @@
     },
     "apps/backend/docs/前端页面后端实现与联调_20261028.md": {
       "role": "index",
-      "sha256": "3bab54a9e5992e94a33c3e0d0fc2b8857a9a524e8c88136caeddb3dd8aff294c",
-      "size": 10778,
-      "normalized_sha256": "3bab54a9e5992e94a33c3e0d0fc2b8857a9a524e8c88136caeddb3dd8aff294c"
+      "sha256": "f4daf1d046d2f997c91fc23716f96ee3faba03cf38ccd3f1071384742ffdb370",
+      "size": 10850,
+      "normalized_sha256": "f4daf1d046d2f997c91fc23716f96ee3faba03cf38ccd3f1071384742ffdb370"
     },
     "apps/backend/docs/后端脚手架实现与验证_20261027.md": {
       "role": "index",
@@ -8744,9 +8750,9 @@
     },
     "docs/README.md": {
       "role": "index",
-      "sha256": "bd3604ad48430d1116d079e499525227005ec58f5d36973091c31ea3769fd752",
-      "size": 7096,
-      "normalized_sha256": "bd3604ad48430d1116d079e499525227005ec58f5d36973091c31ea3769fd752"
+      "sha256": "a3442715655f08ff6d3f9cb350b8942100ce48986452b8805a756bb64504528e",
+      "size": 7909,
+      "normalized_sha256": "a3442715655f08ff6d3f9cb350b8942100ce48986452b8805a756bb64504528e"
     },
     "docs/协作/BC开发交接与MCP接入说明.md": {
       "role": "index",
@@ -8759,6 +8765,12 @@
       "sha256": "f2aeee9271a4293c3752eed6614fbf49c6aae594a89cfbef85840a685227e873",
       "size": 30360,
       "normalized_sha256": "f2aeee9271a4293c3752eed6614fbf49c6aae594a89cfbef85840a685227e873"
+    },
+    "docs/协作/文档写作规范.md": {
+      "role": "index",
+      "sha256": "d486c7e561f78f1b44e7f601ac73bd8b39178f34ac13cc7b6dfe990a0f2d69f0",
+      "size": 6699,
+      "normalized_sha256": "d486c7e561f78f1b44e7f601ac73bd8b39178f34ac13cc7b6dfe990a0f2d69f0"
     },
     "docs/协作/智能体/B_识图与食品分析.md": {
       "role": "index",
@@ -9163,6 +9175,12 @@
       "sha256": "42d943dd6110d9cc32b4b3b1188958e7476eb8f5ca83cb4567548b7932589388",
       "size": 11418,
       "normalized_sha256": "0cd2f8296b23a1807ea2edd644c7fbf0c0ff74077d0a9b747109e100f0c2db21"
+    },
+    "scripts/check_docs.py": {
+      "role": "index",
+      "sha256": "d9a60c56fad8e9fa4be758c91f6edfa2a6f8e903e8ce188292c20f22bdfcb8b7",
+      "size": 4048,
+      "normalized_sha256": "d9a60c56fad8e9fa4be758c91f6edfa2a6f8e903e8ce188292c20f22bdfcb8b7"
     }
   },
   "managed_scope": {
