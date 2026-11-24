@@ -51,8 +51,21 @@ class Recipe(Model):
             raise ValueError("Taste labels must be unique")
         return self
 
+    def search_card(self):
+        """The text that Bailian vectorizes, and the text the reranker scores.
+
+        Steps are deliberately excluded: measured on the 605-recipe corpus they
+        dilute the name/material signal (hit@1 23/24 with steps vs 24/24 without),
+        while the full recipe still travels as context. Keep this template stable
+        unless the relevance threshold is recalibrated.
+        """
+        materials = "、".join(material.name for material in self.materials[:8])
+        tastes = "/".join(TASTE_LABELS[taste] for taste in self.preference) or "未标注"
+        return f"菜名：{self.name}；菜系：{self.cuisine or '家常'}；口味：{tastes}；主料：{materials}"
+
     def embedding_text(self):
-        return json.dumps(self.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        """Retained for every caller that embeds a recipe."""
+        return self.search_card()
 
 
 def digest(value):
@@ -108,19 +121,37 @@ class SearchRequest(Model):
     preference: list[Taste] = Field(default_factory=list, max_length=10)
     preference_match: Literal["any", "all"] = "any"
     min_score: float = Field(default=-1.0, ge=-1, le=1, allow_inf_nan=False)
+    # Rerank relevance floor. None means "use the service default"; 0.0 disables
+    # the gate. A cosine threshold cannot do this job: measured top-1 cosine
+    # ranges overlap between answerable and out-of-corpus requests.
+    min_relevance: float | None = Field(default=None, ge=0, le=1, allow_inf_nan=False)
 
 
 class SearchHit(Model):
     recipe_id: Digest
     recipe: Recipe
     source: Source
+    # Vector similarity, unchanged in meaning. Result order comes from the
+    # reranker when `retrieval.reranked` is true, so do not re-sort on score.
     score: float = Field(ge=-1.00001, le=1.00001, allow_inf_nan=False)
+
+
+class RetrievalInfo(Model):
+    recall_k: int = Field(ge=1, le=500)
+    recalled: int = Field(ge=0, le=500)
+    reranked: bool = False
+    # No gate was applied when `threshold` is null (reranker unavailable).
+    threshold: float | None = Field(default=None, ge=0, le=1)
+    top_score: float | None = Field(default=None, ge=0, le=1)
+    rejected: bool = False
+    degraded: bool = False
 
 
 class SearchData(Model):
     items: list[SearchHit]
     embedding_model: str
     embedding_profile: Digest
+    retrieval: RetrievalInfo | None = None
 
 
 class RagError(RuntimeError):
