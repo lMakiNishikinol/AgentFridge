@@ -8,6 +8,23 @@
 | B | ①图像识别、②食品分析 |
 | C | ③健康画像、④饮食建议、⑤夜间偏好学习，以及独立复核与评测 |
 
+## 目录职责
+
+目录只按**功能模块**划分，不按人员或"第几个智能体"划分。`agent1/`—`agent5/` 这类按编号命名的目录不再设立，新增能力一律加模块；同一能力不得同时存在"模块实现"和"编号目录"两份入口。规则与新增目录的判定见[目录结构规约](docs/目录结构规约.md)。
+
+| 路径 | 放什么 | 不放什么 |
+| --- | --- | --- |
+| `src/fridge_agents/vision/` | ① 图像识别、边缘单帧适配、目录查询 | ② 的分析与营养规则 |
+| `src/fridge_agents/analysis/` | ② 食品分析、剩菜与营养计算；`rag/` 为其资料检索，`rag/js/` 放 Node 桥接 | 编排决策与恢复 |
+| `src/fridge_agents/planning/` | ③ 健康画像、④ 饮食建议及其独立复核（由 PR #51 引入） | 图装配、补答恢复 |
+| `src/fridge_agents/night/` | ⑤ 夜间偏好学习的批处理入口 | 定时触发与 PostgreSQL 读写（归本地调度与 backend） |
+| `src/fridge_agents/orchestration/` | 主图、④ 读取编排、复核图、checkpoint、`AgentRuntime` | 直接对外 I/O |
+| `src/fridge_agents/orchestration/transport/` | AgentArts 入口、MCP 与业务工具客户端 | 图内业务判定 |
+| `tests/` | pytest，与上面各模块对应 | 真实密钥、真实数据库 |
+| `examples/`、`data/` | 固定样例与参考数据 | 可执行脚本 |
+| `scripts/` | 可执行的评测、单帧与边端操作脚本 | 被 import 的库代码 |
+| `docs/` | 本应用内的开发与验证记录 | 对外接口契约（归仓库 `docs/接口规范/`） |
+
 ## 主编排骨架
 
 先用原有 `build_vision_agent` 和 `build_analysis_agent` 装配 B 的两个子图，再将它们传给 `build_orchestration_tools(vision_agent, analysis_agent)`。工具位按入口固定绑定。
@@ -63,8 +80,8 @@ response = runtime.plan(main_input)
 - `review.py` 提供 `build_review_graph(ReviewServices(...))`，可作为 `MainServices.proposal_graph` 接入。回调依次保存草稿、执行规则、取得可信独立复核调用身份、复核并记录证据。校验同一提案引用／版本／哈希，复核通过项不能超出规则合格项。自动修订最多一次，修订后重新跑两关。每个分支的草稿及结果保存在 `results`／`proposal_results`；默认无复核实现时草稿标为 `draft/blocked`。这些 DTO 为图内接口，未修改公共 T04/T05 机器契约，也未实现 W11 事务。
 - `checkpoints.py` 提供本地 `FileCheckpointSaver(Path(...))`，原子保存 checkpoint 与 pending writes，使用具名读取模型和显式序列化允许列表。新建运行时可恢复已汇合的读取和当前补问。扩展自定义状态类型时传入自己的 `serde`。文件目录需放在持久卷；默认内存 saver 仅用于单进程开发。
 - `runtime.py` 的 `AgentRuntime` 提供 `plan`、`resume`、`recognize`、`review`、`night`。主图在产生响应的同一 checkpoint 保存逐轮输入与响应。后续补答完成后，重放首轮 `plan` 或任一已处理的 `resume` 返回该轮原响应，同键换内容冲突，补答只消费当前等待回合。恢复时核对原输入锚点，拒绝复用已完成回合的调用标识。旧 checkpoint 可从保留的历史读取实际已完成响应，历史被裁剪时仍需业务层回执。W08 的 HTTP 202 幂等受理回执由后端持久保存，worker 仍须拒绝用旧轮响应推进当前版本。未完成的过期调用不继续执行。进程内按任务加锁，多实例的租约代次、认领和回执去重由业务 worker 提供。
-- `adapters.py` 的 `RecipeSearchClient` 调用已有 `/v1/recipes/search`；`StreamableMCPClient` 支持本项目业务工具所需的初始化、可选会话头、JSON／SSE 回执及协议版本核对。`ToolExecutor` 在发送前登记稳定 `execution_id`／`operation_id`；未知写入只沿原标识对账，确认 `NOT_STARTED` 才以同一标识重试。`execute(..., reconcile_only=True)` 只读登记及对账结果，确认未开始时也不会发送或登记新的调用。启动时注入端点、令牌和对账函数，每轮使用对应请求／上下文的执行器。
-- `night.py` 的 `NightBatchRunner.run_once(requests)` 接收授权证据批，⑤未启用时跳过且不消耗增量。`AgentRuntime.night` 保存提取结果后调用 `commit_night(request, inference)`。写回返回 `OUTCOME_UNKNOWN` 时保持待对账。回调直接抛异常或进程中断，留下推测、`response=None` 和待执行的 `commit_night` 节点时，恢复先持久登记未知结果，再沿原操作对账，复用已提取的推测。`commit_night` 须通过上述 `ToolExecutor` 或等价持久操作日志对账。执行期限内，只有确认 `NOT_STARTED` 才允许原标识重试。期限后可注入只读的 `reconcile_night(request, inference)`，该回调应使用 `reconcile_only=True`，只返回已提交、未开始或仍未知的结果；未配置时保留未知结果。提取期间到期且写回尚未启动时直接返回 `EXECUTION_EXPIRED`。定时触发、PostgreSQL 增量读取与业务事务由本地调度／后端接入。
+- `orchestration/transport/adapters.py` 的 `RecipeSearchClient` 调用已有 `/v1/recipes/search`；`StreamableMCPClient` 支持本项目业务工具所需的初始化、可选会话头、JSON／SSE 回执及协议版本核对。`ToolExecutor` 在发送前登记稳定 `execution_id`／`operation_id`；未知写入只沿原标识对账，确认 `NOT_STARTED` 才以同一标识重试。`execute(..., reconcile_only=True)` 只读登记及对账结果，确认未开始时也不会发送或登记新的调用。启动时注入端点、令牌和对账函数，每轮使用对应请求／上下文的执行器。
+- `night/runner.py` 的 `NightBatchRunner.run_once(requests)` 接收授权证据批，⑤未启用时跳过且不消耗增量。`AgentRuntime.night` 保存提取结果后调用 `commit_night(request, inference)`。写回返回 `OUTCOME_UNKNOWN` 时保持待对账。回调直接抛异常或进程中断，留下推测、`response=None` 和待执行的 `commit_night` 节点时，恢复先持久登记未知结果，再沿原操作对账，复用已提取的推测。`commit_night` 须通过上述 `ToolExecutor` 或等价持久操作日志对账。执行期限内，只有确认 `NOT_STARTED` 才允许原标识重试。期限后可注入只读的 `reconcile_night(request, inference)`，该回调应使用 `reconcile_only=True`，只返回已提交、未开始或仍未知的结果；未配置时保留未知结果。提取期间到期且写回尚未启动时直接返回 `EXECUTION_EXPIRED`。定时触发、PostgreSQL 增量读取与业务事务由本地调度／后端接入。
 
 LangGraph 的[中断与恢复](https://docs.langchain.com/oss/python/langgraph/interrupts)及[图 API](https://docs.langchain.com/oss/python/langgraph/use-graph-api)可用于继续增加审查、人工等待和协作节点。`AgentRuntime.resume` 当前处理主图的用户补答；自定义子图的其他中断须由对应入口扩展恢复协议。
 

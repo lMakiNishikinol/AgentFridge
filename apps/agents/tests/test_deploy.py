@@ -25,7 +25,7 @@ from fridge_agents.deploy.models import (
 )
 from fridge_agents.deploy.settings import Settings, SettingsError
 from fridge_agents.errors import AgentFailure
-from fridge_agents.orchestration.agentarts import Invocation
+from fridge_agents.orchestration.transport.agentarts import Invocation
 from fridge_agents.vision.schemas import VisionInput
 
 AGENTS_ROOT = Path(__file__).resolve().parents[1]

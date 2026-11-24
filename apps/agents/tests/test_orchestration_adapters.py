@@ -13,7 +13,7 @@ from test_orchestration import identity as identity
 from test_orchestration import planner_request as planner_request
 from test_proposal_orchestration import proposal as proposal
 
-from fridge_agents.orchestration.adapters import (
+from fridge_agents.orchestration.transport.adapters import (
     RecipeSearchClient,
     StreamableMCPClient,
     ToolExecutor,

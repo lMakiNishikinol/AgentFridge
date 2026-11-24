@@ -13,7 +13,7 @@ import pytest
 from fridge_bridge.runtime import NightRequest
 
 from fridge_agents.errors import AgentFailure
-from fridge_agents.orchestration.night import NightBatchRunner
+from fridge_agents.night import NightBatchRunner
 from fridge_agents.orchestration.preferences import (
     ExtractedPreference,
     InvalidatedPreference,

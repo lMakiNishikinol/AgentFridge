@@ -1,7 +1,7 @@
 """AgentArts 运行时装配。
 
 入口：`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build`
-（见 orchestration/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
+（见 orchestration/transport/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
 
 未实现的子智能体不注入假 handler：③④⑤保持 `CONTRACT_NOT_ENABLED`，由
 `AGENTFRIDGE_MEAL_SERVICES` / `AGENTFRIDGE_REVIEW_ADAPTER` / `AGENTFRIDGE_NIGHT_ADAPTER`
@@ -27,7 +27,10 @@ from fridge_agents.deploy.auth import (
 from fridge_agents.deploy.media import MediaFetcher
 from fridge_agents.deploy.models import BailianHttpConnection, HttpVisionProvider
 from fridge_agents.deploy.settings import Settings, SettingsError
-from fridge_agents.orchestration.adapters import StreamableMCPClient, ToolExecutor
+from fridge_agents.orchestration.transport.adapters import (
+    StreamableMCPClient,
+    ToolExecutor,
+)
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.main import MainServices
 from fridge_agents.orchestration.meal import MealInput, MealServices, ScopedRead, build_meal_graph

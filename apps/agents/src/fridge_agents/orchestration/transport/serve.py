@@ -3,7 +3,7 @@
 import importlib
 import os
 
-from fridge_agents.orchestration.agentarts import create_agentarts_app
+from fridge_agents.orchestration.transport.agentarts import create_agentarts_app
 
 
 def main():
