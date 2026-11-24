@@ -271,8 +271,11 @@ def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
 
     first = runner()
     if callback_result == "raised":
-        with pytest.raises(OSError):
-            first.run_once([night_request])
+        # 逐请求隔离后，单批异常不再向调度器抛出，而是形成失败回执；
+        # 但运行时内部的待写回状态必须保留，后续可继续对账。
+        receipt = first.run_once([night_request])[0]["response"]
+        assert receipt["state"] == "failed"
+        assert receipt["error"]["code"] == "NIGHT_BATCH_FAILED"
     else:
         assert first.run_once([night_request])[0]["response"]["error"]["code"] == "OUTCOME_UNKNOWN"
     missing_commit = AgentRuntime(

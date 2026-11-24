@@ -1,0 +1,19 @@
+[project]
+name = "agentfridge-night-local"
+version = "0.1.0"
+description = "智能冰箱 Termux 端纯夜间偏好聚合"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "pydantic>=2.11,<3",
+  "agentfridge-bridge-contracts>=0.1,<0.2",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["night_local"]
+
+[tool.uv.sources]
+agentfridge-bridge-contracts = { path = "../../../../packages/bridge-contracts", editable = true }
