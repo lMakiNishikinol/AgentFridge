@@ -1,0 +1,39 @@
+#AOCI-DATABASE-VOLUME: 1
+
+===business/public/database://business/public/===
+alembic_version[KV6T]: F:记录业务库迁移版本 | R:code:apps/backend/app/application.py | A:Alembic版本登记 | S:就绪探针比较当前迁移head，连接成功不等于结构就绪
+analysis_attempts[SW8T]: F:固定单次分析输入、作用域与执行代次 | R:database://business/public/analysis_observations,code:apps/backend/app/analysis_data/service.py | A:家庭内分析尝试 | S:事务内核对任务授权及租约；旧代次不能推进当前发布，摘要不代替可信绑定
+analysis_authorities[SI8T]: F:保存分析尝试授权版本 | R:database://business/public/analysis_attempts,code:apps/backend/app/analysis_data/service.py | A:家庭内授权 | S:可信网关在事务内重核目的、版本、撤销及截止，DTO不是授权证明
+analysis_current_publications[AW9T]: F:定位家庭用户事件项的当前分析结果 | R:database://business/public/analysis_results,code:apps/backend/app/analysis_data/repository.py | A:当前指针 | S:数据库时钟和版本CAS约束推进；结果、任务、回执和指针同事务，归档不推进
+analysis_data_views[SA8T]: F:保存分析冻结资料清单及有效期 | R:database://business/public/analysis_attempts,code:apps/backend/app/analysis_data/service.py | A:家庭内数据视图 | S:截止取授权租约及来源等最早期限；读取重核许可及来源，摘要不证明可发布
+analysis_fact_evidence[MA7T]: F:记录观察逐字段事实及来源 | R:database://business/public/analysis_observations,code:apps/backend/app/analysis_data/service.py | A:家庭内版本化事实 | S:不同字段需独立证据，摘要不能替代授权
+analysis_item_confirmations[HA7T]: F:保存单观察项确认输入与证据 | R:database://business/public/analysis_observations,code:apps/backend/app/analysis_data/service.py | A:版本化项确认 | S:保留原始请求及显式字段，缺省及旧false不能推断明确否认；确认记录不自证授权
+analysis_observations[HA7T]: F:保存关联事件和识图运行的版本化观察 | R:code:apps/backend/app/analysis_data/service.py | A:家庭内观察快照 | S:可信创建核对绑定与内容，同身份异内容冲突；观察不证明后续业务受理
+analysis_operation_receipts[RA8T]: F:保存冻结发布归档的幂等回执 | R:code:apps/backend/app/analysis_data/service.py | A:家庭服务身份操作动作 | S:重放仍须当前read权限；同操作异摘要拒绝，重放不重授发布
+analysis_results[HA8T]: F:保存绑定冻结视图的分析结果历史快照 | R:database://business/public/analysis_data_views,database://business/public/analysis_current_publications | A:家庭内结果引用 | S:归档不推进当前指针；历史需独立授权，存在不代表当前有效
+analysis_source_versions[HA8T]: F:保存营养资料、规则与来源版本证据 | R:code:apps/backend/app/analysis_data/service.py | A:家庭内类型版本引用 | S:发布时锁定重核撤销替代与有效期；版本与实时状态修订分离，不静默取latest
+audit_entries[LO7T]: F:记录家庭业务操作审计快照及原因 | R:code:apps/backend/app/core/mutations.py | A:业务写入审计 | S:与业务handler同事务；删除动作after为空不表示审计丢失
+chat_conversations[EU6T]: F:保存家庭对话导航和置顶状态 | R:code:apps/backend/app/chat/service.py | A:家庭对话查询 | S:兼容health与main；置顶核版本和家庭作用域并审计，不代表W08已实现
+chat_messages[MU6T]: F:保存对话消息及顺序 | R:database://business/public/chat_conversations,code:apps/backend/app/chat/service.py | A:对话分页 | S:消息cursor须属于当前对话再按sequence分页；历史存在不代表模型接线
+food_lots[EB8T]: F:保存家庭食品库存批次 | R:code:apps/backend/app/inventory/service.py,database://business/public/inventory_adjustments | A:库存查询修正 | S:修正核版本，数量单位变化记流水且同事务增家庭版本；未知数量不补零
+household_profiles[SB7T]: F:保存家庭共用画像 | R:code:apps/backend/app/profile/service.py,database://business/public/households | A:家庭画像读取 | S:默认模式不展示个性化数值目标；无资料返回默认参考，推测不等于用户确认
+households[ET8T]: F:保存家庭实体与业务版本 | R:code:apps/backend/app/core/mutations.py | A:家庭作用域 | S:写事务先锁家庭，再检查幂等及领域对象；库存与菜谱分别推进对应版本
+intakes[TB8T]: F:保存家庭实际食用记录 | R:code:apps/backend/app/recipes/service.py,database://business/public/recipe_history | A:摄入记录汇总 | S:营养为本次实际份量，不按菜谱缩放；汇总拒绝非actual_portion并保留未知，纠正可保留软删来源
+inventory_adjustments[HL7T]: F:记录家庭库存批次数量调整的前后值、单位与原因 | R:database://business/public/food_lots,code:apps/backend/app/inventory/service.py | A:按家庭和批次追溯变更，关联操作者 | S:仅前后数量均已知且单位相同时计算差值，否则差值未知
+jobs[QW8T]: F:保存家庭异步任务状态、调度时间、租约及去重键 | R:code:apps/backend/app/jobs/models.py,code:apps/backend/app/jobs/service.py | A:按家庭查询任务，状态限定 queued/running/waiting_user/retryable/succeeded/failed | S:当前已证实查询接口；字段存在不代表 W08 接收及 worker 恢复已实现
+login_buckets[SS8T]: F:保存登录限流桶摘要、尝试次数与过期时间 | R:code:apps/backend/app/sessions/repository.py,code:apps/backend/app/sessions/service.py | A:分别累计 IP 与账号维度并在窗口过期时重置 | S:并发累计通过数据库 upsert；桶键使用摘要
+lot_photos[BB6T]: F:保存库存批次照片元数据及内容摘要 | R:database://business/public/food_lots,code:apps/backend/app/media/service.py | A:按家庭和批次列出资源并按家庭读取 | S:图片字节写本地媒体目录，表不保存图片本体
+operations[LR9T]: F:保存业务操作幂等身份、请求摘要和响应 | R:code:apps/backend/app/core/mutations.py | A:按家庭、用户、动作和幂等键重放同一请求 | S:同键载荷不一致返回冲突；业务写入、操作记录及审计同事务
+recipe_history[HB8T]: F:保存家庭菜谱历史、快照与反馈状态 | R:code:apps/backend/app/recipes/models.py,code:apps/backend/app/recipes/service.py | A:按家庭查询和变更记录，维护版本 | S:accepted/prepared/eaten 状态有区别；反馈本身不等同摄入记录
+user_sessions[SI9T]: F:保存用户登录会话的令牌摘要、CSRF、过期和撤销状态 | R:database://business/public/users,code:apps/backend/app/sessions/service.py | A:认证时检查用户有效、会话未撤销且未过期 | S:持久化令牌摘要而非明文，退出时校验 CSRF
+users[EU9T]: F:保存账号、密码摘要、家庭归属与启用状态 | R:database://business/public/households,code:apps/backend/app/sessions/service.py | A:登录按规范化账号定位用户并验证密码 | S:登录事务内再次验证用户与密码摘要，防止验证期间账户变更
+
+===relay/public/database://relay/public/===
+relay_alembic_version[KO6T]: F:记录 relay 数据库迁移版本，供就绪检查判断结构是否匹配 | R:code:apps/relay/relay_app/application.py | A:version_num 为主键；就绪检查要求指定迁移版本 | S:仅版本状态，不代表迁移已正确执行或业务可用
+relay_claims[QW7T]: F:持久化 connector 认领请求及等待、交付结果，支持请求重放 | R:database://relay/public/relay_installations,database://relay/public/relay_deliveries,code:apps/relay/relay_app/service.py | A:认领请求 | S:delivery_id 是可空关联字段，无交付表外键；已交付重放须匹配当前尝试和有效租约，等待期间不持有数据库会话
+relay_commands[QW8T]: F:保存授权工具调用队列及执行、回复与对账期限 | R:database://relay/public/relay_installations,database://relay/public/relay_grants,database://relay/public/relay_deliveries,database://relay/public/relay_results,code:apps/relay/relay_app/service.py | A:installation_id与execution_id | S:同执行标识不同载荷拒绝；delivery_state、outcome、waiter_state 分别表达投递、结果与等待状态
+relay_deliveries[MW8T]: F:保存命令每次交付及租约，用于 connector 认领和续租 | R:database://relay/public/relay_commands,database://relay/public/relay_claims,code:apps/relay/relay_app/service.py | A:command_id及attempt | S:租约令牌绑定初始交付字段；续租校验归属、当前代次及有效授权，lease_until 不得超过执行期限；过期交付可重新入队并递增尝试
+relay_grants[SI8T]: F:记录短期调用授权、注册内容与撤销状态 | R:database://relay/public/relay_installations,database://relay/public/relay_commands,code:apps/relay/relay_app/service.py | A:授权注册与撤销 | S:注册重放需相同哈希；授权过期或撤销不可用，工具发现取授权允许项与安装能力交集
+relay_installations[EI7T]: F:记录中转安装身份、连接能力和心跳就绪状态 | R:database://relay/public/relay_grants,code:apps/relay/relay_app/service.py | A:安装身份 | S:在线判定依赖近期心跳和后端就绪；安装行锁用于序列化队列操作
+relay_result_conflicts[LR7T]: F:追加记录同一命令结果回执的哈希冲突 | R:database://relay/public/relay_commands,database://relay/public/relay_results,code:apps/relay/relay_app/service.py | A:结果冲突审计 | S:冲突记录提交后返回409，不覆盖原有不可变结果，不能当成功回执
+relay_results[TR8T]: F:保存每个命令的首次业务结果及回执，用于幂等确认和对账 | R:database://relay/public/relay_commands,database://relay/public/relay_result_conflicts,code:apps/relay/relay_app/service.py | A:command_id | S:同回执哈希重放返回原结果；满足当前租约时为active，否则对账窗口内为reconciliation_only，窗口外不接受

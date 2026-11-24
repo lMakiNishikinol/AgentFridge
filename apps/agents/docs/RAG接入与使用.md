@@ -26,7 +26,8 @@ src/fridge_agents/analysis/rag/
 ├─ schemas.py          文档条件、来源、索引、检索和回答模型
 ├─ vectors.py          向量有效性和余弦相似度
 ├─ transport.py        Python 与本地 Node 适配进程通信
-├─ bailian_bridge.mjs  使用官方 CLI 核心模块解析既有认证并请求接口
+├─ js/
+│  └─ bailian_bridge.mjs  使用官方 CLI 核心模块解析既有认证并请求接口
 ├─ embeddings.py       LangChain Embeddings，按最多 20 条分批
 ├─ ingest.py           导入、分块、建库和原子写入索引
 ├─ retriever.py        先按条件过滤，再进行语义检索

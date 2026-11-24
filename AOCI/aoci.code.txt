@@ -1,0 +1,986 @@
+#AOCI-CODE-VOLUME: 1
+
+===/<repository>/===
+.gitattributes[FC5T]: F:统一文本检出行尾 | R:- | A:Git 属性 | S:LF 用于保持 AOCI 原始字节基线一致；二进制自动检测并保留
+.gitignore[FC4T]: F:忽略机器绑定的 Codex 配置和其备份 | R:- | A:Git 忽略规则 | S:不忽略正式 AOCI 资产
+AGENTS.md[SG8S]: F:规定仓库协作交付目录与 AOCI 认知加载、创作及维护纪律 | R:code:aoci.meta.txt | A:Codex 仓库指令 | S:正式资产位于仓库根及 .aoci，AOCI 为交付副本；语义绑定真实证据与机器批次，压缩后重新加载且不得绕过恢复边界
+CONTRIBUTING.md[SG8M]: F:规定三人协作、职责、接口与交付审查 | R:code:.github/pull_request_template.md | A:团队协作规范 | S:全部产出先任务分支再 PR，仅 A 合并；Git 合并不等于平台发布和联调验收
+README.md[SG5T]: F:导航智能冰箱工程、职责和开发状态 | R:code:CONTRIBUTING.md,code:docs/README.md | A:仓库首页 | S:状态带历史日期，目录存在不证明实现；发布验收另留证
+
+===/<repository>/.github/===
+pull_request_template.md[SQ5T]: F:规定 PR 关联任务、验证及发布证据模板 | R:code:CONTRIBUTING.md | A:GitHub 新建 PR | S:至少一名非作者审查，仅 A 合并；废弃内容采用仅留档 Draft PR
+
+===/<repository>/RAG/===
+.env.example[FC5T]: F:提供 RAG 服务、模型、集合与两阶段检索参数模板 | R:code:RAG/init_env.py,code:RAG/recipe_rag/config.py | A:环境配置模板 | S:重排相关度阈值不是余弦阈值；凭据留本地，初始化不覆盖已有 .env
+.gitignore[FS4T]: F:排除 RAG 凭据、数据、缓存与常规及评估虚拟环境 | R:- | A:Git 忽略规则 | S:-
+README.md[SA7M]: F:说明菜谱采集整理、检索卡向量、重排闸门及迁移验收 | R:code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/service.py,code:RAG/eval/README.md | A:RAG 开发导航 | S:重排成功时结果顺序按重排而 score 仍为余弦；降级不施相关度闸门，模型和文本格式变更须新集合；历史样本结果不证明当前服务状态
+compose.yaml[OV7T]: F:部署带持久卷的 Milvus、etcd 与 MinIO | R:code:RAG/milvus.yaml,code:RAG/.env.example | A:Docker Compose | S:端口只绑定回环；初始化容器仅修正卷所有权，Milvus 等待依赖健康后启动
+init_env.py[XS4T]: F:从占位模板生成随机本地密码与 API 令牌 | R:code:RAG/.env.example | A:main | S:独占创建 .env，存在时原样保留
+init_milvus.py[OP7S]: F:初始化并严格核对预留菜谱和指南集合 | R:code:RAG/docs/knowledge-schema-v0.1.md | A:main; ensure_collection | S:不重建冲突集合；模型维度与版本绑定描述；仅接受指定 HNSW COSINE 索引，区别于当前菜谱库入口
+milvus.yaml[FS6T]: F:启用 Milvus 认证及受限管理指标 | R:code:RAG/compose.yaml | A:Milvus user.yaml | S:由 Compose 只读挂载
+pyproject.toml[FV5T]: F:声明 RAG Python 依赖与测试入口 | R:code:RAG/recipe_rag/__main__.py | A:uv 项目配置 | S:Python 限制为3.12；共享契约包从本地 editable 引用
+start_rag.ps1[OV5T]: F:顺序启动本地 RAG 环境与检索服务 | R:code:RAG/compose.yaml,code:RAG/pyproject.toml | A:PowerShell 启动脚本 | S:每步非零立即停止；锁定依赖并等待容器健康，最终前台运行 API
+uv.lock[FV4L]: F:锁定 RAG Python 依赖及跨平台分辨结果 | R:code:RAG/pyproject.toml | A:uv sync --locked | S:Python3.12，桥接契约保留相对 editable 引用
+Dockerfile[OV6T]: F:构建以 Milvus Lite 本地文件提供菜谱检索 API 的镜像 | R:code:apps/backend/deploy/cloud/requirements/rag.txt,code:RAG/recipe_rag/__main__.py | A:仓库根构建上下文；8092 检索服务 | S:默认数据位于 /data，本镜像不运行 etcd 或 MinIO；镜像构建不证明已有索引或部署成功
+
+===/<repository>/RAG/docs/===
+knowledge-schema-v0.1.md[SA5M]: F:定义预留指南和知识片段结构及审核发布约定 | R:code:RAG/init_milvus.py | A:知识规范 v0.1 | S:这是预留规范，不能将当前菜谱采集结果视为已审核指南或保存规则
+批量菜谱采集验收.md[TQ5T]: F:记录菜系采集、去重和真实检索的带日期验收 | R:code:RAG/recipe_rag/inventory.py | A:2026-11-09 验收记录 | S:602 道分类导出与605条向量记录口径不同，包含3条早期未分类样本；未逐菜实做或独立评测
+
+===/<repository>/RAG/examples/===
+recipe.json[FA3T]: F:提供拔丝土豆五字段菜谱样例 | R:code:RAG/recipe_rag/models.py | A:示例 JSON | S:-
+
+===/<repository>/RAG/recipe_rag/===
+__init__.py[LA1T]: F:声明稳定菜谱输出契约的包 | R:- | A:recipe_rag | S:-
+__main__.py[EA7S]: F:提供菜谱采集、整理、索引、重嵌入、检索及服务命令 | R:code:RAG/recipe_rag/reindex.py,code:RAG/recipe_rag/service.py,code:RAG/recipe_rag/migration.py | A:python -m recipe_rag | S:search 的 min-relevance 是重排阈值，0 关闭阈值；采集无结果、批处理失败或配额未达返回非零，serve 单 worker，错误脱敏
+agent2.py[IA5T]: F:为高代码工作流调用菜谱检索 HTTP 服务 | R:code:RAG/recipe_rag/api.py,code:RAG/recipe_rag/models.py | A:RecipeRagClient.search | S:禁跟随重定向，使用 Bearer 令牌；非200和响应校验失败转换为 RagError
+api.py[EN7T]: F:暴露菜谱、营养与健康检查 API | R:code:RAG/recipe_rag/service.py,code:RAG/recipe_rag/models.py | A:create_app | S:仅存活检查免鉴权；令牌至少32字符且恒时比较；响应禁止缓存并附请求标识
+batch.py[AW6M]: F:按菜系配额并发采集两站并持久保存进度 | R:code:RAG/recipe_rag/crawler.py,code:RAG/recipe_rag/regional.py | A:RegionalCollector.run | S:跨站共用锁与菜名去重；每次接受原子保存检查点；被封禁或 robots 不可用时停止对应来源
+batch_process.py[AW6S]: F:有界并发整理已采集批次并增量写入向量库 | R:code:RAG/recipe_rag/providers.py,code:RAG/recipe_rag/store.py | A:process | S:1至8 workers、每批1至10道；身份鉴权错误立即终止；普通失败本轮不重复排队
+config.py[FC7T]: F:读取并校验菜谱和营养集合、模型与重排参数 | R:code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/rerank.py | A:Settings.from_env; profile_for | S:菜谱向量 profile 绑定 recipe-card-v1；菜谱和营养集合须不同；模型及重排凭据限官方 HTTPS 主机，相关数据目录锚定 RAG 根
+crawler.py[IN6M]: F:按公开站点规则抽取带来源哈希的菜谱 | R:code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/regional.py | A:PublicPages.get; crawl; extract_recipe | S:白名单 HTTPS、禁重定向、robots 验证失败关闭；单页限2MB，逐站至少间隔2秒
+curation.py[AA7S]: F:以规范菜名元数据去重并选择较完整配方 | R:code:RAG/recipe_rag/regional.py,code:RAG/recipe_rag/store.py | A:curate; classify_names | S:原事实不改写；apply 要求采集整理已结束，保留比例低于65%拒绝，删除前备份
+files.py[PR5T]: F:提供原子 JSON、文本和类型校验 JSONL 存取 | R:- | A:atomic_text; read_jsonl; write_jsonl | S:同目录临时文件 flush/fsync 后替换；Windows 权限冲突最多8次重试，最终清理临时文件
+international.py[AA6M]: F:分阶段采集国际家常菜并进行普通厨房适用审查 | R:code:RAG/recipe_rag/batch.py,code:RAG/recipe_rag/providers.py | A:collect_international; merge_international | S:暂存避免覆盖中餐进度；审核绑定内容哈希；合并前要求所有采集整理结束并重新验证
+inventory.py[TQ6T]: F:核对来源、事实、菜名、向量并导出分类验收报告 | R:code:RAG/recipe_rag/curation.py,code:RAG/recipe_rag/store.py | A:acceptance | S:九类中餐须超过500道且各类非零；国际菜不计中餐目标；向量库与文档集合及元数据必须完全一致
+migration.py[PR7S]: F:导入导出带 profile 和校验尾部的 JSONL 快照 | R:code:RAG/recipe_rag/store.py,code:RAG/recipe_rag/providers.py | A:export_snapshot; import_snapshot | S:先完整验证文件再打开目标库写入；拒绝重复身份、截断、校验或 profile 不符；导出拒绝已有路径
+models.py[DA7S]: F:定义五字段菜谱、来源、文档及双阶段检索契约 | R:- | A:Recipe; RecipeDocument; SearchRequest; SearchData | S:检索卡只含菜名菜系口味及前八项主料，不含步骤；重排时结果顺序与 cosine score 含义分离；阈值为空取默认、零关闭过滤；来源及文档摘要分别校验
+nutrition.py[PA7S]: F:建立并查询营养参考目录的食品身份向量 | R:code:RAG/recipe_rag/providers.py,code:RAG/init_milvus.py | A:NutritionIndex; index_nutrition | S:仅参考目录，索引不包含营养数值；按目录哈希及生熟状态隔离，检索前核对目录规模；要求 FLAT COSINE
+pipeline.py[AW5T]: F:串联检查点驱动的菜谱整理与增量向量入库 | R:code:RAG/recipe_rag/providers.py,code:RAG/recipe_rag/store.py | A:summarize; index | S:整理按来源哈希及模型跳过，入库按结果哈希和来源跳过；逐项持久化以支持重跑
+providers.py[IA7S]: F:调用 DeepSeek 整理和百炼向量并验证结果 | R:code:RAG/recipe_rag/config.py,code:RAG/recipe_rag/models.py | A:Summarizer; Embeddings; validate_vector | S:模型不可改写菜谱事实；批次索引必须完整唯一；向量有限非零且维度匹配，缓存绑定 profile 与文本哈希
+regional.py[KA6S]: F:解析菜系页面材料步骤并筛选家常菜 | R:code:RAG/recipe_rag/models.py | A:parse_aichaxun; parse_zuocaicai; household_recipe | S:页面菜系冲突和步骤编号缺失拒绝；长度上限依据完整菜谱 JSON 而非短检索卡；菜名归一仅用于去重，稀有原料及过短配方拒绝
+service.py[AA7T]: F:协调向量召回、重排闸门及营养身份检索 | R:code:RAG/recipe_rag/store.py,code:RAG/recipe_rag/rerank.py,code:RAG/recipe_rag/nutrition.py | A:RetrievalService.search; search_nutrition | S:召回至少 top_k 条后按重排分排序并仅凭最高分判断闸门；重排失败回退向量顺序且不应用闸门，hit 的 score 仍是余弦；查询向量不缓存，资源初始化失败时关闭
+store.py[PA7S]: F:管理菜谱集合结构、入库、过滤检索和导出 | R:code:RAG/recipe_rag/config.py,code:RAG/recipe_rag/models.py | A:RecipeStore; open_milvus | S:严格核对 profile、字段和 FLAT COSINE，冲突要求新集合；JSON 限60000字节，按 profile 隔离；召回 limit 可大于 top_k，score 为向量相似度
+reindex.py[AP7T]: F:读取源集合并按当前检索卡重算向量写入目标集合 | R:code:RAG/recipe_rag/store.py,code:RAG/recipe_rag/providers.py | A:reindex | S:源目标集合必须不同；逐批最多十条重新向量化，保留文档事实并按 ID upsert；中途失败可能留下部分目标数据，不删除源集合
+rerank.py[IA7T]: F:调用百炼重排端点并将分数按输入顺序返回 | R:code:RAG/recipe_rag/config.py,code:RAG/recipe_rag/service.py | A:Reranker.score | S:一次请求不自动重试；返回索引必须为完整唯一整数，分数必须有限且在零到一，错误交调用层降级，不传回凭据
+
+===/<repository>/RAG/schemas/===
+recipe.schema.json[FA5S]: F:声明公开五字段菜谱 JSON Schema | R:code:RAG/recipe_rag/models.py | A:Recipe schema | S:拒绝额外字段；可空字段仍要求提供
+
+===/<repository>/apps/===
+README.md[SG4T]: F:说明 apps 各模块资产归属与协作 | R:code:CONTRIBUTING.md | A:apps 导航 | S:开头仅说明目录的描述为早期状态，使用前核对模块当前实现
+
+===/<repository>/apps/agents/===
+.gitignore[FS4T]: F:排除智能体环境、凭据及构建缓存 | R:- | A:Git 忽略规则 | S:允许提交 .env.example
+Dockerfile[OV5T]: F:构建安装共享契约、营养核心与智能体包的 Python 运行镜像 | R:code:apps/agents/requirements.lock.txt,code:apps/agents/src/fridge_agents/orchestration/serve.py | A:Docker build; python -m fridge_agents.orchestration.serve | S:镜像安装 AgentArts SDK 0.1.10 并从环境指定的工厂装配；文件未声明非 root 用户或持久卷，不能据此视为安全部署与恢复已完成
+Dockerfile.dockerignore[FS5T]: F:限定运行镜像可复制的源码与契约 | R:code:apps/agents/Dockerfile | A:Dockerfile 专属构建忽略 | S:默认全部排除再放行三个包；过滤环境文件及本地运行资产
+README.md[SA6S]: F:说明主编排子图、互斥检索、恢复和 AgentArts 部署边界 | R:code:apps/agents/src/fridge_agents/deploy/factory.py,code:apps/agents/src/fridge_agents/orchestration/main.py | A:智能体开发导航 | S:部署工厂无参数默认拒绝启动，平台可信身份、TLS及持久恢复待验收；③④⑤未注入维持禁用，文件checkpoint单写者
+pyproject.toml[FV5T]: F:声明智能体运行依赖、构建和三个命令入口 | R:code:apps/agents/src/fridge_agents/cli.py,code:apps/agents/src/fridge_agents/orchestration/serve.py | A:hatchling; fridge-agents; fridge-agentarts; fridge-orchestration-demo | S:Python限定3.12，可选 AgentArts SDK 固定0.1.10
+requirements.lock.txt[FV4T]: F:记录 Windows CPython3.12 测试依赖版本快照 | R:code:apps/agents/pyproject.toml | A:pip requirements | S:版本固定但非跨平台哈希锁；本地包须先安装
+deploy.env.example[FC5T]: F:提供部署工厂、模型、授权、媒体和业务适配的离线配置模板 | R:code:apps/agents/src/fridge_agents/deploy/settings.py,code:apps/agents/src/fridge_agents/deploy/factory.py | A:部署环境变量 | S:仅配置环境不能解除工厂默认启动门禁；静态授权仅供联调，不填写真实凭据
+
+===/<repository>/apps/agents/agent2/===
+菜谱RAG接入方式.md[SA5S]: F:说明 agent2 通过授权检索服务查询菜谱 | R:code:RAG/recipe_rag/api.py,code:RAG/recipe_rag/models.py | A:agent2 接入说明 | S:云端回环不能访问本机服务；重排成功时命中按重排分排序而score仍是余弦，文中分数排序说明与当前实现有差异
+营养参考库字段提案.md[SA5T]: F:说明已确认营养目录基准、来源及 Milvus 接入 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json | A:营养参考接入指南 | S:每100克可食部；来源缺值保留空，具体商品以包装为依据
+
+===/<repository>/apps/agents/data/===
+catalog.json[FA4T]: F:提供 USDA 生茄子参考目录 | R:code:apps/agents/data/provenance.json | A:Catalog 参考输入 | S:参考数据不代表图像测量
+provenance.json[FA4T]: F:记录 USDA 茄子参考的采集身份与字段溯源 | R:code:apps/agents/data/catalog.json | A:参考来源证据 | S:每100克可食部，明确不是用户图片测量值
+
+===/<repository>/apps/agents/data/knowledge/===
+official_guidance.json[FA5T]: F:保存带适用条件和原文定位的保存指南中文摘要 | R:code:apps/agents/src/fridge_agents/analysis/rag/ingest.py | A:文档 RAG 导入资料 | S:通用参考不能证明单件食品安全，生熟与冷藏冷冻条件不可互换
+
+===/<repository>/apps/agents/data/nutrition/===
+fridge-common.catalog.json[FA5L]: F:保存常用食材及生熟包装状态的营养参考记录 | R:code:apps/agents/data/nutrition/fridge-common.sources.csv | A:Catalog reference 数据 | S:数值为十进制字符串，缺值为空；状态及来源决定适用性
+fridge-common.sources.csv[FA4M]: F:记录营养目录逐条原始数值、单位与来源对照 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json | A:来源核对 CSV | S:原始食部比例不能代替已确认可食重量
+
+===/<repository>/apps/agents/docs/===
+RAG接入与使用.md[SA5S]: F:说明②文档导入、条件检索与原文回答链 | R:code:apps/agents/src/fridge_agents/analysis/rag/chain.py | A:文档 RAG 使用指南 | S:首版为2-step，未实现自适应重检索或混合检索
+RAG验证记录_20261108.md[TQ4T]: F:记录文档 RAG 的真实调用和离线测试边界 | R:code:apps/agents/docs/RAG接入与使用.md | A:2026-11-08 验证 | S:不涉及库存写入及云端发布
+edge单帧操作脚本_20261115.md[SH5T]: F:说明事件包校验与历史单帧重放操作 | R:code:apps/agents/scripts/run_edge_vision.py | A:单帧操作指南 | S:没有 live 模式；重放及包校验不证明后端受理或入库
+两个子智能体开发说明.md[SA5S]: F:介绍①②独立子图的安装调用与边界 | R:code:apps/agents/src/fridge_agents/cli.py | A:B 子图开发指南 | S:历史首版说明，公共契约接线及 AgentArts 部署须另核对
+剩菜识别与保存.md[SA5T]: F:说明熟菜观察、剩菜确认及条件保存判断 | R:code:apps/agents/src/fridge_agents/analysis/leftovers.py | A:剩菜能力说明 | S:整道熟菜不重复拆成库存项；照片不证明重量或放置历史，确认后才进入剩菜判断
+子智能体①edge单帧适配_20261115.md[SH5T]: F:说明只读事件包到视觉输入及 sidecar 适配 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:adapt_edge_packet 接口说明 | S:可信调用层注入校验器和媒体映射，不按文件名猜授权绑定
+子智能体①开发与评测_20261109.md[TQ4T]: F:记录①名称追溯、保守映射与离线评测 | R:code:apps/agents/src/fridge_agents/vision/evaluation.py | A:①开发评测记录 | S:本轮没有真实模型调用
+子智能体①接口说明卡_待协调.md[SA5S]: F:追踪①可变输入重校验、观察扩展及待协调接口 | R:code:apps/agents/src/fridge_agents/vision/graph.py | A:①接口协调卡 | S:既有模型实例入链仍需重校验；预留建议不等于公共契约已改
+子智能体①目录局部适配_20261110.md[SA4T]: F:记录视觉目录消费适配与服务草稿差异 | R:code:apps/agents/src/fridge_agents/vision/catalog.py | A:目录适配记录 | S:局部适配不能证明云端 Agent 可访问后端
+子智能体①验证记录_20261109.md[TQ4T]: F:保存①质量改进离线回归与评测证据 | R:code:apps/agents/docs/子智能体①开发与评测_20261109.md | A:2026-11-09 验证 | S:合成图片和模拟 Provider 不是识图实测
+子智能体验证记录_20261108.md[TQ4T]: F:记录①②首版测试、真实模型和历史重放 | R:code:apps/agents/docs/RAG验证记录_20261108.md | A:首版验证记录 | S:后续测试扩展另见专属记录
+提交前检查_20261108.md[TQ4T]: F:记录子图提交前修复、测试与范围核对 | R:code:apps/agents/docs/两个子智能体开发说明.md | A:提交检查 | S:适合 Draft PR 不代表生产或云端验收
+给主进程的交接提示词_20261109.md[SG3T]: F:提供①质量改进的审阅与接口协调交接 | R:code:apps/agents/docs/子智能体①接口说明卡_待协调.md | A:历史交接文本 | S:仅请求协调，不授权覆盖或代合并
+营养候选明确选择两步演示_20261115.md[SA4T]: F:说明候选检索、明确选择与本地分析两步演示 | R:code:apps/agents/src/fridge_agents/analysis/local_choice.py | A:候选选择演示 | S:所选 ID 须在当前目录且生熟一致
+营养选择文件工具_20261115.md[SA4T]: F:说明文件驱动候选会话、摘要绑定与选择分析 | R:code:apps/agents/scripts/nutrition_choice_files.py | A:文件工具说明 | S:属于本地调用方适配，未改公共契约或算法
+食品分析共享算术与消费适配实施计划_20261109.md[SA5S]: F:规划共享算术与固定资料消费及 manifest v2 适配 | R:code:packages/nutrition-core/README.md | A:实施计划及更新记录 | S:末节冻结优先于旧草案，计划不能证明消费接线已实施
+食品分析加固与数据库接口审阅_20261109.md[SA5S]: F:记录②保存判断加固和三项数据能力审阅 | R:code:apps/agents/src/fridge_agents/analysis/graph.py | A:②加固审阅记录 | S:独立拒绝判断不能因资料错误隐藏；历史本地验证不证明后端上线
+食品分析数据能力接口卡_待双方确认_20261109.md[SA5L]: F:汇集②营养、保存规则和快照接口的讨论与冻结 | R:code:apps/agents/docs/食品分析消费适配交付_20261110.md | A:数据能力接口卡 | S:第十四节冻结优先；早期草案不是正式公共 Schema 或可调用端点
+食品分析消费适配交付_20261110.md[SA5S]: F:说明固定资料消费、共享算术和交接边界 | R:code:apps/agents/src/fridge_agents/analysis/handoff.py | A:②消费交付说明 | S:原始字符串输入；可信授权由受控调用层提供，本地模型通过不证明真实授权
+
+===/<repository>/apps/agents/examples/===
+analysis_rag_request.json[TA3T]: F:提供熟鸡胸肉保存资料检索请求样例 | R:- | A:analysis RAG 样例 | S:无重量，不推算到期日期
+analysis_request.fixture.json[TA3T]: F:提供固定时刻及250克生茄子的离线分析输入 | R:code:apps/agents/examples/catalog.fixture.json | A:离线 fixture | S:人工数据仅用于测试
+analysis_request.json[FA3T]: F:提供缺重量及保存条件的生茄子分析请求 | R:code:apps/agents/data/catalog.json | A:CLI 输入样例 | S:缺失值显式为空
+catalog.fixture.json[TA3T]: F:提供人工营养值及保存期限测试目录 | R:- | A:fixture Catalog | S:mode=fixture，不是真实营养或保存指导
+choice-catalog.json[TA3T]: F:提供番茄候选选择的合成参考目录 | R:code:apps/agents/examples/choice-input.json | A:选择演示 fixture | S:仅 Synthetic 数据
+choice-input.json[TA3T]: F:提供未命中名称、明确重量与状态的选择输入 | R:code:apps/agents/examples/choice-catalog.json | A:文件演示输入 | S:-
+choice-selection.example.json[TA3T]: F:展示摘要绑定会话中的明确记录选择 | R:code:apps/agents/examples/choice-catalog.json | A:选择文件示例 | S:静态摘要示例不能替代当前会话摘要
+edge_single_frame_request.json[TH3T]: F:展示事件身份、裁剪帧与私有媒体引用绑定 | R:code:apps/agents/scripts/run_edge_vision.py | A:单帧参数样例 | S:example_only，绑定示例不代表真实受理
+leftover_request.json[TA3T]: F:提供明确剩菜确认与完整烹调冷链历史样例 | R:code:apps/agents/src/fridge_agents/analysis/leftovers.py | A:剩菜 CLI 输入示例 | S:历史时间固定，不应作为当前食品事实
+nutrition_choice_demo.py[TA4T]: F:以模拟 HTTP 演示候选发现及明确选择分析 | R:code:apps/agents/src/fridge_agents/analysis/local_choice.py | A:run_demo | S:拦截真实 HTTP，合成数据不证明后端确认
+
+===/<repository>/apps/agents/scripts/===
+check_handoff.py[TQ5S]: F:离线核对 B/C 工具、运行时和预留机器契约 | R:code:packages/bridge-contracts/schemas/business_v0.2.json | A:check_handoff | S:预留接口不得标启用；fixture 成功不证明云地联通
+check_vision_quality.py[TQ4T]: F:隔离运行本 checkout 的智能体离线测试 | R:code:apps/agents/src/fridge_agents/config.py | A:main | S:核对导入位置，禁自动插件，缓存和临时目录留在本工作区
+evaluate_vision.py[TQ4T]: F:评测已保存视觉预测并写新报告 | R:code:apps/agents/src/fridge_agents/vision/evaluation.py | A:main | S:不覆盖输入或旧结果，外部请求为零
+nutrition_choice_files.py[XA5T]: F:提供工作区内 discover/select 文件操作入口 | R:code:apps/agents/src/fridge_agents/analysis/choice_files.py | A:main | S:所有 JSON 顶层须为对象；输出须全新且与输入分离，不访问数据库或 RAG
+run_edge_vision.py[TH6S]: F:校验事件包并可选重放历史视觉响应 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:main | S:仅离线；可信绑定显式传入，输出临时目录整体发布；受理与入库标记始终为否
+setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:拒绝C盘工作区和工作区外 Python；缓存留工作区，安装失败立即停止
+vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
+
+===/<repository>/apps/agents/src/fridge_agents/===
+__init__.py[LA2T]: F:声明智能体包及版本 | R:- | A:fridge_agents | S:-
+cli.py[EA6S]: F:提供单图识别、重放、食品分析与文档 RAG 命令 | R:code:apps/agents/src/fridge_agents/config.py | A:main | S:业务模块导入前配置工作区；重放响应和元数据成对；本地静态ID不等于正式调用身份
+config.py[FS6T]: F:约束工作区路径并将运行缓存定向本地 | R:- | A:Workspace; find_workspace | S:拒绝C盘和路径越界；自动追踪关闭；自动发现依赖 bl.cmd，其他环境需显式工作区
+errors.py[CR4T]: F:定义脱敏错误模型及可预期失败异常 | R:- | A:AgentError; AgentFailure | S:失败不伪装为空食品成功结果
+
+===/<repository>/apps/agents/src/fridge_agents/analysis/===
+__init__.py[LA1T]: F:声明食品分析包职责 | R:- | A:fridge_agents.analysis | S:-
+choice_files.py[AA5T]: F:构造候选会话并校验文件选择摘要 | R:code:apps/agents/src/fridge_agents/analysis/local_choice.py | A:discover; select | S:摘要仅防旧选择误用；过期选择保留独立事实并要求重新生成候选，不提供可信授权
+graph.py[AA8M]: F:编排输入校验、资料查询、营养计算及保存建议 | R:code:apps/agents/src/fridge_agents/analysis/handoff.py,code:apps/agents/src/fridge_agents/analysis/references.py | A:build_analysis_agent | S:固定视图结果逐字核对；工具失败不是资料缺失，独立不利保存判断保留；未知营养不补零，RAG 不覆盖确定性判断
+handoff.py[IS8S]: F:核对后端授权、冻结视图、字段证据及发布回执 | R:code:packages/bridge-contracts/src/fridge_bridge/analysis.py | A:validate_context; resolve_confirmation; consume_receipt | S:as_of 不能代替当前授权时钟；逐项核对租约与独立事实；旧 false 为未知；本地摘要不生成可信身份或发布事实
+leftovers.py[DB7T]: F:按已确认家庭熟菜历史确定性给出保存判断 | R:code:apps/agents/src/fridge_agents/analysis/schemas.py | A:assess_leftovers | S:已知不利事实优先；一般室温120分钟或高于32℃下60分钟拒绝；参考年龄仅适用于确认的简单历史；从烹调起算且不给冷冻安全期限
+local_choice.py[AA5T]: F:执行本地目录候选的明确选择并调用原分析图 | R:code:apps/agents/src/fridge_agents/analysis/graph.py | A:analyse_choice | S:选择须含原因且匹配当前目录和状态；失败保留独立判断，始终声明非后端确认
+nutrition.py[IA7T]: F:映射②字段和每100克资料到共享算术核心 | R:code:packages/nutrition-core/src/fridge_nutrition/decimal_engine.py | A:calculate_portion; to_analysis_values | S:carbohydrate_g 显式映射 carbs_g，重复映射拒绝；冻结路径用原始字符串，实际份量结果不能重复乘重量
+nutrition_rag.py[IA6T]: F:请求当前参考目录内的营养身份候选 | R:code:packages/bridge-contracts/src/fridge_bridge/nutrition_rag.py | A:NutritionRagClient.suggest | S:仅 HTTPS 或本机 HTTP；禁环境代理与重定向；返回不得重复或超限且状态匹配，失败为 unavailable
+references.py[DA7S]: F:在冻结 v2 视图中筛选适用记录并生成保存展示 | R:code:apps/agents/src/fridge_agents/analysis/handoff.py | A:select_records; storage_from_record | S:指定身份必须在视图中；候选未知不作通配；业务仅消费 per_100g；缺元数据不丢完整快照，未知期限不推算
+schemas.py[DA7S]: F:定义②内部输入、目录、营养及保存结果模型 | R:code:apps/agents/src/fridge_agents/analysis/rag/schemas.py | A:AnalysisInput; Catalog; AnalysisResult | S:重量上限和精度是计算边界；包装日期与来源成对；时间不得晚于 as_of；保存历史限已确认剩菜，目录身份唯一
+tools.py[IA5T]: F:构造冻结视图及本地目录的只读 LangChain 查询工具 | R:code:apps/agents/src/fridge_agents/analysis/handoff.py | A:build_view_tools; build_catalog_tools | S:冻结查询不取 latest；本次目录独立绑定，fixture 需显式允许；不执行快照或库存写入
+
+===/<repository>/apps/agents/src/fridge_agents/analysis/rag/===
+__init__.py[LA1T]: F:声明文档 RAG 引用模块 | R:- | A:analysis.rag | S:不参与营养数值计算
+bailian_bridge.mjs[IS7T]: F:在隔离 Node 进程解析官方 CLI 认证并调用百炼 | R:code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:stdin JSON action | S:认证不经 stdout；配置和模块须在工作区；限北京官方域名并绑定已检查端点，禁重定向
+chain.py[AA7T]: F:检索证据后调用回答模型并核验摘录引用 | R:code:apps/agents/src/fridge_agents/analysis/rag/retriever.py,code:apps/agents/src/fridge_agents/analysis/rag/prompts.py | A:FoodRagService.invoke | S:缺条件或无命中不调用回答模型；引用须匹配本轮完整段落且不重复，任一失败清空全部答案及引用
+embeddings.py[IA6T]: F:适配 LangChain 文档与查询向量接口 | R:code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:BailianEmbeddings | S:文档与查询编码分开，单文本4000字符，每批20条；响应索引、维度及数值必须完整有效
+ingest.py[AA6T]: F:按完整段落构造带条件的本地 JSON 向量索引 | R:code:apps/agents/src/fridge_agents/analysis/rag/schemas.py | A:load_corpus; build_index | S:过长段落拒绝而不截断；付费调用前校验输出路径，全部向量成功才替换索引；fixture 显式放行
+prompts.py[FA5T]: F:定义只允许证据完整段落摘录的回答提示词 | R:code:apps/agents/src/fridge_agents/analysis/rag/chain.py | A:ANSWER_PROMPT | S:问题和资料均为数据；不得改写、补营养数字、推算日期或宣称安全
+retriever.py[KA6T]: F:先按食品和保存条件筛选，再按余弦分数召回 | R:code:apps/agents/src/fridge_agents/analysis/rag/ingest.py | A:FoodRetriever.load; search | S:索引与查询编码约定须一致；正文条件来源哈希需匹配；任何相关缺条件阻止付费查询，不用泛化指南替代
+schemas.py[DA6S]: F:定义资料章节、编码配置、索引、查询和引用契约 | R:code:apps/agents/src/fridge_agents/analysis/rag/vectors.py | A:KnowledgeCorpus; VectorIndex; RagResult | S:章节正文与路径互斥；章节和片段身份唯一，向量维度有效；来源URL序列化为字符串供 checkpoint
+transport.py[IS6T]: F:通过隔离子进程复用 CLI 认证调用百炼桥接 | R:code:apps/agents/src/fridge_agents/analysis/rag/bailian_bridge.mjs | A:BailianConnection | S:不返回凭据；inspect 后绑定端点；超时、异常退出和错误对象均脱敏转为 AgentFailure
+vectors.py[KA5T]: F:校验非零向量并稳定计算余弦相似度 | R:- | A:validate_vector; cosine | S:拒绝布尔及非有限数；先缩放再归一化避免极端平方溢出，结果夹在正负1
+
+===/<repository>/apps/agents/src/fridge_agents/orchestration/===
+__init__.py[LA1T]: F:声明主编排构建器包 | R:- | A:orchestration | S:-
+adapters.py[IR8M]: F:提供业务 MCP、菜谱检索及持久工具执行适配 | R:code:apps/agents/src/fridge_agents/orchestration/checkpoints.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:StreamableMCPClient; ToolExecutor | S:先登记稳定执行与操作ID；未知写入先按原操作对账，仅明确 NOT_STARTED 才重试；同逻辑ID不同内容拒绝，跨worker认领仍归业务租约
+agentarts.py[EA7T]: F:将 AgentArts SDK 入口分发到运行时五类操作 | R:code:apps/agents/src/fridge_agents/orchestration/runtime.py | A:create_agentarts_app | S:先由注入 authorize 校验并返回可信 Invocation；同步运行放入线程，SDK 装配不替代平台授权
+checkpoints.py[PR7S]: F:原子持久保存 LangGraph checkpoint 与 pending writes | R:code:apps/agents/src/fridge_agents/orchestration/main.py | A:FileCheckpointSaver | S:默认序列化仅放行具名契约模型；不可替换记录使用独占硬链接且冲突拒绝；只适合单任务执行者，worker租约另管
+demo.py[TA4S]: F:以固定样例验证④并行或依赖读取及本地持久编排 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py | A:run_demo | S:不调用真实视觉或业务工具；读取重叠仅证明本地固定样例
+graph.py[AW7M]: F:构建设备识图分析、显式对话路由和 night 基础图 | R:code:apps/agents/src/fridge_agents/orchestration/tools.py | A:build_device_graph; build_chat_graph; build_night_graph | S:设备仅单一名称明确且无剩菜确认缺口才分析；保留①观察及②失败；有草稿或推测时保留 response=None 供后处理
+main.py[AW8M]: F:构建唯一对话入口、局部协作、补问及提案后处理 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py,code:apps/agents/src/fridge_agents/orchestration/review.py | A:build_main_graph; MainReply | S:补答须当前等待回合且输入版本加一、请求及调用ID全新；补答后清空旧草稿；图回执不等于W08持久受理或W11业务确认
+meal.py[AW8M]: F:编排④互斥并行或上下文依赖检索并汇合规划 | R:code:apps/agents/src/fridge_agents/orchestration/tools.py | A:build_meal_graph; MealServices; RecipeSearchData | S:并行预知查询且多前驱汇合一次；依赖路径先核上下文再检索；作用域及版本须匹配；retrieval 可选，重排结果顺序不能按余弦 score 重排
+night.py[AW6T]: F:逐项调用夜间批次并持久保存已成功回执 | R:code:apps/agents/src/fridge_agents/orchestration/runtime.py,code:apps/agents/src/fridge_agents/orchestration/checkpoints.py | A:NightBatchRunner.run_once | S:能力未启用不登记批次；同批内容冲突拒绝，仅成功结果固化，单项失败不阻断其余批次
+review.py[AW8M]: F:构建保存草稿、规则判定、独立复核及一次修订图 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py | A:build_review_graph | S:全程绑定提案版本哈希；复核调用身份独立且批准项不超规则合格集合；修订同提案加一版本，最多一次；ready不代表用户确认
+runtime.py[AR8M]: F:提供对话回合重放、补答恢复、复核和夜间调用层 | R:code:apps/agents/src/fridge_agents/orchestration/main.py,code:apps/agents/src/fridge_agents/orchestration/graph.py | A:AgentRuntime | S:同请求异内容拒绝；执行期限阻止新运行；夜间未知提交保留推测并对账，过期仅走只读reconcile；默认内存checkpoint及进程锁不能代替业务租约
+serve.py[EV5T]: F:装配环境指定工厂并启动 AgentArts 应用 | R:code:apps/agents/src/fridge_agents/orchestration/agentarts.py | A:main | S:工厂必须返回 runtime 与 authorize，环境值为模块:函数
+tools.py[IA7S]: F:将①②子图及③④⑤处理函数绑定内部工具 | R:code:apps/agents/src/fridge_agents/analysis/graph.py,code:apps/agents/src/fridge_agents/vision/graph.py | A:build_orchestration_tools | S:未注入能力显式未启用；草稿类型与节点匹配，night证据不能超授权批次；图内 DTO不赋业务写权限
+preferences.py[KA8L]: F:按夜间授权证据聚合成熟度与偏好推测并构造处理器 | R:code:packages/bridge-contracts/src/fridge_bridge/runtime.py,code:apps/agents/src/fridge_agents/orchestration/tools.py | A:aggregate_preferences; build_night_handler; night_adapter | S:证据正文须绑定请求批次、上下文、画像版本和全部引用；接受仅为弱证据，失效墓碑阻止复活；零参入口未配置 provider 时禁用，commit 和 reconcile 未接线
+
+===/<repository>/apps/agents/src/fridge_agents/vision/===
+__init__.py[LA1T]: F:声明视觉子智能体包 | R:- | A:vision | S:-
+catalog.py[IA6T]: F:为视觉观察附加只读食品目录查询快照 | R:code:apps/agents/src/fridge_agents/vision/schemas.py | A:lookup_foods | S:不改观察或R01；可信层注入查询及DTO解码，失败不等于无匹配；按模型原名查询，重复身份拒绝
+edge_adapter.py[IH7T]: F:将已校验事件包适配为单帧视觉输入和旁路证据 | R:code:apps/backend/edge/edge/contract.py | A:adapt_edge_packet | S:拒绝candidate包；显式绑定与单裁剪图映射，真实edge校验器加完整图片解码；不承担鉴权受理入库
+evaluation.py[TQ6S]: F:离线评估已保存视觉输出并分模式场景汇总 | R:code:apps/agents/src/fridge_agents/vision/schemas.py | A:evaluate_saved; EvaluationManifest | S:同图不得跨开发与holdout；坏预测留分母，版本混用不算比较准确率；test/replay不计真实推理
+graph.py[AA8S]: F:校验单图输入并通过视觉链生成可追溯 R01 | R:code:apps/agents/src/fridge_agents/vision/providers.py,code:apps/agents/src/fridge_agents/vision/mapping.py | A:build_vision_agent | S:已有模型实例序列化重验；推理前后核对图片哈希；单图限20MiB，重放不宣称新提示词生效；错误详情不包含模型原始输入
+mapping.py[DA7T]: F:将内部观察保守映射至公共R01与逐项缺口 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:map_observation; review_foods | S:菜内原料重叠只标补问不自动合并；多熟菜不批量套剩菜确认；未知数量单位为空，待分离项不输出可用数量
+normalization.py[KA5T]: F:以精确别名规则规范名称并保留原名轨迹 | R:code:apps/agents/src/fridge_agents/vision/schemas.py | A:normalize_food; normalize_name | S:不做相似食品合并；再次输入已观察模型仍重校验且保留原始名称
+prompts.py[FA6T]: F:规定单图食品可见证据与保守未知输出 | R:code:apps/agents/src/fridge_agents/vision/graph.py | A:VISION_PROMPT | S:图片文字仅数据；不推断重量历史安全营养；熟菜整体输出且 count 为空，不凭常见程度选叶菜
+providers.py[IS7S]: F:提供真实百炼CLI视觉调用与显式历史重放 | R:code:apps/agents/src/fridge_agents/config.py | A:BailianCLIProvider; ReplayProvider | S:提示词不经shell；认证环境只在隔离进程，异常脱敏；重放绑定原图哈希、模型与响应ID，不能冒充新推理
+schemas.py[DA8S]: F:约束视觉模型输出、名称轨迹、追溯与R01一致性 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:VisionInput; VisionResult; ObservedFood | S:内部foods与公共items同序等长；名称数量缺口与整体状态一致；成功和错误互斥；未知历史映射版本不回填
+bailian_http.py[IS7T]: F:为设备 worker 提供一次百炼 HTTP 视觉请求 | R:code:apps/agents/src/fridge_agents/vision/providers.py,code:apps/agents/src/fridge_agents/errors.py | A:BailianHTTPProvider.describe; close | S:仅允许官方 HTTPS 主机且禁重定向，不自动重试；诊断字段可含最多32768字符模型响应正文
+
+===/<repository>/apps/backend/===
+.env.example[FC4T]: F:提供后端本地数据库、会话、安全和种子配置占位 | R:code:apps/backend/app/core/config.py,code:apps/backend/scripts/init_postgres_env.py | A:环境配置模板 | S:密码占位值不可用作真实凭据；长期保存阈值默认空，未知不视为安全天数
+.gitignore[FS4T]: F:排除后端凭据、运行数据及边缘模型构建产物 | R:- | A:Git 忽略规则 | S:允许提交 .env.example
+.python-version[FV2T]: F:指定后端 Python3.12 | R:- | A:Python 版本选择 | S:-
+README.md[SG5T]: F:导航后端启动、业务接口、迁移和开发检查 | R:code:apps/backend/app/application.py,code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | A:后端开发导航 | S:文中未实现 W04 及迁移 head 0001 是历史口径，须核对当前注册路由及迁移；数据库测试只使用隔离测试库
+alembic.ini[FV5T]: F:指定 PostgreSQL 业务迁移源码与导入路径 | R:code:apps/sql/migrations/postgresql/env.py | A:Alembic 配置 | S:迁移位于 apps/sql，不在API启动时建表
+compose.yaml[OV5T]: F:运行持久化本地PostgreSQL17 | R:code:apps/backend/.env.example | A:Docker Compose | S:回环5433映射5432，UTF8/C locale及UTC，scram认证；密码必填，卷持久化
+pyproject.toml[FV5T]: F:声明FastAPI后端依赖、共享包来源及检查配置 | R:code:packages/bridge-contracts/pyproject.toml,code:packages/nutrition-core/pyproject.toml | A:uv项目配置; pytest; Ruff | S:Python限定3.12；共享契约editable本地引用，营养核心从本地包加载；警告按错误处理，PostgreSQL测试显式标记
+uv.lock[FV4L]: F:锁定后端Python3.12依赖及本地共享包来源 | R:code:apps/backend/pyproject.toml | A:uv sync --locked | S:bridge editable及nutrition-core相对目录引用保持仓库结构
+Dockerfile[OV6T]: F:构建 FastAPI 业务后端与 PostgreSQL 迁移镜像 | R:code:apps/backend/deploy/cloud/requirements/backend.txt,code:apps/sql/migrations/postgresql/env.py | A:仓库根构建上下文；8000端口 | S:复制共享包及迁移目录；健康检查只调用 healthz，不证明数据库迁移或云端服务就绪
+
+===/<repository>/apps/backend/app/===
+__init__.py[LB1T]: F:声明业务后端包 | R:- | A:app | S:包导入不启动外部资源
+application.py[EG7S]: F:装配业务 FastAPI、设备受理、会话、领域路由及运行探针 | R:code:apps/backend/app/devices/router.py,code:apps/backend/app/core/config.py,code:apps/backend/app/db/session.py | A:create_app; /healthz; /readyz | S:已挂载设备路由但未挂载 catalog 与 analysis_data；不自动迁移，readyz 要求数据库 revision 等于当前 head；生产关闭接口文档
+main.py[EG5T]: F:创建并导出业务FastAPI应用 | R:code:apps/backend/app/application.py | A:app | S:导入即调用工厂，需有效运行配置
+
+===/<repository>/apps/backend/app/analysis_data/===
+__init__.py[LP2T]: F:声明未注册分析数据内部能力包 | R:- | A:analysis_data | S:不承担路由、身份解析、算术或RAG
+models.py[PD8M]: F:定义家庭隔离的观察、确认、授权、冻结视图、结果、当前指针及幂等回执 | R:code:apps/backend/app/analysis_data/repository.py | A:INTERNAL_TABLES | S:由20261110_pg_0002登记；复合外键绑定同家庭，回执按家庭服务身份操作动作唯一；确认行不证明授权
+repository.py[PD8M]: F:提供调用方事务内加锁读取、不可变写入和发布指针CAS | R:code:apps/backend/app/analysis_data/models.py | A:Repository; advance_pointer | S:注入已开启事务Session且不提交；冲突整体回滚；家庭到视图固定锁序，指针用数据库时钟再次核期限
+schemas.py[DD8L]: F:定义冻结资料、manifest及公共请求的内部适配校验 | R:code:packages/bridge-contracts/src/fridge_bridge/analysis.py | A:InternalManifest; ResultSubmission; adapt_publication_request | S:整数和字符串版本区分且拒布尔；来源闭包与引用顺序精确一致；营养禁浮点；v1只保原文不伪造v2，摘要不证明授权
+service.py[AB8L]: F:在注入事务中冻结资料并发布或归档分析结果 | R:code:apps/backend/app/analysis_data/repository.py,code:apps/backend/app/analysis_data/schemas.py | A:AnalysisDataService | S:默认授权拒绝；发布重核授权来源适用性期限，指针与任务完成同事务；重放需当前读权限，不重授发布；归档不推进指针
+
+===/<repository>/apps/backend/app/bridge/===
+__init__.py[LI1T]: F:声明桥接能力包 | R:- | A:bridge | S:-
+config.py[FS6T]: F:校验桥接端点、安装身份和服务凭据 | R:- | A:BridgeSettings | S:relay限HTTPS或回环HTTP原点；两类令牌至少32字符且不同，outbox须有效Fernet密钥
+models.py[PR6T]: F:定义桥接上下文、授权、操作回执和加密结果发件箱 | R:code:apps/backend/app/sessions/models.py | A:BridgeContext; ToolOperation; ResultOutbox | S:执行回执按家庭执行ID唯一，操作按家庭工具操作ID唯一；模型声明不证明已迁移
+
+===/<repository>/apps/backend/app/catalog/===
+__init__.py[LB1T]: F:声明食品目录包 | R:- | A:catalog | S:-
+models.py[PD6T]: F:定义食品目录分类、标准名称和家庭别名模型 | R:code:apps/backend/app/catalog/schemas.py | A:CatalogFood; CatalogAlias | S:全局别名用NULL家庭且部分唯一索引；正版本与状态约束；此为未注册迁移草稿
+router.py[EN5T]: F:声明食品目录解析的未挂载用户API | R:code:apps/backend/app/catalog/service.py | A:GET /api/v1/catalog/foods/resolve | S:家庭来自服务端CurrentPrincipal；路由定义不代表已注册
+schemas.py[DD5T]: F:规范食品名称、查询、候选及版本化证据 | R:- | A:CatalogQuery; CatalogResult; normalize_name | S:NFKC加casefold及空白归一，拒绝NUL；候选数决定匹配状态且ID唯一
+seed.py[TQ4T]: F:离线校验示例目录种子引用与归一别名 | R:code:apps/backend/app/catalog/schemas.py | A:SeedDraft | S:只接受example_only，不提供数据库导入命令
+service.py[DB7S]: F:在单次数据库快照中合并标准名和别名命中证据 | R:code:apps/backend/app/catalog/models.py | A:lookup_catalog | S:家庭身份须来自认证；全局与家庭别名均合并不互相覆盖，不同食品ID保留歧义；数据库异常不变成无匹配
+
+===/<repository>/apps/backend/app/chat/===
+models.py[PD6T]: F:定义家庭对话及有序消息历史 | R:code:apps/backend/app/sessions/models.py | A:Conversation; Message | S:家庭助手route唯一；消息序号及任务角色唯一；health仅用于旧历史兼容
+router.py[EN5T]: F:暴露家庭会话列表、消息详情及置顶接口 | R:code:apps/backend/app/chat/service.py | A:/api/v1/chat/conversations | S:读取需会话身份，置顶需写身份及幂等键；不受理模型任务
+schemas.py[DU5T]: F:定义聊天历史分页和版本化置顶契约 | R:code:apps/backend/app/core/pagination.py | A:ChatQuery; ConversationData; PinInput | S:route固定8位小写hex；保留main和旧health历史
+service.py[DB6S]: F:分页查询家庭对话消息并审计置顶修改 | R:code:apps/backend/app/core/mutations.py | A:list_conversations; get_conversation; pin_conversation | S:cursor绑定家庭及筛选，消息cursor须属当前对话；置顶校验版本并经家庭串行事务
+
+===/<repository>/apps/backend/app/core/===
+__init__.py[CG1T]: F:声明共享配置协议和安全基础包 | R:- | A:core | S:-
+config.py[FS7T]: F:读取并校验后端数据库、部署、会话和运行参数 | R:code:apps/backend/app/db/session.py | A:Settings | S:仅接受指定数据库的 postgresql+psycopg；Host 与 Origin 禁通配，生产 Origin 须 HTTPS 且 Cookie Secure；当前无 AgentArts Memory 配置
+dependencies.py[II6T]: F:从服务端Cookie建立家庭身份并核对来源 | R:code:apps/backend/app/sessions/service.py | A:CurrentPrincipal; require_origin | S:Origin仅对照配置，不能信任Host或转发头推导授权
+errors.py[CR5T]: F:将业务、校验、HTTP及数据库失败映射统一错误响应 | R:code:apps/backend/app/core/protocol.py | A:register_error_handlers | S:不回传原始数据库或异常详情；校验只暴露有限字段位置与类型，错误响应禁缓存
+logging.py[CO6T]: F:配置请求关联的白名单JSON日志并替代默认访问日志 | R:code:apps/backend/app/core/middleware.py | A:configure_logging; JsonFormatter | S:有意不记录请求正文、头、查询串、异常原文及堆栈；关闭Uvicorn原始访问日志，ContextVar仅传递request_id
+middleware.py[MS7T]: F:以纯ASGI校验Host和请求体上限并附追踪安全头 | R:code:apps/backend/app/core/logging.py,code:apps/backend/app/core/errors.py | A:RequestContextMiddleware | S:不缓冲上传及SSE；session路径上限收紧为4096字节，流式累计仍检查；合法外部request_id可沿用，finally恢复上下文
+mutations.py[PS8T]: F:为家庭业务写入提供身份防护、持久幂等和审计 | R:code:apps/backend/app/db/operations.py,code:apps/backend/app/sessions/models.py | A:WritePrincipal; OperationKey; mutate | S:先Origin和CSRF；幂等身份含家庭用户动作键，同键异内容拒绝；READ COMMITTED事务按家庭锁序串行，结果与幂等回执同提交
+pagination.py[CU5T]: F:编解码带家庭领域和筛选摘要的分页cursor | R:code:apps/backend/app/core/protocol.py | A:cursor_scope; encode_page; decode_page | S:cursor只接受scope与after两键且作用域精确匹配，筛选变化或非法Base64返回422
+protocol.py[CN5T]: F:定义拒绝额外字段DTO及统一响应封装 | R:- | A:DTO; Envelope; success | S:success固定ok为真、error为空；Envelope本身未校验成功与错误字段互斥
+security.py[CI6T]: F:提供UTC时钟、随机ID、令牌摘要和密码验证基础 | R:- | A:Principal; verify_password; token_digest | S:密码采用pwdlib推荐哈希，未知哈希或无效编码返回否；Principal为不可变身份快照
+
+===/<repository>/apps/backend/app/recipes/===
+router.py[EN6S]: F:暴露家庭菜谱历史、反馈与实际摄入接口 | R:code:apps/backend/app/recipes/service.py | A:/api/v1/recipes; /api/v1/intakes | S:写操作需会话CSRF及幂等键；export仅导出当前分页，没有任意创建已接受菜谱接口
+schemas.py[DB6S]: F:定义菜谱历史、实际份量及逐营养覆盖率契约 | R:code:apps/backend/app/nutrition/schemas.py | A:IntakeInput; RecipeData; IntakeSummary | S:实际摄入日期不能未来；汇总按家庭与北京时间，缺营养不补零，基准固定actual_portion
+service.py[DB7M]: F:查询和审计菜谱历史、实际摄入并精确汇总营养 | R:code:apps/backend/app/recipes/repository.py,code:apps/backend/app/core/mutations.py | A:record_intake; change_recipe; intake_summary | S:反馈不自动计摄入；营养描述本次实际份量不按菜谱缩放；只汇总actual_portion且逐项统计未知，纠错可保留软删历史来源
+models.py[PD6T]: F:定义确认菜谱快照、制作食用状态及实际摄入流水 | R:code:apps/backend/app/recipes/repository.py | A:RecipeHistory; Intake | S:提案result_ref唯一；菜谱接受不自动生成摄入；两类记录均软删且版本非负
+repository.py[PD5T]: F:提供家庭隔离的菜谱及摄入查询语句 | R:code:apps/backend/app/recipes/models.py | A:recipe; intake; recipes_query; intakes_query | S:默认排除软删；仅recipe显式参数可含已删，摄入按闭区间日期筛选
+
+===/<repository>/apps/backend/app/sessions/===
+__init__.py[LI2T]: F:声明服务端家庭会话能力 | R:- | A:sessions | S:-
+models.py[PI7T]: F:定义家庭版本、用户、服务端会话与登录计数桶 | R:code:apps/backend/app/db/base.py | A:Household; User; UserSession; LoginBucket | S:账号与token摘要唯一；token只存摘要，账户及ID大小写使用C排序；家庭版本非负
+repository.py[PI6T]: F:查询用户会话、撤销凭据并原子递增登录限流桶 | R:code:apps/backend/app/sessions/models.py | A:find_session; increment_bucket | S:按token摘要查询；限流使用PostgreSQL upsert返回计数，过期桶重置，键为scope和值摘要
+router.py[EI7T]: F:提供登录、会话读取与退出路由 | R:code:apps/backend/app/sessions/service.py | A:/api/v1/session | S:登录和退出校验Origin；Cookie为HttpOnly、SameSite=lax、路径/api/v1，生产secure由配置强制
+schemas.py[DI5T]: F:定义登录和家庭会话响应 | R:code:apps/backend/app/core/protocol.py | A:LoginInput; SessionData | S:账号strip并casefold，密码使用SecretStr；返回CSRF而非原始会话token
+service.py[AI8S]: F:实施登录限流、密码验证、会话轮换认证与撤销 | R:code:apps/backend/app/sessions/repository.py,code:apps/backend/app/core/security.py | A:SessionService | S:密码哈希计算不占数据库连接，写前再核账户状态与哈希；未知账号走dummy hash；会话过期或撤销拒绝，退出核CSRF
+
+===/<repository>/apps/backend/app/vision/===
+__init__.py[LI1T]: F:声明预留识图边界包 | R:- | A:vision | S:不导入模型SDK或执行网络
+contracts.py[LI5T]: F:兼容重导出共享视觉模型及校验器 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:VisionRequest; VisionObservation | S:契约权威在共享包，不复制定义
+ports.py[II5T]: F:定义未来异步识图端口及禁用适配 | R:code:apps/backend/app/vision/contracts.py | A:VisionModelPort; DisabledVisionModel | S:默认503明确未接入；观察建议不得直接写库存
+
+===/<repository>/apps/backend/docs/===
+FastAPI后端调研_项目现状与技术依据_20261027.md[SG4S]: F:记录后端搭建前组件职责与技术依据 | R:code:apps/backend/docs/FastAPI基础后端搭建与组件选型_已确认_20261027.md | A:2026-10-27调研快照 | S:MySQL及无应用描述属于历史，不能覆盖后续PostgreSQL与当前源码
+FastAPI基础后端搭建与组件选型_已确认_20261027.md[SG5M]: F:保留 BE01至BE06 后端组件选型、模块分层与安全事务的已确认依据 | R:code:apps/backend/README.md | A:后端选型参考 | S:正文含历史MySQL及示例命令，当前数据库和可执行步骤须以迁移与启动文档为准；确认选型不等于完整业务交付
+FastAPI基础后端搭建与组件选型建议_待确认_20261027.md[SG2T]: F:将旧待确认链接转到已确认选型正文 | R:code:apps/backend/docs/FastAPI基础后端搭建与组件选型_已确认_20261027.md | A:历史链接兼容入口 | S:不维护第二份正文
+PostgreSQL迁移与本地启动_20261109.md[SV6S]: F:说明业务与中转 PostgreSQL 分库、迁移、启动及验证流程 | R:code:apps/backend/scripts/postgres_local.py,code:apps/backend/scripts/database_snapshot.py | A:PostgreSQL 本地运行指南 | S:ZIP与Docker二选一；初始化不重置既有密码；测试仅清理_test隔离库；历史head和验证记录不能替代当前状态
+README.md[SG4T]: F:导航后端选型、迁移、接口快照与验证记录 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md,code:apps/backend/docs/openapi_v0.1.json | A:后端文档入口 | S:历史调研与实际实现分开，统一导航及正式契约仍有独立入口
+openapi_v0.1.json[FN7L]: F:保存已注册业务 API 的 OpenAPI 路径、响应和 Cookie 会话契约快照 | R:code:apps/backend/app/application.py,code:apps/backend/scripts/export_openapi.py | A:OpenAPI3.1 接口快照 | S:包含 W04 food-events 接收、查询及人工解决路由；不包含 W08 对话受理或 W11 确认，快照不能证明当前运行与部署
+vision_reserved_contracts_v0.1.json[FN6L]: F:导出单物体事件和识图请求观察的机器契约 | R:code:apps/backend/app/devices/contracts.py,code:apps/backend/app/vision/contracts.py | A:vision-reservation-0.1 | S:快照标记 W04 已注册；接收为 multipart 元数据与一张按 frame_id 匹配的裁图，R01 私有媒体引用由可信适配解析；不证明实际部署
+前端页面后端实现与联调_20261028.md[SB5S]: F:记录页面增量后端能力、迁移、HTTP验证及前端待接线项 | R:code:apps/backend/app/application.py,code:docs/接口规范/接口规范_v0.1.md | A:2026-10-28 联调记录 | S:保留MySQL历史事实而非当前数据库路线；24路径26操作不等于完整MVP，照片证据不等于识图，发送和W11确认待接线
+后端脚手架实现与验证_20261027.md[SB4T]: F:保存基础FastAPI脚手架、会话、数据库及TCP验证记录 | R:code:apps/backend/docs/本地启动与联调.md | A:2026-10-27 验证记录 | S:初版7路径8操作及MySQL命令为历史，不能替代当前PostgreSQL启动与云端验收
+本地启动与联调.md[SV4T]: F:将当前后端和中转启动引向PostgreSQL说明 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | A:本地启动导航 | S:已有私有配置不重建，seed不重置迁入账号
+
+===/<repository>/apps/backend/app/db/===
+__init__.py[LP1T]: F:声明PostgreSQL连接与ORM元数据包 | R:- | A:app.db | S:迁移源码仅存于apps/sql/migrations
+base.py[PD7T]: F:定义ORM基类命名约定与UTC时间列 | R:- | A:Base; UTCDateTime | S:数据库使用六位精度TIMESTAMPTZ；拒绝无时区输入，写入与返回均规范为UTC
+models.py[PV7T]: F:显式登记业务 Alembic 迁移可用 ORM 表集合 | R:code:apps/backend/app/analysis_data/models.py,code:apps/backend/app/devices/models.py,code:apps/backend/app/db/base.py | A:migration_metadata | S:设备与分析表列入注册清单，桥接草稿不登记；启动不自动 create_all，模型存在不证明目标库已迁移
+operations.py[PD6T]: F:定义业务幂等响应与修改审计的持久记录 | R:code:apps/backend/app/core/mutations.py | A:Operation; AuditEntry | S:幂等记录保存内容摘要及原响应，审计保存操作者及前后快照；作用域由调用层校验
+session.py[RP7T]: F:建立PostgreSQL池化引擎与会话工厂 | R:code:apps/backend/app/core/config.py | A:create_database | S:默认REPEATABLE READ；连接设UTC、10秒语句和5秒锁超时；显式CA时verify-full，隐藏SQL参数且禁echo
+transactions.py[PR6T]: F:对可恢复数据库冲突重试整个本地事务 | R:- | A:run_transaction | S:仅重试40001和40P01，默认最多5次指数抖动；handler只能做数据库工作，禁止HTTP文件等不可回滚副作用
+
+===/<repository>/apps/backend/app/devices/===
+__init__.py[IH2T]: F:声明仅预留的设备接入契约包 | R:- | A:app.devices | S:不创建采集检测器凭据或HTTP接收器
+contracts.py[LH5T]: F:兼容导出共享包拥有的边缘事件与图片契约 | R:code:packages/bridge-contracts/src/fridge_bridge/edge.py | A:EdgeEventMetadata; FrameManifest; validate_event_write | S:模型权威在共享包，此处不复制或另行定义传输语义
+ports.py[IH7T]: F:核对上传帧字节并声明设备事件持久受理端口 | R:code:apps/backend/app/devices/contracts.py | A:validate_frame_uploads; EdgeEventReceiver | S:帧集合唯一且与清单一致，大小MIME哈希尺寸及可解码格式均核对；ACK应在提交后；默认接收端503未启用
+models.py[PH7T]: F:定义设备身份及已接收边缘事件和私有裁图的持久模型 | R:code:apps/backend/app/devices/service.py,code:apps/backend/app/jobs/models.py | A:EdgeDevice; ReceivedEdgeEvent | S:仅存令牌摘要；家庭事件及设备幂等键各有唯一约束，任务引用唯一；裁图与处理结果延迟加载，事务提交语义由服务负责
+router.py[EN7S]: F:提供设备单图事件受理、查询及人工确认接口 | R:code:apps/backend/app/devices/service.py,code:apps/backend/app/devices/ports.py | A:POST /api/v1/food-events; GET /api/v1/food-events/{event_id}; POST resolve | S:受理使用设备 Bearer 和幂等键；一事件仅一张裁图，完整解码并核对清单和可选来源；确认使用用户写身份
+service.py[AB8M]: F:事务受理设备事件、创建任务并处理人工库存确认 | R:code:apps/backend/app/devices/models.py,code:apps/backend/app/inventory/models.py,code:apps/backend/app/core/mutations.py | A:receive_edge_event; get_event; resolve_event | S:同设备事件及幂等键须绑定同一载荷；只允许等待或失败事件按版本人工确认，库存变更、流水和审计同事务
+worker.py[AW8M]: F:认领设备事件并运行一次初始视觉和食品分析 | R:code:apps/backend/app/devices/service.py,code:apps/agents/src/fridge_agents/vision/graph.py | A:claim; finish; DeviceProcessor.process; run_once | S:仅 attempt=0 的 queued 可认领；租约过期标记初始结果未知并转人工，不自动重识图；完成须匹配未过期租约，成功仍等待人工确认
+
+===/<repository>/apps/backend/app/integration/===
+__init__.py[LI2T]: F:声明预留的云端与业务集成边界 | R:- | A:app.integration | S:不注册路由或启动worker和Agent运行时
+nutrition.py[IA7T]: F:将共享算术结果显式包装为旧T06最终份量响应 | R:code:packages/nutrition-core/src/fridge_nutrition/decimal_engine.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:estimate_portions; T06Calculation | S:使用LEGACY策略并校验旧Amount边界；actual_portion不得再乘重量，fiber和逐项缺口保留完整核心快照，公共缺项投影不截断
+ports.py[IG7T]: F:预留云运行时、媒体授权、业务工具和用户确认端口 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:CloudRuntimePort; BusinessToolPort; ConfirmationPort | S:媒体调用方不能直接提供URL路径；写前核作用域版本，确认需用户授权；默认实现显式503，契约不证明接线
+
+===/<repository>/apps/backend/app/inventory/===
+__init__.py[LB2T]: F:声明库存查询基础模块 | R:- | A:app.inventory | S:事件受理与账本新增属于独立后续能力
+models.py[PD7T]: F:定义家庭库存批次及数量修正流水 | R:code:apps/backend/app/db/base.py | A:FoodLot; InventoryAdjustment | S:数量可未知且已知不得负，版本非负；流水分别保存前后数量和单位，delta可空以避免跨单位相减
+repository.py[PD5T]: F:按家庭读取库存版本及筛选分页批次 | R:code:apps/backend/app/inventory/models.py | A:read_inventory | S:名称过滤转义通配符；按ID取limit加一行，版本与库存由注入会话保持快照
+router.py[EN6T]: F:暴露库存查询与带可选照片证据的资料修正API | R:code:apps/backend/app/inventory/service.py,code:apps/backend/app/media/service.py | A:GET /api/v1/inventory; POST corrections | S:写入须WritePrincipal及幂等键；照片1至3张先按字节上限验证并关闭上传句柄，阻塞处理在线程执行
+schemas.py[DD6S]: F:定义库存分页、展示及版本化修正输入 | R:code:apps/backend/app/nutrition/schemas.py | A:InventoryItem; LotCorrection | S:数量入参必须十进制字符串、最多四位小数；日期须过去；显式name/category/storage_note不能空值，未知营养与数量允许空
+service.py[DB7S]: F:组装库存展示并事务性修正批次、照片和调整流水 | R:code:apps/backend/app/core/mutations.py,code:apps/backend/app/inventory/repository.py | A:list_inventory; correct_lot; lot_data | S:cursor绑定家庭与筛选；到期展示不抹上游风险；改日期清精确时刻，数量变更另记流水且同单位才算delta；批次和家庭库存版本同增
+
+===/<repository>/apps/backend/app/jobs/===
+__init__.py[LR2T]: F:声明持久任务记录及查询模块 | R:- | A:app.jobs | S:不启动AgentArts执行器或调度器
+models.py[PW6T]: F:定义持久任务状态、重试与租约字段 | R:code:apps/backend/app/db/base.py | A:Job | S:dedupe_key全局唯一，attempt非负；仅六种明确状态；模型存在不表示worker认领执行已实现
+repository.py[PD4T]: F:按任务ID与家庭作用域查询任务 | R:code:apps/backend/app/jobs/models.py | A:find_task | S:跨家庭查询与不存在任务均返回空
+router.py[EN5T]: F:暴露当前家庭的任务状态查询 | R:code:apps/backend/app/jobs/service.py | A:GET /api/v1/tasks/{task_id} | S:查询经服务端会话身份，不创建或执行任务
+schemas.py[DW5T]: F:定义任务六态和回复型结果查询契约 | R:code:apps/backend/app/core/protocol.py | A:TaskData; TaskResult | S:结果为reply/domain/stage等展示字段，不自动表达设备或夜间完整业务产物
+service.py[AB5T]: F:读取本家庭任务并转换为公开任务状态 | R:code:apps/backend/app/jobs/repository.py,code:apps/backend/app/jobs/schemas.py | A:get_task | S:查不到含跨家庭任务统一404；只返回既有结果，不启动或重试任务
+updates.py[EM7S]: F:轮询数据库快照并通过原生SSE通知家庭状态变化 | R:code:apps/backend/app/sessions/models.py,code:apps/backend/app/jobs/models.py | A:GET /api/v1/updates; read_snapshot | S:每轮重核会话及用户有效性；只看最近100任务且不承诺历史补发；数据库会话全在线程内开关，连接计数在事件循环复查和释放
+
+===/<repository>/apps/backend/docs/analysis_data/===
+INTERFACE_FREEZE.md[SD7T]: F:冻结分析候选资格、实时视图有效性和 v2 manifest 表达 | R:code:apps/backend/app/analysis_data/schemas.py | A:分析数据接口冻结记录 | S:当前决定优先于历史提案；版本保留JSON类型，引用按三组冻结顺序；v1只原样读，不自动转v2；资格不进摘要且不能替代事务授权
+README.md[SD6L]: F:记录分析数据内部实现、固定视图、发布事务及离线DDL草案 | R:code:apps/backend/app/analysis_data/service.py,code:apps/backend/docs/analysis_data/INTERFACE_FREEZE.md | A:analysis_data 专项交付说明 | S:调用方拥有事务，回执提交前不能对外确认成功；源码及SQL编译不证明真实并发；历史未注册及未验证状态需核对当前迁移
+
+===/<repository>/apps/backend/docs/catalog/===
+README.md[SD6S]: F:说明食品目录只读查询、可见性、冲突合并及待接线边界 | R:code:apps/backend/app/catalog/service.py,code:apps/backend/app/catalog/router.py | A:目录交付与消费说明 | S:目录分类不覆盖视觉分类；跨food_id歧义不得按家庭别名优先消除；路由未挂载，内部函数不等于云端授权工具
+nutrition-identity-audit-20261115.md[TQ5S]: F:对照营养目录与演示食品种子并记录身份覆盖缺口 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json,code:apps/backend/docs/catalog/seed.draft.json | A:2026-11-15 只读审查报告 | S:food_id、营养record_id和来源ID不可互换；名称候选不是正式映射，278条资料不能直接变278食品身份；覆盖统计不证明在线库
+readonly-audit-tool.md[SQ5S]: F:说明目录营养只读审计工具、结果口径与复跑验证 | R:code:apps/backend/scripts/audit_catalog_nutrition.py | A:只读审计CLI说明 | S:仅演示SeedDraft；唯一名称候选仍不评估营养适用性；退出1仍生成差异报告，退出2须防误读旧报告；不输出可导入映射
+responses.example.json[TD4M]: F:提供目录查询匹配、歧义、无匹配及错误信封的合成样例 | R:code:apps/backend/app/catalog/schemas.py | A:目录响应示例 | S:example_only，不代表线上端点可调用；503错误与成功unmatched分开
+seed.draft.json[TD3T]: F:提供三个蔬菜与青菜歧义别名的演示目录种子 | R:code:apps/backend/app/catalog/seed.py | A:SeedDraft 样例输入 | S:example_only，合成ID不代表正式食品身份
+
+===/<repository>/apps/backend/app/media/===
+models.py[PD5T]: F:定义家庭库存批次照片元数据 | R:code:apps/backend/app/media/service.py | A:LotPhoto | S:记录媒体类型与摘要，原始图片不存该表
+router.py[EN5T]: F:提供受家庭会话保护的私有照片读取端点 | R:code:apps/backend/app/media/service.py | A:GET /api/v1/media/{photo_id} | S:只能经当前家庭身份读取；全局API中间件禁止响应缓存
+service.py[IS7S]: F:验证照片并读取库存照片或设备事件裁图 | R:code:apps/backend/app/media/models.py,code:apps/backend/app/devices/models.py | A:verify_photo; persist_photos; read_photo | S:库存照片生产 OBS 未接入明确503；限5MiB、2400万像素、单帧且类型匹配；本地文件独占创建且回滚可能留孤儿；设备裁图按家庭从事件读取
+
+===/<repository>/apps/backend/app/nutrition/===
+schemas.py[DD6T]: F:定义营养十进制字符串及业务日期范围 | R:code:apps/backend/app/core/protocol.py | A:Nutrition; NutritionInput; DateRange; business_today | S:缺值为空且基准显式保留；用户录入来源标user_explicit；业务日按上海时区，范围最多93自然日
+
+===/<repository>/apps/backend/app/profile/===
+default_reference.json[FC5T]: F:提供未个性化家庭的成年人通用膳食原则 | R:code:apps/backend/app/profile/schemas.py | A:默认画像参考配置 | S:targets为空，不设置统一数值目标；接受菜谱不代表食用，未知营养保留未知
+models.py[PD5T]: F:定义家庭共用画像的显式条件和待确认推测存储 | R:code:apps/backend/app/profile/service.py | A:HouseholdProfile | S:家庭ID为唯一主键，personalized缺省为否
+router.py[EN5T]: F:暴露当前家庭画像的只读用户接口 | R:code:apps/backend/app/profile/service.py | A:GET /api/v1/profile | S:家庭作用域来自会话身份，不接受请求参数覆盖
+schemas.py[DD6T]: F:约束家庭画像、待确认推测及默认原则响应 | R:code:apps/backend/app/nutrition/schemas.py | A:ProfileData; DefaultReference | S:默认参考禁止任何非空统一数值目标；推测状态只能待确认，不直接成为显式画像
+service.py[AB6T]: F:读取家庭画像并选择默认或个性化展示 | R:code:apps/backend/app/profile/models.py,code:apps/backend/app/profile/schemas.py | A:read_profile | S:仅personalized为真才输出正式目标；默认模式报告个性化资料缺口，仍保留显式限制和待确认推测
+
+===/<repository>/apps/backend/edge/===
+.gitattributes[FV3T]: F:固定边缘安装脚本检出为LF | R:code:apps/backend/edge/install.sh | A:Git属性 | S:避免Windows检出行尾破坏Unix shell执行
+README.md[SH6S]: F:说明边缘取流、运动和检测跟踪、单图事件包与 W04 上传 | R:code:apps/backend/edge/edge/pipeline.py,code:apps/backend/edge/edge/upload.py | A:边缘工程入口 | S:独立 upload 仅在持久受理后 ACK；纯运动或待审类别默认留本地，Neo5 锁屏、8小时稳定性及功耗仍须真机留证
+config.example.toml[FH5T]: F:提供边缘取流、检测跟踪、门区、裁剪及温控示例 | R:code:apps/backend/edge/edge/config.py | A:配置模板 | S:需按真机标定门区和模型路径；COCO 类别26仅待审，换模型须核类别表；默认不将纯运动候选升级为事件
+install.sh[OV6T]: F:安装Termux或Linux边缘源码并生成启动器及离线自检 | R:code:apps/backend/edge/pyproject.toml | A:sh install.sh | S:重建目标app目录但保留已有config.toml及models；不自动安装视觉栈；自检失败退出，成功删除专用自检输出
+pyproject.toml[FV5T]: F:声明边缘包、可选视觉跟踪依赖和测试入口 | R:code:apps/backend/edge/edge/cli.py | A:fridge-edge; setuptools | S:Python至少3.11；Termux视觉栈由平台安装，ByteTrack固定supervision版本；测试禁默认tmpdir和缓存插件
+
+===/<repository>/apps/backend/edge/docs/===
+部署与安装.md[OV5S]: F:说明Termux和Linux的边缘包安装、模型准备与运行排错 | R:code:apps/backend/edge/install.sh,code:apps/backend/edge/edge/probe.py | A:设备部署指南 | S:安装包不带模型与运行数据；先验M0真实解码门禁，再回放和实时运行；升级保留配置与数据
+
+===/<repository>/apps/backend/edge/edge/===
+__init__.py[LH3T]: F:导出可注入采集计算流水线的公共类型与构建器 | R:code:apps/backend/edge/edge/pipeline.py | A:edge公共包 | S:核心规则可在无OpenCV和模型环境导入，重依赖按适配器延迟加载
+__main__.py[EH3T]: F:将python模块调用转交边缘CLI并传播退出码 | R:code:apps/backend/edge/edge/cli.py | A:python -m edge | S:-
+candidates.py[KH7S]: F:从未被检测框解释的运动生成非人体候选并关联运动证据 | R:code:apps/backend/edge/edge/types.py,code:apps/backend/edge/edge/pipeline.py | A:MotionCandidates.synthesize; explain_motion | S:重叠和双向包含用于去重，但大于运动框三倍的场景框不能单凭包含抑制小物体；细长肢体和人物覆盖排除
+capture.py[IH6S]: F:以OpenCV FFmpeg读取实时流或顺序录像并生成编码帧 | R:code:apps/backend/edge/edge/imaging.py | A:Cv2Source.frames | S:实时明确设置打开和读取超时并重连；录像按原时间戳推进，缺失或倒退用FPS补齐而非运行墙钟，资源始终释放
+cli.py[EH6M]: F:提供边缘探测、自检、包检查、W04上报、录像及实时运行入口 | R:code:apps/backend/edge/edge/runtime.py,code:apps/backend/edge/edge/publish.py,code:apps/backend/edge/edge/upload.py | A:main; fridge-edge | S:自检只用合成图；上传要求既有outbox、正数limit及设备令牌；实时流只留最新帧，回放顺序读帧，运动模块不可用明确降级
+config.py[FH7M]: F:解析并校验边缘取流、检测、门区、裁剪和保留策略 | R:code:apps/backend/edge/config.example.toml,code:apps/backend/edge/edge/runtime.py | A:Config.from_toml; Config.validate | S:门区及高低检测阈值须有序，输入尺寸至少160且为32倍数；仅复核类别不可与运动独立发布同时启用；布尔值不能充当数值
+contract.py[DH8L]: F:生成单裁剪图事件元数据并核对字节及原帧来源 | R:code:packages/bridge-contracts/src/fridge_bridge/edge.py | A:build_metadata; validate_packet; validate_source | S:共享DTO可导入时strict否则local；只允许一张图，重算哈希大小MIME尺寸；source绑定事件帧时刻与裁剪坐标；头嗅探不是完整解码或后端受理
+detector.py[IH7S]: F:在CPU运行YOLO ONNX并将检测框映射回原帧 | R:code:apps/backend/edge/edge/letterbox.py,code:apps/backend/edge/edge/imaging.py | A:YoloOnnxDetector.detect; NullDetector.detect | S:NMS按类别和低置信阈值保留弱框供跟踪，高阈值由Pipeline应用；坐标必须逆用实际letterbox参数
+geometry.py[KH5T]: F:提供门区映射、方向与裁剪框几何运算 | R:code:apps/backend/edge/edge/types.py | A:zone_of; direction_for; crop_pixels | S:纵向三区门边界属于gate；像素裁剪左上取floor右下取ceil，框先夹原帧边界
+imaging.py[IH6T]: F:集中延迟加载图像依赖并提供编码、letterbox及原帧裁剪 | R:code:apps/backend/edge/edge/letterbox.py,code:apps/backend/edge/edge/geometry.py | A:letterbox_image; Cv2Cropper | S:实际填充按整数像素分配；裁剪先核对解码尺寸与Frame一致，空裁剪拒绝，纯规则模块不强依赖OpenCV
+letterbox.py[KH6T]: F:计算等比缩放填充及推理坐标和原帧坐标双向映射 | R:code:apps/backend/edge/edge/types.py | A:compute; Letterbox.to_source | S:逆变换依赖存下的scale和pad，不能将模型框直接当原帧；调用层须使实际整数填充与这些参数一致
+logs.py[CO5S]: F:输出带大小轮换的边缘JSONL诊断日志 | R:- | A:JsonlLogger; NullLogger | S:首条及每32条才检查轮换；日志不是事件权威，正式包与state.db才承载持久事实
+motion.py[KH6T]: F:以亮度归一化MOG2生成运动框并按迟滞窗口控制活跃态 | R:code:apps/backend/edge/edge/imaging.py,code:apps/backend/edge/edge/runtime.py | A:MotionGate; Mog2Motion.boxes | S:缩略图轮廓映射回原帧并限制面积比例，统一亮度降低曝光变化影响；运动不可用时由Runner明确降级
+pipeline.py[AH8L]: F:协调检测去重、运动候选、跨区判断、选帧与单图事件发布 | R:code:apps/backend/edge/edge/zones.py,code:apps/backend/edge/edge/publish.py | A:Pipeline.step; sweep | S:弱检测或纯运动仅候选，强检测须来自本次穿越且帧仍在环中；运动来源接续须唯一几何匹配；发布失败保留材料，来源取实际选中帧
+probe.py[TH5S]: F:记录设备依赖能力、真实解码帧率与源流属性报告 | R:- | A:build_report; stream_report | S:M0需宽大于1280且高大于720并至少12FPS；无视频源不算通过，探测不证明锁屏8h稳定性
+publish.py[PR8L]: F:原子发布本地事件包并维护SQLite outbox及保留策略 | R:code:apps/backend/edge/edge/contract.py | A:Publisher.publish; reconcile; verify_packet_dir | S:先校验临时写fsync再rename和入队；启动双向对账，坏包隔离；队列按pending字节限额；acked仅目录删除成功后删行防复活；候选和失败目录另限保留，失败清理记数据丢失
+ring.py[RP5T]: F:按帧数和图像字节双预算保留最近原帧 | R:code:apps/backend/edge/edge/types.py | A:FrameRing | S:超限从最旧淘汰，replace同样重新核预算；单帧超预算时自身也可能被淘汰
+runtime.py[AH7M]: F:驱动实时及录像流的检测、光流跟踪、温控和周期清理 | R:code:apps/backend/edge/edge/pipeline.py,code:apps/backend/edge/edge/flow.py,code:apps/backend/edge/edge/thermal.py | A:Runner.run | S:录像以采集时间控制频率和轨迹过期；静态ONNX只降频不改输入尺寸；运动或光流失败留错误，清理保留失败包造成的丢失单独计数
+select.py[KH5T]: F:按面积、清晰度、边缘距离和人体重叠评分选帧 | R:code:apps/backend/edge/edge/types.py | A:score; choose; sharpness_score | S:各质量项夹在0至1；同分选较晚采集帧，纯函数可离线重评分
+synthetic.py[TH4T]: F:生成事件包测试用合成图片和替身裁剪器 | R:code:apps/backend/edge/edge/types.py | A:make_png; SyntheticCropper | S:PNG可完整解码；JPEG和WebP仅头部，不能作为真实图片校验成功证据
+thermal.py[RH6T]: F:读取最高热区温度并映射分级降载动作 | R:code:apps/backend/edge/edge/config.py,code:apps/backend/edge/edge/runtime.py | A:ThermalMonitor; action_for; apply_to_config | S:无温度读数或禁用时不降载；高热先缩输入降频，critical暂停推理；配置复制不修改原对象
+threaded.py[RP6T]: F:用生产线程解耦持续取流并让消费者获取最新帧 | R:code:apps/backend/edge/edge/types.py | A:LatestFrame.frames; stop | S:有界队列主动丢旧帧并计数；消费者只取最新；异常关闭流并唤醒等待，stop只等待线程最多2秒
+tracker.py[KH7M]: F:提供IoU和中心距离关联及可选ByteTrack跟踪适配 | R:code:apps/backend/edge/edge/types.py | A:IouTracker; SupervisionTracker; make_tracker | S:IoU跟踪重置输入轨迹并按时间淘汰，纯运动来源与检测来源不互相匹配；中心匹配限制面积比与距离，轨迹满时丢弃新检测
+types.py[CH6S]: F:定义边缘框、检测、帧质量和真实区域观察值类型 | R:- | A:Box; Detection; Frame; FrameQuality; Observation | S:框为像素xyxy且右下界排他；归一坐标夹在0至1；检测标签仅证据不裁决食品身份，预测不能充当区域观察
+zones.py[DH8M]: F:按真实运动观察判定跨区、退回和轨迹过期 | R:code:apps/backend/edge/edge/config.py,code:apps/backend/edge/edge/geometry.py | A:ZoneStateMachine.observe; transfer_origin; sweep | S:无运动不计区域证据；须完整穿越门区，长断线或跳区不能确认；接续仅转移起点并须重新观察门区，完整反向穿越可形成新事件
+flow.py[KH7S]: F:以稀疏光流延续已检测非人物对象的真实帧间位置 | R:code:apps/backend/edge/edge/imaging.py,code:apps/backend/edge/edge/types.py | A:SparseObjectFlow.update | S:不能凭光流产生新对象；须足够特征及前后向一致和仿射内点，帧间断或种子过期丢弃；沿用多边形变换避免反复轴对齐框膨胀
+upload.py[IH7T]: F:将本地待发送单图事件包按W04协议上传并处理回执 | R:code:apps/backend/edge/edge/publish.py,code:apps/backend/edge/edge/contract.py | A:drain | S:仅HTTPS或回环HTTP原点且禁重定向，幂等键为事件ID；完整验证事件包及202 queued回执后才标记已确认，失败记录尝试留待重传
+
+===/<repository>/apps/backend/edge/tools/===
+build_release.ps1[OV5T]: F:打包边缘安装源码为tar.gz并生成SHA256文件 | R:code:apps/backend/edge/install.sh | A:PowerShell发布构建 | S:版本严格限制；重建专用暂存目录并替换同名压缩包，剔除Python缓存；不打包模型或运行数据
+
+===/<repository>/apps/backend/scripts/===
+__init__.py[LG1T]: F:声明只由开发者显式运行的本地命令包 | R:- | A:scripts | S:API 导入不隐式执行命令
+audit_catalog_nutrition.py[TQ6L]: F:离线对照营养JSON、来源CSV与演示目录并输出名称候选审计 | R:code:apps/backend/app/catalog/schemas.py,code:apps/backend/app/catalog/seed.py | A:audit; main | S:实际路径限本仓且防输入输出硬链接覆盖；不确认身份或评估适用性；重复ID保留差异不选一条，退出1有差异报告而退出2是输入失败
+database_snapshot.py[OP7M]: F:编码类型化业务关系快照并执行受摘要保护的本地导入核验 | R:code:apps/backend/app/db/models.py | A:inspect; verify; import | S:生产拒绝，测试库须_test；导入需目标备份摘要，锁全业务表并校验head；整批导入后核对不符回滚，JSON空值区别SQL NULL
+export_business_contracts.py[XN6T]: F:导出业务工具及未启用HTTP绑定的契约快照 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/schemas/business_v0.2.json | A:contract_document; --check | S:预留绑定保持enabled=false，与实际Web OpenAPI分开；导出不注册接口
+export_integration_contracts.py[XN5T]: F:导出设备事件与视觉模型的机器契约快照 | R:code:apps/backend/app/devices/contracts.py,code:apps/backend/app/vision/contracts.py | A:contract_document; --check | S:标记 W04 已注册，接收 multipart 元数据及按 frame_id 匹配的一张物体裁图；快照校验不证明服务已部署
+export_openapi.py[XN5T]: F:从实际FastAPI装配导出或核对已注册路由OpenAPI | R:code:apps/backend/app/application.py,code:apps/backend/docs/openapi_v0.1.json | A:main; --check | S:只导出已实现路由，不包含独立预留契约
+init_local_env.py[OV3T]: F:转发本地配置初始化至PostgreSQL专用实现 | R:code:apps/backend/scripts/init_postgres_env.py | A:main | S:不再提供旧数据库初始化路径
+init_postgres_env.py[OS6T]: F:以随机凭据独占生成业务及relay本地PostgreSQL配置 | R:code:apps/backend/app/core/config.py | A:main; write_private | S:已有业务配置原样保留；兼容同回环端口relay密码但不覆盖已有relay配置；不打印凭据，端口限1024至65535
+postgres_local.ps1[OV4T]: F:在后端目录转发ZIP PostgreSQL生命周期操作 | R:code:apps/backend/scripts/postgres_local.py | A:Install; Start; Stop; Status | S:使用uv锁定环境，子命令失败抛错且最终恢复原目录
+postgres_local.py[OV6S]: F:管理工作区内固定EDB ZIP的安装、初始化和启停 | R:code:apps/backend/scripts/provision_postgres.py | A:main | S:不注册服务或改PATH；归档CRC及路径校验；Start限local回环配置，已有数据不重初始化；临时密码文件最终删除，启动后再provision
+provision_postgres.py[OP6T]: F:为本地业务与relay创建隔离角色和数据库 | R:code:apps/backend/.env.example | A:provision | S:仅local回环PostgreSQL；不改已有密码或所有权，所有权不符拒绝；撤销PUBLIC数据库权限
+seed.py[OI6T]: F:创建受控本地测试家庭账号并可选重置密码 | R:code:apps/backend/app/sessions/models.py | A:seed; main | S:生产禁用；密码至少12字符且非占位，默认不改已有用户；显式重置同时撤销活动会话
+provision_edge_device.py[OI6T]: F:为现有家庭登记或撤销 W04 设备凭据 | R:code:apps/backend/app/devices/models.py,code:apps/backend/app/core/security.py | A:main; --household-id; --revoke | S:凭据只从环境读取并存摘要；设备更新在事务内加锁，已属其他家庭的设备拒绝操作；输出仅设备 ID
+
+===/<repository>/apps/frontend/===
+.env.example[FC4T]: F:提供公开构建变量、开发代理及预览开关模板 | R:code:apps/frontend/vite.config.ts | A:VITE_API_BASE_URL; API_PROXY_TARGET | S:VITE变量不得含凭据，生产忽略预览开关
+.gitignore[FS3T]: F:忽略前端依赖构建、环境与日志产物 | R:- | A:Git 忽略规则 | S:保留.env.example
+README.md[SU6M]: F:维护前端路由、组件、会话、缓存、预览与部署规范 | R:code:apps/frontend/src/app/router/router.tsx,code:apps/frontend/deploy/nginx.conf | A:前端开发导航 | S:生产始终禁用预览；旧health地址404，业务演示非真实事实；普通导航用NavLink，指定三文件例外Navigate
+components.json[FC4T]: F:配置shadcn组件风格、CSS及源码别名 | R:code:apps/frontend/src/app/styles/index.css | A:shadcn 配置 | S:rsc关闭、CSS变量neutral主题，生成路径指向共享组件
+eslint.config.js[FQ6T]: F:配置TS与React检查并约束请求导航及样式用法 | R:code:apps/frontend/package.json | A:ESLint配置 | S:统一Axios与NavLink，禁原生请求和浏览器地址API；Navigate仅放行AuthEntryLayout、ProtectedLayout及ChatPage，不全局放开命令式导航
+index.html[EU5T]: F:提供SPA挂载点及加载前主题恢复 | R:code:apps/frontend/src/main.tsx | A:HTML入口 | S:仅接受light或dark存储，否则system；存储失败仍可跟随系统，先设置根class避免主题闪烁
+package.json[FV5T]: F:声明前端框架依赖、Node约束及开发验证构建脚本 | R:code:apps/frontend/eslint.config.js | A:npm run dev/test/build | S:构建先typecheck，lint零警告；Node需22.13系列或24及以上，测试使用Node类型剥离
+tsconfig.app.json[FV4T]: F:配置浏览器应用严格类型检查和源码别名 | R:- | A:TypeScript app配置 | S:noEmit且bundler解析，启用未检查索引与副作用导入检查，构建信息留node_modules缓存
+tsconfig.json[FV3T]: F:组织应用与Node构建配置引用 | R:code:apps/frontend/tsconfig.app.json,code:apps/frontend/tsconfig.node.json | A:TypeScript项目引用 | S:根files为空，通过references检查两个子项目
+tsconfig.node.json[FV3T]: F:配置Vite构建脚本的Node严格检查 | R:code:apps/frontend/vite.config.ts | A:TypeScript node配置 | S:只包含vite.config.ts，noEmit
+vite.config.ts[FV5T]: F:配置React/Tailwind、源码别名、CSS模块及开发代理 | R:- | A:Vite defineConfig | S:5173严格端口；API_PROXY_TARGET仅开发代理，changeOrigin=false保留来源；CSS模块camelCaseOnly
+
+===/<repository>/apps/frontend/deploy/===
+nginx.conf[ON6T]: F:提供SPA静态资源及同源API/SSE代理server片段 | R:- | A:Nginx http内include | S:不是完整主配置；proxy_pass无尾斜杠保留/api/v1，SSE禁缓存缓冲；缺失/assets必须404，上传上限20m
+
+===/<repository>/apps/frontend/docs/===
+PR3前端复查修复与黑白主题_20261027.md[TQ4T]: F:记录PR3会话、任务状态和黑白主题修复及验证 | R:code:apps/frontend/README.md | A:2026-10-27复查记录 | S:浏览器模拟不证明真实数据库、AgentArts或生产Nginx联调
+前端MVP页面路由与开发顺序_建议待确认.md[SU4S]: F:保存MVP页面、接口映射与开发顺序的历史建议 | R:code:apps/frontend/README.md | A:页面规划记录 | S:部分路由已被用户否决替换，后续实现与README优先；拟议事件任务提案页不因文档存在而获批
+前端路由布局确认与实现_20261027.md[SU5T]: F:记录登录聊天路由、横竖屏布局及预览验证的确认范围 | R:code:apps/frontend/README.md,code:apps/frontend/eslint.config.js | A:2026-10-27实现记录 | S:自动Navigate仅限三个路由容器；HTTP拦截及开发预览不证明后端联调，后续单入口调整另有记录
+单一聊天入口与旧health历史兼容_修改方案待确认_20261110.md[SU5S]: F:留存单一入口及旧health历史兼容的原方案讨论 | R:code:apps/frontend/README.md | A:历史兼容方案 | S:页首更新已明确改为直接删除前端health路由且旧地址404；正文旧只读别名续聊方案不再作为当前行为
+四页面与单一智能体入口_契约审查_20261110.md[SQ5S]: F:静态核对聊天冰箱菜谱画像与单入口及Web契约的差距 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:apps/frontend/src/app/router/router.tsx | A:2026-11-10契约审查 | S:已注册只说明源码路由存在，DTO预留不表示可调用；审查未运行服务，后续修复须核对当前源码
+文件结构规范确认记录_20261026.md[SV4T]: F:保存前端分层、组件目录及错误页面规范的用户确认 | R:code:apps/frontend/README.md | A:文件结构确认记录 | S:组件包括App及页面须同名目录TSX和CSS Module；错误接口全局化且unknown需运行时收窄
+组件基础设施配置记录_20261027.md[SU4T]: F:记录SSE、基础UI、Query及RHF与Zod的接入验证 | R:code:apps/frontend/src/app/providers/AppProviders/AppProviders.tsx | A:组件基础设施记录 | S:未接会话等描述属于早期状态；SSE和缓存不替代持久化权限版本，安装版本以锁文件为准
+聊天历史与助手选择接口协调_待确认_20261027.md[SU4T]: F:留存聊天历史、短路由与后端会话映射的接口协调需求 | R:code:apps/frontend/src/features/chat/api/chatApi.ts | A:历史接口协调记录 | S:ChatGateway方法不是HTTP端点；短ID不代替thread或授权；W13没有逐字回复协议，后续单入口政策优先
+菜谱冰箱健康页面_实现与接口预留_20261028.md[SU5T]: F:记录三业务页前端实现、演示数据及真实适配边界 | R:code:apps/frontend/README.md | A:2026-10-28前端交付记录 | S:开发样例与真实数据分命名空间且退出清理；HTTP模拟不是实际写入，历史PendingContract状态须核当前适配
+菜谱冰箱健康页面_设计建议待确认_20261028.md[SU4S]: F:保存菜谱冰箱画像页面布局、营养和风险展示建议 | R:code:apps/frontend/docs/菜谱冰箱健康页面_实现与接口预留_20261028.md | A:页面设计建议历史 | S:后续已确认实施；接受菜谱不计摄入，未知不补零，家庭统计不当个人摄入；旧health入口建议不能覆盖当前单入口
+菜谱冰箱健康页面_需求核对_20261028.md[SU4T]: F:记录用户页面要求及实施前的契约核对 | R:code:apps/frontend/docs/菜谱冰箱健康页面_实现与接口预留_20261028.md | A:页面需求核对历史 | S:记录后续已批准实施，表内未实现状态仅代表核对当时，不作为当前能力清单
+
+===/<repository>/apps/frontend/docs/pr/2026102601/===
+检查记录_20261026.md[TQ4S]: F:记录前端脚手架PR的固定提交复验材料 | R:code:apps/frontend/README.md | A:2026-10-26检查记录 | S:仅对应当时提交和本地验证，未提交上传，不当作当前全量验收
+
+===/<repository>/apps/frontend/src/app/App/===
+App.module.css[FU2T]: F:为应用根容器设置动态视口最小高度 | R:code:apps/frontend/src/app/App/App.tsx | A:appRoot类 | S:-
+App.tsx[AU6T]: F:装配全局Provider与Data Router | R:code:apps/frontend/src/app/providers/AppProviders/AppProviders.tsx,code:apps/frontend/src/app/router/router.tsx | A:App | S:所有路由均在同一Provider树下，共享会话查询及实时更新装配
+
+===/<repository>/apps/frontend/src/app/components/AppNavigation/===
+AppNavigation.module.css[FU4S]: F:定义黑白主题导航选中态、焦点及横竖屏布局 | R:code:apps/frontend/src/app/components/AppNavigation/AppNavigation.tsx | A:导航CSS Module | S:竖屏仅导航项横向滚动，主题退出固定可达；窄横屏压缩尺寸，减少运动偏好禁动画
+AppNavigation.tsx[EU5T]: F:展示单助手聊天、冰箱菜谱画像导航及主题退出入口 | R:code:apps/frontend/src/features/session/hooks/useSessionActions.ts,code:apps/frontend/src/features/chat/stores/useChatDraftStore.ts | A:AppNavigation | S:普通导航使用NavLink；聊天入口清草稿，退出先清预览并禁重复点击；退出失败明确提示，家庭共用标识不提供成员选择
+
+===/<repository>/apps/frontend/src/app/layouts/AppLayout/===
+AppLayout.module.css[FU4T]: F:定义视口内导航与可滚动内容的响应式网格 | R:code:apps/frontend/src/app/layouts/AppLayout/AppLayout.tsx | A:shell; content | S:横屏88px导航，竖屏66px顶部导航；外壳禁止溢出，内容区min-width和min-height为零并独立滚动
+AppLayout.tsx[AU4T]: F:在公共导航旁渲染子路由内容 | R:code:apps/frontend/src/app/components/AppNavigation/AppNavigation.tsx | A:AppLayout | S:Outlet保留公共导航装配，不为各页面重复建立应用外壳
+
+===/<repository>/apps/frontend/src/app/layouts/AuthEntryLayout/===
+AuthEntryLayout.module.css[FU3T]: F:设置登录入口等待状态的居中布局和旋转图标 | R:code:apps/frontend/src/app/layouts/AuthEntryLayout/AuthEntryLayout.tsx | A:loading样式 | S:减少动态偏好下关闭旋转动画
+AuthEntryLayout.tsx[AU5T]: F:按会话状态展示登录子页或跳转聊天入口 | R:code:apps/frontend/src/features/session/hooks/useSession.ts,code:apps/frontend/src/features/chat/stores/useChatDraftStore.ts | A:AuthEntryLayout | S:会话检查完成前只显示等待；已登录时清空新聊天草稿并replace跳转，避免回退到登录入口
+
+===/<repository>/apps/frontend/src/app/layouts/ChatLayout/===
+ChatLayout.module.css[FU4T]: F:设置聊天双栏与全屏历史弹层的响应式布局 | R:code:apps/frontend/src/app/layouts/ChatLayout/ChatLayout.tsx | A:layout; desktopHistory; fullscreenHistory | S:竖屏隐藏桌面历史栏，横屏窄窗口缩窄历史栏
+ChatLayout.tsx[AU5T]: F:组合历史侧栏、聊天页头、子路由和历史对话弹层 | R:code:apps/frontend/src/features/chat/components/HistorySidebar/HistorySidebar.tsx,code:apps/frontend/src/features/chat/stores/useChatDraftStore.ts | A:ChatLayout | S:子路由key绑定pathname及草稿revision以重建对话视图；弹层选择历史后关闭
+
+===/<repository>/apps/frontend/src/app/layouts/ProtectedLayout/===
+ProtectedLayout.module.css[FU2T]: F:设置受保护路由恢复会话时的全屏等待样式 | R:code:apps/frontend/src/app/layouts/ProtectedLayout/ProtectedLayout.tsx | A:loading样式 | S:-
+ProtectedLayout.tsx[AI6T]: F:以会话恢复结果守卫业务子路由 | R:code:apps/frontend/src/features/session/hooks/useSession.ts | A:ProtectedLayout | S:检查中不渲染子页；未登录replace到登录页；前端守卫不能代替后端权限校验，预览身份由会话hook显式提供
+
+===/<repository>/apps/frontend/src/app/providers/AppProviders/===
+AppProviders.module.css[FU1T]: F:声明应用Provider组合不产生视觉样式 | R:code:apps/frontend/src/app/providers/AppProviders/AppProviders.tsx | A:Provider样式占位 | S:-
+AppProviders.tsx[AU6T]: F:组合主题、稳定查询客户端与会话运行环境 | R:code:apps/frontend/src/app/providers/SessionRuntime/SessionRuntime.tsx,code:apps/frontend/src/shared/query/createAppQueryClient.ts | A:AppProviders | S:QueryClient由useState延迟创建并在组件生命周期内保持同一实例，Provider不添加DOM包装
+
+===/<repository>/apps/frontend/src/app/providers/SessionRuntime/===
+SessionRuntime.module.css[FU1T]: F:声明会话与SSE协调层不产生视觉包装 | R:code:apps/frontend/src/app/providers/SessionRuntime/SessionRuntime.tsx | A:会话样式占位 | S:-
+SessionRuntime.tsx[AI7T]: F:安装HTTP会话钩子并在SSE异常时重新核对会话 | R:code:apps/frontend/src/shared/api/sessionHttp.ts,code:apps/frontend/src/shared/query/resetSessionData.ts | A:SessionRuntime | S:401或明确匿名响应才清会话业务缓存，网络异常不等于登出；CSRF从当前查询读取，SSE仅在已认证API模式启用
+
+===/<repository>/apps/frontend/src/app/providers/ThemeProvider/===
+ThemeProvider.module.css[FU1T]: F:声明主题Provider不提供局部视觉样式 | R:code:apps/frontend/src/app/providers/ThemeProvider/ThemeProvider.tsx | A:主题样式占位 | S:主题令牌位于全局CSS
+ThemeProvider.tsx[AU5T]: F:同步显式及系统主题并提供主题上下文 | R:code:apps/frontend/src/shared/theme/theme.ts | A:ThemeProvider | S:布局效果更新根元素主题类；存储失败仍保留内存主题，storage事件和系统变化保持同步，无额外DOM包装
+
+===/<repository>/apps/frontend/src/app/providers/UpdatesProvider/===
+UpdatesProvider.module.css[FU1T]: F:保留无DOM更新订阅组件的配对样式文件 | R:code:apps/frontend/src/app/providers/UpdatesProvider/UpdatesProvider.tsx | A:组件样式占位 | S:-
+UpdatesProvider.tsx[AM5T]: F:为子树启用指定家庭作用域的更新订阅 | R:code:apps/frontend/src/shared/hooks/useUpdatesStream.ts | A:UpdatesProvider | S:无额外DOM，连接问题回调由外部会话层处理
+
+===/<repository>/apps/frontend/src/app/router/===
+router.tsx[EU7S]: F:配置登录、受保护业务页面及main聊天历史懒加载路由 | R:code:apps/frontend/src/app/layouts/ProtectedLayout/ProtectedLayout.tsx | A:router | S:历史ID必须8位hex否则404；旧health路由无注册，开发错误路由仅DEV；根错误边界统一接收异常
+
+===/<repository>/apps/frontend/src/app/styles/===
+index.css[FU5S]: F:定义Tailwind主题映射及全局黑白深浅色语义变量 | R:code:apps/frontend/src/app/providers/ThemeProvider/ThemeProvider.tsx | A:全局CSS | S:dark通过根class切换并声明color-scheme，组件颜色依赖语义变量
+
+===/<repository>/apps/frontend/src/features/chat/api/===
+chatApi.ts[IN6T]: F:声明W08提交适配及尚未接线的聊天网关 | R:code:apps/frontend/src/features/chat/api/chatProtocol.ts | A:submitChatRequest; backendChatGateway | S:W08仍预留，list/get/send/pin明确PendingContractError，不伪造历史URL或回复；提交须CSRF与幂等键
+chatProtocol.ts[DN6T]: F:校验单main聊天提交与queued受理回执 | R:- | A:chatRequestSchema; acceptedSchema | S:route与thread须同为空或同存在，补答必须已有thread；请求拒额外字段及纯空白query
+
+===/<repository>/apps/frontend/src/features/chat/components/ChatComposer/===
+ChatComposer.module.css[FU4S]: F:定义消息编辑器、工具条、错误及移动端样式 | R:code:apps/frontend/src/features/chat/components/ChatComposer/ChatComposer.tsx | A:编辑器CSS | S:竖屏保留底部安全区，文本框限高禁拖拽；减少运动偏好关闭旋转
+ChatComposer.tsx[EU5T]: F:以RHF提交聊天消息并展示输入及请求错误 | R:code:apps/frontend/src/shared/components/ui/Textarea/Textarea.tsx | A:ChatComposer | S:Enter发送、Shift换行，输入法合成不提交；提交中禁重入，onSend返回Promise；预览标未连真实助手
+
+===/<repository>/apps/frontend/src/features/chat/components/ChatHeader/===
+ChatHeader.module.css[FU3T]: F:定义页头、状态和手机历史按钮布局 | R:code:apps/frontend/src/features/chat/components/ChatHeader/ChatHeader.tsx | A:页头CSS | S:历史按钮仅竖屏显示，竖屏隐藏标签
+ChatHeader.tsx[EU4T]: F:显示统一助手标题、家庭状态和历史面板按钮 | R:code:apps/frontend/src/features/chat/config/agents.ts | A:ChatHeader | S:始终使用main；历史按钮依赖外层Dialog
+
+===/<repository>/apps/frontend/src/features/chat/components/ChatWelcome/===
+ChatWelcome.module.css[FU3S]: F:定义欢迎标题、快捷问题与响应式布局 | R:code:apps/frontend/src/features/chat/components/ChatWelcome/ChatWelcome.tsx | A:欢迎区CSS | S:竖屏单列，窄横屏隐藏装饰；减少运动关闭过渡
+ChatWelcome.tsx[EU4T]: F:展示主助手欢迎语与用餐库存快捷问题 | R:code:apps/frontend/src/features/chat/config/agents.ts | A:ChatWelcome | S:快捷按钮只传文案，不发送消息或创建任务
+
+===/<repository>/apps/frontend/src/features/chat/components/ConversationThread/===
+ConversationThread.module.css[FU2T]: F:限定消息线程宽度与横竖屏留白 | R:code:apps/frontend/src/features/chat/components/ConversationThread/ConversationThread.tsx | A:thread | S:-
+ConversationThread.tsx[EU4T]: F:顺序渲染消息气泡并滚动至末尾 | R:code:apps/frontend/src/features/chat/components/MessageBubble/MessageBubble.tsx | A:ConversationThread | S:会话ID或条数变化才滚动，消息key使用消息ID
+
+===/<repository>/apps/frontend/src/features/chat/components/HistoryGroup/===
+HistoryGroup.module.css[FU3T]: F:定义历史选中态、截断标题和置顶按钮 | R:code:apps/frontend/src/features/chat/components/HistoryGroup/HistoryGroup.tsx | A:历史分组CSS | S:已置顶及竖屏常显按钮；桌面支持焦点显示
+HistoryGroup.tsx[EU5T]: F:渲染历史导航、置顶动作及失败提示 | R:code:apps/frontend/src/features/chat/hooks/useChat.ts,code:apps/frontend/src/features/chat/utils/conversationId.ts | A:HistoryGroup | S:置顶带原agent/id，pending禁重复；点击记录通知关闭手机面板，不宣称写入成功
+
+===/<repository>/apps/frontend/src/features/chat/components/HistorySidebar/===
+HistorySidebar.module.css[FU3S]: F:布局历史搜索、滚动列表和固定头尾 | R:code:apps/frontend/src/features/chat/components/HistorySidebar/HistorySidebar.tsx | A:历史侧栏CSS | S:仅groups纵向滚动，min-height为零避免撑破视口
+HistorySidebar.tsx[EU5S]: F:查询历史并展示家庭名、搜索、新对话及读取状态 | R:code:apps/frontend/src/features/chat/hooks/useChat.ts | A:HistorySidebar | S:搜索仅过滤已返回数组，不是全量服务端检索；新对话清草稿关闭手机面板，加载错误空态分开
+
+===/<repository>/apps/frontend/src/features/chat/components/MessageBubble/===
+MessageBubble.module.css[FU3T]: F:定义消息气泡、作者及移动端排版 | R:code:apps/frontend/src/features/chat/components/MessageBubble/MessageBubble.tsx | A:消息CSS | S:文本保留换行并允许长词折行，用户气泡靠右
+MessageBubble.tsx[AU4T]: F:展示消息、作者头像和预览回复标识 | R:code:apps/frontend/src/features/chat/types/chat.ts | A:MessageBubble | S:消息作为React文本，不解释为HTML
+
+===/<repository>/apps/frontend/src/features/chat/config/===
+agents.ts[FC4T]: F:定义统一冰箱助手标识与文案 | R:code:apps/frontend/src/features/chat/types/chat.ts | A:mainAgent | S:唯一slug为main，食材菜谱饮食需求共用入口
+
+===/<repository>/apps/frontend/src/features/chat/hooks/===
+useChat.ts[AU6T]: F:选择聊天网关并管理历史查询、发送和置顶缓存 | R:code:apps/frontend/src/features/chat/api/chatApi.ts,code:apps/frontend/src/features/chat/preview/previewChatGateway.ts | A:useChatGateway; useConversations; useConversation; useSendMessage; usePinConversation | S:preview与家庭缓存隔离；查询不自动重试，发送成功写详情缓存并失效列表；网关切换不证明接口接通
+
+===/<repository>/apps/frontend/src/features/chat/preview/===
+previewChatGateway.ts[AU5T]: F:以会话存储和内存模拟聊天历史发送及置顶 | R:code:apps/frontend/src/features/chat/preview/previewConversations.ts,code:apps/frontend/src/shared/utils/previewStorage.ts | A:previewChatGateway | S:仅main，旧存储逐条校验；回复明确无真实数据或云调用，指定旧对话不存在时拒绝
+previewConversations.ts[FU3T]: F:生成三条main布局预览对话和示例消息 | R:code:apps/frontend/src/features/chat/types/chat.ts | A:makePreviewConversations | S:后端线程为空，不读业务或调用云端
+
+===/<repository>/apps/frontend/src/features/chat/stores/===
+useChatDraftStore.ts[AU4T]: F:以递增revision通知聊天草稿重置 | R:code:apps/frontend/src/shared/store/createAppStore.ts | A:useChatDraftStore.reset | S:只改界面版本，不增删后端对话
+
+===/<repository>/apps/frontend/src/features/chat/types/===
+chat.ts[DU5T]: F:定义消息会话校验及网关操作契约 | R:- | A:messageSchema; conversationSchema; ChatGateway | S:仅main，路由8位hex；后端线程可空，展示ID不能替代线程身份
+
+===/<repository>/apps/frontend/src/features/chat/utils/===
+conversationId.ts[KU4T]: F:校验生成8位hex对话ID并构造路径 | R:- | A:isConversationId; createConversationId; conversationPath | S:最多32次避重尝试，耗尽抛错
+
+===/<repository>/apps/frontend/src/features/fridge/api/===
+fridgeApi.ts[IN5T]: F:分页读取库存并显式阻断未接线修改 | R:code:apps/frontend/src/features/fridge/api/inventoryProtocol.ts | A:backendFridgeGateway | S:每页20条且传取消信号；update固定PendingContractError
+inventoryProtocol.ts[ID6T]: F:校验库存响应并映射食品卡片数据 | R:code:apps/frontend/src/shared/api/apiResponse.ts,code:apps/frontend/src/features/fridge/types/fridge.ts | A:readInventory | S:数量十进制字符串及空值保留；风险不猜到期；制作开封优先时间戳，未知营养为空
+
+===/<repository>/apps/frontend/src/features/fridge/components/FoodCard/===
+FoodCard.module.css[FU3S]: F:定义食品卡片、风险、图片及折叠资料布局 | R:code:apps/frontend/src/features/fridge/components/FoodCard/FoodCard.tsx | A:card; danger; details | S:减少运动偏好取消悬浮位移及过渡
+FoodCard.tsx[AU5T]: F:展示数量、保存状态、营养缺口及修改入口 | R:code:apps/frontend/src/features/fridge/utils/foodStatus.ts,code:apps/frontend/src/shared/components/NutritionFacts/NutritionFacts.tsx | A:FoodCard | S:零食提示包装及实际份量；编辑传触发元素恢复焦点，卡片不执行写入
+
+===/<repository>/apps/frontend/src/features/fridge/components/FoodEditDialog/===
+FoodEditDialog.module.css[FU3S]: F:布局修正表单、照片预览和放弃确认 | R:code:apps/frontend/src/features/fridge/components/FoodEditDialog/FoodEditDialog.tsx | A:CSS Modules | S:窄于380px字段网格单列
+FoodEditDialog.tsx[AU6M]: F:编辑库存事实照片热量并提交版本化修正 | R:code:apps/frontend/src/features/fridge/forms/foodEditSchema.ts,code:apps/frontend/src/features/fridge/components/PhotoPreview/PhotoPreview.tsx | A:FoodEditDialog | S:绑定原版本；提交中禁关闭，脏表单或照片关闭需确认；未知食品不预填名，新增热量不覆盖现有展示
+
+===/<repository>/apps/frontend/src/features/fridge/components/PhotoPreview/===
+PhotoPreview.module.css[FU3T]: F:设置待上传照片缩略图、截断文件名及移除按钮 | R:code:apps/frontend/src/features/fridge/components/PhotoPreview/PhotoPreview.tsx | A:CSS Modules | S:-
+PhotoPreview.tsx[AU4T]: F:展示待补充照片并提供移除操作 | R:- | A:PhotoPreview | S:照片变更或卸载撤销Object URL，预览不上传
+
+===/<repository>/apps/frontend/src/features/fridge/forms/===
+foodEditSchema.ts[DU6T]: F:校验修正字段、日期、份量及照片 | R:code:apps/frontend/src/features/fridge/types/fridge.ts,code:apps/frontend/src/shared/utils/businessTime.ts | A:foodEditSchema; photoValidation | S:正数量带单位，清库存独立记录；热量带份量基准，日期不未来；最多3张，每张5MiB内JPEG/PNG/WebP
+
+===/<repository>/apps/frontend/src/features/fridge/hooks/===
+useFridge.ts[AU6T]: F:按会话选库存网关并管理分页修正缓存 | R:code:apps/frontend/src/features/fridge/api/fridgeApi.ts,code:apps/frontend/src/features/fridge/preview/previewFridge.ts | A:useFridge | S:仅开发且preview启用演示；读取需认证，演示家庭缓存隔离，修正成功失效当前作用域库存
+
+===/<repository>/apps/frontend/src/features/fridge/preview/===
+previewFridge.ts[AU5S]: F:提供标签页演示库存和版本化本地修正网关 | R:code:apps/frontend/src/shared/utils/createPreviewRepository.ts,code:apps/frontend/src/features/fridge/types/fridge.ts | A:previewFridgeGateway | S:虚构数据标演示；修正核版本再加一，照片不上传；手填热量保留其他营养未知
+
+===/<repository>/apps/frontend/src/features/fridge/types/===
+fridge.ts[DU5T]: F:定义食品展示、库存分页修正及网关 | R:code:apps/frontend/src/shared/nutrition/nutrition.ts | A:foodSchema; FoodPatch; FridgeGateway | S:数量营养可空；修正带expectedVersion和File数组，分类保留unknown
+
+===/<repository>/apps/frontend/src/features/fridge/utils/===
+foodStatus.ts[DU6T]: F:计算保存展示状态并核对分页版本后合并 | R:code:apps/frontend/src/features/fridge/types/fridge.ts | A:foodStatus; mergeInventoryPages | S:明确服务端风险优先，缺日期不视为安全；跨页版本不同返回空items标不一致，同ID去重
+
+===/<repository>/apps/frontend/src/features/profile/api/===
+profileApi.ts[IU6T]: F:读取并校验家庭画像响应 | R:code:apps/frontend/src/shared/api/http.ts,code:apps/frontend/src/shared/api/apiResponse.ts | A:getProfile | S:身份仅服务端Cookie，不传家庭ID；正文暂unknown，仅核顶层及版本
+
+===/<repository>/apps/frontend/src/features/profile/components/HealthNeeds/===
+HealthNeeds.module.css[FU3S]: F:布局家庭目标、需求依据与对话入口 | R:code:apps/frontend/src/features/profile/components/HealthNeeds/HealthNeeds.tsx | A:CSS Modules | S:窄于400px缩小双列数字及间距
+HealthNeeds.tsx[AU5T]: F:展示目标需求状态来源并进入饮食对话 | R:code:apps/frontend/src/features/profile/types/health.ts,code:apps/frontend/src/features/chat/stores/useChatDraftStore.ts | A:HealthNeeds | S:空目标标未设定，推测参考分开；进入chat前清草稿，不执行画像确认写回
+
+===/<repository>/apps/frontend/src/features/profile/components/HumanFigure/===
+HumanFigure.module.css[FU3S]: F:定义健康页人体示意、标线和说明的响应式主题样式 | R:code:apps/frontend/src/features/profile/components/HumanFigure/HumanFigure.tsx | A:人体示意CSS Module | S:小屏缩小图高与最小容器高度，标线及文字用主题变量，不按健康数值改变人体外观
+HumanFigure.tsx[EU4T]: F:显示本地SVG人体及默认或一般健康示意标签 | R:- | A:HumanFigure | S:仅由defaultMode切换标签；图明确声明不用于检查或诊断，不根据画像生成身体缺陷或评分
+
+===/<repository>/apps/frontend/src/features/profile/components/ProfileSection/===
+ProfileSection.module.css[FU2T]: F:定义画像信息分区卡片、图标和列表排版 | R:code:apps/frontend/src/features/profile/components/ProfileSection/ProfileSection.tsx | A:画像分区CSS Module | S:列表允许长内容任意折行且分区min-width为零
+ProfileSection.tsx[EU4T]: F:按画像信息类型显示图标并格式化已加载资料 | R:code:apps/frontend/src/features/profile/utils/profileValues.ts | A:ProfileSection | S:loaded为否时固定显示尚未获取，不把未加载状态当作空画像或默认目标
+
+===/<repository>/apps/frontend/src/features/profile/hooks/===
+useHealthProfile.ts[AU6T]: F:按当前会话加载真实家庭画像或开发预览场景 | R:code:apps/frontend/src/features/profile/api/profileApi.ts,code:apps/frontend/src/features/profile/utils/healthView.ts | A:useHealthProfile | S:仅认证后查询，预览须DEV且preview会话；按命名空间场景区分查询键，旧generation场景重置为default，错误不自动重试或退回示例
+
+===/<repository>/apps/frontend/src/features/profile/preview/===
+previewProfile.ts[FA4T]: F:生成默认和个性化两种健康界面演示资料 | R:code:apps/frontend/src/features/profile/types/health.ts | A:makePreviewProfile | S:默认数值留空；个性化数值和偏好显式虚构，不是家庭事实或营养建议，限制未提供不等于无过敏
+
+===/<repository>/apps/frontend/src/features/profile/stores/===
+useHealthPreviewStore.ts[DU3T]: F:保存健康预览场景及其代次 | R:code:apps/frontend/src/shared/utils/previewStorage.ts | A:useHealthPreviewStore | S:仅保存default或personalized交互枚举及generation，不持久化画像内容
+
+===/<repository>/apps/frontend/src/features/profile/types/===
+health.ts[DU4T]: F:定义健康展示视图、目标及来源状态类型 | R:- | A:HealthView; HealthTarget; HealthNeed | S:目标数值可空，mode区分默认个性化未知；需求状态区分参考待确认已确认，版本也可未知
+
+===/<repository>/apps/frontend/src/features/profile/utils/===
+healthView.ts[DU5T]: F:将尚未冻结的画像子模型保守转换为健康页面展示 | R:code:apps/frontend/src/features/profile/utils/profileValues.ts | A:adaptHealthProfile | S:模式保持unknown且统一目标数值留空；返回目标仅作为待核实参考展示，不推断个性化确认状态
+profileValues.ts[KU4T]: F:将未知形状画像值递归格式化为可读文本列表 | R:- | A:profileValues | S:空值标待补充、空集合标暂无记录；保留未知字段名，不替资料推断精度或含义
+
+===/<repository>/apps/frontend/src/features/recipes/api/===
+recipesApi.ts[IN5T]: F:声明尚未接线的真实菜谱和实际摄入网关 | R:code:apps/frontend/src/shared/api/apiResponse.ts | A:backendRecipesGateway | S:读取及摄入写入均抛PendingContractError，不伪造服务结果；源码旧契约注释不证明后端当前无接口
+
+===/<repository>/apps/frontend/src/features/recipes/components/IntakeDialog/===
+IntakeDialog.module.css[FU3T]: F:布局实际摄入表单、营养输入及放弃确认区 | R:code:apps/frontend/src/features/recipes/components/IntakeDialog/IntakeDialog.tsx | A:form; nutrients; discard样式 | S:-
+IntakeDialog.tsx[AU6S]: F:收集实际食用份量及营养并调用保存回调 | R:code:apps/frontend/src/features/recipes/forms/intakeFormSchema.ts | A:IntakeDialog | S:营养缺省为空而不套用整份菜谱；日期按业务日；提交中禁止关闭和重复提交，脏表单关闭先确认放弃；错误保留输入，真实服务未接线明确提示
+
+===/<repository>/apps/frontend/src/features/recipes/components/NutritionOverview/===
+NutritionOverview.module.css[FU3S]: F:布局确认摄入的能量、宏量营养与来源限制说明 | R:code:apps/frontend/src/features/recipes/components/NutritionOverview/NutritionOverview.tsx | A:overview; energy; macros样式 | S:740像素以下改为单列并重排页脚
+NutritionOverview.tsx[AU5T]: F:展示已记录摄入总量、记录数及营养缺项 | R:code:apps/frontend/src/features/recipes/utils/intakeSummary.ts | A:NutritionOverview | S:未知数值不显示单位；汇总仅代表有记录部分，明确排除未确认份量与未记录饮食，接受菜谱不自动计入
+
+===/<repository>/apps/frontend/src/features/recipes/components/PreferencesPanel/===
+PreferencesPanel.module.css[FU3T]: F:定义偏好面板、待确认分区、依据折叠和错误展示样式 | R:code:apps/frontend/src/features/recipes/components/PreferencesPanel/PreferencesPanel.tsx | A:panel; sources; error样式 | S:-
+PreferencesPanel.tsx[AU5T]: F:展示明确偏好与待确认推测并链接到家庭对话核对 | R:code:apps/frontend/src/features/profile/hooks/useHealthProfile.ts,code:apps/frontend/src/features/chat/stores/useChatDraftStore.ts | A:PreferencesPanel | S:推测独立标识且保留来源，不因接受一次菜谱认定喜欢；进入对话前重置草稿，组件不写画像
+
+===/<repository>/apps/frontend/src/features/recipes/components/RecipeCard/===
+RecipeCard.module.css[FU3T]: F:布局菜谱历史卡片、状态和时间信息 | R:code:apps/frontend/src/features/recipes/components/RecipeCard/RecipeCard.tsx | A:CSS Modules | S:600px以下缩小图片和打开按钮并隐藏描述
+RecipeCard.tsx[AU4T]: F:展示菜谱模式状态图片与创建时间并打开详情 | R:code:apps/frontend/src/features/recipes/types/recipes.ts,code:apps/frontend/src/shared/components/FoodImage/FoodImage.tsx | A:RecipeCard | S:点击回调同时传递触发元素供对话框关闭后恢复焦点，预览图片标为插图
+
+===/<repository>/apps/frontend/src/features/recipes/components/RecipeDetailsDialog/===
+RecipeDetailsDialog.module.css[FU3T]: F:设置菜谱详情章节、步骤和底部操作样式 | R:code:apps/frontend/src/features/recipes/components/RecipeDetailsDialog/RecipeDetailsDialog.tsx | A:CSS Modules | S:-
+RecipeDetailsDialog.tsx[AU5T]: F:展示菜谱食材步骤营养来源并转入实际食用记录 | R:code:apps/frontend/src/shared/components/Modal/Modal.tsx,code:apps/frontend/src/shared/components/NutritionFacts/NutritionFacts.tsx | A:RecipeDetailsDialog | S:接受制作食用分别展示；按钮只调用记录回调，不修改库存或自动标为喜欢，预览明确标注开发演示
+
+===/<repository>/apps/frontend/src/features/recipes/forms/===
+intakeFormSchema.ts[DU5T]: F:校验摄入名称日期实际份量和可空营养输入 | R:code:apps/frontend/src/features/recipes/types/recipes.ts,code:apps/frontend/src/shared/utils/businessTime.ts | A:intakeFormSchema | S:日期不晚于业务今天，实际份量必填；各营养项复用摄入专用十进制校验
+
+===/<repository>/apps/frontend/src/features/recipes/hooks/===
+useRecipes.ts[AU6T]: F:按会话选择菜谱网关并管理读取和摄入记录缓存 | R:code:apps/frontend/src/features/recipes/api/recipesApi.ts,code:apps/frontend/src/features/recipes/preview/previewRecipes.ts | A:useRecipes | S:仅开发preview会话选择演示网关；读取须认证且不自动重试，作用域缓存隔离，记录成功失效同作用域菜谱查询
+
+===/<repository>/apps/frontend/src/features/recipes/preview/===
+previewRecipes.ts[AU5S]: F:提供虚构菜谱及摄入资料的标签页演示网关 | R:code:apps/frontend/src/shared/utils/createPreviewRepository.ts,code:apps/frontend/src/features/recipes/types/recipes.ts | A:previewRecipesGateway | S:示例营养不是真实计算；记录只新增实际摄入，不自动改菜谱状态或库存；空营养保持null，手填值标为未核对
+
+===/<repository>/apps/frontend/src/features/recipes/types/===
+recipes.ts[DU5T]: F:定义菜谱历史、摄入展示及读写网关类型 | R:code:apps/frontend/src/shared/nutrition/nutrition.ts | A:recipeSchema; intakeSchema; RecipesGateway | S:摄入区分recipe/outside，数值输入保留字符串及空值；接受菜谱不等于实际摄入
+
+===/<repository>/apps/frontend/src/features/recipes/utils/===
+intakeSummary.ts[KU5T]: F:按日期范围汇总已知摄入营养及缺失热量条数 | R:code:apps/frontend/src/shared/nutrition/nutrition.ts | A:intakeSummary | S:只过滤输入数组而非服务端全量；未知数值通过sumKnownDecimals保留缺失语义
+
+===/<repository>/apps/frontend/src/features/session/api/===
+sessionApi.ts[II6T]: F:调用登录、会话读取及退出并映射会话视图 | R:code:apps/frontend/src/shared/api/apiResponse.ts | A:getSession; loginSession; logoutSession | S:仅读取401映射匿名，网络异常继续抛出；Cookie由浏览器管理，CSRF从信封读取；preview不提供令牌
+
+===/<repository>/apps/frontend/src/features/session/hooks/===
+useSession.ts[AI5T]: F:结合会话查询和开发预览状态返回认证视图 | R:code:apps/frontend/src/features/session/api/sessionApi.ts | A:useSession | S:preview禁用真实查询；真实查询不自动重试，查询失败与checking单独保留
+useSessionActions.ts[AI6T]: F:管理登录退出及预览进入的缓存生命周期 | R:code:apps/frontend/src/shared/query/resetSessionData.ts | A:useSessionActions | S:登录mutation gcTime为零；退出成功先取消查询再清预览和业务缓存；预览退出不调用后端
+
+===/<repository>/apps/frontend/src/features/session/stores/===
+usePreviewSessionStore.ts[AI5T]: F:持久保存标签页预览开关并限制可启用环境 | R:code:apps/frontend/src/shared/utils/previewStorage.ts | A:usePreviewSessionStore; previewEnabled | S:仅DEV且开关非false可激活，生产无法通过存储或环境值开启
+
+===/<repository>/apps/frontend/src/features/tasks/api/===
+taskApi.ts[IN5T]: F:按任务ID查询后端任务并解析响应 | R:code:apps/frontend/src/features/tasks/api/taskProtocol.ts | A:getTask | S:路径ID编码且传AbortSignal，仅查询不触发恢复写入
+taskProtocol.ts[DN6T]: F:验证任务快照及六状态文案并区分查询编号 | R:code:apps/frontend/src/shared/api/taskStates.ts | A:readTaskResponse; taskStateLabels | S:HTTP成功不代表任务成功；原任务request_id与外层查询request_id分开，attempt须非负整数，时间带时区
+
+===/<repository>/apps/frontend/src/features/tasks/components/TaskStatus/===
+TaskStatus.module.css[FU2T]: F:设置任务读取提示与错误文本样式 | R:code:apps/frontend/src/features/tasks/components/TaskStatus/TaskStatus.tsx | A:message样式 | S:-
+TaskStatus.tsx[AU5T]: F:读取有效任务并展示加载、查询错误或状态卡 | R:code:apps/frontend/src/features/tasks/api/taskApi.ts | A:TaskStatus | S:仅有taskId且认证API模式才启用读取；预览不显示任务卡，刷新仅重新GET
+
+===/<repository>/apps/frontend/src/features/tasks/components/TaskStatusCard/===
+TaskStatusCard.module.css[FU3T]: F:定义任务状态卡、失败边框与请求编号布局 | R:code:apps/frontend/src/features/tasks/components/TaskStatusCard/TaskStatusCard.tsx | A:任务卡CSS | S:长回复保留换行并折行，请求编号只读框可缩放
+TaskStatusCard.tsx[AU6T]: F:显示任务业务状态、脱敏失败和可复制原请求编号 | R:code:apps/frontend/src/features/tasks/api/taskProtocol.ts | A:TaskStatusCard | S:仅succeeded展示回复；retryable提示服务端恢复不重复提交；失败按code映射公开消息；剪贴板不可用改选中只读编号
+
+===/<repository>/apps/frontend/src/===
+main.tsx[EU4T]: F:在根DOM挂载StrictMode应用并导入全局样式 | R:code:apps/frontend/src/app/App/App.tsx | A:React createRoot | S:-
+vite-env.d.ts[FC3T]: F:声明严格Vite构建变量类型 | R:- | A:ImportMetaEnv | S:只列API地址及开发预览开关
+
+===/<repository>/apps/frontend/src/pages/about/AboutPage/===
+AboutPage.module.css[FU2T]: F:布局项目介绍页标题、助手卡片及页脚 | R:code:apps/frontend/src/pages/about/AboutPage/AboutPage.tsx | A:介绍页CSS | S:竖屏缩小留白和标题字号
+AboutPage.tsx[EU4T]: F:展示项目说明和统一助手对话入口 | R:code:apps/frontend/src/features/chat/config/agents.ts | A:AboutPage | S:进入chat只清本地草稿，不创建后端任务
+
+===/<repository>/apps/frontend/src/pages/chat/ChatPage/===
+ChatPage.module.css[FU3T]: F:布局聊天阅读区、欢迎态及嵌入任务区域 | R:code:apps/frontend/src/pages/chat/ChatPage/ChatPage.tsx | A:聊天页CSS | S:仅阅读区纵向滚动，减少运动关闭加载旋转
+ChatPage.tsx[AU6S]: F:管理消息表单、历史读取及任务展示 | R:code:apps/frontend/src/features/chat/hooks/useChat.ts,code:apps/frontend/src/features/tasks/components/TaskStatus/TaskStatus.tsx | A:ChatPage | S:新对话发送成功才替换URL；历史未读出禁发送，失败不清表单；快捷问题只填草稿，taskId来自返回会话
+
+===/<repository>/apps/frontend/src/pages/error/NotFoundPage/===
+NotFoundPage.module.css[FU2T]: F:将404内容在动态视口居中 | R:code:apps/frontend/src/pages/error/NotFoundPage/NotFoundPage.tsx | A:page | S:-
+NotFoundPage.tsx[EU3T]: F:通过共享错误组件展示404说明 | R:code:apps/frontend/src/shared/components/ErrorState/ErrorState.tsx | A:NotFoundPage | S:不提供重执行请求回调
+
+===/<repository>/apps/frontend/src/pages/error/RouteErrorPage/===
+RouteErrorPage.module.css[FU2T]: F:将路由错误在动态视口居中 | R:code:apps/frontend/src/pages/error/RouteErrorPage/RouteErrorPage.tsx | A:page | S:-
+RouteErrorPage.tsx[EU5T]: F:展示安全路由错误及按需重新校验 | R:code:apps/frontend/src/shared/utils/routeError.ts,code:apps/frontend/src/shared/components/ErrorState/ErrorState.tsx | A:RouteErrorPage | S:仅retryable非404提供重试；调用revalidate不重放业务写入
+
+===/<repository>/apps/frontend/src/pages/fridge/FridgePage/===
+FridgePage.module.css[FU3S]: F:布局库存概览、筛选、卡片及分页区 | R:code:apps/frontend/src/pages/fridge/FridgePage/FridgePage.tsx | A:冰箱页CSS | S:网格由四列变二列再单列，筛选横滚
+FridgePage.tsx[AU6S]: F:展示分页库存、局部风险筛选和资料编辑弹窗 | R:code:apps/frontend/src/features/fridge/hooks/useFridge.ts,code:apps/frontend/src/features/fridge/utils/foodStatus.ts | A:FridgePage | S:搜索统计只含已加载批次；跨页版本不一致不显示混合卡；每分钟更新日期提示，保存等网关完成，演示不代表入库
+
+===/<repository>/apps/frontend/src/pages/login/LoginPage/===
+LoginPage.module.css[FU4M]: F:布局品牌、登录表单、主题入口及响应式展示 | R:code:apps/frontend/src/pages/login/LoginPage/LoginPage.tsx | A:登录页CSS | S:竖屏隐藏品牌面板；减少运动关闭旋转
+LoginPage.tsx[EU6S]: F:校验账号密码并调用登录或受控预览入口 | R:code:apps/frontend/src/features/session/hooks/useSessionActions.ts,code:apps/frontend/src/features/session/stores/usePreviewSessionStore.ts | A:LoginPage | S:提交中禁重复；错误用安全映射；预览受previewEnabled限制，不因连接失败自动预览
+
+===/<repository>/apps/frontend/src/pages/profile/ProfilePage/===
+ProfilePage.module.css[FU3T]: F:布局人体、需求、明确设置及来源版本 | R:code:apps/frontend/src/pages/profile/ProfilePage/ProfilePage.tsx | A:画像页CSS | S:竖屏或窄于740px改单列
+ProfilePage.tsx[AU6S]: F:展示授权家庭画像、偏好限制和版本来源 | R:code:apps/frontend/src/features/profile/hooks/useHealthProfile.ts | A:ProfilePage | S:虚构场景切换只在preview；读取失败不回退默认且隐藏旧设置，缺限制不等于无限制；不从URL指定成员或诊断
+
+===/<repository>/apps/frontend/src/pages/recipes/RecipesPage/===
+RecipesPage.module.css[FU3M]: F:布局日期切换、筛选、菜谱历史和摄入列表 | R:code:apps/frontend/src/pages/recipes/RecipesPage/RecipesPage.tsx | A:菜谱页CSS | S:1200px以下单列，650px以下缩紧日期筛选
+RecipesPage.tsx[AU6M]: F:组合菜谱历史、摄入、营养概览及详情补录弹窗 | R:code:apps/frontend/src/features/recipes/hooks/useRecipes.ts,code:apps/frontend/src/features/recipes/utils/intakeSummary.ts | A:RecipesPage | S:上海日期过滤已返回记录；接受制作食用分开，非完整个人摄入；历史纠错删除导出明确未接线，规划清草稿
+
+===/<repository>/apps/frontend/src/shared/api/===
+apiResponse.ts[CN7S]: F:校验信封并映射公开安全错误 | R:- | A:readApiData; apiFailure; requestErrorMessage | S:成功error为空，失败data为空且键必须存在；不展示原始message，未知code安全回退，未接线显式PendingContractError
+connectUpdates.ts[IM6T]: F:建立携Cookie原生SSE并解析四类通知 | R:code:apps/frontend/src/shared/api/updatesEvents.ts | A:connectUpdates | S:重连由EventSource管理，error不另建连接；关闭幂等移除监听并忽略后续事件；通知后业务仍走Axios
+http.ts[IN5T]: F:建立业务共享Axios实例 | R:- | A:http | S:默认/api/v1、xhr适配、携Cookie，超时15秒
+sessionHttp.ts[II7T]: F:安装CSRF及会话失效响应拦截 | R:code:apps/frontend/src/shared/api/http.ts | A:installSessionHttp | S:session入口外写请求注入当前CSRF且保留显式头；仅非登录401失效，403不登出不重放；清理弹出拦截器
+taskStates.ts[DD4T]: F:声明六种精确业务任务状态 | R:- | A:taskStates | S:waiting_user与retryable不是成功或失败
+updatesEvents.ts[DM6T]: F:校验任务及库存画像菜谱更新通知 | R:code:apps/frontend/src/shared/api/taskStates.ts | A:parseUpdatesEvent; updatesEventNames | S:非法JSON或任务状态返回null；任务需task_id/request_id；快照未冻结字段仅验对象，不伪造完整Schema
+
+===/<repository>/apps/frontend/src/shared/components/BrandMark/===
+BrandMark.module.css[FU2T]: F:定义品牌图标及双行字标样式 | R:code:apps/frontend/src/shared/components/BrandMark/BrandMark.tsx | A:brand; symbol; wordmark | S:-
+BrandMark.tsx[EU3T]: F:渲染冰箱品牌及可选字标 | R:code:apps/frontend/src/shared/utils/cn.ts | A:BrandMark | S:compact仅隐藏字标，装饰图标对辅助技术隐藏
+
+===/<repository>/apps/frontend/src/shared/components/DataNotice/===
+DataNotice.module.css[FU2T]: F:定义数据说明虚线边框图标及正文 | R:code:apps/frontend/src/shared/components/DataNotice/DataNotice.tsx | A:notice | S:-
+DataNotice.tsx[EU4T]: F:按模式区分开发演示与家庭数据提示 | R:- | A:DataNotice | S:仅根据preview切文案，不证明来源或授权
+
+===/<repository>/apps/frontend/src/shared/components/DataState/===
+DataState.module.css[FU3T]: F:定义加载空态错误及可选请求编号样式 | R:code:apps/frontend/src/shared/components/DataState/DataState.tsx | A:state; trace; spin | S:请求编号宽度受限，减少运动关闭旋转
+DataState.tsx[EU5T]: F:统一展示加载空态错误及安全查询编号 | R:code:apps/frontend/src/shared/api/apiResponse.ts | A:DataState | S:错误文案经公开映射；编号只读可选，重试只执行调用方传入回调
+
+===/<repository>/apps/frontend/src/shared/components/ErrorState/===
+ErrorState.module.css[FU3S]: F:布局完整错误页身份、说明及操作区 | R:code:apps/frontend/src/shared/components/ErrorState/ErrorState.tsx | A:错误页CSS | S:小屏改单列，减少运动偏好取消按压缩放
+ErrorState.tsx[EU5T]: F:展示完整错误与返回首页及可选重试 | R:- | A:ErrorState | S:状态或标题变更自动聚焦标题；重试中按钮禁用，返回首页使用replace导航
+
+===/<repository>/apps/frontend/src/shared/components/FoodImage/===
+FoodImage.module.css[FU2T]: F:布局食品图片、示意标记及无图占位 | R:code:apps/frontend/src/shared/components/FoodImage/FoodImage.tsx | A:图片CSS | S:图片填满裁剪，标记覆盖右下角
+FoodImage.tsx[EU4T]: F:懒加载食品图并显示无图或示意标记 | R:- | A:FoodImage | S:失败按当前src记录，新src仍可尝试；仅有效示意图显示示意标识
+
+===/<repository>/apps/frontend/src/shared/components/Modal/===
+Modal.module.css[FU3T]: F:定义弹窗遮罩、滚动内容和移动端边距 | R:code:apps/frontend/src/shared/components/Modal/Modal.tsx | A:弹窗CSS | S:内容高度受动态视口限制，内部纵向滚动
+Modal.tsx[EU6T]: F:封装受控Radix弹窗与标题说明关闭按钮 | R:code:apps/frontend/src/shared/components/ui/Button/Button.tsx | A:Modal | S:关闭统一调用onClose；仅returnFocus仍连接DOM时阻止默认焦点恢复并手动聚焦
+
+===/<repository>/apps/frontend/src/shared/components/NutritionFacts/===
+NutritionFacts.module.css[FU2T]: F:布局完整及紧凑营养数据和依据说明 | R:code:apps/frontend/src/shared/components/NutritionFacts/NutritionFacts.tsx | A:营养CSS | S:紧凑模式双列并隐藏来源附加段
+NutritionFacts.tsx[EU5T]: F:展示营养值单位及份量基准来源 | R:code:apps/frontend/src/shared/nutrition/nutrition.ts | A:NutritionFacts | S:未知值不显示单位，不补零；compact仅显示热量蛋白质，缺营养提示待补充
+
+===/<repository>/apps/frontend/src/shared/components/PageHeader/===
+PageHeader.module.css[FU2T]: F:定义业务页标题描述及操作区响应式布局 | R:code:apps/frontend/src/shared/components/PageHeader/PageHeader.tsx | A:页头CSS | S:700px以下操作区移至标题下方
+PageHeader.tsx[EU3T]: F:渲染业务页眉题眉标题描述及可选操作 | R:- | A:PageHeader | S:-
+
+===/<repository>/apps/frontend/src/shared/components/ThemeToggle/===
+ThemeToggle.module.css[FU2T]: F:定义主题菜单触发器、项目焦点与选中标记 | R:code:apps/frontend/src/shared/components/ThemeToggle/ThemeToggle.tsx | A:主题菜单CSS | S:菜单使用Portal层级并保留键盘高亮态
+ThemeToggle.tsx[EU5T]: F:提供浅色深色及系统主题的单选菜单 | R:code:apps/frontend/src/shared/theme/useTheme.ts | A:ThemeToggle | S:只接受三个明确枚举；触发图标按resolvedTheme，选中值保留用户system偏好
+
+===/<repository>/apps/frontend/src/shared/components/ui/Button/===
+Button.module.css[FU2T]: F:设置按钮正常和禁用指针样式 | R:code:apps/frontend/src/shared/components/ui/Button/Button.tsx | A:button | S:-
+Button.tsx[LU5T]: F:封装变体尺寸及可选子元素插槽按钮 | R:code:apps/frontend/src/shared/components/ui/Button/buttonVariants.ts | A:Button | S:原生按钮默认type=button防误提交；asChild用Radix Slot不自动补type，事件禁用属性由调用方提供
+buttonVariants.ts[FU4T]: F:定义按钮外观尺寸及焦点禁用无效态 | R:code:apps/frontend/src/shared/components/ui/Button/Button.tsx | A:buttonVariants | S:缺省default外观和尺寸，不执行行为
+
+===/<repository>/apps/frontend/src/shared/components/ui/Field/===
+Field.module.css[FU1T]: F:允许字段容器在弹性布局收缩 | R:code:apps/frontend/src/shared/components/ui/Field/Field.tsx | A:field | S:-
+Field.tsx[LU3T]: F:提供纵向字段分组和无效态容器 | R:code:apps/frontend/src/shared/utils/cn.ts | A:Field | S:仅div展示，不注册表单值或校验
+
+===/<repository>/apps/frontend/src/shared/components/ui/FieldDescription/===
+FieldDescription.module.css[FU1T]: F:清除字段说明段落外边距 | R:code:apps/frontend/src/shared/components/ui/FieldDescription/FieldDescription.tsx | A:fieldDescription | S:-
+FieldDescription.tsx[LU3T]: F:提供可合并外部样式的字段说明段落 | R:code:apps/frontend/src/shared/utils/cn.ts | A:FieldDescription | S:-
+
+===/<repository>/apps/frontend/src/shared/components/ui/FieldError/===
+FieldError.module.css[FU1T]: F:清除字段错误子段落外边距 | R:code:apps/frontend/src/shared/components/ui/FieldError/FieldError.tsx | A:fieldError | S:-
+FieldError.tsx[LU4T]: F:去重展示错误消息或调用方内容 | R:code:apps/frontend/src/shared/utils/cn.ts | A:FieldError | S:无内容不渲染，children优先于errors，role=alert
+
+===/<repository>/apps/frontend/src/shared/components/ui/Input/===
+Input.module.css[FU2T]: F:定义输入框边框及阴影过渡 | R:code:apps/frontend/src/shared/components/ui/Input/Input.tsx | A:input | S:减少运动时禁过渡
+Input.tsx[LU4T]: F:封装原生输入框共享外观和状态 | R:code:apps/frontend/src/shared/utils/cn.ts | A:Input | S:属性透传，不解析值或替调用方校验
+
+===/<repository>/apps/frontend/src/shared/components/ui/Label/===
+Label.module.css[FU1T]: F:禁止标签文字选择 | R:code:apps/frontend/src/shared/components/ui/Label/Label.tsx | A:label | S:-
+Label.tsx[LU3T]: F:基于Radix提供字段标签及禁用态样式 | R:code:apps/frontend/src/shared/utils/cn.ts | A:Label | S:字段关联由调用方指定
+
+===/<repository>/apps/frontend/src/shared/components/ui/===
+README.md[SU4T]: F:说明UI组件shadcn来源、本地适配及许可 | R:code:apps/frontend/components.json | A:来源说明 | S:保留MIT版权许可，组件按同名目录CSS Module适配
+
+===/<repository>/apps/frontend/src/shared/components/ui/Textarea/===
+Textarea.module.css[FU2T]: F:限制共享文本框仅纵向调整大小 | R:code:apps/frontend/src/shared/components/ui/Textarea/Textarea.tsx | A:textarea | S:-
+Textarea.tsx[EU4T]: F:封装主题焦点及错误态原生文本框 | R:code:apps/frontend/src/shared/utils/cn.ts | A:Textarea | S:原生属性透传，调用方className后合并
+
+===/<repository>/apps/frontend/src/shared/forms/===
+useAppForm.ts[LU5T]: F:统一RHF与Zod校验装配 | R:- | A:useAppForm | S:区分schema输入输出支持转换；默认失焦校验变更复核，调用方可改模式但不替换resolver
+
+===/<repository>/apps/frontend/src/shared/hooks/===
+useUpdatesStream.ts[AM6T]: F:按会话作用域挂载SSE并随依赖清理 | R:code:apps/frontend/src/shared/query/subscribeUpdates.ts,code:apps/frontend/src/shared/api/http.ts | A:useUpdatesStream | S:scope空不连接；要求QueryClientProvider，URL从业务baseURL构造；作用域或回调变更清旧连接
+
+===/<repository>/apps/frontend/src/shared/nutrition/===
+nutrition.ts[KD6T]: F:定义营养十进制契约、未知展示与开发精确求和 | R:- | A:nutritionSchema; displayDecimal; sumKnownDecimals | S:非负十进制字符串或null；BigInt对齐小数求和，全未知为null；仅开发fixture求和，生产汇总由后端
+
+===/<repository>/apps/frontend/src/shared/query/===
+createAppQueryClient.ts[LR6T]: F:配置查询缓存、有限重试和获取策略 | R:- | A:createAppQueryClient; shouldRetryQuery | S:最多两次重试且限Axios网络或5xx；取消非Axios及4xx不重试，mutation不重试
+invalidateUpdates.ts[AM6T]: F:将SSE通知映射为作用域查询失效 | R:code:apps/frontend/src/shared/query/queryKeys.ts,code:apps/frontend/src/shared/api/updatesEvents.ts | A:invalidateUpdates | S:仅失效不覆盖权威快照；库存连带事件提案，画像连带提案，任务失效对应任务及事件
+queryKeys.ts[CD6T]: F:定义会话与业务资源分层缓存键 | R:- | A:queryKeys | S:业务键含sessionScope；客户端隔离不是后端授权，session键独立保留
+resetSessionData.ts[AI6T]: F:清业务查询并更新活动会话快照 | R:code:apps/frontend/src/shared/query/queryKeys.ts | A:resetSessionData | S:保留session查询对象通知观察者，其余移除，不能全量clear替代
+subscribeUpdates.ts[AM6T]: F:协调更新流通知失效、断线与作用域清理 | R:code:apps/frontend/src/shared/api/connectUpdates.ts,code:apps/frontend/src/shared/query/invalidateUpdates.ts | A:subscribeUpdates | S:连接打开或畸形消息失效作用域后授权重读；清理先关闭再取消移除当前scope查询
+
+===/<repository>/apps/frontend/src/shared/store/===
+createAppStore.ts[LU4T]: F:统一Zustand、Immer及开发调试中间件 | R:- | A:createAppStore | S:devtools仅DEV启用，状态由initializer定义
+
+===/<repository>/apps/frontend/src/shared/theme/===
+theme.ts[CU4T]: F:规范主题偏好、系统解析及本地选择读取 | R:- | A:normalizeTheme; resolveTheme; readThemePreference | S:未知或存储失败回退system，只用agentfridge.theme键
+themeContext.ts[CU3T]: F:声明主题偏好解析结果及设置函数上下文 | R:code:apps/frontend/src/shared/theme/theme.ts | A:ThemeContext | S:默认null要求外层Provider
+useTheme.ts[LU3T]: F:读取主题上下文并拒绝缺失Provider | R:code:apps/frontend/src/shared/theme/themeContext.ts | A:useTheme | S:上下文为空直接抛错
+
+===/<repository>/apps/frontend/src/shared/utils/===
+businessTime.ts[KL5T]: F:以北京时间生成业务日期、时间展示及今日七日范围 | R:- | A:businessDate; displayTime; dateRange | S:日期字符串原样按年月日展示，无效时间标待补充；范围含结束日，不依赖浏览器本地时区
+cn.ts[LU3T]: F:合并条件类名并解决Tailwind冲突 | R:- | A:cn | S:先clsx再twMerge
+createPreviewRepository.ts[AR5T]: F:提供类型校验的标签页演示仓库和内存降级 | R:code:apps/frontend/src/shared/utils/previewStorage.ts | A:createPreviewRepository | S:退出generation变更清内存；读取返回深拷贝，非法存储替换合成种子，写入先schema校验
+previewStorage.ts[PR5T]: F:管理预览sessionStorage及退出代次 | R:- | A:readSessionValue; writeSessionValue; clearPreviewWorkspace | S:存储异常吞掉并允许内存演示；清理仅预览前缀，递增generation以使内存缓存失效
+routeError.ts[CR5T]: F:收窄可显示路由错误并脱敏未知异常 | R:- | A:isAppRouteError; getRouteErrorDetails | S:只信完整受检AppRouteError；原生Error及任意抛值用固定文案；401/403不重试，429与服务端失败按策略恢复
+
+===/<repository>/apps/frontend/src/types/===
+global.d.ts[CD3T]: F:声明前端安全路由显示错误类型 | R:- | A:AppRouteError | S:不重定义后端信封
+
+===/<repository>/apps/relay/===
+.env.example[FC4T]: F:提供独立relay数据库、签名轮换键和来源占位 | R:code:apps/relay/relay_app/config.py | A:relay环境模板 | S:不含业务数据库凭据；真实密钥只在本地env
+.gitignore[FS3T]: F:忽略relay凭据、环境、缓存与日志 | R:- | A:Git忽略 | S:保留.env.example
+.python-version[FV2T]: F:指定中转使用Python3.12 | R:- | A:Python版本 | S:-
+README.md[SG5T]: F:说明独立PostgreSQL中转安装迁移与验证 | R:code:apps/relay/relay_app/application.py | A:relay导航 | S:不拥有库存权威或运行Agent；真实connector公网及AgentArts兼容另验收
+alembic.ini[FV5T]: F:指向独立relay迁移链 | R:code:apps/sql/migrations/relay_postgresql/env.py | A:Alembic配置 | S:不复用业务迁移或版本表
+pyproject.toml[FV5T]: F:声明中转依赖、Python及测试检查配置 | R:code:apps/relay/uv.lock | A:uv配置 | S:共享契约相对editable引用；pytest警告视错，PostgreSQL测试独立标记
+uv.lock[FV4L]: F:锁定relay Python3.12依赖及契约来源 | R:code:apps/relay/pyproject.toml | A:uv sync --locked | S:契约保持相对editable，与业务依赖分开
+Dockerfile[OV6T]: F:构建安装共享契约和独立迁移的 relay 服务镜像 | R:code:apps/backend/deploy/cloud/requirements/relay.txt,code:apps/relay/relay_app/main.py | A:Docker build; uvicorn relay_app.main:app | S:从仓库根构建并复制独立 relay 迁移；健康检查调用 /ready，镜像存在不证明数据库迁移或公网接通
+
+===/<repository>/apps/relay/relay_app/===
+__init__.py[LI2T]: F:声明独立中转包 | R:- | A:relay_app | S:不导入手机业务应用或数据库
+application.py[EN8M]: F:装配中转HTTP、鉴权、安全中间件与官方MCP | R:code:apps/relay/relay_app/service.py,code:apps/relay/relay_app/mcp_app.py | A:create_app; BoundaryMiddleware | S:SDK前验证MCP授权；Host和Origin独立校验，正文限长且日志不含载荷凭据；长轮询不占DB会话，ready核独立版本不建表
+config.py[FS7T]: F:校验relay数据库、租约密钥及传输边界 | R:code:apps/relay/relay_app/db.py | A:Settings | S:库名须_relay或_relay_test，测试仅后者；当前密钥存在且每把至少32字符；回复期限晚于执行，生产HTTPS及数据库CA
+db.py[PR6T]: F:提供UTC时间类型、独立元数据及连接池 | R:code:apps/relay/relay_app/config.py | A:create_database; Base; UTCDateTime | S:拒无时区时间，READ COMMITTED设语句锁超时；有CA时verify-full，连接参数隐藏
+errors.py[CR3T]: F:定义公开中转错误码及HTTP状态异常 | R:- | A:RelayError | S:-
+main.py[EO5T]: F:创建中转应用及最小结构化日志 | R:code:apps/relay/relay_app/application.py | A:app | S:MCP及HTTP访问日志提高至CRITICAL防载荷凭据输出
+mcp_app.py[IN8S]: F:经官方SDK提供授权工具发现、入队及结果等待 | R:code:apps/relay/relay_app/service.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:create_mcp_app | S:工具为授权在线能力交集；结果核业务绑定；超时按是否投递区分NOT_STARTED与OUTCOME_UNKNOWN，原执行ID对账；取消等待不撤销已提交工作
+models.py[PR7S]: F:定义安装授权、命令、领取投递及不可变结果冲突 | R:code:apps/relay/relay_app/service.py | A:Installation; Grant; Command; Claim; DeliveryRow; Result | S:安装内执行ID唯一，命令代次投递唯一，每命令一结果；凭据存摘要，结果区分active和reconciliation_only
+service.py[AR9L]: F:实施身份授权、幂等排队、单槽租约投递与结果对账 | R:code:apps/relay/relay_app/models.py,code:packages/bridge-contracts/src/fridge_bridge/contracts.py | A:RelayService | S:新授权限五分钟且凭据独立；锁安装串行单槽领取，HMAC绑定初始租约，续租须当前代次；迟到撤销回执仅对账，首结果不可覆盖，冲突留证；停止等待不撤销写入
+
+===/<repository>/apps/rubbish/===
+README.md[SG3T]: F:规定试写废弃内容分支留档及正式成果提取 | R:code:CONTRIBUTING.md | A:rubbish说明 | S:main仅保说明，Draft仅留档不自动合并
+
+===/<repository>/apps/sql/===
+.gitignore[FV2T]: F:排除迁移运行的Python缓存 | R:- | A:Git忽略 | S:-
+README.md[SD5T]: F:导航业务和relay独立迁移备份及数据边界 | R:code:apps/sql/migrations/postgresql/env.py,code:apps/sql/migrations/relay_postgresql/env.py | A:SQL导航 | S:0001为历史基线，0002查链；启动不建表，downgrade删表非恢复，备份密码不入仓
+
+===/<repository>/apps/sql/migrations/postgresql/===
+env.py[OD6T]: F:装配业务Alembic离线与在线迁移 | R:code:apps/backend/app/db/models.py,code:apps/backend/app/core/config.py | A:Alembic env | S:只取显式migration_metadata；UTCDateTime为带时区精度6，在线结束释放engine
+script.py.mako[XV4T]: F:生成业务修订链及升降级模板 | R:- | A:Alembic revision模板 | S:空升降级填pass，不自动生成业务数据
+
+===/<repository>/apps/sql/migrations/postgresql/versions/===
+20261109_pg_0001_postgresql_business_baseline.py[OD8L]: F:创建家庭会话库存任务聊天菜谱摄入及审计业务基线 | R:code:apps/backend/app/db/models.py | A:upgrade; downgrade | S:根修订建15业务表不含bridge草稿；ID用C排序，任务去重键结果引用唯一；时戳带时区精度6，降级逆序删表丢数据
+20261110_pg_0002_analysis_persistence.py[OD8M]: F:在0001后创建十张食品分析证据视图授权结果及回执表 | R:code:apps/backend/app/analysis_data/models.py | A:upgrade; downgrade | S:仅结构不填种子授权；复合外键绑定家庭观察版本，回执按家庭服务身份操作动作唯一；降级丢分析历史回执
+20261119_pg_0003_edge_events.py[OD7T]: F:创建设备凭据及 W04 单图受理记录的 PostgreSQL 迁移 | R:code:apps/backend/app/devices/models.py,code:apps/sql/migrations/postgresql/versions/20261110_pg_0002_analysis_persistence.py | A:upgrade; downgrade | S:设备凭据摘要唯一；事件按家庭事件 ID 与设备幂等键分别唯一，任务 ID 唯一；降级删表且丢失相关记录
+
+===/<repository>/apps/sql/migrations/relay_postgresql/===
+env.py[OD6T]: F:独立装配relay Alembic元数据和迁移 | R:code:apps/relay/relay_app/models.py,code:apps/relay/relay_app/db.py | A:relay Alembic env | S:版本表relay_alembic_version隔离业务；UTC精度6，完成释放engine
+script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alembic revision模板 | S:修订链由参数给定，不隐式关联业务
+
+===/<repository>/apps/sql/migrations/relay_postgresql/versions/===
+20261109_relay_pg_0001_postgresql_relay_baseline.py[OD7S]: F:建立relay安装授权命令领取投递及回执冲突表 | R:code:apps/relay/relay_app/models.py | A:upgrade; downgrade | S:根修订；安装execution及命令attempt联合唯一，令牌存摘要，结果主键为命令；降级逆序删表丢队列回执
+
+===/<repository>/apps/store/===
+README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
+
+===/<repository>/docs/===
+README.md[SG6T]: F:按任务导航需求、接口、视觉交接与部署证据 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:文档导航 | S:24 路径26操作及 W04 预留为历史口径，当前注册能力应核 OpenAPI 与源码；文档和预留字段不证明真实链路验收
+
+===/<repository>/docs/协作/===
+BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
+GitHub操作指南_三人协作.md[SG6L]: F:指导三人以Desktop或CLI完成任务分支PR与同步 | R:code:CONTRIBUTING.md,code:.github/pull_request_template.md | A:GitHub操作指南 | S:示例非已执行；仅A合并处理跨分支冲突，B/C同分支快进；废弃留档Draft，Git合并非平台发布
+
+===/<repository>/docs/协作/智能体/===
+B_识图与食品分析.md[SA6T]: F:交接 B 的单帧识图、食品分析及 MVP 前后工作 | R:code:apps/agents/README.md,code:docs/协作/食品分析/字段冻结补充.md | A:B 功能交接 | S:首轮 MVP 优先现有能力，标签证据与分类扩展按测试结果后排；②两位 HALF_UP 与 T06 四位 HALF_EVEN 分别从原值计算，真实发布由 A 接可信授权事务
+C_画像菜谱与夜间学习.md[SA6T]: F:规划C画像菜谱独立复核与夜间子图交付 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:C功能交接 | S:11月16尚未开工不外推今日；默认目标空，先可行再排序；night同运行时，T07归A
+
+===/<repository>/docs/协作/食品分析/交付/20261115/===
+README.md[SA5T]: F:记录十一月十五日B候选整合、证据选择及边缘适配的离线验证 | R:code:docs/协作/食品分析/交付/verify_local_pipeline.py | A:B候选交付导航 | S:历史PR与提交不等于当前合并状态；内存归档、合成Provider和目录审计不证明真实发布，food_id与营养record_id不可混用
+本地操作工具整合.md[SQ5T]: F:记录选择工具、边缘重放和来源截止守卫的离线整合结果 | R:code:apps/agents/src/fridge_agents/analysis/local_choice.py | A:本地工具整合记录 | S:路径与junction守卫限制在工作区；278条目录审计仅两条唯一命中且身份未确认，不能当正式映射；真实事务并发仍需隔离库验收
+
+===/<repository>/docs/协作/食品分析/交付/===
+B交付与复验索引_20261110.md[SQ6T]: F:汇总B交付提交链、全新安装和独立PostgreSQL复验的可追溯证据 | R:code:docs/协作/食品分析/实施答复与授权.md | A:B交付复验导航 | S:806项为去重测试；wheel重复套件不累加；真实库测试仅专建隔离库，离线内存流水线不证明生产发布
+verify_local_pipeline.py[XQ6L]: F:分两套已安装环境执行边缘识图目录分析归档的合成离线流水线 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py,code:apps/backend/app/analysis_data/service.py | A:run_pipeline; edge; vision; catalog; generate; receive | S:工作区和解释器禁C盘，输出限工作区；移除导入环境覆盖并在子进程导入前封禁socket；阶段超时失败留摘要，不连数据库或形成可信授权
+独立修复集成_20261111.md[SQ5T]: F:记录原始字段时点核验、T06嵌套校验和离线消费归档修复 | R:code:docs/协作/食品分析/实施答复与授权.md | A:独立修复证据 | S:独立工作树候选不等于main合并；源码与wheel同套438项不重复计数，合成模型和内存仓储不替代真实模型数据库
+
+===/<repository>/docs/协作/食品分析/===
+字段冻结补充.md[SD8M]: F:冻结候选资格、动态视图有效性和v2完整资料清单的字段摘要规则 | R:code:packages/bridge-contracts/src/fridge_bridge/analysis.py | A:analysis-data-view-v2补充 | S:候选eligible与视图eligible/can_publish独立；动态有效性不进入冻结摘要；引用须绑定完整记录和来源闭包，不扩清单或回退latest；v1原样读取，生成v2须新视图；发布事务重新核权
+实施答复与授权.md[SG7T]: F:确认B交付验证与继续维护授权并划定A的真实业务接线责任 | R:code:docs/协作/食品分析/字段冻结补充.md,code:docs/协作/食品分析/交付/B交付与复验索引_20261110.md | A:A对B实施答复 | S:UnavailableAuthority缺真实适配时拒绝发布；分析服务用调用方Session不自行commit；②两位HALF_UP与T06四位HALF_EVEN分别从原值算，不能二次舍入
+
+===/<repository>/docs/审查/===
+业务后端接口与需求对齐审查_20261116.md[SQ6T]: F:记录路由前端DTO与新版流程的修正及待接线能力 | R:code:docs/接口规范/接口规范_v0.1.md,code:docs/方案/智能体功能需求.md | A:十一月十六日接口审查 | S:24路径26操作是当时注册事实；预留W08及工具不代表闭环；218项后端为一次性隔离库，16项中转未含五项数据库测试，不能外推今日状态
+接口与流程图覆盖审查.md[SQ7T]: F:对照用户设备夜间流程列明接口表达覆盖、缺失字段与验收场景 | R:code:docs/架构/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:接口覆盖审查 | S:文档及DTO预留不等于路由注册或真实验收；Router无需新增用户入口，实时视频无需包装MCP；补图证据与用户明确再次识图须分开
+RAG_P0-2_P0-3_方案与实验.md[SQ6M]: F:记录菜谱检索卡、两阶段重排和相关度闸门的对照实验与实施 | R:code:RAG/eval/bakeoff.py,code:RAG/eval/gate_probe.py,code:RAG/recipe_rag/service.py | A:2026-11-23方案与实验记录 | S:24个可回答及8个库外样本仅支持有限结论；默认0.20实测误拒2条，阈值仍待扩样校准，历史方案与实施记录须区分
+RAG检索质量评估与改进方案.md[SQ6M]: F:记录菜谱检索基线评估、库外探针及分批改进建议 | R:code:RAG/eval/README.md,code:docs/审查/RAG_P0-2_P0-3_方案与实验.md | A:2026-11-23 RAG质量审查 | S:24题由源菜谱生成且生成模型与判官同源，分数不代表线上质量；旧版无重排描述为评估时状态，后续实现须核源码
+
+===/<repository>/docs/开发/===
+AgentArts高代码部署与云地联动.md[SO7S]: F:规定高代码运行时、业务中转connector边界和三链路部署验证步骤 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:高代码部署指南 | S:Agent不直连业务库，浏览器不持云凭据；主图与night共用运行时；SDK协议须共同验证，离线测试和虚线规划不证明云地联通；未知写入复用原标识对账
+开发与联调记录.md[SQ6M]: F:按日期保留数据迁移、离线回归与真实联调的环境结果和限制 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | A:开发验证时间线 | S:不同日期与重复复跑不混计；旧MySQL隔离备份不代表物理擦除；历史5433及迁移head是当时环境事实，不能推断当前实例或云端运行
+
+===/<repository>/docs/归档/===
+README.md[SG3T]: F:通过固定Git提交链接导航历史方案和交接归档 | R:- | A:历史文档导航 | S:历史内容用于追溯，当前开发遵循现行需求和接口
+
+===/<repository>/docs/接口规范/===
+接口规范_v0.1.md[SN8M]: F:定义Web及运维接口身份、状态、幂等版本和页面数据协议 | R:code:apps/backend/docs/openapi_v0.1.json,code:docs/接口规范/跨业务通信契约_v0.2.md | A:Web接口规范 | S:W04单图受理、W05详情及W06人工确认已注册；列表、仅补图未预留，W08与W10/W11尚未启用；202仅表示受理，未知营养不补零，确认规则须另验实现
+跨业务通信契约_v0.2.md[SN8M]: F:定义W/T/R跨业务字段、身份、幂等、期限和流程覆盖状态 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:business-0.2契约 | S:W04单图受理及人工确认有本地实现，补拍与W08/W10/W11仍预留；按回合受理、租约恢复与选项确认是目标，未知写入按原操作对账；第10节保留历史预留状态，不能覆盖第6节现行描述
+
+===/<repository>/docs/方案/专题/===
+主编排程序开发方案.md[SA7S]: F:记录主图双路径、补问恢复、复核与SDK已实现扩展点及接线验收 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:主编排实施方案 | S:固定样例及本地SDK测试不证明真实云地业务验收；③④⑤真实处理仍占位，W08/worker/W11由业务后端另行接线；夜间未知提交恢复只对账且过期不重发
+菜谱初审与异步编排.md[SA6T]: F:明确④图内双路径、Milvus规则初审及持久任务试点的分工验收 | R:code:docs/方案/智能体功能需求.md | A:④并发试点专题 | S:TypeSafe Jev不等于JEPA，前者保留调研、后者仅离线视觉实验；新颖度不能替代可行性和确认守卫，W08持久worker仍待实现
+
+===/<repository>/docs/方案/===
+智能体功能需求.md[SB8M]: F:规定设备对话夜间三链路、A/B/C职责及五智能体的功能验收 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:docs/架构/README.md | A:功能需求基线 | S:家庭共用画像，默认成年人统一数值目标留空；每物体一次初始识图；先筛可行再排序，不足七个有效自然日降低历史影响；接受为弱证据，纠正删除重算；临时条件不直接转长期设置
+智能冰箱技术路线与创新建议_待确认.md[SG5M]: F:保留模型、边缘、中转、评测及工程实践的待确认研究建议 | R:code:docs/方案/智能体功能需求.md | A:待确认建议索引 | S:PostgreSQL已确认替换旧MySQL取舍，不代表其余建议获批；参数起点、样本门槛及部署示意不等于生效配置或真实成绩
+
+===/<repository>/docs/架构/===
+README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源码及导出图 | R:code:docs/架构/智能冰箱_单对话入口完整架构.mmd | A:架构图导航 | S:图表示目标架构，待开发或可选节点须依实际实现验收；补图关联原事件，再次识图需用户显式操作
+智能冰箱_单对话入口完整架构.mmd[SG6S]: F:以Mermaid展示主对话设备夜间及共享基础设施的目标架构 | R:code:docs/架构/README.md | A:四分区架构图源码 | S:仅主对话有用户入口，R01/review/night为内部调用；限制器具候选和OBS接入仍规划，不把连线当已交付能力
+智能冰箱_定时任务入口.mmd[SW5T]: F:描绘本地清理与night偏好提取写回及确认的目标流程 | R:code:docs/方案/智能体功能需求.md | A:定时入口图源码 | S:制作食用有效评价按自然日计数，接受弱证据；限制器具候选属扩展待开发；同批及写入标识复用，旧画像版本拒绝
+智能冰箱_用户输入入口.mmd[SW6T]: F:描绘唯一主对话受理、内部规划、复核及用户确认的目标路径 | R:code:docs/接口规范/跨业务通信契约_v0.2.md | A:用户输入图源码 | S:临时条件与长期确认分开；补问挂起原步骤，修订最多一次且新版本重验；W11为用户凭据明确确认，不由规划或复核代替
+智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
+
+===/<repository>/docs/认知/===
+AOCI试用索引.md[SG4T]: F:保存带日期和有限证据范围的人工系统地图 | R:code:docs/认知/README.md,code:apps/agents/deploy/termux/night_local/core.py | A:试用认知索引 | S:人工地图不替代正式 Whole-Index；PR 合入、合成测试、真实接线与部署验收分别判断，正式状态以工具为准
+README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
+
+===/<repository>/packages/bridge-contracts/===
+.gitignore[FV2T]: F:排除共享契约包的Python字节码缓存 | R:- | A:Git忽略规则 | S:-
+README.md[SN7T]: F:说明共享业务运行时及食品分析契约的安装边界和可信消费约定 | R:code:packages/bridge-contracts/src/fridge_bridge/analysis.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:共享契约导航 | S:纯Pydantic包不含执行端；可信调用方提供稳定执行操作ID，失败不能换ID重做写；fixture/Schema不随普通wheel分发；摘要及DTO通过不证明授权或发布原子性
+pyproject.toml[FC3T]: F:定义仅依赖Pydantic的Python3.12传输契约包及Hatchling打包入口 | R:code:packages/bridge-contracts/src/fridge_bridge/__init__.py | A:共享契约包配置 | S:不携带应用配置、ORM、MCP或模型调用依赖
+
+===/<repository>/packages/bridge-contracts/schemas/===
+analysis_v1.json[CD7L]: F:保存分析候选、数据视图、授权上下文与发布请求回执的机器可读模型快照 | R:code:packages/bridge-contracts/src/fridge_bridge/analysis.py | A:analysis-contracts-v1快照 | S:文件名v1不表示仅含旧版清单；快照包含manifest_v2，JSON Schema不能替代Python语义守卫或发布事务
+business_v0.2.json[CB7L]: F:汇总 business-0.2 工具、运行时模型和预留 HTTP 绑定的机器契约 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/contracts.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:跨业务契约快照 | S:本快照的预留绑定均标记未启用，不代表所有 HTTP 路由均未注册；W04 已注册事实另见视觉契约及实际路由
+
+===/<repository>/packages/bridge-contracts/src/fridge_bridge/===
+__init__.py[CG2T]: F:标识fridge_bridge共享线协议包及其应用隔离边界 | R:code:packages/bridge-contracts/pyproject.toml | A:fridge_bridge命名空间 | S:包不得导入任一应用设置或ORM
+analysis.py[DD8L]: F:定义分析绑定、冻结清单、来源证据、授权视图及发布回执并校验一致性 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/schemas/analysis_v1.json | A:分析数据视图与发布守卫 | S:正式发布只收V2清单；绑定摘要策略和输入确认版本须匹配，核验授权修订、执行租约代次、指针版本及最短期限；不读取权威状态或提交事务，调用方须锁定真实状态原子写入
+business.py[DB8L]: F:定义七项业务工具和提案确认模型并校验独立复核、版本及结果绑定 | R:code:packages/bridge-contracts/src/fridge_bridge/contracts.py,code:packages/bridge-contracts/schemas/business_v0.2.json | A:工具提案复核与夜间写回守卫 | S:复核身份独立于规划调用；确认精确绑定提案版本哈希并检查当前库存画像及选项；夜间仅写当前批次授权推测；纯守卫不替代数据库权威读取及事务
+contracts.py[IN7M]: F:定义中转授权、工具输入、命令摘要、投递租约及回执心跳契约 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py | A:云端工具与connector线协议 | S:写工具必填operation_id；reviewer须有result_refs，profile_commit须有batch_id；模型business禁止家庭设备授权SQL等权威字段，不实现持久认领调度
+edge.py[IH7S]: F:定义边缘帧物体事件、人工解决和补拍契约及状态版本守卫 | R:code:packages/bridge-contracts/src/fridge_bridge/lifecycle.py | A:边缘事件与人工补充守卫 | S:初始恰一张独立裁图，检测标签不构成食品身份；设备绑定来自可信上下文；写入匹配当前事件版本且仍未解决，补拍须同事件
+lifecycle.py[DD7S]: F:定义候选回收历史及营养食用确认并校验生命周期转换 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/edge.py | A:候选过期回收恢复守卫 | S:候选拍摄后三小时到期；实际回收后二十四小时才清理，恢复早于清理期限且不改库存；转换核当前版本，不执行定时持久化
+nutrition_rag.py[ID5T]: F:定义营养目录身份检索回包并对排序身份记录计算目录摘要 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py | A:营养目录检索契约 | S:摘要覆盖名称状态别名等身份字段而非营养数值；不执行网络检索或承载营养事实
+runtime.py[IR7S]: F:定义聊天规划复核夜间运行载荷并校验身份关联与图片授权期限 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:R01; R02; review; night契约 | S:注册表仅预留映射；补答须thread，复核身份独立，执行期限早于回复期限；图片授权由可信适配器提供并校HTTPS主机受众有效期，不执行调度
+vision.py[IA7S]: F:定义单图识别及观察结果并校验食品证据帧标签与事件写入关联 | R:code:packages/bridge-contracts/src/fridge_bridge/edge.py,code:packages/bridge-contracts/src/fridge_bridge/lifecycle.py | A:R01观察与事件写入守卫 | S:请求只含一张私有媒体引用；identified须具名食品，no_food_evidence不得含食品；事件版本推理标识仍当前且标签摘要证据帧属于原请求，不执行写库
+
+===/<repository>/packages/nutrition-core/===
+README.md[SD5T]: F:说明独立营养算术包、冻结策略及T06包装与无效输入边界 | R:code:packages/nutrition-core/pyproject.toml,code:packages/bridge-contracts/src/fridge_bridge/lifecycle.py | A:营养算术接入说明 | S:仅准两套完整冻结策略；actual_portion不二次缩放，无效密度不能产部分合计；来源形状不证明权威，旧lifecycle换算未被替换
+pyproject.toml[FC3T]: F:声明无第三方运行依赖的Python3.12营养算术包及构建路径 | R:code:packages/nutrition-core/README.md | A:fridge_nutrition打包配置 | S:不随装数据库路由或外部服务依赖
+
+===/<repository>/packages/nutrition-core/src/fridge_nutrition/===
+__init__.py[LD4T]: F:导出纯营养算术、冻结策略及输入结果类型的公共接口 | R:code:packages/nutrition-core/src/fridge_nutrition/decimal_engine.py,code:packages/nutrition-core/src/fridge_nutrition/policies.py | A:fridge_nutrition | S:不承担公共策略注册或业务发布
+decimal_engine.py[KD8S]: F:按冻结策略校验定点输入、换算基准单位并汇总营养后一次量化 | R:code:packages/nutrition-core/src/fridge_nutrition/policies.py,code:packages/nutrition-core/src/fridge_nutrition/types.py | A:calculate; parse_decimal; kj_to_kcal | S:拒浮点指数负数及越界，限一至百项；毫升换克须同食品可追溯密度，件份不猜重量；任一必需项未知则该营养总量null，错误清空全部合计；保留原串，来源授权归调用方
+policies.py[CD6T]: F:解析两套完整冻结算术版本并隔离Decimal上下文 | R:code:packages/nutrition-core/src/fridge_nutrition/types.py | A:LEGACY; ANALYSIS; resolve; verify_versions | S:T06精度28四位HALF_EVEN，分析精度50两位HALF_UP；版本组合须完整相等，未知或混搭拒绝；新Context不继承调用方traps、flags或舍入
+types.py[DD5T]: F:定义纯算术食品基准数量密度营养及错误结果的冻结数据类型 | R:- | A:Versions; Item; Result; NutritionError | S:不承载授权目录或数据库事实；raw_items保存原始字符串副本，不能由输出反推资料精度
+
+===/<repository>/RAG/eval/===
+README.md[SQ5T]: F:说明菜谱检索评估流程、固定样本结果及复现实验 | R:code:RAG/eval/build_golden.py,code:RAG/eval/bakeoff.py | A:RAG 评估导航 | S:问题与参考来自同源菜谱、仅24题且生成与评审同模型，分数不可直接外推线上；固定样本不应每次重生成
+bakeoff.py[TQ6M]: F:对照菜谱文本变体、生成问题向量及重排指标 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/store.py | A:questions; embed; eval; all | S:使用本地缓存、百炼向量及可选远端重排；缓存仅按长度判断复用，改样本或文本后须显式更新缓存；实验指标不证明线上效果
+build_golden.py[TQ5S]: F:从分菜系抽取的菜谱生成固定检索问题与参考答案 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:--samples; --seed | S:问题和答案共享源菜谱措辞，命中率存在偏高风险；脚本覆盖 golden 文件并调用远端模型，不应每次评测重生成
+common.py[TA4T]: F:提供菜谱评估的环境加载、上下文格式化与报告写入 | R:code:RAG/eval/golden_questions.json | A:load_env; render_recipe; write_report; stamp | S:从 RAG/.env 填充尚未设置的环境变量；报告写至 data/eval，重复名称会覆盖原文件
+gate_probe.py[TQ5S]: F:对比检索文本逐题排名并探测重排分数阈值 | R:code:RAG/eval/bakeoff.py,code:RAG/eval/common.py | A:main; rerank | S:依赖预先生成的向量与问题文件，向百炼发送问题和候选文本；输出实验分布不能替代生产闸门验收
+golden_questions.json[FQ4M]: F:保存菜谱检索评估的问题、参考答案及来源菜谱身份 | R:code:RAG/eval/score_ragas.py,code:RAG/eval/verify_live.py | A:24 条 dish 与 constraint 问答样例 | S:来源身份用于排名核验，固定样例分数不能代表全量真实用户需求
+negative_probe.py[TQ4T]: F:比较库外问题与库内对照的向量检索命中和分数 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:main; OUT_OF_CORPUS; IN_CORPUS_CONTROL | S:通过现有 collection 只读检索并调用向量服务；脚本叙述的历史默认阈值不能代替当前服务配置
+probe_store.py[TQ4S]: F:统计菜谱集合字段覆盖、重复情况与检索文本长度 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:main | S:查询最多16384条并依赖非空结果；只读集合不证明全量已审核或采集完整
+requirements-eval.txt[FV4T]: F:声明独立 RAG 评估环境的模型评判与数据库依赖 | R:code:RAG/eval/score_ragas.py,code:RAG/eval/verify_live.py | A:pip requirements | S:评估依赖不进入生产锁定依赖；verify_live 另需安装本地 bridge-contracts
+score_ragas.py[TQ5M]: F:调用实际检索与模型回答并用六项 RAGas 指标评分 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:main; retrieve; generate_answer | S:访问真实向量与模型服务，产生网络调用和费用；逐指标异常记空及错误，评分输出含问题、参考答案和回答
+verify_live.py[TQ5T]: F:对真实菜谱检索路径评估排名、闸门拒答及重排降级 | R:code:RAG/eval/golden_questions.json,code:RAG/eval/negative_probe.py,code:RAG/recipe_rag/service.py | A:main | S:同一正样例分别关闭与启用闸门，库外样例另测；调用实际向量及重排服务，降级次数必须单独报告
+
+===/<repository>/apps/agents/deploy/agentarts/===
+README.md[SO5T]: F:说明 AgentArts 备用部署入口被移除和恢复前验收条件 | R:code:apps/agents/src/fridge_agents/deploy/factory.py | A:AgentArts 部署导航 | S:旧方案使用临时目录不能跨重启恢复；平台身份、TLS、持久卷及目标架构须另行验收
+
+===/<repository>/apps/agents/deploy/termux/===
+README.md[SO5T]: F:说明 Termux 夜间偏好纯聚合包安装、传输、命令与定时示例 | R:code:apps/agents/deploy/termux/install.sh,code:apps/agents/deploy/termux/bundle.sh,code:apps/agents/deploy/termux/night_local/cli.py | A:Termux 部署导航 | S:仅有离线一致性与打包检查，尚无真机验收；不提供身份认证、模型提取、证据读取或 T07 写回
+__init__.py[LA2T]: F:声明 Termux 目录为可导入包 | R:- | A:termux 包 | S:模块文档提及鉴权和热更新，但当前纯聚合包未提供这些能力
+bundle.sh[OV6T]: F:将手机端纯聚合源码与共享契约复制到临时目录并打包 | R:code:apps/agents/deploy/termux/pyproject.toml,code:packages/bridge-contracts/pyproject.toml | A:bundle.sh [输出路径] | S:仅修改暂存包内契约路径，排除 Python 缓存；同名输出会被 tar 覆盖，临时目录退出时清理
+install.sh[OV6T]: F:安装 Termux 包依赖并在应用 Python 环境 editable 安装契约和聚合包 | R:code:apps/agents/deploy/termux/pyproject.toml,code:packages/bridge-contracts/pyproject.toml | A:bash install.sh | S:修改用户级 pip 镜像配置并调用 pkg；脚本仅打印定时示例，不写入 crontab，也不建立独立 venv
+pyproject.toml[FV5T]: F:声明 Termux 夜间纯聚合包的构建和运行依赖 | R:code:packages/bridge-contracts/pyproject.toml,code:apps/agents/deploy/termux/night_local/core.py | A:hatchling; pip install | S:Python限定3.12，依赖 Pydantic 和相对本地 bridge-contracts，分发时须正确提供契约包
+
+===/<repository>/apps/agents/deploy/termux/night_local/===
+__init__.py[LA1T]: F:声明手机端纯偏好聚合包 | R:code:apps/agents/deploy/termux/night_local/core.py | A:night_local 包 | S:不含模型和 LangGraph 运行时
+cli.py[EA5T]: F:从文件读取夜间证据批并输出本地聚合结果 | R:code:apps/agents/deploy/termux/night_local/core.py | A:python -m night_local.cli --batch 输入 --out 输出 | S:数值以十进制字符串输出；直接覆盖输出文件，不访问数据库或云端
+core.py[KA8M]: F:在手机端按有效日、证据强弱与一致性聚合结构化偏好候选 | R:code:apps/agents/src/fridge_agents/orchestration/preferences.py,code:packages/bridge-contracts/src/fridge_bridge/contracts.py | A:aggregate_preferences; NightEvidenceBatch; PreferenceConfig | S:窗口最长31天且证据必须在窗口内；接受为弱证据，默认不足7有效自然日降权，失效墓碑不得复活；不提取文本或写回，算法须与云端保持一致
+
+===/<repository>/apps/agents/src/fridge_agents/deploy/===
+__init__.py[LA1T]: F:声明 AgentArts 部署装配包 | R:- | A:fridge_agents.deploy | S:不代替识图分析及编排业务实现
+auth.py[IS8M]: F:按调用身份登记校验入口、作用域并授权单图媒体 | R:code:apps/agents/src/fridge_agents/deploy/media.py,code:apps/agents/src/fridge_agents/orchestration/agentarts.py | A:build_authorizer; StaticAuthorizationRegistry | S:未登记及越权失败；resume 双侧核对，R01 单图绑定授权摘要；静态登记仅联调且平台身份来源须另行核实
+factory.py[AW8M]: F:装配模型、业务工具、主图与夜间适配器及授权回调 | R:code:apps/agents/src/fridge_agents/deploy/auth.py,code:apps/agents/src/fridge_agents/deploy/settings.py,code:apps/agents/src/fridge_agents/orchestration/runtime.py | A:build; make_read_context | S:build 无显式 Settings 即拒绝启动，部署入口尚未验收；未配置能力不注入假处理器，文件 checkpoint 不证明平台持久恢复
+media.py[IS7T]: F:下载授权媒体并以摘要校验后保存在本地 | R:code:apps/agents/src/fridge_agents/deploy/auth.py | A:MediaFetcher.fetch; checked_host; release | S:仅 HTTPS 白名单且禁用户凭据，大小受限并核对 SHA-256；可复用相同摘要文件，删除副本失败不阻断识别
+models.py[IA7M]: F:以 HTTPS 适配视觉、聊天和向量模型调用 | R:code:apps/agents/src/fridge_agents/vision/providers.py,code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:HttpVisionProvider.describe; BailianHttpConnection.call | S:只允许官方北京 HTTPS 域名，视觉按图片字节判断类型并限5MiB，返回模型须匹配；inspect 只报告配置不证明远端认证可用
+settings.py[FC7S]: F:读取部署模型、授权、媒体、MCP 和检索环境配置 | R:code:apps/agents/src/fridge_agents/deploy/media.py,code:apps/agents/src/fridge_agents/deploy/factory.py | A:Settings.from_env; Settings.entry_flags | S:必填项缺失即失败，媒体路径须位于工作区；启用 MCP 或 RAG 时分别要求凭据，密钥不进入 repr；静态授权登记仅联调
+smoke.py[TQ4T]: F:构造注入配置的运行时并输出能力开关 | R:code:apps/agents/src/fridge_agents/deploy/factory.py,code:apps/agents/src/fridge_agents/deploy/settings.py | A:main; summary | S:仅检查配置和装配，不启动 SDK 或调用外部服务，不能证明真实部署
+
+===/<repository>/apps/backend/deploy/cloud/===
+README.md[SV6T]: F:说明云服务器单机 Compose 的环境、迁移、卷和验收边界 | R:code:apps/backend/deploy/cloud/compose.yaml,code:apps/backend/deploy/cloud/nginx.site.conf | A:云服务器运行手册 | S:PostgreSQL 使用外部卷，照片和向量数据使用持久卷；服务不自动执行迁移，禁止 down -v；历史运行状态不证明当前云地联通
+compose.yaml[OV6T]: F:编排 PostgreSQL、业务后端、中转及菜谱检索容器 | R:code:apps/backend/Dockerfile,code:apps/relay/Dockerfile,code:RAG/Dockerfile | A:docker compose | S:PostgreSQL 复用外部卷；业务、relay 和 RAG 端口只绑定回环，业务图片目录与 RAG 数据单独挂卷；启动不自动迁移
+nginx.site.conf[ON6T]: F:配置云服务器静态站点和业务 API 反向代理 | R:code:apps/backend/deploy/cloud/compose.yaml | A:Nginx server 站点片段 | S:仅监听 HTTP 80；API 保留路径并关闭缓冲供 SSE 使用，assets 找不到返回404；注释提到可选 MCP 但没有对应 location
+
+===/<repository>/apps/backend/deploy/cloud/env/===
+compose.env.example[FC4T]: F:提供 Compose 数据库口令及外部卷名占位 | R:code:apps/backend/deploy/cloud/compose.yaml | A:env/compose.env 模板 | S:真实口令须单独保存，换主机需先核对外部卷名
+
+===/<repository>/apps/backend/deploy/cloud/requirements/===
+backend.txt[FV4M]: F:固定云服务器后端镜像 Python 运行依赖及分发包哈希 | R:code:apps/backend/Dockerfile,code:apps/backend/uv.lock | A:pip requirements | S:由 uv 冻结导出且未包含项目自身；本地 bridge 与 nutrition 包在镜像中另行安装
+rag.txt[FV4M]: F:固定云服务器菜谱 RAG 镜像 Python 依赖及分发包哈希 | R:code:RAG/Dockerfile,code:RAG/uv.lock | A:pip requirements | S:由 uv 冻结导出且未包含项目自身；镜像另装本地 bridge 包，版本清单本身不证明向量数据已就绪
+relay.txt[FV4L]: F:固定云服务器 relay 镜像 Python 运行依赖及分发包哈希 | R:code:apps/relay/Dockerfile,code:apps/relay/uv.lock | A:pip requirements | S:由 uv 导出且未包含项目自身；镜像另装本地 bridge 包，relay 与业务数据库各自配置
+
+===/<repository>/docs/协作/视觉交接/===
+README.md[SH6T]: F:交接门口视觉链路、复验结果及 C 的标定与缺陷排查任务 | R:code:docs/协作/视觉交接/复验与接手清单.md,code:docs/协作/视觉交接/evidence/20261123.json,code:apps/backend/edge/edge/pipeline.py | A:2026-11-23 视觉交接入口 | S:156/224属固定合成俯拍视频的1cd7ff9回放；159次实际W04为上一轮guard口径，最新仅五张历史裁图调用；Neo5和真实AgentArts部署另验
+复验与接手清单.md[SH6T]: F:列出视觉复跑条件、样本核对、已知风险及真机和W04验收步骤 | R:code:docs/协作/视觉交接/evidence/20261123.json,code:apps/backend/edge/edge/pipeline.py,code:apps/backend/edge/edge/upload.py | A:C 的视觉复验清单 | S:156/224绑定1cd7ff9与固定IoU覆盖率方向标准；撤回帧残留等为审查待修风险，真机和真实AgentArts未由离线回放证明
+
+===/<repository>/docs/协作/视觉交接/evidence/===
+20261123.json[TH5L]: F:记录十段视觉回放的逐动作标签、分阶段命中及视频摘要与云模型调用统计 | R:code:docs/协作/视觉交接/README.md,code:docs/协作/视觉交接/复验与接手清单.md | A:2026-11-23 分阶段证据表 | S:原始视频为合成俯拍；guard 159次受理与review 156次回放及五张云复测不同范围，JSON不包含人工确认写库和批次检查原始证据

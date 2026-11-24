@@ -13,9 +13,9 @@
 
 1. **数据库主机名必须是 `postgres`**（compose 服务名），不能照抄本机 `.env.example` 里的 `127.0.0.1:5433`。
 2. **后端照片目录必须改到卷里**：默认 `local_media_dir` 落在镜像内 `/app/.local/media`，`up -d --build` 重建即丢。设 `AF_LOCAL_MEDIA_DIR=/data/media`（compose 已把 `backend_data` 挂到 `/data`）。
-3. **RAG 必须用文件模式路径**：`RAG_MILVUS_URI=/data/af_rag.db`。`RAG/.env.example` 里的 `http://127.0.0.1:19530` 是 standalone 用法，照抄会让容器去连自己的回环而失败。Milvus Lite 单进程文件锁，`recipe_rag` 的 stats/export/import 不能在 rag 服务运行时执行。
+3. **RAG 必须用文件模式路径**：`RAG_MILVUS_URI=/data/af_rag.db`。`apps/RAG/.env.example` 里的 `http://127.0.0.1:19530` 是 standalone 用法，照抄会让容器去连自己的回环而失败。Milvus Lite 单进程文件锁，`recipe_rag` 的 stats/export/import 不能在 rag 服务运行时执行。
 
-backend 生产模式强制 `AF_ENV=production` 时 `AF_COOKIE_SECURE=true`，且 production 要求 HTTPS origin。其余键以 [backend .env.example](../../../.env.example)、relay 与 RAG 各自的 `.env.example` 为准。
+backend 生产模式强制 `AF_ENV=production` 时 `AF_COOKIE_SECURE=true`，且 production 要求 HTTPS origin。其余键以 [backend .env.example](../../.env.example)、relay 与 RAG 各自的 `.env.example` 为准。
 
 ## 3. 数据卷（先确认再启动）
 
@@ -44,7 +44,7 @@ docker compose --env-file ./env/compose.env up -d
 
 - **禁止 `docker compose down -v`**：会删除 `backend_data`（用户照片）与 `rag_data`（Milvus Lite 库），两者都是唯一副本。停服务只用 `docker compose down`。
 - postgres：`docker compose exec -T postgres pg_dump -U postgres -Fc <库名> > dump.pgc`
-- 菜谱向量：先停 rag 服务，再按 [RAG/README.md](../../../../RAG/README.md) 用 `recipe_rag export` 导出（参数以该 README 为准）。
+- 菜谱向量：先停 rag 服务，再按 [apps/RAG/README.md](../../../../apps/RAG/README.md) 用 `recipe_rag export` 导出（参数以该 README 为准）。
 
 ## 6. 当前暴露面与已知未做（截至 2026-11-23）
 

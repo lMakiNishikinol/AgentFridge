@@ -87,7 +87,7 @@ flowchart TB
             end
             subgraph KNOWLEDGE["自建 RAG · A，当前本机持久化后迁移上云"]
                 direction LR
-                PREP["AgentFridge/RAG 采集与整理<br/>公开菜谱、保存资料、膳食指南<br/>DeepSeek API 整理 + 人工核对<br/>原文、来源、JSONL、快照持久文件"]
+                PREP["AgentFridge/apps/RAG 采集与整理<br/>公开菜谱、保存资料、膳食指南<br/>DeepSeek API 整理 + 人工核对<br/>原文、来源、JSONL、快照持久文件"]
                 RAG["受鉴权高代码检索 API<br/>②保存规则/③指南/④菜谱及复核<br/>百炼 Embedding 文档与查询向量"]
                 MILVUS[("Milvus Standalone<br/>向量、标签与来源索引<br/>etcd 元数据 + MinIO 对象数据<br/>Docker 持久卷")]
                 PREP --> RAG --> MILVUS

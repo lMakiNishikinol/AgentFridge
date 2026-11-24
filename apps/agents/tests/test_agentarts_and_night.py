@@ -17,15 +17,15 @@ from test_orchestration import identity as identity
 from test_orchestration import night_request as night_request
 from test_orchestration import planner_request as planner_request
 
-from fridge_agents.orchestration.adapters import ToolExecutor
-from fridge_agents.orchestration.agentarts import create_agentarts_app
+from fridge_agents.night import NightBatchRunner
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.graph import _response
 from fridge_agents.orchestration.main import MainServices
 from fridge_agents.orchestration.meal import RetrievalPlan, build_meal_graph
-from fridge_agents.orchestration.night import NightBatchRunner
 from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import NightResult
+from fridge_agents.orchestration.transport.adapters import ToolExecutor
+from fridge_agents.orchestration.transport.agentarts import create_agentarts_app
 
 
 class LocalSDKApp:
@@ -271,8 +271,11 @@ def test_night_unknown_commit_reconciles_after_restart_without_reextracting(
 
     first = runner()
     if callback_result == "raised":
-        with pytest.raises(OSError):
-            first.run_once([night_request])
+        # 逐请求隔离后，单批异常不再向调度器抛出，而是形成失败回执；
+        # 但运行时内部的待写回状态必须保留，后续可继续对账。
+        receipt = first.run_once([night_request])[0]["response"]
+        assert receipt["state"] == "failed"
+        assert receipt["error"]["code"] == "NIGHT_BATCH_FAILED"
     else:
         assert first.run_once([night_request])[0]["response"]["error"]["code"] == "OUTCOME_UNKNOWN"
     missing_commit = AgentRuntime(

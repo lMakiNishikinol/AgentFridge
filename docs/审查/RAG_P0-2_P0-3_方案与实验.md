@@ -1,7 +1,7 @@
 # P0-2 / P0-3 解决方案：嵌入文本与重排（含实验结果）
 
 日期：2026-11-23　前置：[RAG 检索质量评估与改进方案](RAG检索质量评估与改进方案.md)
-实验脚本：[`RAG/eval/bakeoff.py`](../../RAG/eval/bakeoff.py)、[`RAG/eval/gate_probe.py`](../../RAG/eval/gate_probe.py)
+实验脚本：[`apps/RAG/eval/bakeoff.py`](../../apps/RAG/eval/bakeoff.py)、[`apps/RAG/eval/gate_probe.py`](../../apps/RAG/eval/gate_probe.py)
 
 ---
 
@@ -219,7 +219,7 @@ q15 就是上一份报告里"白灼菜心被蚝油生菜挤到第 3"的那条。
 ## 七、复现
 
 ```powershell
-cd AgentFridge/RAG
+cd AgentFridge/apps/RAG
 uv venv .venv-eval --python .venv/Scripts/python.exe
 uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.txt
 
@@ -238,13 +238,13 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 
 | 路径 | 性质 |
 | --- | --- |
-| `RAG/eval/bakeoff.py` | 新增，嵌入文本变体对比 + 重排评估 |
-| `RAG/eval/gate_probe.py` | 新增，逐条排名变化 + rerank 闸门阈值扫描 |
+| `apps/RAG/eval/bakeoff.py` | 新增，嵌入文本变体对比 + 重排评估 |
+| `apps/RAG/eval/gate_probe.py` | 新增，逐条排名变化 + rerank 闸门阈值扫描 |
 | 本文件 | 新增 |
 
 未改动任何生产代码。`Recipe.embedding_text()` 与 `store.search` 的修改按
 [CONTRIBUTING](../../CONTRIBUTING.md) 另开分支提交；换集合名涉及数据库安排，按
-[RAG/README.md](../../RAG/README.md) 的约定需先与 A 确认后再执行。
+[apps/RAG/README.md](../../apps/RAG/README.md) 的约定需先与 A 确认后再执行。
 
 ---
 
@@ -262,9 +262,9 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 | `recipe_rag/reindex.py` | 新增 `reindex --from <旧集合>`：逐条重算向量、按主键 upsert，文档原样复制 |
 | `recipe_rag/regional.py` | 长度守卫改为量菜谱 JSON 本体（检索卡恒短，原守卫已失效） |
 | `apps/agents/.../orchestration/meal.py` | `RecipeSearchData` 增可选 `retrieval`，兼容新增响应字段（DTO 为 `extra=forbid`，不加会 422） |
-| `RAG/.env.example`、`RAG/.env` | 集合切 v2，新增重排四项 |
-| `RAG/README.md`、`apps/agents/agent2/菜谱RAG接入方式.md` | 补检索卡、两阶段、闸门语义与 `items` 顺序约定 |
-| `RAG/eval/` | 新增 `verify_live.py`（端到端验收，无判官成本）；`bakeoff.py` 的 `json` 变体改为显式构造旧格式，`card` 变体直接调用生产方法防止漂移 |
+| `apps/RAG/.env.example`、`apps/RAG/.env` | 集合切 v2，新增重排四项 |
+| `apps/RAG/README.md`、`apps/agents/docs/菜谱RAG接入方式.md` | 补检索卡、两阶段、闸门语义与 `items` 顺序约定 |
+| `apps/RAG/eval/` | 新增 `verify_live.py`（端到端验收，无判官成本）；`bakeoff.py` 的 `json` 变体改为显式构造旧格式，`card` 变体直接调用生产方法防止漂移 |
 
 ### 验证记录
 
@@ -285,5 +285,5 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 - `af_recipes_v1` 保留未删，作为回滚点；确认后再单独清理（连同 `data/vectors/<旧 profile>/` 缓存）。
 - 阈值与 `embedding_profile` 绑定；更换 embedding 模型或 revision 必须重跑闸门校准。
 - 未执行：`ruff`（RAG 无 lint 配置）、云端 Milvus 迁移、AgentArts 发布后的真实联调。
-- `RAG/docs/knowledge-schema-v0.1.md` 里的 `af_recipes_v1` 属历史保留文档，未改动。
+- `apps/RAG/docs/knowledge-schema-v0.1.md` 里的 `af_recipes_v1` 属历史保留文档，未改动。
 - AOCI 索引需在合并后按 `AgentFridge/AGENTS.md` 维护。

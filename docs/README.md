@@ -13,7 +13,7 @@
 | 查菜谱初审与④并发试点 | [菜谱初审与异步编排](方案/专题/菜谱初审与异步编排.md) · [试点复审](方案/专题/菜谱初审与异步编排.md#pilot-audit) | Milvus 与业务规则、并发及恢复、改进优先级与验收、近期 GitHub 参考 |
 | 切换数据库并启动后端 | [PostgreSQL 本地说明](../apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md) | 独立业务／relay 迁移、旧数据保留及验证 |
 | 查两周阶段的智能体需求 | [智能体功能需求](方案/智能体功能需求.md) | 三条协作链路、主智能体及五项能力的分工 |
-| 配置 RAG 或准备③④知识数据 | [RAG 开发目录](../RAG/README.md) | 本地 Milvus、菜谱爬虫、DeepSeek 整理、百炼向量化及 agent2 检索接口，由 A 维护 |
+| 配置 RAG 或准备③④知识数据 | [RAG 开发目录](../apps/RAG/README.md) | 本地 Milvus、菜谱爬虫、DeepSeek 整理、百炼向量化及 agent2 检索接口，由 A 维护 |
 | 查⑤的存储边界 | [⑤功能需求](方案/智能体功能需求.md#night-requirements) · [提取组件调研](方案/智能冰箱技术路线与创新建议_待确认.md#night-reuse) | 本地 PostgreSQL 增量、T07 写回、可选对话记忆 |
 | 查已确认与待确认的边界 | [后端实施边界](开发/AgentArts高代码部署与云地联动.md#backend-boundary) · [待确认建议](方案/智能冰箱技术路线与创新建议_待确认.md) | 业务与 Agent 的职责边界，以及待确认的中转实现取舍 |
 | 联调网页、FastAPI 与运维 | [Web 接口 v0.1](接口规范/接口规范_v0.1.md) | 注册路由、会话、写保护、业务增量、OpenAPI |
