@@ -1,4 +1,5 @@
 """Regional recipe adapters. Classification comes from publisher categories."""
+import json
 import re
 import unicodedata
 
@@ -157,6 +158,8 @@ def household_recipe(recipe):
         return False, "RARE_OR_NON_HOUSEHOLD_INGREDIENT"
     if len(recipe.materials) < 2 or len(recipe.step) < 2 or sum(len(s) for s in recipe.step) < 35:
         return False, "RECIPE_TOO_SHORT"
-    if len(recipe.embedding_text()) > 5700:
+    # Guards the stored recipe body, not the vector text: the retrieval card is
+    # short by construction, while the full JSON is what the agent receives.
+    if len(json.dumps(recipe.model_dump(mode="json"), ensure_ascii=False).encode()) > 5700:
         return False, "RECIPE_TOO_LONG"
     return True, None

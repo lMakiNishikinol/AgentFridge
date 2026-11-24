@@ -1,5 +1,6 @@
 .env
 .venv/
+.venv-eval/
 __pycache__/
 *.py[cod]
 data/

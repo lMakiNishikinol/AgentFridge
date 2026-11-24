@@ -1,0 +1,23 @@
+# Evaluation-only dependencies. They are deliberately kept out of
+# pyproject.toml so that the production RAG service keeps its locked, minimal
+# dependency set (ragas pulls in langchain-core, datasets, pandas and friends).
+#
+#   uv venv .venv-eval --python .venv/Scripts/python.exe
+#   uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.txt
+#   uv pip install --python .venv-eval/Scripts/python.exe --editable ../packages/bridge-contracts
+#   .venv-eval/Scripts/python.exe eval/probe_store.py
+#   .venv-eval/Scripts/python.exe eval/negative_probe.py
+#   .venv-eval/Scripts/python.exe eval/score_ragas.py
+#
+# The editable bridge-contracts install is required by `verify_live.py`:
+# recipe_rag.service imports nutrition, which imports fridge_bridge.
+#
+# Justification: RAGas needs an OpenAI-compatible client for both the judge and
+# the embeddings. The judge is DeepSeek (https://api.deepseek.com/v1) and the
+# embeddings are Bailian text-embedding-v4 in compatible mode, so no extra
+# provider SDK is required.
+ragas==0.4.4
+openai>=3,<4
+pymilvus==3.0.2
+pydantic==2.14.3
+httpx>=0.28,<0.29
