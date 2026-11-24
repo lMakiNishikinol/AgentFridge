@@ -15,6 +15,17 @@ from edge.config import default_config
 from support import at, detection, frame
 
 
+def test_motion_cannot_take_over_a_detector_track_between_inference_frames():
+    tracker = IouTracker()
+    food = Detection(Box(100, 100, 140, 160), confidence=.8, class_id=47)
+    original = tracker.update([food], at(0))[0].track_id
+    blob = Detection(Box(95, 95, 145, 180), origin="motion")
+    motion_id = tracker.update([blob], at(.08))[0].track_id
+    assert motion_id != original
+    continued = tracker.update([food], at(.17))[0]
+    assert continued.track_id == original
+
+
 # -- selection --------------------------------------------------------------
 def quality(frame_id: str, *, area: float, sharp: float = 0.0, margin: float = 0.0,
             overlap: float = 0.0, seconds: float = 0.0) -> FrameQuality:

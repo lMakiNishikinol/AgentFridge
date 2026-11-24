@@ -4,6 +4,7 @@ import hashlib
 import io
 import sys
 import tarfile
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ from night_local.update import (  # noqa: E402
     rollback,
     run,
 )
+from night_local import update as update_module  # noqa: E402
 
 
 def _make_bundle(path: Path, files: dict[str, str]) -> Path:
@@ -46,7 +48,8 @@ def test_choose_update_requires_version():
     assert excinfo.value.code == "MANIFEST_INVALID"
 
 
-def test_download_verified_detects_hash_mismatch(tmp_path):
+def test_download_verified_detects_hash_mismatch(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_module, "_open_https", urllib.request.urlopen)
     source = _make_bundle(tmp_path / "src.tar.gz", {"a.txt": "hello"})
     target = tmp_path / "out" / "bundle.tar.gz"
 
@@ -57,7 +60,8 @@ def test_download_verified_detects_hash_mismatch(tmp_path):
     assert not target.exists()
 
 
-def test_download_verified_accepts_matching_hash(tmp_path):
+def test_download_verified_accepts_matching_hash(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_module, "_open_https", urllib.request.urlopen)
     source = _make_bundle(tmp_path / "src.tar.gz", {"a.txt": "hello"})
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     target = tmp_path / "out" / "bundle.tar.gz"
@@ -114,7 +118,8 @@ def test_apply_rejects_path_traversal(tmp_path):
     assert excinfo.value.code == "UPDATE_UNSAFE_ARCHIVE"
 
 
-def test_run_updates_and_records_version(tmp_path):
+def test_run_updates_and_records_version(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_module, "_open_https", urllib.request.urlopen)
     bundle = _make_bundle(tmp_path / "b.tar.gz", {"pkg/x.py": "print(1)"})
     digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
     manifest = tmp_path / "manifest.json"
@@ -132,7 +137,8 @@ def test_run_updates_and_records_version(tmp_path):
     assert (target / "pkg" / "x.py").is_file()
 
 
-def test_run_reports_up_to_date(tmp_path):
+def test_run_reports_up_to_date(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_module, "_open_https", urllib.request.urlopen)
     bundle = _make_bundle(tmp_path / "b.tar.gz", {"pkg/x.py": "1"})
     digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
     manifest = tmp_path / "manifest.json"
@@ -147,7 +153,8 @@ def test_run_reports_up_to_date(tmp_path):
     assert run(manifest_url=manifest.as_uri(), target_dir=target)["action"] == "up_to_date"
 
 
-def test_run_check_only_does_not_install(tmp_path):
+def test_run_check_only_does_not_install(tmp_path, monkeypatch):
+    monkeypatch.setattr(update_module, "_open_https", urllib.request.urlopen)
     bundle = _make_bundle(tmp_path / "b.tar.gz", {"pkg/x.py": "1"})
     digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
     manifest = tmp_path / "manifest.json"
@@ -162,3 +169,19 @@ def test_run_check_only_does_not_install(tmp_path):
 
     assert result["action"] == "update_available"
     assert not (target / "pkg").exists()
+
+
+@pytest.mark.parametrize("url", [
+    "http://example.com/manifest.json", "file:///tmp/manifest.json",
+    "https://user:password@example.com/file", "https://example.com/file#fragment",
+])
+def test_update_rejects_insecure_urls_before_opening(url):
+    with pytest.raises(UpdateError) as error:
+        update_module._open_https(url)
+    assert error.value.code == "UPDATE_URL_INVALID"
+
+
+def test_update_rejects_redirect():
+    with pytest.raises(UpdateError) as error:
+        update_module._NoRedirect().redirect_request(None, None, 302, "redirect", {}, "http://evil")
+    assert error.value.code == "UPDATE_REDIRECT_REJECTED"

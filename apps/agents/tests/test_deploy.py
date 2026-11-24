@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -290,6 +289,28 @@ def test_vision_provider_rejects_model_mismatch():
     with pytest.raises(AgentFailure) as excinfo:
         provider.describe(image, ChatPromptValue(messages=[HumanMessage(content="识别")]))
     assert excinfo.value.detail.code == "MODEL_MISMATCH"
+
+
+@pytest.mark.parametrize(("raw", "expected_mime"), [
+    (b"\xff\xd8\xfffixture", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\nfixture", "image/png"),
+    (b"RIFF\x00\x00\x00\x00WEBPfixture", "image/webp"),
+])
+def test_vision_provider_uses_content_mime_not_filename(tmp_path, raw, expected_mime):
+    seen = {}
+
+    def handler(request):
+        seen["data_url"] = json.loads(request.content)["messages"][0]["content"][0]["image_url"]["url"]
+        return httpx.Response(401)
+
+    image = tmp_path / "misleading.jpg"
+    image.write_bytes(raw)
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    provider = HttpVisionProvider(MODEL_URL, "sk", client=client)
+    with pytest.raises(AgentFailure) as excinfo:
+        provider.describe(image, ChatPromptValue(messages=[HumanMessage(content="识别")]))
+    assert excinfo.value.detail.code == "AUTH_FAILED"
+    assert seen["data_url"].startswith(f"data:{expected_mime};base64,")
 
 
 def test_http_connection_embed_uses_bridge_body():

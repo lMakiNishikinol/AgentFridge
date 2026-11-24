@@ -8,7 +8,7 @@ set -u
 
 ENV_FILE="$HOME/.agentfridge/agentfridge.env"
 [ -f "$ENV_FILE" ] && . "$ENV_FILE"
-: "${AF_MANIFEST_URL:=http://111.231.89.95/download/termux/manifest.json}"
+: "${AF_MANIFEST_URL:=}"
 : "${AF_TERMUX_DIR:=$HOME/agentfridge}"
 export AF_MANIFEST_URL AF_TERMUX_DIR
 

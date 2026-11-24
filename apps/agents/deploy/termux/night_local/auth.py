@@ -1,8 +1,4 @@
-"""仿 JWT（HS256）签发与校验，只用标准库，Termux 与服务器共用同一份实现。
-
-MVP 取舍：默认共享密钥随包分发，**只要能安装运行就能鉴权通过**。
-正式演示前必须替换 AF_MEMORY_SECRET，届时旧客户端会立刻失效。
-"""
+"""实验性 HS256 token 工具；客户端持有签名密钥时不能证明独立设备身份。"""
 
 import base64
 import hashlib
@@ -21,6 +17,14 @@ class AuthError(Exception):
         super().__init__(message or code)
         self.code = code
         self.message = message or code
+
+
+def require_secret(value: str | None) -> str:
+    """Fail closed for missing, short, or publicly distributed development keys."""
+    secret = (value or "").strip()
+    if len(secret.encode("utf-8")) < 32 or secret == DEFAULT_DEV_SECRET:
+        raise AuthError("SECRET_INVALID", "必须配置至少 32 字节的独立密钥")
+    return secret
 
 
 def _b64encode(raw: bytes) -> str:

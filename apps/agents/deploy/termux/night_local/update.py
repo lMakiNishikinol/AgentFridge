@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MANIFEST_TIMEOUT = 20
 CHUNK = 65536
@@ -19,6 +20,21 @@ class UpdateError(Exception):
         super().__init__(message or code)
         self.code = code
         self.message = message or code
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise UpdateError("UPDATE_REDIRECT_REJECTED", "更新请求不允许重定向")
+
+
+def _open_https(url: str):
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+            raise ValueError("invalid HTTPS URL")
+    except (TypeError, ValueError) as exc:
+        raise UpdateError("UPDATE_URL_INVALID", "更新地址必须为无凭据的 HTTPS URL") from exc
+    return urllib.request.build_opener(_NoRedirect()).open(url, timeout=MANIFEST_TIMEOUT)
 
 
 def _version_tuple(value: str) -> tuple:
@@ -41,8 +57,10 @@ def choose_update(local_version: str | None, manifest: dict) -> bool:
 
 def read_manifest(url: str) -> dict:
     try:
-        with urllib.request.urlopen(url, timeout=MANIFEST_TIMEOUT) as response:  # noqa: S310 - 地址由配置提供
+        with _open_https(url) as response:
             data = json.loads(response.read().decode("utf-8"))
+    except UpdateError:
+        raise
     except Exception as exc:  # noqa: BLE001 - 更新失败必须给出稳定错误码
         raise UpdateError("MANIFEST_UNAVAILABLE", f"读取 manifest 失败：{type(exc).__name__}") from exc
     if not isinstance(data, dict) or not data.get("url") or not data.get("sha256"):
@@ -55,7 +73,7 @@ def download_verified(url: str, sha256: str, dest: Path) -> Path:
     digest = hashlib.sha256()
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with urllib.request.urlopen(url, timeout=MANIFEST_TIMEOUT) as response:  # noqa: S310
+        with _open_https(url) as response:
             with dest.open("wb") as handle:
                 while True:
                     chunk = response.read(CHUNK)
@@ -63,6 +81,9 @@ def download_verified(url: str, sha256: str, dest: Path) -> Path:
                         break
                     digest.update(chunk)
                     handle.write(chunk)
+    except UpdateError:
+        dest.unlink(missing_ok=True)
+        raise
     except Exception as exc:  # noqa: BLE001
         dest.unlink(missing_ok=True)
         raise UpdateError("DOWNLOAD_FAILED", f"下载失败：{type(exc).__name__}") from exc

@@ -109,9 +109,17 @@ def test_malformed_tokens_rejected():
         assert excinfo.value.code == "TOKEN_MALFORMED"
 
 
-def test_cli_mints_and_verifies(capsys):
+def test_cli_mints_and_verifies(capsys, monkeypatch):
+    monkeypatch.setenv("AF_MEMORY_SECRET", "unit-test-only-" + "x" * 32)
     assert token_cli.main(["new", "--sub", "phone-9", "--scope", "night"]) == 0
     token = capsys.readouterr().out.strip()
 
     assert token_cli.main(["verify", token, "--required-scope", "night"]) == 0
     assert "phone-9" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("secret", ["", "short", DEFAULT_DEV_SECRET])
+def test_cli_rejects_missing_or_public_default_secret(capsys, monkeypatch, secret):
+    monkeypatch.setenv("AF_MEMORY_SECRET", secret)
+    assert token_cli.main(["new", "--sub", "phone-9"]) == 2
+    assert "SECRET_INVALID" in capsys.readouterr().out

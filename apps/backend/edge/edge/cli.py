@@ -34,6 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--data-dir", default="edge-data")
     inspect.set_defaults(func=_cmd_inspect)
 
+    upload = sub.add_parser("upload", help="把本地待发单图事件提交到 W04")
+    upload.add_argument("--config", required=True)
+    upload.add_argument("--url", required=True)
+    upload.add_argument("--limit", type=int, default=20)
+    upload.set_defaults(func=_cmd_upload)
+
     replay = sub.add_parser("replay", help="用录像回放跑完整判定")
     replay.add_argument("--video", required=True)
     replay.add_argument("--config", required=True)
@@ -171,6 +177,26 @@ def _cmd_replay(args: argparse.Namespace) -> int:
     return _run(args.config, replay=args.video, max_frames=args.max_frames)
 
 
+def _cmd_upload(args: argparse.Namespace) -> int:
+    import os
+
+    from .config import Config
+    from .publish import Publisher
+    from .upload import drain
+
+    publisher = Publisher(Config.from_toml(args.config).publish)
+    if args.limit <= 0 or not (publisher.root / "state.db").is_file():
+        print(json.dumps({"ok": False, "error": "需要已初始化的 outbox 和正数 limit"}, ensure_ascii=False))
+        return 2
+    try:
+        result = drain(publisher, args.url, os.environ.get("AF_EDGE_DEVICE_TOKEN", ""), limit=args.limit)
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0 if result["ok"] else 1
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     return _run(args.config, replay=None, max_frames=args.max_frames)
 
@@ -179,6 +205,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
     from .capture import CaptureError, Cv2Source
     from .config import Config
     from .detector import YoloOnnxDetector
+    from .flow import SparseObjectFlow
     from .imaging import Cv2Cropper
     from .logs import JsonlLogger
     from .motion import Mog2Motion
@@ -216,7 +243,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
         cropper=Cv2Cropper(),
         publisher=publisher,
         detector_version=detector.version,
-        tracker_version=f"{config.analysis.tracker}-v1",
+        tracker_version=f"{config.analysis.tracker}-v2-flow3",
         logger=logger,
     )
     source = Cv2Source(
@@ -254,6 +281,7 @@ def _run(config_path: str, *, replay: str | None, max_frames: int | None) -> int
                 source_frames=source_frames,
                 detector=detector,
                 motion=motion,
+                flow=SparseObjectFlow(person_class_ids=config.detector.person_class_ids),
                 thermal_monitor=ThermalMonitor() if stream is not None else None,
                 logger=logger,
                 replay=replay is not None,

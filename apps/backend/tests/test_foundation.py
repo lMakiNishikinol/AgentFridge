@@ -194,6 +194,6 @@ def test_openapi_only_claims_implemented_routes(unit_client):
     schema = unit_client.get("/openapi.json").json()
     paths = schema["paths"]
     assert "/api/v1/session" in paths and "/api/v1/updates" in paths
-    assert "/api/v1/food-events" not in paths and "/tools/proposals" not in paths
+    assert "/api/v1/food-events" in paths and "/tools/proposals" not in paths
     quantity = schema["components"]["schemas"]["LotCorrection"]["properties"]["quantity"]
     assert {item["type"] for item in quantity["anyOf"]} == {"string", "null"}

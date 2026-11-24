@@ -12,17 +12,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from auth import DEFAULT_DEV_SECRET, AuthError, verify  # noqa: E402
+from auth import AuthError, require_secret, verify  # noqa: E402
 
 MAX_BODY = 8 * 1024
 
 
 def _secret() -> str:
-    configured = os.environ.get("AF_MEMORY_SECRET", "").strip()
-    if configured:
-        return configured
-    print("[authd] 警告：未设置 AF_MEMORY_SECRET，使用 MVP 默认共享密钥", flush=True)
-    return DEFAULT_DEV_SECRET
+    return require_secret(os.environ.get("AF_MEMORY_SECRET"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -70,6 +66,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    _secret()  # Refuse to start without an explicitly configured non-default key.
     host = os.environ.get("AF_AUTHD_HOST", "127.0.0.1")
     port = int(os.environ.get("AF_AUTHD_PORT", "8093"))
     server = ThreadingHTTPServer((host, port), Handler)

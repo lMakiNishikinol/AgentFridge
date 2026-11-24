@@ -3,17 +3,12 @@
 import argparse
 import json
 import os
-import sys
 
-from .auth import DEFAULT_DEV_SECRET, AuthError, mint, verify
+from .auth import AuthError, mint, require_secret, verify
 
 
 def _secret() -> str:
-    configured = os.environ.get("AF_MEMORY_SECRET", "").strip()
-    if configured:
-        return configured
-    print("警告：未设置 AF_MEMORY_SECRET，使用 MVP 默认共享密钥（安装即可通过）", file=sys.stderr)
-    return DEFAULT_DEV_SECRET
+    return require_secret(os.environ.get("AF_MEMORY_SECRET"))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,8 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    secret = _secret()
     try:
+        secret = _secret()
         if args.command == "new":
             print(mint({"sub": args.sub, "scope": args.scope}, secret, ttl_seconds=args.ttl))
             return 0

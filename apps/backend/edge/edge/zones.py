@@ -61,6 +61,22 @@ class ZoneStateMachine:
     def state_of(self, track_id: str) -> _TrackState | None:
         return self._tracks.get(track_id)
 
+    def transfer_origin(self, previous: str, current: str) -> bool:
+        """Move only a geometrically matched origin. Re-observe the gate."""
+        state = self._tracks.get(previous)
+        if current in self._tracks or state is None or state.origin is None:
+            return False
+        self._tracks[current] = _TrackState(
+            track_id=current,
+            stable=state.origin,
+            origin=state.origin,
+            origin_at=state.origin_at,
+            last_seen=state.last_seen,
+            path=[state.origin],
+        )
+        del self._tracks[previous]
+        return True
+
     # -- observations ----------------------------------------------------
     def observe(self, observation: Observation) -> Decision | None:
         if not observation.motion_observed:
@@ -77,7 +93,7 @@ class ZoneStateMachine:
         if state.stable is None:
             self._bump_pending(state, zone)
             if state.pending_count >= self._config.min_stable_obs:
-                self._accept(state, zone, observation.captured_at, initial=True)
+                return self._accept(state, zone, observation.captured_at, initial=True)
             return None
 
         if zone == state.stable:
@@ -135,19 +151,15 @@ class ZoneStateMachine:
         gap = (now - state.last_seen).total_seconds()
         if gap <= self._config.max_gap_s:
             return
-        # Short-term loss is bridged by the tracker; a long gap starts a new
-        # trajectory from wherever the object is now, with no gate evidence.
+        # No side or gate before a long gap can establish the new crossing.
+        state.resumed_after_gap = state.stable == "gate"
+        state.stable = None
         state.pending = None
         state.pending_count = 0
         state.gate_seen = False
-        state.resumed_after_gap = state.stable == "gate"
-        if state.stable in ("outside", "inside"):
-            state.origin = state.stable
-            state.origin_at = now
-        else:
-            state.origin = None
-            state.origin_at = None
-        state.path = [state.stable] if state.stable else []
+        state.origin = None
+        state.origin_at = None
+        state.path.clear()
 
     @staticmethod
     def _bump_pending(state: _TrackState, zone: Zone) -> None:
@@ -177,6 +189,9 @@ class ZoneStateMachine:
             state.origin = zone if zone != "gate" else None
             state.origin_at = at
             state.gate_seen = zone == "gate"
+            if state.resumed_after_gap and zone != "gate":
+                state.resumed_after_gap = False
+                return Decision("cancelled", state.track_id, "ambiguous", (zone,), at, "gate_missing")
             return None
 
         if zone == "gate":
@@ -219,12 +234,14 @@ class ZoneStateMachine:
             # Went toward the gate and came back: retreat, never an event.
             reason = "retreat" if state.gate_seen else "same_side"
             state.gate_seen = False
+            occurred_at = state.origin_at or at
+            state.origin_at = at
             return Decision(
                 action="cancelled",
                 track_id=state.track_id,
                 direction="ambiguous",
                 zones_path=tuple(state.path),
-                occurred_at=state.origin_at or at,
+                occurred_at=occurred_at,
                 reason=reason,
             )
 
@@ -241,7 +258,9 @@ class ZoneStateMachine:
                 reason="gate_missing",
             )
 
-        direction = direction_for(state.origin, zone, invert=self._config.invert)
+        # Observation.zone already contains the mount inversion applied by zone_of.
+        # Both values here are semantic inside/outside, not raw image coordinates.
+        direction = direction_for(state.origin, zone)
         if direction == "ambiguous":
             state.origin = zone
             state.origin_at = at

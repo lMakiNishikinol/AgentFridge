@@ -100,7 +100,19 @@ class HttpVisionProvider:
             raise AgentFailure("MEDIA_READ_FAILED", "识图输入图片不可读") from exc
         if size > MAX_IMAGE_BYTES:
             raise AgentFailure("IMAGE_TOO_LARGE", "识图输入图片超过 5 MiB")
-        data_url = "data:image/jpeg;base64," + base64.b64encode(image.read_bytes()).decode()
+        try:
+            image_bytes = image.read_bytes()
+        except OSError as exc:
+            raise AgentFailure("MEDIA_READ_FAILED", "识图输入图片不可读") from exc
+        if image_bytes.startswith(b"\xff\xd8\xff"):
+            mime_type = "image/jpeg"
+        elif image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            mime_type = "image/png"
+        elif image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP":
+            mime_type = "image/webp"
+        else:
+            raise AgentFailure("IMAGE_FORMAT_UNSUPPORTED", "仅支持 JPEG、PNG 或 WebP 图片")
+        data_url = f"data:{mime_type};base64," + base64.b64encode(image_bytes).decode("ascii")
         body = {
             "model": self.model,
             "messages": [

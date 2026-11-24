@@ -1,13 +1,14 @@
 {
   "contract_version": "vision-reservation-0.1",
-  "http_routes_registered": false,
-  "reserved_http_binding": {
+  "http_binding": {
     "content_type": "multipart/form-data",
     "files": "one cropped object image matched by frame_id",
     "metadata": "EdgeEventMetadata JSON",
     "method": "POST",
-    "path": "/api/v1/food-events"
+    "path": "/api/v1/food-events",
+    "source": "optional crop provenance JSON"
   },
+  "http_routes_registered": true,
   "schemas": {
     "EdgeEventMetadata": {
       "$defs": {
@@ -636,5 +637,5 @@
       "type": "object"
     }
   },
-  "status": "reserved_not_enabled"
+  "status": "w04_enabled"
 }

@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.core.errors import AppError
 from app.core.security import new_id
+from app.devices.models import ReceivedEdgeEvent
 from app.media.models import LotPhoto
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
@@ -88,6 +89,13 @@ def photo_urls(db, household_id, lot_ids):
 
 def read_photo(session_factory, settings, household_id, photo_id):
     with session_factory() as db:
+        if photo_id.startswith("edge_"):
+            event = db.scalar(select(ReceivedEdgeEvent).where(
+                ReceivedEdgeEvent.id == photo_id, ReceivedEdgeEvent.household_id == household_id,
+            ))
+            if event is not None:
+                return event.crop, event.manifest["frames"][0]["media_type"]
+            raise AppError(404, "NOT_FOUND", "资源不存在")
         row = db.scalar(
             select(LotPhoto).where(LotPhoto.id == photo_id, LotPhoto.household_id == household_id)
         )

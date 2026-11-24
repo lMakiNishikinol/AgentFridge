@@ -33,6 +33,14 @@ def test_defaults_are_valid():
     assert config.thermal.warn_c < config.thermal.hot_c < config.thermal.critical_c
 
 
+def test_review_only_classes_cannot_be_combined_with_motion_only_publication():
+    with pytest.raises(ConfigError, match="review_only_class_ids"):
+        Config.from_mapping({
+            "detector": {"review_only_class_ids": [26]},
+            "publish": {"publish_motion_only": True},
+        })
+
+
 @pytest.mark.parametrize(
     "mapping",
     [

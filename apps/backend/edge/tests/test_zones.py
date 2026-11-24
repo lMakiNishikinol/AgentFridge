@@ -93,7 +93,7 @@ def test_a_second_complete_reverse_crossing_makes_a_second_event():
     assert len([d for d in first if d.confirmed]) == 1
 
     second = []
-    for index, zone in enumerate(("gate", "gate", "outside", "outside")):
+    for index, zone in enumerate(("inside", "inside", "gate", "gate", "outside", "outside")):
         decision = engine.observe(obs(zone, 5.0 + index * 0.2))
         if decision is not None:
             second.append(decision)
@@ -174,10 +174,21 @@ def test_long_gap_resets_the_trajectory_without_fabricating_direction():
     assert decision.reason == "gate_missing"
 
 
-def test_inverted_mount_reports_the_opposite_direction():
+def test_long_gap_before_gate_cannot_borrow_the_pre_gap_side():
+    engine = machine()
+    feed(engine, ("outside", "outside"))
+    decisions = [
+        decision
+        for i, zone in enumerate(("gate", "gate", "inside", "inside"))
+        if (decision := engine.observe(obs(zone, 5.0 + i * 0.2))) is not None
+    ]
+    assert [d.reason for d in decisions] == ["origin_unknown"]
+
+
+def test_inverted_mount_does_not_invert_semantic_zones_twice():
     engine = machine(invert=True)
     decisions = feed(engine, ("outside", "outside", "gate", "gate", "inside", "inside"))
 
     confirmed = [d for d in decisions if d.confirmed]
     assert len(confirmed) == 1
-    assert confirmed[0].direction == "out"
+    assert confirmed[0].direction == "in"

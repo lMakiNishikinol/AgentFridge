@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import pytest
 from dataclasses import replace
 from datetime import timedelta
 
@@ -15,8 +16,9 @@ from edge.tracker import PassthroughTracker
 from support import SingleTrackTracker, crossing_frames, detection, frame
 
 
-def build(tmp_path, tracker=None):
+def build(tmp_path, tracker=None, *, invert=False):
     config = default_config(str(tmp_path / "data"))
+    config = replace(config, zone=replace(config.zone, invert=invert))
     publisher = Publisher(config.publish)
     publisher.ensure_layout()
     pipeline = Pipeline(
@@ -57,6 +59,20 @@ def test_one_complete_crossing_publishes_exactly_one_packet(tmp_path):
     assert metadata["evidence"]["zones"] == ["outside", "gate", "inside"]
     assert source["detections"][0]["track_id"] == "trk_1"
     assert source["detections"][0]["detector_label"] == "bottle"
+
+
+@pytest.mark.parametrize('centers,direction,zones', [
+    ((135,130,90,85,40,40), 'in', ['outside','gate','inside']),
+    ((40,40,85,90,130,135), 'out', ['inside','gate','outside']),
+])
+def test_top_down_door_mount_keeps_semantic_direction(tmp_path, centers, direction, zones):
+    publisher, pipeline = build(tmp_path, invert=True)
+    outcomes = run(pipeline, crossing_frames(centers))
+    published = [outcome for outcome in outcomes if outcome.published]
+    assert len(published) == 1, [(o.decision.direction, o.error) for o in outcomes]
+    metadata = json.loads((published[0].path / 'metadata.json').read_bytes())
+    assert metadata['direction'] == direction
+    assert metadata['evidence']['zones'] == zones
 
 
 def test_retreat_publishes_nothing(tmp_path):
@@ -253,7 +269,8 @@ def test_weak_detection_without_motion_never_counts_as_a_crossing(tmp_path):
     assert not [outcome for outcome in outcomes if outcome.published]
 
 
-def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
+@pytest.mark.parametrize("strong_anchor", [False, True])
+def test_weak_detection_with_motion_needs_a_strong_frame_to_upload(tmp_path, strong_anchor):
     publisher, pipeline = build(tmp_path)
     centers = (40, 40, 85, 90, 130, 135)
 
@@ -262,7 +279,9 @@ def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
         weak = frame(
             index,
             center_y=center_y,
-            detections=(detection(center_y=center_y, confidence=0.12),),
+            detections=(detection(
+                center_y=center_y, confidence=0.8 if strong_anchor and index == 2 else 0.12
+            ),),
         )
         outcomes.extend(
             pipeline.step(
@@ -272,7 +291,119 @@ def test_weak_detection_with_motion_evidence_still_counts(tmp_path):
             )
         )
 
+    [outcome] = [item for item in outcomes if item.published]
+    if strong_anchor:
+        assert outcome.contract_mode == "strict"
+        assert len(publisher.pending()) == 1
+    else:
+        assert outcome.error == "candidate_only"
+        assert publisher.pending() == []
+        candidate = json.loads((outcome.path / "candidate.json").read_bytes())
+        assert candidate["reason"] == "weak_detector_only"
+
+
+def test_small_food_inside_arm_sized_motion_still_has_zone_evidence(tmp_path):
+    from edge.types import Box
+
+    publisher, pipeline = build(tmp_path)
+    outcomes = []
+    for item in crossing_frames((40, 40, 85, 90, 130, 135)):
+        # A food-sized detector box has low IoU with the whole moving arm.
+        outcomes.extend(pipeline.step(
+            item, motion_supported=True, motion_boxes=(Box(90, 0, 230, 180),)
+        ))
     assert len([outcome for outcome in outcomes if outcome.published]) == 1
+    assert len(publisher.pending()) == 1
+
+
+def test_retreat_cannot_lend_strong_evidence_to_the_next_crossing(tmp_path):
+    publisher, pipeline = build(tmp_path)
+    centers = (40, 40, 85, 90, 40, 40, 85, 90, 130, 135)
+    outcomes = []
+    for index, center_y in enumerate(centers):
+        item = detection(center_y=center_y, confidence=0.8 if index < 4 else 0.12)
+        outcomes.extend(pipeline.step(
+            frame(index, detections=(item,)),
+            motion_supported=True,
+            motion_boxes=(item.box,),
+        ))
+
+    assert [item.error for item in outcomes] == ["not_published:retreat", "candidate_only"]
+    assert publisher.pending() == []
+
+
+def test_failed_publication_cannot_lend_strong_evidence_to_reverse(tmp_path, monkeypatch):
+    publisher, pipeline = build(tmp_path)
+    monkeypatch.setattr(publisher, "pending_bytes", lambda: 10**12)
+    centers = (40, 40, 85, 90, 130, 135, 90, 85, 40, 35)
+    outcomes = []
+    for index, center_y in enumerate(centers):
+        item = detection(center_y=center_y, confidence=0.8 if index < 4 else 0.12)
+        outcomes.extend(pipeline.step(
+            frame(index, detections=(item,)),
+            motion_supported=True,
+            motion_boxes=(item.box,),
+        ))
+
+    assert [(item.decision.direction, item.error) for item in outcomes] == [
+        ("in", "queue_full"), ("out", "candidate_only"),
+    ]
+    assert publisher.pending() == []
+
+
+@pytest.mark.parametrize("other_detection", [False, True])
+def test_review_class_alone_is_local_but_mixed_evidence_can_upload(tmp_path, other_detection):
+    publisher, pipeline = build(tmp_path)
+    pipeline.config = replace(
+        pipeline.config, detector=replace(pipeline.config.detector, review_only_class_ids=(26,))
+    )
+    centers = (40, 40, 85, 90, 130, 135)
+    frames = [
+        frame(index, detections=(detection(
+            center_y=y, class_id=39 if other_detection and index == 2 else 26,
+        ),))
+        for index, y in enumerate(centers)
+    ]
+    outcome, = run(pipeline, frames)
+    if other_detection:
+        assert len(publisher.pending()) == 1
+        source = json.loads((outcome.path / "source.json").read_bytes())
+        assert source["detections"][0]["class_id"] == 39
+    else:
+        assert publisher.pending() == []
+        candidate = json.loads((outcome.path / "candidate.json").read_bytes())
+        assert candidate["reason"] == "detector_review_class"
+
+
+@pytest.mark.parametrize("gap", [0.1, 0.4])
+def test_gate_detection_can_inherit_only_recent_matching_motion_origin(tmp_path, gap):
+    from edge.tracker import IouTracker
+    from edge.types import Box
+    from support import at
+
+    publisher, pipeline = build(tmp_path, tracker=IouTracker())
+    outcomes = []
+    for index, y in enumerate((40, 55, 73, 78, 86, 110, 121)):
+        item = detection(center_y=y)
+        if index < 3:
+            # A large detection covering the scene is not this foreground object.
+            raw = (replace(item, box=Box(2, 2, 318, 178), class_id=68),)
+        else:
+            raw = (item,)
+        timestamp = index * 0.1 if index < 3 else 0.2 + gap + (index - 3) * 0.1
+        current = replace(frame(index, detections=raw), captured_at=at(timestamp))
+        outcomes.extend(pipeline.step(current, motion_supported=True, motion_boxes=(item.box,)))
+
+    published = [item for item in outcomes if item.contract_mode == "strict"]
+    if gap == 0.1:
+        [event] = published
+        assert event.decision.zones_path == ("outside", "gate", "inside")
+        assert len(publisher.pending()) == 1
+        source = json.loads((event.path / "source.json").read_bytes())
+        assert source["detections"][0]["class_id"] == 39
+    else:
+        assert published == []
+        assert publisher.pending() == []
 
 
 def test_two_classes_on_one_object_publish_one_event(tmp_path):
@@ -366,8 +497,8 @@ def test_rejected_crossings_are_written_to_the_log(tmp_path):
     assert rejected and rejected[0]["reason"] == "retreat"
 
 
-def test_origin_uses_the_published_frame_not_sticky_track_history(tmp_path):
-    """Detector hit, then only motion blobs: it must become a candidate."""
+def test_selects_available_detector_frame_when_motion_completes_crossing(tmp_path):
+    """The crop and its detector evidence come from the same buffered frame."""
     publisher, pipeline = build(tmp_path, tracker=SingleTrackTracker())
     centers = (40, 40, 85, 90, 130, 135)
     outcomes = []
@@ -384,8 +515,12 @@ def test_origin_uses_the_published_frame_not_sticky_track_history(tmp_path):
             )
         )
 
-    assert not [outcome for outcome in outcomes if outcome.contract_mode]
-    assert [outcome for outcome in outcomes if outcome.published]
+    published = [outcome for outcome in outcomes if outcome.contract_mode]
+    assert len(published) == 1
+    source = json.loads((published[0].path / "source.json").read_bytes())
+    assert source["source_frame_id"] in {
+        frame(index, center_y=center).frame_id for index, center in enumerate(centers[:2])
+    }
 
 
 def test_container_and_item_are_not_merged_when_both_are_real(tmp_path):
@@ -439,7 +574,6 @@ def test_sweep_forgets_state_of_expired_tracks(tmp_path):
 
     assert pipeline._qualities == {}
     assert pipeline._motion_evidence == {}
-    assert pipeline._origins == {}
 
 
 def test_sweep_reports_an_incomplete_attempt(tmp_path):

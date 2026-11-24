@@ -26,6 +26,7 @@ class VisionState(TypedDict, total=False):
     batch: FoodBatch
     foods: list[ObservedFood]
     provenance: VisionProvenance
+    model_validation_errors: list[dict]
     result: VisionResult
     trace: list[str]
 
@@ -71,8 +72,7 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
         frame = value.request.images[0]
         image = value.local_images[frame.media_ref]
         # 真实 LangChain 链：PromptTemplate → 模型边界 → Pydantic 解析。
-        prompt_values = {"frame_id": frame.frame_id,
-                         "output_schema": json.dumps(FoodBatch.model_json_schema(), ensure_ascii=False)}
+        prompt_values = {"output_schema": json.dumps(FoodBatch.model_json_schema(), ensure_ascii=False)}
         rendered_prompt = VISION_PROMPT.invoke(prompt_values).to_string()
         chain = VISION_PROMPT | RunnableLambda(lambda prompt: provider.describe(image, prompt))
         try:
@@ -98,8 +98,14 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
                     "trace": [*state["trace"], "recognize_and_validate"]}
         except AgentFailure as exc:
             return failure(state, "recognize_and_validate", exc.detail.code, exc.detail.message)
-        except ValidationError:
-            return failure(state, "recognize_and_validate", "INVALID_MODEL_JSON", "模型输出不符合食品识别 Schema")
+        except ValidationError as exc:
+            return {
+                **failure(state, "recognize_and_validate", "INVALID_MODEL_JSON", "模型输出不符合食品识别 Schema"),
+                "model_validation_errors": [
+                    {"location": list(error["loc"]), "type": error["type"], "message": error["msg"]}
+                    for error in exc.errors(include_input=False, include_context=False)[:20]
+                ],
+            }
         except (OSError, ValueError, KeyError, TypeError):
             return failure(state, "recognize_and_validate", "PROVIDER_IO_ERROR", "无法读取模型响应或历史调用记录")
 
