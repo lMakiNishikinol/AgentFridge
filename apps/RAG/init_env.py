@@ -6,6 +6,9 @@ import secrets
 
 def main():
     directory = Path(__file__).resolve().parent
+    legacy_env = directory.parent.parent / "RAG" / ".env"
+    if not (directory / ".env").exists() and legacy_env.exists():
+        raise SystemExit("Existing RAG/.env found; copy it securely to apps/RAG/.env before starting.")
     content = (directory / ".env.example").read_text(encoding="utf-8")
     content = content.replace("GENERATE_MILVUS_PASSWORD", secrets.token_hex(24))
     content = content.replace("GENERATE_MINIO_PASSWORD", secrets.token_hex(24))

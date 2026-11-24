@@ -10,6 +10,7 @@
 | [rubbish](rubbish/README.md) | 在分支保存的废弃、试写、无意义或不进入正式交付的内容 | 产生内容的成员 |
 | [sql](sql/README.md) | PostgreSQL 结构变更、初始化、脱敏种子数据与数据库脚本 | A |
 | [relay](relay/README.md) | 独立 MCP 中转后端、持久队列与租约；独立数据库和迁移 | A |
+| [RAG](RAG/README.md) | 自建 Milvus Standalone 与 `recipe_rag` CLI：菜谱采集、整理、向量化、两阶段检索与评估 | A |
 | [store](store/README.md) | 项目资料、参考附件及脱敏小样本的来源索引 | 按资料归属维护 |
 
 `agents` 沿既定 AgentArts 云端编排路线保存资产；业务 API 和运行时 adapter 属于 `backend`。`sql` 保存数据库相关源码，不保存运行中的数据库文件；`store` 保存资料，不替代 PostgreSQL 或 OBS。

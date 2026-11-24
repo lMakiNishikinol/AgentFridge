@@ -1,6 +1,11 @@
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
+    $legacyData = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'RAG/data'
+    $currentData = Join-Path $PSScriptRoot 'data'
+    if ((Test-Path -LiteralPath $legacyData) -and -not (Test-Path -LiteralPath $currentData)) {
+        throw 'Existing RAG/data found; copy and verify it at apps/RAG/data before starting.'
+    }
     python init_env.py
     if ($LASTEXITCODE -ne 0) { throw 'Environment initialization failed.' }
     uv sync --locked --python 3.12

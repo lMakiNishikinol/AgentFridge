@@ -19,7 +19,7 @@ SUMMARY_MODEL_DEFAULT = "deepseek-flash"
 
 
 def load_env(path: Path | None = None) -> None:
-    """Populate os.environ from RAG/.env without overriding real environment."""
+    """Populate os.environ from apps/RAG/.env without overriding real environment."""
     path = path or (ROOT / ".env")
     if not path.exists():
         raise SystemExit(f"missing {path}; run init_env.py first")

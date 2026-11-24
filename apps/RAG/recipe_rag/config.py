@@ -36,10 +36,13 @@ class Settings(Model):
 
     @model_validator(mode="after")
     def official_endpoints(self):
-        if self.nutrition_collection == self.collection:
-            raise ValueError("Recipe and nutrition collections must be distinct")
         if not self.data_dir.is_absolute():
             self.data_dir = (ROOT / self.data_dir).resolve()
+        legacy_data = ROOT.parent.parent / "RAG" / "data"
+        if self.data_dir == ROOT / "data" and not self.data_dir.exists() and legacy_data.is_dir():
+            raise ValueError("Existing RAG/data found; migrate it or set RAG_DATA_DIR explicitly")
+        if self.nutrition_collection == self.collection:
+            raise ValueError("Recipe and nutrition collections must be distinct")
         for url in (self.deepseek_base_url, self.bailian_base_url):
             if url.scheme != "https" or url.username or url.password or url.query or url.fragment:
                 raise ValueError("Model endpoint must be an HTTPS base URL without credentials or query")

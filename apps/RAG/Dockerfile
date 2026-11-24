@@ -1,6 +1,6 @@
 # RAG 检索 API 镜像（Milvus Lite 本地文件模式，不跑 etcd/minio）。
 # 构建上下文为仓库根：
-#   docker build -f RAG/Dockerfile -t agentfridge-rag .
+#   docker build -f apps/RAG/Dockerfile -t agentfridge-rag .
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -18,8 +18,8 @@ RUN pip install -r /tmp/requirements.txt
 COPY packages/bridge-contracts /build/bridge-contracts
 RUN pip install --no-deps /build/bridge-contracts
 
-COPY RAG/recipe_rag /app/recipe_rag
-COPY RAG/init_milvus.py /app/init_milvus.py
+COPY apps/RAG/recipe_rag /app/recipe_rag
+COPY apps/RAG/init_milvus.py /app/init_milvus.py
 
 WORKDIR /app
 EXPOSE 8092

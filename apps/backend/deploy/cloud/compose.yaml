@@ -55,7 +55,7 @@ services:
   rag:
     build:
       context: ./repo
-      dockerfile: RAG/Dockerfile
+      dockerfile: apps/RAG/Dockerfile
     image: agentfridge-rag:local
     env_file: ./env/rag.env
     volumes:

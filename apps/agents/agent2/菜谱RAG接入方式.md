@@ -1,6 +1,6 @@
 # agent2 菜谱 RAG 接入方式
 
-本文是 agent2 的接入说明。菜谱采集、DeepSeek 整理、百炼向量化、Milvus 和检索服务统一由 A 维护，实际实现位于 [RAG 目录](../../../RAG/README.md)。
+本文是 agent2 的接入说明。菜谱采集、DeepSeek 整理、百炼向量化、Milvus 和检索服务统一由 A 维护，实际实现位于 [RAG 目录](../../RAG/README.md)。
 
 ## 现有服务与数据
 
@@ -15,7 +15,7 @@
 | 重排 | 百炼 `gte-rerank-v2`，向量召回 20 条后重排，相关度闸门默认 0.20 |
 | 菜谱整理模型 | DeepSeek `deepseek-flash` |
 
-当前分类菜谱共 602 道，包含九类中餐 532 种及国际家常菜 70 道；另有 3 条未分类的初始真实样本。统计与筛选依据见 [批量采集验收](../../../RAG/docs/批量菜谱采集验收.md)。
+当前分类菜谱共 602 道，包含九类中餐 532 种及国际家常菜 70 道；另有 3 条未分类的初始真实样本。统计与筛选依据见 [批量采集验收](../../RAG/docs/批量菜谱采集验收.md)。
 
 ## 本地启动
 
@@ -27,7 +27,7 @@ docker compose up -d --wait
 uv run --locked --env-file .env python -m recipe_rag serve
 ```
 
-服务端配置保存在 `RAG/.env`，由 A 管理。agent2 调用方配置服务地址和检索 token；模型密钥由检索服务持有。`RAG_API_TOKEN` 从本机配置安全注入运行环境，文档和源码中不填写真实值。
+服务端配置保存在 `apps/RAG/.env`，由 A 管理。agent2 调用方配置服务地址和检索 token；模型密钥由检索服务持有。`RAG_API_TOKEN` 从本机配置安全注入运行环境，文档和源码中不填写真实值。
 
 接口说明可访问 `http://127.0.0.1:8092/docs`。`GET /health/live` 检查进程，携带 token 的 `GET /health/ready` 检查数据库就绪情况。
 
@@ -84,7 +84,7 @@ step: string[]
 preference: 固定英文口味标签[]
 ```
 
-`amount` 保留原文用量与单位，例如 `200克`、`适量`；未知为 `null`。`step` 按原文步骤顺序保存。完整 Pydantic 定义见 [models.py](../../../RAG/recipe_rag/models.py)，实际样例见 [recipe.json](../../../RAG/examples/recipe.json)。
+`amount` 保留原文用量与单位，例如 `200克`、`适量`；未知为 `null`。`step` 按原文步骤顺序保存。完整 Pydantic 定义见 [models.py](../../RAG/recipe_rag/models.py)，实际样例见 [recipe.json](../../RAG/examples/recipe.json)。
 
 ## agent2 工具节点调用示例
 
@@ -118,7 +118,7 @@ for hit in result["data"]["items"]:
     print(recipe["name"], hit["score"], hit["source"]["url"])
 ```
 
-服务端项目另有 [类型化客户端](../../../RAG/recipe_rag/agent2.py)，可在 RAG Python 环境中调用。agent2 保留菜谱的来源与 ID，供后续引用和复核。现有②食品保存规则检索沿用 [B 的 RAG 接入说明](../docs/RAG接入与使用.md)，两套资料分别使用自己的模型与索引配置。
+服务端项目另有 [类型化客户端](../../RAG/recipe_rag/agent2.py)，可在 RAG Python 环境中调用。agent2 保留菜谱的来源与 ID，供后续引用和复核。现有②食品保存规则检索沿用 [B 的 RAG 接入说明](../docs/RAG接入与使用.md)，两套资料分别使用自己的模型与索引配置。
 
 ## 异常与云端接入
 
