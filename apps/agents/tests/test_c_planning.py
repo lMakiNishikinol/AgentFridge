@@ -612,3 +612,32 @@ def test_health_temporary_hallucination_is_rejected(c_request, c_context):
         clock=lambda: NOW,
     )(request, c_context)
     assert result.error.code == "HEALTH_EVIDENCE_INVALID"
+
+
+@pytest.mark.parametrize("agent", ["agent3", "agent4"])
+def test_role_folder_entrypoint_runs_from_other_directory(agent, tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / agent / "run.py"
+    completed = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        timeout=30,
+        check=True,
+    )
+    output = json.loads(completed.stdout)
+    assert output["agent"] == agent
+    assert output["mode"] == "offline_fixture"
+    assert output["external_requests"] == 0 and output["user_confirmed"] is False
+    assert output["review_outcome"]["ready"] is True
+    assert output["result"]["proposal"]["kind"] == (
+        "health" if agent == "agent3" else "meal"
+    )

@@ -25,3 +25,15 @@
 需要 A 将本轮内部 DTO 对齐可信家庭设置、菜谱制作条件及有效历史，显式接 R02 和真实业务工具；
 B 复跑样例，A 核对公共边界。无法绑定的推测纠正/撤销保持补问，不绕过引用/版本契约。
 本轮没有云端资产或平台版本；资料版本为 fixture-v1，模型版本为 fixture-only。
+
+## agent3 / agent4 目录补充验证
+
+同日按用户要求增加 `apps/agents/agent3`、`apps/agents/agent4`，分别提供中文说明、run.py 和运行演示.cmd。
+它们是共用 planning 包的分角色视图，不复制算法；默认仍是离线固定样例。
+新增两个子进程测试，从不同当前目录实际执行两个 run.py，确认默认样例路径可解析、
+JSON 输出角色正确、各自草稿和复核结果存在、external_requests=0、user_confirmed=false。
+
+最新全量回归：**682 passed / 3 skipped，64.29 秒**，包括本任务共 **50 项**新增验收用例。
+命令沿用上表，专用目录改为 `apps/agents/.local/folder-tests`。
+Ruff check 与 format 检查通过。Windows 批处理保留退出码，双击后暂停供用户阅读结果。
+真实模型/工具与云端状态不变，仍未验证。

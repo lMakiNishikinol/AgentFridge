@@ -130,6 +130,7 @@ def run_fixture(path: Path):
         "business_tools": "in-memory substitutes; not T04/T05 acceptance",
         "user_confirmed": False,
         "health": health_state["result"].model_dump(mode="json"),
+        "current_conditions": health_state.get("current_conditions", {}),
         "meal": meal.model_dump(mode="json"),
         "review_outcomes": outcomes,
     }
