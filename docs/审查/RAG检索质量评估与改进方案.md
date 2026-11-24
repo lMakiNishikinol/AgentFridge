@@ -64,7 +64,7 @@
 | 过滤只有 `embedding_profile` / `cuisine` / `preference`，**没有分数假设** | `recipe_rag/store.py:94-99` |
 | 分数过滤存在，但 `min_score` 默认 `-1.0`，恒真 | `recipe_rag/models.py:110`、`store.py:107` |
 | 向量化文本 = 整份 `Recipe` 的紧凑 JSON（含全部步骤） | `recipe_rag/models.py:54-55` |
-| 智能体适配器只发 `query`/`top_k`/`cuisine`/`preference`，**从不下发 `min_score`** | `apps/agents/src/fridge_agents/orchestration/adapters.py:138` |
+| 智能体适配器只发 `query`/`top_k`/`cuisine`/`preference`，**从不下发 `min_score`** | `apps/agents/src/fridge_agents/orchestration/transport/adapters.py:138` |
 | 另有一套本地检索实现，`min_score` 默认 0.3 | `apps/agents/src/fridge_agents/analysis/rag/retriever.py:41` |
 
 **库外探针**（8 条库外问题，纯检索、零 LLM 成本）：

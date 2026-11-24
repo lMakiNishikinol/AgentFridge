@@ -1,4 +1,4 @@
-"""测试的全部临时文件留在 F:\\smart_yolo；禁止 pytest 默认使用用户临时目录。"""
+"""测试的全部临时文件留在工作区内的 `.local/`；禁止 pytest 默认使用用户临时目录。"""
 
 import json
 from pathlib import Path

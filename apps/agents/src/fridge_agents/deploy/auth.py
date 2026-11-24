@@ -1,7 +1,7 @@
 """平台身份与业务授权：只校验、不放行；拒绝必须显式失败。
 
 `authorize(Invocation, RequestContext) -> Invocation` 是 SDK 入口的必填回调
-（见 orchestration/agentarts.py）。本模块不实现"测试放行"分支。
+（见 orchestration/transport/agentarts.py）。本模块不实现"测试放行"分支。
 """
 
 import json
@@ -11,7 +11,7 @@ from typing import Protocol
 
 from fridge_agents.deploy.media import MediaFetcher
 from fridge_agents.errors import AgentFailure
-from fridge_agents.orchestration.agentarts import Invocation
+from fridge_agents.orchestration.transport.agentarts import Invocation
 
 ENTRIES = frozenset({"R01", "R02", "resume", "review", "night"})
 SCOPE_ENTRIES = frozenset({"R02", "review", "night"})
