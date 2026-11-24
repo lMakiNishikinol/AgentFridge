@@ -1,0 +1,485 @@
+{
+  "version": "database-evidence-baseline/v1",
+  "sources": [
+    {
+      "source_id": "business",
+      "engine": "postgresql",
+      "database": "agentfridge",
+      "namespaces": [
+        "public"
+      ],
+      "include_namespaces": [],
+      "exclude_namespaces": [],
+      "include_tables": [],
+      "exclude_tables": [],
+      "case_semantics": {
+        "identifier_case": "preserve_quoted_fold_unquoted_lower"
+      },
+      "evidence_version": "database-evidence/v1",
+      "source_snapshot_sha256": "13a24bcd8402da686315ba23876e725d36fbf4a71188aee73ffb0ad56e1947a7",
+      "tables": [
+        {
+          "object_ref": "database://business/public/alembic_version",
+          "table_evidence_sha256": "38b1f7fa03209e7afa35bf680e479afdc1b215aa0791425a9473f5cd7b281750",
+          "component_hashes": {
+            "columns": "57dd0c7068a0c1acf6055bfaaba16f7aa950b1019dc3d7eb5373bf2d9b992a1e",
+            "primary_key": "0a10b482d32171a23c07e73b013a3003edf93764e313da52c90230d44a41d0ca",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "79b84ad7d4aee43f67f3f22e79294709cc8568b72d10845b9b26232d396693ef",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_attempts",
+          "table_evidence_sha256": "5aa656b0d7f50e4c747b3a92824a43e6fd8e1f3196ac2de4be411f9a9a42fb63",
+          "component_hashes": {
+            "columns": "f8521d8b57f54f8db6eac52e48187e42c3048a9ca56d71b350db0540338a7a9d",
+            "primary_key": "4616de9adc50b119f1c66a3e8e8c6988624a1bf662bbb791257405a18756aa52",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "8dcbbe88e4ea8eaa215fda7dc37cfe85f44cbc1239ba797e79448a8bd4c3b150",
+            "checks": "5b01bdd3781a946d675d0d67e646c44250dbe8be013a472d54d36e1bcf967771",
+            "indexes": "4e0cdaf5c6ece2b1ed649784f024cad8d62fb1f190050c80f74273ada328b239",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_authorities",
+          "table_evidence_sha256": "c1ffe2b1cd2279636f92f792b9b1ddbd30cfb3844606fd11956d056060e21cb9",
+          "component_hashes": {
+            "columns": "8bed7f9ea07ba72dcbf73db46e5d1c99d9f525427947ffda98a322ad8fc7b47a",
+            "primary_key": "7f739ad622f5266cdb86a01d008f338e52432ffb65bf9317dacbb3cb8c45707b",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "c5881c92e14bfbc0920c0176358e344b88541d550e94ed3f56dcd00c184516fd",
+            "checks": "0cc27adef908c784ddf3422d2ea1d89cec35d06cdff5cdaa9afbf9dfb4c441f2",
+            "indexes": "8012ad8481af671db60429fa26a035fa774087f527923b616bdd604978df1271",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_current_publications",
+          "table_evidence_sha256": "d7bb99a9a8bb00a1b25ed5e3a171314e0811b73d34123a6022cb1b1d1c1ff947",
+          "component_hashes": {
+            "columns": "c44e25185695a311c4c2e7abb0189c0b28ba8184d92f8fee1723639b3ff0d5fd",
+            "primary_key": "64458d9c17e0a169dbdee949cb62b7c65468e4aea70f3c7fd00dbcb2f0d4ae88",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "9a70d88a72b5979a17866ffa55a382c8081b6bd8b6018705179c39fc7f6078aa",
+            "checks": "83657cd4b1d5ecd65dd5d7ff9fbe11e43e001589a30a961086b4cef2a0db2df4",
+            "indexes": "c61f0aeaf693f723cc24eecd5a7ae0b64b8ff0d4e9c53c41eedfd3acf493f1a7",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_data_views",
+          "table_evidence_sha256": "153fd588c6dc945d884f82cbe389a1ffa02c1f50c2e7971d8eedc6caa9f20875",
+          "component_hashes": {
+            "columns": "b370d60dd3612bf739e485d3378a72215a0772dca091889a60447c50ca47f1bd",
+            "primary_key": "6a23efdf242f74b0c50a2e60f23c580ffddc96d9ac17c9d277fc8f33822facbf",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "02e407a55348d7a0e0ae7052aa1ccd45f6c54c8ef318fb92c88dfe71c88ee86d",
+            "checks": "d0cb1b78bd3bc6e39b36c237dd4aa751a7ae57108cb0115890795d27f5008b28",
+            "indexes": "2ade42e1aa44eb1e8af5d98385bed67c069051a8de3d55c798242c86a0693f93",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_fact_evidence",
+          "table_evidence_sha256": "dccf37063c7f8b923d132087fd45beebdb5976f697802b710228b04a4c0bdb84",
+          "component_hashes": {
+            "columns": "a8b2281e09cceceb11697e44e00314ad24046f71992537a5b303c39b15bc5cd9",
+            "primary_key": "393b179fd5718ea650630d182bcd6fa227a33866cf5ff486a1bdc130bec62732",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "7144917e59b6a4c3a65d4493755d0a68904819f7f43812d7baf1e429a7a265fb",
+            "checks": "71a4205f6e9e4eee123d762e5986a7355b42276e5100c5443720add87ca69b4c",
+            "indexes": "5654f35ccbbdae747adb885ace0b9af077553897dafcf14a7d887bcada973f17",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_item_confirmations",
+          "table_evidence_sha256": "24c0ed142965655db5460a7033c781d3be8ae56f9aba82f674bde022bd9f078c",
+          "component_hashes": {
+            "columns": "1911902c907a34883f7ece21bb89cfa089215c02f58f083c13ad3b7d92c009a9",
+            "primary_key": "af838158ab8c657d06716732b3a99b4334cd5f4b6bc534bd9e19e78a97aa2ad5",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "e69ebb4ec84eaf25e4c771da0535bff94d1bc69edf20f932759f31e806b0a89d",
+            "checks": "d57fdbed696a1b29bc95194c7b6e221e719e78ca403e76a6ed0b583f3647ad66",
+            "indexes": "768b8dc89e37596e0d8574e09681c3f094de9463171cc860158e655c4c4947bc",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_observations",
+          "table_evidence_sha256": "bf6c23e5652ca7ce7e962da40cca1b9309616b9f64db9694914b01877e86d613",
+          "component_hashes": {
+            "columns": "b7e01db987e1222383a78fdd2466e1a48668345aa1736f195ebe74ece8c80e4f",
+            "primary_key": "36a3bff5bb75f7737e46eb2a7efdbcbdcb88fec65003964d49e308c2ec5e838f",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "0a4c620866b4ddff2b4e35b30b370615f9aca7b81f586e7bfe8b04d29fe00521",
+            "checks": "aad19a6ccad71dce1f5ed4c39bad9d683d3e7b603d0af692c28283c88b92cdbf",
+            "indexes": "1aa55c728c5da35418027199ba77e9c427855f4aac06c0af982bbbf9c5fef802",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_operation_receipts",
+          "table_evidence_sha256": "08917902079ec25a85bf9814a63937e76748a2ba54a3391a4bca6bf0d7ed6a24",
+          "component_hashes": {
+            "columns": "1b2628c84d6067803140d227b15020581e009773ed862ee4e6aaa5dbcdb1aecd",
+            "primary_key": "2cadc730e1c62e20476d404560b9a2e33d9ea4b0b12063b1077146365575b8a9",
+            "unique_constraints": "dfd3e0c54f629dcddb1ff14c21beddc2f5c2c717274efd87c18b4d4ea99382ad",
+            "foreign_keys": "a6cc10ab0adfabc700675c5381f0a0fee1b6bf2f683efba430939d041ec4563b",
+            "checks": "bc2b2ce085d7961af7b5d0a7c42c7e4073fc7f08d539f70e0f86d0cffac98cc9",
+            "indexes": "b6b8df195ab96ba4f803445e8baef5a8f90ec635a8786cf8791dbeab9f1727b6",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_results",
+          "table_evidence_sha256": "16009366b1689e4287fd27674af812d3be4040b7f1d41d23f70af7e7049c6967",
+          "component_hashes": {
+            "columns": "0c62fb63389a720b6c533957d363ee0f4bd19420fa720f8a4ad0aa5828f38f82",
+            "primary_key": "fd087f4c55303cab69448d0e47b04b5c7ccba4cc0bcb1f24b06cb88b943fca20",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "da265d7f82c70c99aca5c6c6184d1b3bcc0763ef1d8cf1c8355a7739d20b5aff",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "4c23b44c5a06bc9c444e473bf259f03c42be8c63cfdaf2731e398367e91b0026",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/analysis_source_versions",
+          "table_evidence_sha256": "9e10a5f0f2628cf62d037d615a97731ce73e52e46b1fdbb81b068b609269e6cc",
+          "component_hashes": {
+            "columns": "5aab6e01f7ac31da07ab4dec51efe434b97d994b3a8bef14ae66d281ced2d499",
+            "primary_key": "8f8a93af3355f430b757bed61fb4bcf2e807fc2d6e52c8fc7d3284f61222df97",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "76ed53f396049025a4050aec99a817ade85ff936f8afe815f4013eabc2a98db6",
+            "checks": "163e3df7045d1a26afdff8b0e028e3e42384892cadb46a5a7081bfa2a74b8e09",
+            "indexes": "67579d8a9bcf7dcd106385ac1304921075947da0fa9722a8d62baa8119ade7e2",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/audit_entries",
+          "table_evidence_sha256": "3c5acf619586acb403e8237c068a7ee1f5764c56990062c849dc8d2cf7347830",
+          "component_hashes": {
+            "columns": "ecd6ff8c51956a2e30862c3048adb6d2f2ae1dde555003ea7e45d6d279db3fe5",
+            "primary_key": "268f7107f7b7ffdadab85e50c86269b58f00cdde662804f099188fde6cddf890",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "b075e9dc95d7e1fed803a81dd69f427dc8a9428121839611e00a26cbb453e494",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "c9b8c24ab71d850224950ea3d505167852a972d48918ce5443f835d94d79a624",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/chat_conversations",
+          "table_evidence_sha256": "c65d3b622f2c6d9dbb16c9fd121768b374fe462ea8c70c9de65ccc00554028f5",
+          "component_hashes": {
+            "columns": "64f57c6e2a0fc2b8c4db0fd93252e98a5958728558ecd0288769e0e53cf793d9",
+            "primary_key": "734daed5cb340e30107069a66defc07b45f5a696baa3b2b9fe6cd04ac6de01e1",
+            "unique_constraints": "fbf464013057288982c3dbe4b876383fc3182f6afd9b7d519f31fe20af45c580",
+            "foreign_keys": "7ada57e136f4c32b15b558411b21949c881098de1f238eaf90e56730cd970747",
+            "checks": "1006565718515e73b6104b1c435d426073d16ea0102b1d2aa0186a10ac98d4d3",
+            "indexes": "edf9eaea2dfeffd466ef4a0f87ea49cf1b57094bca9f0966f2c4ce2cb60b8c39",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/chat_messages",
+          "table_evidence_sha256": "86c94384042dd5c823c77a21107effb406f9ee2dcb834c90acf48c7881b654cd",
+          "component_hashes": {
+            "columns": "ab46710cd085da36df150260b078a0fc5fd00dc251e23479f35870dc1b1d0cef",
+            "primary_key": "d11c2ec99859c3de8ea621939dff199429678bcb14642f17b7e599189defda50",
+            "unique_constraints": "766da61a87fce85c87698dd5619f2a6806b7c03ca2941dddc0a8db2a2ac12a47",
+            "foreign_keys": "5cfdd1d96c3ce6f8c076f9dfb5500c1eab98e7d4297552f8b0407d5f7bd8d403",
+            "checks": "0e185a5c7de6d4cd8552f19ae6684ce7ea4423e29c5bc96d314247104b4fdf9d",
+            "indexes": "31bd5fef2400ea6d8a92b6938d331c7466810fc4892155be24b6a8bf3bd89f47",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/food_lots",
+          "table_evidence_sha256": "51770d3073ab792198b24c5c649f6bcffbb6747be2f581ba0bc7e256d19bbfad",
+          "component_hashes": {
+            "columns": "e1fd68593f8d4d8b35d760922777e135eb8f1874acbfe14b8bb99bca7a133697",
+            "primary_key": "147fe05c1568efec6c192e2e175ed632d7a44a94c1a00eb5f4903fe0cfb753d9",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "63c3fa3fd53a34dc51b1613e66fcaff54ec0ea4044fd22649b9ec6938f1d3bee",
+            "checks": "cae405cebbecbf9af9e37a7ca185ec6bded5d436748ed1a8f0e0f1f12adc4afc",
+            "indexes": "910bb7163eb631a02b2101640972901b2dea3ef7cbb65c760bb38c90f503c7fb",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/household_profiles",
+          "table_evidence_sha256": "351bda9c6d733f6fa4cd922e8d36aeabf313e8a382e320d5559053f02555fb30",
+          "component_hashes": {
+            "columns": "a7ce21e68e14018c6c60b4a3d663286d561628cf580d79f0d57d0b8bb9a954ff",
+            "primary_key": "5397bd47ea231594cb4eb90758d28e21556c3f547a92ea100e318c6858022af3",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "8cf8c92e37d558d8c39d08c2a35d077ed449930d641f3177711f91021e05e848",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "f86578fb4e26fd04395be8f25be5f1646e3cebf2a23bb61f6acccb3a3ab80488",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/households",
+          "table_evidence_sha256": "bd8b9386d954477e697fe297fa0a28daffa307beb48ae5f8f26417c6f195a064",
+          "component_hashes": {
+            "columns": "2921bd5f881eac247aca2c074a0c1ca70c08925e2875af5ea83dfc2ace6e52f6",
+            "primary_key": "3485e0378d1e91017eb085007f5122f6912b5efe77d7d417e5b0fde277852661",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "checks": "a33d03bf6a8c1cb8f53e893fd5442d9c1a51f4412addab58e929d58aa0f48fc9",
+            "indexes": "fbeaf5085b7851446226eca033f669bba2085a37fdf5af24954af7b6e587904e",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/intakes",
+          "table_evidence_sha256": "848edf153482ae2c43e6f29f1027c7f793452b7f2c08abd775b45a0ce04a26ac",
+          "component_hashes": {
+            "columns": "21c7b1bda6e27f5b35b6c595fa41510c6a92ee069df4fc4d368d2f16c5adc63e",
+            "primary_key": "52db1c9b4a12306679410943577d6a051212a3c543e7938bf6274b036c3d6cbe",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "838dc47072bf66b68bac8fb0bdc566342456317992015e4a3a1d82ee3ba97b80",
+            "checks": "e75f0cf74e4cbfd2e269db0ced408c1bca8bc7efe126d438cce3c0e5dce5a905",
+            "indexes": "7591de48f79920763d36a906d8e1649e39e713db142fd2b9f3760818e5de164d",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/inventory_adjustments",
+          "table_evidence_sha256": "89c8a9c8e682a44ca87c715b5d03930646aa1b9f4dc5ea2686bb6fd0705b163f",
+          "component_hashes": {
+            "columns": "d63e15108199da782d77d74c91633284ce399c042138fe50b1bd090a1bb68fc0",
+            "primary_key": "82611cb5036716bac6477fb51f9c7a7fb2e75560081ddee7d35718e732e757f6",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "98f7e19f43bbe7c474eb82e59f854e97ae230fb09eac1ef0398e54c7ec3fe4eb",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "98b1912b8c4f6cd20925ca6f0a96bc6ae5c2386fec3b15e4ae2ff5e25477b67b",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/jobs",
+          "table_evidence_sha256": "3d0f941c52460a621f2797c780c0efa7281de5c2dc151a133a042e6fff948f5d",
+          "component_hashes": {
+            "columns": "25bf0d2e38af0dc2ef5e1ccb3133988bb8e7d5101d5c0a02864cef3f256bc427",
+            "primary_key": "3e8cda7c3d4d00796368b29400ce1230f731bdb0a1eb9643f90777d2c208058c",
+            "unique_constraints": "82c3db9bebd6e9ab04c63d4317f8944016d6fbf30f5a64d592dc9c8f52112686",
+            "foreign_keys": "db6bb1d17b0677c2bbfb8c41b33b117ebdb71a43117f1b331b28c0b1ff77f693",
+            "checks": "650cec4388159e3a07d1df0bcd2271582911ec45a55ecf67a55fe754c1715165",
+            "indexes": "442c8f6e7c059b6c9aefa35b015f793e2b24b941508b6e3af27ee86b83a4e6c2",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/login_buckets",
+          "table_evidence_sha256": "01631dca35283bbd0c994e1d016b6dee9347f5b6f021064fb9fe3687dbcd378c",
+          "component_hashes": {
+            "columns": "1a30fb46a4323a90edd7f645f7362d1eb8ff131d46f7d4c74cfdf115a221b7a2",
+            "primary_key": "91ca4404f718d746d95b0f98cb3c7f499b875411ddd0faa2a97ac5dd8bbd0149",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "checks": "d863f9688738df72fd4ae505c00ee433d6c199bceb146d8b337f555a74ee4211",
+            "indexes": "a57ed21fe041c8c350bb1a682c983824d32e163ab221f98e822bb8deb9ea14f4",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/lot_photos",
+          "table_evidence_sha256": "bb3e0bafffaae03d920a66b7a8f04a4242dd7dddf3a8ea7df1051a8161b9f4d7",
+          "component_hashes": {
+            "columns": "e595e1f94a2e61098a470dce5e1134f312be102d04376f1b9b18a5e5e9f23381",
+            "primary_key": "43fa6a6f4dbec3e47ddf683b8de01362ab2df21d8e8f630bc96a75b62ba4e293",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "29b1b2d619a5d960c4b7c894493fa93abe1ffedfdf74eb0d3f4a698c9b5b25b3",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "19db6fd5b186e9b24b43087478d8cae443982d708357e3003d999f616f7af646",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/operations",
+          "table_evidence_sha256": "2acbd8a2c4ccb411f0f02d823d0d6be307eb493fc433a6bde8f8018781b316be",
+          "component_hashes": {
+            "columns": "2432069652e7fc3d6c188314bd10278fedcb7d6e38cc0526208e7de00aba16fd",
+            "primary_key": "53c311db336e4af5f9fe13c8ac96b96d00d1ed19c6571179befb7a6789368640",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "1015c56e6d3e417451b485e896803ec5b3aaca893386e96626c02f6b91632fc0",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "4b36d54bf5df21eb6e58423b00ae3a4bcb4a07de5fe2a0926ea275b68ccaf38c",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/recipe_history",
+          "table_evidence_sha256": "50f86660e24e624e080734344f85947aac996f3b64e1aba0797f9f5ee4b9937c",
+          "component_hashes": {
+            "columns": "81aed39135549b849830cdb2940562132c927717493367f004a76c9ae9c7af3d",
+            "primary_key": "3f1ef394d6371659bcb5f6e18caffd31e4a1e1c1fa380fba607d1dbaea4754c7",
+            "unique_constraints": "6159c5035a419f9d8b2cad8ebd13b9e49ab546db07e3be1e86d22636ecafa723",
+            "foreign_keys": "180456a14c332ef676d7bae3a016eb466b1c20721a5fbf89c7c61c475761c74e",
+            "checks": "1ed3520eac3a49225f99c7dabb7157b893230ac80b47d1cca10e811638977275",
+            "indexes": "3e9a11bfcfe0b95cf82ce64c54d4514311afa439326854cea6487593c5f68c43",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/user_sessions",
+          "table_evidence_sha256": "5f90eca9a76c2a8a4b6ef6ed8aaf8b10ebd200a28d16d2a35bcfba7c66b35c97",
+          "component_hashes": {
+            "columns": "7600af7301eb001960655631585ee39ce0bda63d0f8a059550f9dc915aa6f570",
+            "primary_key": "1e5af045fd02263c636c2abc7aaa14f4050eac5b175d41bdba03c78d08e5927a",
+            "unique_constraints": "7787bee3e76d94ba7216ca2dbec6c661cea03edd7a62a1f472d22605c4c47e23",
+            "foreign_keys": "03fba57f8b19194d87b5cc4019b1726b5fe6885743f3521f26a7985e4907cb35",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "123880a4fcbd5b2d7d3b373488b39c24b337327a90df1f2a4a0af7fb1f71d562",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://business/public/users",
+          "table_evidence_sha256": "b1eca12ac351e7a0b19af15c207d847a7d983bc082d3297d11810eb020d0ae98",
+          "component_hashes": {
+            "columns": "aa3cf4b6bcca5daf6642c84064f7fd5a2a2c27edae485ed8dd8af04e483a8191",
+            "primary_key": "5e4a3fcb241980599cbcce5c409d7dafe0c2e1d02e7a375701a3107249285c09",
+            "unique_constraints": "dcd64deb3b6d919f33b03b87b76d091a409fab04684c0dc70fb8c3373ec648de",
+            "foreign_keys": "59e62cde83a0123a6399e08702a1cc50508c154ba00230d74cfeee038806d083",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "9669c7e7a5c10d46782b6634ca75114fb40c7cc8dafca5c5092f67022fb6a61d",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "relay",
+      "engine": "postgresql",
+      "database": "agentfridge_relay",
+      "namespaces": [
+        "public"
+      ],
+      "include_namespaces": [],
+      "exclude_namespaces": [],
+      "include_tables": [],
+      "exclude_tables": [],
+      "case_semantics": {
+        "identifier_case": "preserve_quoted_fold_unquoted_lower"
+      },
+      "evidence_version": "database-evidence/v1",
+      "source_snapshot_sha256": "8b5759673d8157aa5cd366bb44f9b89f3557f7d13f60abe04f7b80472ccf9367",
+      "tables": [
+        {
+          "object_ref": "database://relay/public/relay_alembic_version",
+          "table_evidence_sha256": "ee1a4c55ea91cd4337dddec3c1edc1b1925b398f389e02e588fb740c45da2606",
+          "component_hashes": {
+            "columns": "57dd0c7068a0c1acf6055bfaaba16f7aa950b1019dc3d7eb5373bf2d9b992a1e",
+            "primary_key": "1a8c9806e9f3aec78b65ecbd0d4c06b960224350a8ebee95536d8bc8ca9587f1",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "0657bcd6689caf9c21339549aba67892310cc44e4dc25d6a8651b2a52a4dcf20",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_claims",
+          "table_evidence_sha256": "20a01612ba27cee382c5aab021fb12e48cb28aa1ddf49dd9a1c830d629a41816",
+          "component_hashes": {
+            "columns": "048163d280cf41c9a19de52185d52511937f16e97bf2721007e5ee401981bfad",
+            "primary_key": "1b4764b7de3343791e218af896845d94935e9f5747aba4a0c7bb444bfcfc3f5d",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "73cfc79fb1256412ad45d5461234941d640dcd5179743f8e25c696c5999b6a74",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "b3a9dee4df5fe9f2a79db233f3c3f920fad621d1cf7ff4774b4756f13768d23e",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_commands",
+          "table_evidence_sha256": "a7bc134b96f47ededff4307644e154c88acd20f30b93d4abc3857ec9cb860698",
+          "component_hashes": {
+            "columns": "39f907717f38516284889c1c12e4fb1c581b89808f438601464047c416ba9bca",
+            "primary_key": "b1d32d17daf544a95c6403e391ed79b31865de6bcb709db3bc78a6c9e17cf6a1",
+            "unique_constraints": "755626c3f04d746bd383d9e5093235cc5d768f5c868fd522317f968f614cda7f",
+            "foreign_keys": "fbe207184e5b94899dd084ca61b6187ce6a99c4cbf4004f7d49f0843e42c7a64",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "c2488fdf31a7d04f78ca10da6b2d010c4e00c7b9f473189672cefbaed86845ce",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_deliveries",
+          "table_evidence_sha256": "d618a1f288547490c84917d61fbd2fe4e11b70591ef21bd328a71a238caaa63c",
+          "component_hashes": {
+            "columns": "358c987237d7c0bd9c0a554c0fb40e893fdee1e304e3c7414da116bf81e3c72f",
+            "primary_key": "bd7089b4f3fe887a6590e692fd5ce19fada6c9c4ebecea1efadbba77db184aeb",
+            "unique_constraints": "96f1e80664f90006da727fbe908a1caabad85a938ec23bdc22673381fcb342fa",
+            "foreign_keys": "5731cc968c98085e649efa73d7afc70b42a06521f7e585d2494bd1c34e39e6a9",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "cb9c045a79da87fc019491c26f31538638d5118e5d54a431b17ce322ec2862e1",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_grants",
+          "table_evidence_sha256": "517440580759801cbc0d1ed9ac701b009bacb5d908f8bd90bd2e34dff592e3ca",
+          "component_hashes": {
+            "columns": "620530237c73b9068ad3920518bc09b3f3e33e5564db88404edac101731df84d",
+            "primary_key": "4c139ac7af13663aad7b4b6a85024010e9714471f7ffbc25bacd697bd3dcf250",
+            "unique_constraints": "8dbec9af23f81d29b88425d2672931a4e5d5639613ad2233c3ac372d3a84ec23",
+            "foreign_keys": "37e104628c90439a80cd15088c579ecfbbd3af003038dd821ccc8731329550ef",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "78de79b431ba6c051eeda9b3a9f364af3b43ae550fada1570e0926973229daad",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_installations",
+          "table_evidence_sha256": "c4f6d57832b329972719b2274db7bb02c5eb0eb256e250b1aed5d52bd34cf381",
+          "component_hashes": {
+            "columns": "bb3f61b0c9cf25ab0a3a9fe5710a2f1b0ba30c9e0ec3ac78c6d1a6644990eb78",
+            "primary_key": "a00c05bcb432224d334abbbc9b9a04e1c947ae2c71b278dff06b99c76e13c752",
+            "unique_constraints": "8c20cb50197e8135ea5aaa8cd943bc8e8d863f5d2c556e92aa1892ba641f80d6",
+            "foreign_keys": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "6d2e04fc50e4b35fa0b649243ab92bdeffbf1a20b9798ea4125083ec0cf6bca2",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_result_conflicts",
+          "table_evidence_sha256": "01b9705507eea9024635258630f936474ddd2e4e80ba6ec6964d349daedfd5a2",
+          "component_hashes": {
+            "columns": "f1fe5193133ec7cc5d0c082254225f3b70ec5eb9d532d82730c4aa89817ac94d",
+            "primary_key": "8f4f14e1067f4b54ac2665540c5e369f43cb3bf8815757a150d2bc3725c89788",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "1ecc203b1de343f55d8596ca3d6cd1cd073161f7ff6cf323759c2d192624363d",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "250d0e1401823cfdbcde4858fb17cd0969ebcf759b4c414ba961efc51e4e2718",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        },
+        {
+          "object_ref": "database://relay/public/relay_results",
+          "table_evidence_sha256": "14e29800648894496c0029e076d7caa0fff37a0ecc19916a48bbf20a9b2ef929",
+          "component_hashes": {
+            "columns": "24f0c07ea8ba110b686e5c024fa08e90a019192704385dcaad48f27f892a6dcb",
+            "primary_key": "487ca626d8906731b95daca59c1ca48a992758842d940d3c4fa9603c3702c0aa",
+            "unique_constraints": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "foreign_keys": "1ace0fd925b072a116e13dc0ae6a3776b385525a12c9f3166284287c175b2055",
+            "checks": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+            "indexes": "20e4a52c74ce6c52de2ab3410a33f5f599a1e3f7ffb77545d68dbc0caa77e3f8",
+            "partition": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+          }
+        }
+      ]
+    }
+  ]
+}
