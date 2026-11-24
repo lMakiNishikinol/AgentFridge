@@ -1,0 +1,33 @@
+{
+  "mode": "offline_fixture",
+  "clock": "2026-11-24T12:00:00Z",
+  "request": {
+    "request_id": "c-demo-request", "task_id": "c-demo-task", "invocation_id": "c-demo-planner",
+    "context_id": "c-demo-context", "checkpoint_id": "c-demo-checkpoint",
+    "execution_not_after": "2026-11-24T13:00:00Z", "reply_deadline_at": "2026-11-24T14:00:00Z",
+    "agent": "main", "route_id": "0123abcd", "thread_id": "c-demo-thread",
+    "query": "今晚两人吃番茄炒蛋，以后偏好少盐。"
+  },
+  "scope": {"household_id": "c-demo-household", "task_id": "c-demo-task", "input_version": 1},
+  "context": {
+    "context_id": "c-demo-context", "versions": {"inventory_version": 3, "profile_version": 2},
+    "inventory": [
+      {"lot_id": "c-egg-lot", "name": "鸡蛋", "quantity": "2", "unit": "个", "category": "fresh", "expires_at": "2026-11-25T12:00:00Z"},
+      {"lot_id": "c-tomato-lot", "name": "番茄", "quantity": "400", "unit": "g", "category": "fresh"}
+    ],
+    "profile": {"explicit": null, "inferred": []}, "candidates": [], "evidence": [], "missing_fields": []
+  },
+  "conditions": {"c_planning": {
+    "people": 2, "available_equipment": ["炒锅"], "max_minutes": 30,
+    "recipe_facts": {"c-demo-recipe": {"required_equipment": ["炒锅"], "minutes": 15, "servings": 2}}
+  }},
+  "health_extraction": {"changes": {"preferences": ["少盐"]}, "field_quotes": {"preferences": "以后偏好少盐"}},
+  "recipes": {
+    "items": [{
+      "recipe_id": "c-demo-recipe", "score": 0.6,
+      "recipe": {"name": "番茄炒蛋", "cuisine": null, "materials": [{"name": "鸡蛋", "amount": "2 个"}, {"name": "番茄", "amount": "300 g"}], "step": ["番茄切块，鸡蛋打散。", "炒熟后装盘。"], "preference": ["mild"]},
+      "source": {"site": "howtocook", "url": "https://example.org/offline-fixture", "fetched_at": "2026-11-24T12:00:00Z", "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+    }],
+    "embedding_model": "offline-fixture", "embedding_profile": "offline-fixture-v1"
+  }
+}
