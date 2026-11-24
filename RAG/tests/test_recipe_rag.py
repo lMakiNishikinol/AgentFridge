@@ -416,3 +416,65 @@ def test_reranker_requires_key_and_reports_transport_failure(tmp_path):
         assert failure.value.code == "RERANK_UNAVAILABLE"
     finally:
         reranker.close()
+
+
+@pytest.mark.parametrize("bad_score", [
+    "NaN", "Infinity", "-Infinity", -0.01, 1.01, True, None, {}, "not-a-number",
+])
+def test_invalid_rerank_scores_degrade_to_original_vector_order(tmp_path, document, bad_score):
+    from recipe_rag.rerank import Reranker
+
+    settings = Settings(data_dir=tmp_path, bailian_api_key=SecretStr("k"))
+    hits = _search_hits(document)
+    rows = [
+        {"index": 0, "relevance_score": 0.9},
+        {"index": 1, "relevance_score": bad_score},
+        {"index": 2, "relevance_score": 0.3},
+    ]
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"output": {"results": rows}})
+    ))
+    reranker = Reranker(settings, client=client)
+    try:
+        with pytest.raises(RagError) as error:
+            reranker.score("q", ["a", "b", "c"])
+        assert error.value.code == "RERANK_RESPONSE_INVALID"
+        data = _service(settings, hits, reranker).search(SearchRequest(query="q", top_k=3))
+        assert [item.recipe_id for item in data.items] == [item.recipe_id for item in hits]
+        assert data.retrieval.degraded and not data.retrieval.reranked
+        assert data.retrieval.threshold is None and not data.retrieval.rejected
+    finally:
+        reranker.close()
+
+
+@pytest.mark.parametrize("index", [True, 0.0, "0", None])
+def test_reranker_rejects_non_integer_indices(tmp_path, index):
+    from recipe_rag.rerank import Reranker
+
+    settings = Settings(data_dir=tmp_path, bailian_api_key=SecretStr("k"))
+    rows = [{"index": index, "relevance_score": 0.5}]
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"output": {"results": rows}})
+    ))
+    reranker = Reranker(settings, client=client)
+    try:
+        with pytest.raises(RagError) as error:
+            reranker.score("q", ["a"])
+        assert error.value.code == "RERANK_RESPONSE_INVALID"
+    finally:
+        reranker.close()
+
+
+def test_reranker_accepts_bounds_and_preserves_input_order(tmp_path):
+    from recipe_rag.rerank import Reranker
+
+    settings = Settings(data_dir=tmp_path, bailian_api_key=SecretStr("k"))
+    rows = [{"index": 1, "relevance_score": "1"}, {"index": 0, "relevance_score": 0}]
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"output": {"results": rows}})
+    ))
+    reranker = Reranker(settings, client=client)
+    try:
+        assert reranker.score("q", ["a", "b"]) == [0.0, 1.0]
+    finally:
+        reranker.close()

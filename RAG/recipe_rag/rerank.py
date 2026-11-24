@@ -4,6 +4,8 @@ One call per query over the recall set (default 20 documents). There is no
 retry: the caller degrades to vector-only ordering instead, because a slow
 reranker must never turn a retrieval request into a failure.
 """
+import math
+
 import httpx
 
 from .models import RagError
@@ -40,11 +42,21 @@ class Reranker:
             raise RagError("RERANK_UNAVAILABLE", f"Rerank service returned HTTP {response.status_code}")
         try:
             rows = response.json()["output"]["results"]
-            if len(rows) != len(documents) or {row["index"] for row in rows} != set(range(len(documents))):
+            if not isinstance(rows, list) or len(rows) != len(documents):
+                raise ValueError("Rerank response length mismatch")
+            if any(type(row["index"]) is not int for row in rows) or {
+                row["index"] for row in rows
+            } != set(range(len(documents))):
                 raise ValueError("Rerank response index mismatch")
             scores = [0.0] * len(documents)
             for row in rows:
-                scores[row["index"]] = float(row["relevance_score"])
+                raw_score = row["relevance_score"]
+                if isinstance(raw_score, bool) or not isinstance(raw_score, (int, float, str)):
+                    raise ValueError("Invalid relevance score type")
+                score = float(raw_score)
+                if not math.isfinite(score) or not 0 <= score <= 1:
+                    raise ValueError("Invalid relevance score")
+                scores[row["index"]] = score
             return scores
-        except (KeyError, TypeError, ValueError, IndexError) as exc:
+        except (KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
             raise RagError("RERANK_RESPONSE_INVALID", "Rerank response is incomplete or unordered") from exc
