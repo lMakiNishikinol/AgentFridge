@@ -26,14 +26,16 @@
 B 复跑样例，A 核对公共边界。无法绑定的推测纠正/撤销保持补问，不绕过引用/版本契约。
 本轮没有云端资产或平台版本；资料版本为 fixture-v1，模型版本为 fixture-only。
 
-## agent3 / agent4 目录补充验证
+## agent3 / agent4 目录折叠为 `--role` 入口
 
-同日按用户要求增加 `apps/agents/agent3`、`apps/agents/agent4`，分别提供中文说明、run.py 和运行演示.cmd。
-它们是共用 planning 包的分角色视图，不复制算法；默认仍是离线固定样例。
-新增两个子进程测试，从不同当前目录实际执行两个 run.py，确认默认样例路径可解析、
-JSON 输出角色正确、各自草稿和复核结果存在、external_requests=0、user_confirmed=false。
+首版按用户要求增加过 `apps/agents/agent3`、`apps/agents/agent4`（各含中文说明、run.py、
+运行演示.cmd），它们是共用 planning 包的分角色视图，不复制算法。
+合并 [目录结构规约](../../../docs/目录结构规约.md) 时按该文件第 4、6.2 节折叠为
+`python -m fridge_agents.planning.demo --role health|meal`：
 
-最新全量回归：**682 passed / 3 skipped，64.29 秒**，包括本任务共 **50 项**新增验收用例。
-命令沿用上表，专用目录改为 `apps/agents/.local/folder-tests`。
-Ruff check 与 format 检查通过。Windows 批处理保留退出码，双击后暂停供用户阅读结果。
-真实模型/工具与云端状态不变，仍未验证。
+- 删除两个编号目录；`demo.py` 增加 `--role`，`entrypoints.py` 暴露 `build_role_output`，
+  输出顶层键由 `agent` 改为 `role`，不再保留 `agent3`/`agent4` 字样。
+- 原子进程测试改为从其他当前目录执行 `python -m ... --role`，仍校验角色、草稿与复核结果存在、
+  `external_requests=0`、`user_confirmed=false`。
+- 折叠后全量回归：**682 passed / 3 skipped**（用例数与折叠前一致：两个参数化子进程用例平移）。
+- 未新增依赖、模型调用、写库或公共字段；真实模型/工具与云端状态不变，仍未验证。

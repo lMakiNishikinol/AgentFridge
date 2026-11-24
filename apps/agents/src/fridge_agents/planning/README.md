@@ -3,8 +3,14 @@
 Refs #51。基于 main `829e46d`，代码和说明版本 `c-planning-v1`。
 本目录只实现③④及其独立复核，⑤和视觉不在本次范围。
 
-按角色查看与运行：[agent3](../../../agent3/README.md) · [agent4](../../../agent4/README.md)。
-两个目录各含 run.py 和“运行演示.cmd”，共用本包实现，仍更新同一 PR #52。
+按角色查看③或④的单角色视图，共用本包实现，不另建 `agentN/` 目录：
+
+```powershell
+apps/agents/.venv/Scripts/python.exe -m fridge_agents.planning.demo --role health
+apps/agents/.venv/Scripts/python.exe -m fridge_agents.planning.demo --role meal
+```
+
+（原 `apps/agents/agent3`、`agent4` 目录在合并 [目录结构规约](../../../docs/目录结构规约.md) 时折叠为以上两个 `--role` 入口，见该文件第 6.2 节。）
 
 ## 运行和接入
 

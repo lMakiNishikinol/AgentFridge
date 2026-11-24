@@ -6,18 +6,16 @@ from pathlib import Path
 
 from fridge_agents.planning.demo import run_fixture
 
+ROLES = ("health", "meal")
 
-def run_role(role: str, default_fixture: Path):
-    if role not in {"health", "meal"}:
-        raise ValueError("Only agent3 and agent4 are available")
-    parser = argparse.ArgumentParser(
-        description="C 的③④离线演示；不调用真实模型或业务工具"
-    )
-    parser.add_argument("--fixture", type=Path, default=default_fixture)
-    args = parser.parse_args()
-    full = run_fixture(args.fixture)
+
+def build_role_output(role: str, fixture: Path) -> dict:
+    """返回单个角色的离线视图；不新增模型调用、工具或写库行为。"""
+    if role not in ROLES:
+        raise ValueError(f"role must be one of {ROLES}")
+    full = run_fixture(fixture)
     output = {
-        "agent": "agent3" if role == "health" else "agent4",
+        "role": role,
         "mode": full["mode"],
         "external_requests": full["external_requests"],
         "user_confirmed": full["user_confirmed"],
@@ -27,4 +25,13 @@ def run_role(role: str, default_fixture: Path):
     }
     if role == "health":
         output["current_conditions"] = full["current_conditions"]
-    print(json.dumps(output, ensure_ascii=False, indent=2))
+    return output
+
+
+def run_role(role: str, default_fixture: Path, argv: list[str] | None = None):
+    parser = argparse.ArgumentParser(
+        description="C 的③④离线演示；不调用真实模型或业务工具"
+    )
+    parser.add_argument("--fixture", type=Path, default=default_fixture)
+    args = parser.parse_args(argv)
+    print(json.dumps(build_role_output(role, args.fixture), ensure_ascii=False, indent=2))

@@ -136,10 +136,38 @@ def run_fixture(path: Path):
     }
 
 
+EXAMPLE_FIXTURE = (
+    Path(__file__).resolve().parents[3] / "examples" / "c_planning.fixture.json"
+)
+
+
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", type=Path, required=True)
+    parser = argparse.ArgumentParser(
+        description="C 的③④离线演示；不调用真实模型或业务工具"
+    )
+    parser.add_argument(
+        "--fixture",
+        type=Path,
+        default=EXAMPLE_FIXTURE if EXAMPLE_FIXTURE.exists() else None,
+        help="离线固定样例；仓库内运行时可省略，默认 examples/c_planning.fixture.json",
+    )
+    parser.add_argument(
+        "--role",
+        choices=["health", "meal"],
+        help="只输出③或④的单角色视图；省略时输出③④与复核的完整结果",
+    )
     args = parser.parse_args()
+    if args.fixture is None:
+        parser.error("未找到仓库内固定样例，请显式传入 --fixture")
+    if args.role:
+        from fridge_agents.planning.entrypoints import build_role_output
+
+        print(
+            json.dumps(
+                build_role_output(args.role, args.fixture), ensure_ascii=False, indent=2
+            )
+        )
+        return
     print(json.dumps(run_fixture(args.fixture), ensure_ascii=False, indent=2))
 
 
