@@ -6,6 +6,7 @@ Refs #51。基于 main `829e46d`，代码和说明版本 `c-planning-v1`。
 按角色查看③或④的单角色视图，共用本包实现，不另建 `agentN/` 目录：
 
 ```powershell
+$env:PYTHONUTF8=1   # Windows PowerShell 下必须；否则中文 JSON 输出乱码
 apps/agents/.venv/Scripts/python.exe -m fridge_agents.planning.demo --role health
 apps/agents/.venv/Scripts/python.exe -m fridge_agents.planning.demo --role meal
 ```

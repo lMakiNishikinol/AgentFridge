@@ -123,6 +123,16 @@ class IndependentReviewer:
                     ):
                         approved.append(option.option_id)
                 passed = bool(approved)
+                recommended = getattr(
+                    proposal.payload, "recommended_option_id", None
+                )
+                if recommended is not None and recommended not in approved:
+                    issue(
+                        "REVIEW_RECOMMENDATION_REJECTED",
+                        "推荐方案未通过独立复核，不能作为可确认推荐",
+                        recommended,
+                    )
+                    passed = False
             elif proposal.kind == "health" and isinstance(
                 proposal.payload, HealthPayload
             ):

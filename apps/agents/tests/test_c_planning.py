@@ -603,6 +603,31 @@ def test_review_can_approve_only_supported_option(c_input, c_context, c_found):
     assert result.issues[0].field == "fabricated-option"
 
 
+def test_review_rejects_recommended_option_that_failed_verification(
+    c_input, c_context, c_found
+):
+    """推荐项被逐选项复核拒绝时不得仍以 passed=True 推荐出去。"""
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    bad = deepcopy(value.proposal.payload.options[0])
+    bad.option_id = "fabricated-option"
+    value.proposal.payload.options.append(bad)
+    value.proposal.payload.recommended_option_id = "fabricated-option"
+    saved.payload_hash = proposal_hash(value.proposal)
+    reviewer.payload_hash = saved.payload_hash
+    result = IndependentReviewer(
+        review_model,
+        read_context=lambda v: c_context,
+        meal_evidence=lambda v: (c_input, c_found),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert result.approved_option_ids == ["recipe-egg"]
+    assert result.passed is False
+    assert any(
+        item.code == "REVIEW_RECOMMENDATION_REJECTED"
+        for item in result.issues
+    )
+
+
 def test_health_temporary_hallucination_is_rejected(c_request, c_context):
     request = c_request.model_copy(update={"query": "今晚吃鸡蛋。"})
     result = HealthHandler(

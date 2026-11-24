@@ -6,7 +6,7 @@
 | 检查 | 实际结果 |
 | --- | --- |
 | C 共享契约检查 `check_handoff.py --role C` | contract_ready=true，cloud_e2e_ready=false，external_requests=0 |
-| 最终回归 `python -m pytest apps/agents/tests packages/nutrition-core/tests -q --tb=short --basetemp apps/agents/.local/final-tests` | 680 passed，3 skipped，39.32 秒；包含本轮 48 项新增用例 |
+| 最终回归 `python -m pytest apps/agents/tests packages/nutrition-core/tests -q --basetemp <专用目录>` | 合并 #53／#55 与折叠目录后重跑：**736 passed，3 skipped，61.10 秒**；其中本轮新增 50 项 | 
 | Ruff check / format --check（仅本轮 planning 模块与 test_c_planning.py） | 通过，13 个 Python 文件格式符合检查 |
 | `python -m fridge_agents.planning.demo --fixture apps/agents/examples/c_planning.fixture.json` | ③④草稿均经独立复核图达到待确认；user_confirmed=false，external_requests=0 |
 | `uv build apps/agents --wheel --out-dir apps/agents/.local/wheels` | 构建通过；检查 wheel 内含 planning 节点和 3 份 SKILL.md |
@@ -37,5 +37,6 @@ B 复跑样例，A 核对公共边界。无法绑定的推测纠正/撤销保持
   输出顶层键由 `agent` 改为 `role`，不再保留 `agent3`/`agent4` 字样。
 - 原子进程测试改为从其他当前目录执行 `python -m ... --role`，仍校验角色、草稿与复核结果存在、
   `external_requests=0`、`user_confirmed=false`。
-- 折叠后全量回归：**682 passed / 3 skipped**（用例数与折叠前一致：两个参数化子进程用例平移）。
+- 折叠后全量回归：**736 passed / 3 skipped**（合并 #53／#55 后重跑；本任务新增用例 50 项）。
+  Windows PowerShell 下需先 `$env:PYTHONUTF8=1`，否则 demo 的中文 JSON 输出会乱码。
 - 未新增依赖、模型调用、写库或公共字段；真实模型/工具与云端状态不变，仍未验证。
