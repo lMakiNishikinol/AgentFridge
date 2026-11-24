@@ -1,0 +1,665 @@
+"""C 的③④和复核验收：全部固定资料/模型替身，不产生外部请求。"""
+
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fridge_agents.orchestration.meal import (
+    MealInput,
+    MealServices,
+    RecipeSearchData,
+    RetrievalPlan,
+    RunScope,
+    ScopedRead,
+    build_meal_graph,
+)
+from fridge_agents.orchestration.review import (
+    ReviewInput,
+    ReviewServices,
+    RuleVerdict,
+    SavedDraft,
+    build_review_graph,
+)
+from fridge_agents.planning.health import HealthHandler
+from fridge_agents.planning.meal import MealPlanner, parse_amount
+from fridge_agents.planning.models import HealthExtraction, ReviewAssessment
+from fridge_agents.planning.reviewer import IndependentReviewer
+from fridge_bridge.business import ContextResult, HealthChanges, proposal_hash
+from fridge_bridge.runtime import PlannerRequest, ReviewerRequest
+
+NOW = datetime(2026, 11, 24, 12, tzinfo=UTC)
+
+
+@pytest.fixture
+def c_request():
+    return PlannerRequest(
+        request_id="request-c",
+        task_id="task-c",
+        invocation_id="planner-c",
+        context_id="context-c",
+        checkpoint_id="checkpoint-c",
+        agent="main",
+        route_id="0123abcd",
+        thread_id="thread-c",
+        query="两人晚饭",
+        execution_not_after=NOW + timedelta(hours=1),
+        reply_deadline_at=NOW + timedelta(hours=2),
+    )
+
+
+@pytest.fixture
+def c_context():
+    return ContextResult.model_validate(
+        {
+            "context_id": "context-c",
+            "versions": {"inventory_version": 3, "profile_version": 2},
+            "inventory": [
+                {
+                    "lot_id": "egg-1",
+                    "name": "鸡蛋",
+                    "quantity": "2",
+                    "unit": "个",
+                    "category": "fresh",
+                    "expires_at": NOW + timedelta(days=1),
+                },
+                {
+                    "lot_id": "tomato-1",
+                    "name": "番茄",
+                    "quantity": "500",
+                    "unit": "g",
+                    "category": "fresh",
+                },
+            ],
+            "profile": {"explicit": None, "inferred": []},
+            "candidates": [],
+            "evidence": [],
+            "missing_fields": [],
+        }
+    )
+
+
+@pytest.fixture
+def c_found():
+    return RecipeSearchData.model_validate(
+        {
+            "items": [
+                {
+                    "recipe_id": "recipe-egg",
+                    "score": 0.6,
+                    "recipe": {
+                        "name": "番茄炒蛋",
+                        "cuisine": None,
+                        "materials": [
+                            {"name": "鸡蛋", "amount": "2 个"},
+                            {"name": "番茄", "amount": "300 g"},
+                        ],
+                        "step": ["番茄切块，鸡蛋打散。", "炒熟后装盘。"],
+                        "preference": ["mild"],
+                    },
+                    "source": {
+                        "site": "howtocook",
+                        "url": "https://example.org/recipe",
+                        "fetched_at": NOW.isoformat(),
+                        "content_hash": "a" * 64,
+                    },
+                }
+            ],
+            "embedding_model": "fixture",
+            "embedding_profile": "fixture-v1",
+        }
+    )
+
+
+@pytest.fixture
+def c_input(c_request):
+    return MealInput(
+        request=c_request,
+        scope=RunScope(
+            household_id="home-c", task_id=c_request.task_id, input_version=1
+        ),
+        retrieval=RetrievalPlan(mode="dependent"),
+        conditions={
+            "c_planning": {
+                "people": 2,
+                "available_equipment": ["炒锅"],
+                "recipe_facts": {
+                    "recipe-egg": {
+                        "required_equipment": ["炒锅"],
+                        "minutes": 15,
+                        "servings": 2,
+                    }
+                },
+            }
+        },
+    )
+
+
+def planner():
+    return MealPlanner(clock=lambda: NOW)
+
+
+def change_input(value, **changes):
+    raw = value.model_dump(mode="json")
+    raw["conditions"]["c_planning"].update(changes)
+    return MealInput.model_validate(raw)
+
+
+def health_model(extraction):
+    def model(schema, prompt, data):
+        assert schema is HealthExtraction
+        assert "context_id" not in data and "invocation_id" not in data
+        return schema.model_validate(extraction)
+
+    return model
+
+
+def test_health_explicit_and_temporary_are_separate(c_request, c_context):
+    request = c_request.model_copy(update={"query": "今晚不吃鸡蛋，以后偏好少盐。"})
+    handler = HealthHandler(
+        health_model(
+            {
+                "changes": {"preferences": ["少盐"]},
+                "field_quotes": {"preferences": "以后偏好少盐"},
+                "current_excluded_foods": ["鸡蛋"],
+                "current_quote": "今晚不吃鸡蛋",
+            }
+        ),
+        clock=lambda: NOW,
+    )
+    state = handler.plan(request, c_context)
+    proposal = state["result"].proposal
+    assert proposal.payload.changes.model_dump() == {"preferences": ["少盐"]}
+    assert proposal.payload.requires_user_confirmation is True
+    assert proposal.expected_versions.profile_version == 2
+    assert proposal.payload.source_text == request.query
+    assert state["current_conditions"]["excluded_foods"] == ["鸡蛋"]
+    assert c_context.profile.explicit is None
+
+
+def test_health_explicit_clear(c_request, c_context):
+    request = c_request.model_copy(update={"query": "请清空长期忌口。"})
+    result = HealthHandler(
+        health_model(
+            {
+                "changes": {"excluded_foods": []},
+                "field_quotes": {"excluded_foods": request.query},
+            }
+        ),
+        clock=lambda: NOW,
+    )(request, c_context)
+    assert result.proposal.payload.changes.model_dump() == {"excluded_foods": []}
+
+
+def test_health_defaults_stay_unknown(c_request, c_context):
+    result = HealthHandler(health_model({}), clock=lambda: NOW)(c_request, c_context)
+    assert result.proposal is None and result.error is None
+    assert "未知" in result.reply
+
+
+@pytest.mark.parametrize(
+    "extraction",
+    [
+        {
+            "changes": {"energy_kcal_target": "1800"},
+            "field_quotes": {"energy_kcal_target": "两人晚饭"},
+        },
+        {
+            "changes": {"preferences": ["少盐"]},
+            "field_quotes": {"preferences": "编造的原话"},
+        },
+        {
+            "changes": {"excluded_foods": []},
+            "field_quotes": {"excluded_foods": "两人晚饭"},
+        },
+        {
+            "changes": {"preferences": ["低糖"]},
+            "field_quotes": {"preferences": "两人晚饭"},
+        },
+        {"current_excluded_foods": ["鸡蛋"]},
+    ],
+)
+def test_health_rejects_unsupported_evidence(c_request, c_context, extraction):
+    result = HealthHandler(health_model(extraction), clock=lambda: NOW)(
+        c_request, c_context
+    )
+    assert result.proposal is None and result.error.code == "HEALTH_EVIDENCE_INVALID"
+
+
+def test_health_correction_without_reference_asks(c_request, c_context):
+    result = HealthHandler(
+        health_model(
+            {"missing_fields": ["inference_ref"], "question": "请明确要纠正哪条推测。"}
+        ),
+        clock=lambda: NOW,
+    )(c_request, c_context)
+    assert result.proposal is None and result.missing_fields == ["inference_ref"]
+
+
+def test_health_model_failure_does_not_succeed(c_request, c_context):
+    def broken(*args):
+        raise RuntimeError("private upstream detail")
+
+    result = HealthHandler(broken, clock=lambda: NOW)(c_request, c_context)
+    assert result.error.code == "HEALTH_EXTRACTION_FAILED"
+    assert "private" not in result.model_dump_json()
+
+
+def test_health_expired_stops_before_model(c_request, c_context):
+    request = c_request.model_copy(update={"execution_not_after": NOW})
+    result = HealthHandler(lambda *a: pytest.fail("expired call"), clock=lambda: NOW)(
+        request, c_context
+    )
+    assert result.error.code == "EXECUTION_EXPIRED"
+
+
+@pytest.mark.parametrize("mode", ["parallel", "dependent"])
+def test_meal_integrates_existing_graph(mode, c_input, c_context, c_found):
+    actual = planner()
+    value = c_input.model_copy(
+        update={
+            "retrieval": RetrievalPlan(
+                mode=mode, query="番茄炒蛋" if mode == "parallel" else None
+            )
+        }
+    )
+    graph = build_meal_graph(
+        MealServices(
+            read_context=lambda v: ScopedRead(scope=v.scope, data=c_context),
+            search=lambda v, query: ScopedRead(scope=v.scope, data=c_found),
+            build_query=actual.build_query,
+            meal_handler=actual,
+            check_requirements=actual.check_requirements,
+        )
+    ).compile()
+    result = graph.invoke({"input": value})["result"]
+    option = result.proposal.payload.options[0]
+    assert [item.lot_id for item in option.ingredients] == ["egg-1", "tomato-1"]
+    assert option.steps == c_found.items[0].recipe["step"]
+    assert option.source_refs == ["recipe-egg"]
+    assert result.proposal.expected_versions == c_context.versions
+
+
+@pytest.mark.parametrize("field", ["people", "available_equipment"])
+def test_meal_missing_conditions_asks(c_input, c_context, c_found, field):
+    result = planner()(change_input(c_input, **{field: None}), c_context, c_found)
+    assert field in result.missing_fields and result.proposal is None
+
+
+@pytest.mark.parametrize(
+    "condition",
+    [
+        {"excluded_foods": ["鸡蛋"]},
+        {"available_equipment": ["蒸锅"]},
+        {"max_minutes": 5},
+    ],
+)
+def test_meal_hard_constraints_cannot_be_relaxed(
+    c_input, c_context, c_found, condition
+):
+    result = planner()(change_input(c_input, **condition), c_context, c_found)
+    assert result.proposal is None and not result.missing_fields
+
+
+def test_meal_explicit_profile_overrides_preferences(c_input, c_context, c_found):
+    context = deepcopy(c_context)
+    context.profile.explicit = HealthChanges(excluded_foods=["鸡蛋"])
+    assert planner()(c_input, context, c_found).proposal is None
+
+
+def test_meal_shopping_is_separate(c_input, c_context, c_found):
+    context = deepcopy(c_context)
+    context.inventory[0].quantity = "1"
+    option = planner()(
+        change_input(c_input, allow_shopping=True), context, c_found
+    ).proposal.payload.options[0]
+    assert option.ingredients[0].quantity == "1"
+    assert option.additional_ingredients[0].quantity == "1"
+    assert option.additional_ingredients[0].lot_id is None
+
+
+def test_meal_unknown_quantity_is_not_zero(c_input, c_context, c_found):
+    context = deepcopy(c_context)
+    context.inventory[0].quantity = None
+    result = planner()(change_input(c_input, allow_shopping=True), context, c_found)
+    assert (
+        result.proposal is None and "inventory_quantity:鸡蛋" in result.missing_fields
+    )
+
+
+def test_meal_expired_stock_excluded(c_input, c_context, c_found):
+    context = deepcopy(c_context)
+    context.inventory[0].expires_at = NOW
+    assert planner()(c_input, context, c_found).proposal is None
+
+
+def test_meal_uncertain_recipe_amount_asks(c_input, c_context, c_found):
+    found = deepcopy(c_found)
+    found.items[0].recipe["materials"][0]["amount"] = "适量"
+    result = planner()(c_input, c_context, found)
+    assert "quantity:鸡蛋" in result.missing_fields
+
+
+def test_meal_unknown_source_is_failure(c_input, c_context, c_found):
+    found = deepcopy(c_found)
+    found.items[0].source["content_hash"] = "invalid"
+    assert planner()(c_input, c_context, found).error.code == "RECIPE_DATA_INVALID"
+
+
+def test_meal_missing_recipe_facts_asks(c_input, c_context, c_found):
+    assert (
+        "recipe_facts:recipe-egg"
+        in planner()(
+            change_input(c_input, recipe_facts={}), c_context, c_found
+        ).missing_fields
+    )
+
+
+def test_meal_no_candidates_explains(c_input, c_context, c_found):
+    c_found.items = []
+    result = planner()(c_input, c_context, c_found)
+    assert result.proposal is None and "没有" in result.reply
+
+
+def test_six_seven_days_change_only_soft_rank(c_input, c_context, c_found):
+    found = deepcopy(c_found)
+    second = deepcopy(found.items[0])
+    second.recipe_id = "recipe-later"
+    second.score = 0.99
+    found.items.append(second)
+    facts = deepcopy(c_input.conditions["c_planning"]["recipe_facts"])
+    facts["recipe-later"] = {
+        "required_equipment": ["炒锅"],
+        "minutes": 15,
+        "servings": 2,
+    }
+    # 先让第一条有明确偏好，再让历史在七天时足以改变排序。
+    found.items[0].recipe["preference"] = ["清淡"]
+    for days, expected in [(6, "recipe-egg"), (7, "recipe-later")]:
+        dates = [(NOW.date() - timedelta(days=n)).isoformat() for n in range(days)]
+        value = change_input(
+            c_input,
+            recipe_facts=facts,
+            preferences=["清淡"],
+            history={
+                "effective_dates": dates + [dates[0]],
+                "preferred_recipe_ids": ["recipe-later"],
+            },
+        )
+        result = planner()(value, c_context, found)
+        assert result.proposal.payload.recommended_option_id == expected
+        assert (
+            planner()(
+                change_input(value, excluded_foods=["鸡蛋"]), c_context, found
+            ).proposal
+            is None
+        )
+
+
+def review_values(c_input, c_context, c_found):
+    proposal = planner()(c_input, c_context, c_found).proposal
+    value = ReviewInput(request=c_input.request, scope=c_input.scope, proposal=proposal)
+    saved = SavedDraft(
+        result_ref="draft-c",
+        expected_proposal_version=1,
+        payload_hash=proposal_hash(proposal),
+    )
+    raw = c_input.request.model_dump(
+        exclude={
+            "agent",
+            "route_id",
+            "thread_id",
+            "query",
+            "reply_to_request_id",
+            "invocation_id",
+        }
+    )
+    reviewer = ReviewerRequest(
+        **raw,
+        invocation_id="reviewer-c",
+        planner_invocation_id=c_input.request.invocation_id,
+        **saved.model_dump(),
+    )
+    return value, saved, reviewer
+
+
+def review_model(schema, prompt, data):
+    assert schema is ReviewAssessment
+    return ReviewAssessment(semantic_ok=True)
+
+
+def test_independent_review_and_graph_reach_pending_confirmation(
+    c_input, c_context, c_found
+):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    callback = IndependentReviewer(
+        review_model,
+        read_context=lambda v: c_context,
+        meal_evidence=lambda v: (c_input, c_found),
+        clock=lambda: NOW,
+    )
+    recorded = []
+    services = ReviewServices(
+        save=lambda v, old: saved,
+        validate=lambda v, s: RuleVerdict(
+            **s.model_dump(), passed=True, eligible_option_ids=["recipe-egg"]
+        ),
+        review_identity=lambda v, s: reviewer,
+        review=callback,
+        record=lambda *args: recorded.append(args),
+    )
+    outcome = build_review_graph(services).compile().invoke({"input": value})["outcome"]
+    assert outcome.ready and outcome.confirmable_option_ids == ["recipe-egg"]
+    assert len(recorded) == 1
+    # 保存/规则/记录全是内存替身，没有执行用户确认或数据库写入。
+
+
+@pytest.mark.parametrize(
+    "problem", ["identity", "hash", "version", "source", "steps", "expired"]
+)
+def test_review_blocks_invalid_evidence(c_input, c_context, c_found, problem):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    if problem == "identity":
+        reviewer = reviewer.model_copy(
+            update={"invocation_id": value.request.invocation_id}
+        )
+    elif problem == "hash":
+        reviewer = reviewer.model_copy(update={"payload_hash": "b" * 64})
+    elif problem == "version":
+        reviewer = reviewer.model_copy(update={"expected_proposal_version": 2})
+    elif problem == "source":
+        value.proposal.sources[0].version = "b" * 64
+    elif problem == "steps":
+        value.proposal.payload.options[0].steps = ["加入没有资料依据的花生。"]
+    elif problem == "expired":
+        c_context.inventory[0].expires_at = NOW
+    # 内容改动后模拟同一新草稿的真实哈希，确认不是仅靠哈希拦截。
+    if problem in {"source", "steps"}:
+        saved.payload_hash = proposal_hash(value.proposal)
+        reviewer.payload_hash = saved.payload_hash
+    result = IndependentReviewer(
+        review_model,
+        read_context=lambda v: c_context,
+        meal_evidence=lambda v: (c_input, c_found),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert not result.passed and not result.approved_option_ids
+
+
+def test_review_semantic_failure_blocks(c_input, c_context, c_found):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    result = IndependentReviewer(
+        lambda *a: ReviewAssessment(semantic_ok=False, issues=["来源不能支持该建议"]),
+        read_context=lambda v: c_context,
+        meal_evidence=lambda v: (c_input, c_found),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert not result.passed and result.issues[0].code == "SEMANTIC_REJECTED"
+
+
+@pytest.mark.parametrize(
+    "raw", ["适量", "2-3 个", "约100g", "300 ml （能浮起来）", "0g"]
+)
+def test_ambiguous_amount_not_guessed(raw):
+    assert parse_amount(raw) is None
+
+
+def test_current_health_limit_applies_before_meal(
+    c_request, c_context, c_found, c_input
+):
+    from fridge_agents.planning.turn import apply_current_conditions
+
+    request = c_request.model_copy(update={"query": "今晚不吃鸡蛋，以后偏好少盐。"})
+    value = c_input.model_copy(update={"request": request})
+    state = HealthHandler(
+        health_model(
+            {
+                "changes": {"preferences": ["少盐"]},
+                "field_quotes": {"preferences": "以后偏好少盐"},
+                "current_excluded_foods": ["鸡蛋"],
+                "current_quote": "今晚不吃鸡蛋",
+            }
+        ),
+        clock=lambda: NOW,
+    ).plan(request, c_context)
+    updated = apply_current_conditions(value, state)
+    assert planner()(updated, c_context, c_found).proposal is None
+    assert "excluded_foods" not in state["result"].proposal.payload.changes.model_dump()
+    assert "excluded_foods" not in c_input.conditions["c_planning"]
+    wrong = deepcopy(state)
+    wrong["request"] = request.model_copy(update={"request_id": "different-turn"})
+    with pytest.raises(ValueError):
+        apply_current_conditions(value, wrong)
+
+
+def test_runnable_offline_fixture():
+    from pathlib import Path
+
+    from fridge_agents.planning.demo import run_fixture
+
+    result = run_fixture(Path(__file__).parents[1] / "examples/c_planning.fixture.json")
+    assert result["external_requests"] == 0 and result["user_confirmed"] is False
+    assert result["review_outcomes"]["meal"]["ready"] is True
+    assert result["review_outcomes"]["health"]["ready"] is True
+
+
+def test_langchain_model_adapter_uses_structured_schema():
+    from fridge_agents.planning.models import LangChainStructuredModel
+
+    class FakeChatModel:
+        def with_structured_output(self, schema):
+            assert schema is HealthExtraction
+            return self
+
+        def invoke(self, messages):
+            assert messages[0]["role"] == "system" and messages[1]["role"] == "user"
+            return {}
+
+    assert (
+        LangChainStructuredModel(FakeChatModel())(
+            HealthExtraction, "instruction", {"query": "example"}
+        ).changes
+        is None
+    )
+
+
+def test_duplicate_inventory_cannot_double_count(c_input, c_context, c_found):
+    context = deepcopy(c_context)
+    context.inventory.append(deepcopy(context.inventory[0]))
+    assert planner()(c_input, context, c_found).error.code == "DUPLICATE_LOT"
+
+
+def test_repeated_material_cannot_reuse_stock(c_input, c_context, c_found):
+    found = deepcopy(c_found)
+    found.items[0].recipe["materials"].append({"name": "鸡蛋", "amount": "2 个"})
+    assert planner()(c_input, c_context, found).proposal is None
+
+
+def test_meal_preserves_rerank_order_when_soft_scores_tie(c_input, c_context, c_found):
+    found = deepcopy(c_found)
+    second = deepcopy(found.items[0])
+    second.recipe_id = "recipe-second"
+    second.score = 0.99
+    found.items.append(second)
+    facts = deepcopy(c_input.conditions["c_planning"]["recipe_facts"])
+    facts[second.recipe_id] = facts["recipe-egg"]
+    result = planner()(change_input(c_input, recipe_facts=facts), c_context, found)
+    assert result.proposal.payload.recommended_option_id == "recipe-egg"
+
+
+def test_review_can_approve_only_supported_option(c_input, c_context, c_found):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    bad = deepcopy(value.proposal.payload.options[0])
+    bad.option_id = "fabricated-option"
+    value.proposal.payload.options.append(bad)
+    saved.payload_hash = proposal_hash(value.proposal)
+    reviewer.payload_hash = saved.payload_hash
+    result = IndependentReviewer(
+        review_model,
+        read_context=lambda v: c_context,
+        meal_evidence=lambda v: (c_input, c_found),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert result.passed and result.approved_option_ids == ["recipe-egg"]
+    assert result.issues[0].field == "fabricated-option"
+
+
+def test_review_rejects_recommended_option_that_failed_verification(
+    c_input, c_context, c_found
+):
+    """推荐项被逐选项复核拒绝时不得仍以 passed=True 推荐出去。"""
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    bad = deepcopy(value.proposal.payload.options[0])
+    bad.option_id = "fabricated-option"
+    value.proposal.payload.options.append(bad)
+    value.proposal.payload.recommended_option_id = "fabricated-option"
+    saved.payload_hash = proposal_hash(value.proposal)
+    reviewer.payload_hash = saved.payload_hash
+    result = IndependentReviewer(
+        review_model,
+        read_context=lambda v: c_context,
+        meal_evidence=lambda v: (c_input, c_found),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert result.approved_option_ids == ["recipe-egg"]
+    assert result.passed is False
+    assert any(
+        item.code == "REVIEW_RECOMMENDATION_REJECTED"
+        for item in result.issues
+    )
+
+
+def test_health_temporary_hallucination_is_rejected(c_request, c_context):
+    request = c_request.model_copy(update={"query": "今晚吃鸡蛋。"})
+    result = HealthHandler(
+        health_model(
+            {"current_excluded_foods": ["番茄"], "current_quote": "今晚吃鸡蛋"}
+        ),
+        clock=lambda: NOW,
+    )(request, c_context)
+    assert result.error.code == "HEALTH_EVIDENCE_INVALID"
+
+
+@pytest.mark.parametrize("role", ["health", "meal"])
+def test_role_view_entrypoint_runs_from_other_directory(role, tmp_path):
+    """按角色视图统一走 `python -m fridge_agents.planning.demo --role`。"""
+    import json
+    import os
+    import subprocess
+    import sys
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "fridge_agents.planning.demo", "--role", role],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        timeout=30,
+        check=True,
+    )
+    output = json.loads(completed.stdout)
+    assert output["role"] == role
+    assert output["mode"] == "offline_fixture"
+    assert output["external_requests"] == 0 and output["user_confirmed"] is False
+    assert output["review_outcome"]["ready"] is True
+    assert output["result"]["proposal"]["kind"] == role
