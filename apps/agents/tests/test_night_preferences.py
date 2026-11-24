@@ -10,8 +10,6 @@ from decimal import Decimal
 from types import ModuleType
 
 import pytest
-from fridge_bridge.runtime import NightRequest
-
 from fridge_agents.errors import AgentFailure
 from fridge_agents.night import NightBatchRunner
 from fridge_agents.orchestration.preferences import (
@@ -25,6 +23,7 @@ from fridge_agents.orchestration.preferences import (
     build_night_handler,
     night_adapter,
 )
+from fridge_bridge.runtime import NightRequest
 
 
 def _request(evidence_ids, *, batch_id="night-batch", context_id="household-context"):
@@ -46,7 +45,9 @@ def _signal(value="清淡", stance="support"):
     return PreferenceSignal(key="cooking_preference", value=value, stance=stance)
 
 
-def _evidence(index, kind, *, day=None, signal=True, text=None, value="清淡", stance="support"):
+def _evidence(
+    index, kind, *, day=None, signal=True, text=None, value="清淡", stance="support"
+):
     occurred_at = datetime.fromisoformat("2026-11-01T20:00:00+08:00") + timedelta(
         days=index if day is None else day
     )
@@ -105,7 +106,9 @@ def test_four_evidence_kinds_are_distinguished_and_aggregated():
     assert result.effective_days == 3
     assert result.weak_evidence_count == 1
     assert result.strong_evidence_count == 3
-    assert result.candidates[0].support_evidence_ids == [item.evidence_id for item in evidence]
+    assert result.candidates[0].support_evidence_ids == [
+        item.evidence_id for item in evidence
+    ]
 
 
 def test_multiple_records_on_same_household_day_count_once():
@@ -128,7 +131,7 @@ def test_maturity_weight_changes_at_seven_days_and_volume_changes_score():
     more_evidence = aggregate_preferences(_batch(eight))
 
     assert immature.maturity_factor == Decimal("0.20")
-    assert mature.maturity_factor == Decimal("1")
+    assert mature.maturity_factor == Decimal(1)
     assert immature.candidates[0].score == Decimal("1.2000")
     assert mature.candidates[0].score == Decimal("7.00")
     assert more_evidence.candidates[0].score > mature.candidates[0].score
@@ -333,7 +336,7 @@ def test_single_supporting_evidence_in_mature_batch_is_not_enough():
     result = aggregate_preferences(_batch([*mature, lonely]))
     values = {candidate.value for candidate in result.candidates}
 
-    assert result.maturity_factor == Decimal("1")
+    assert result.maturity_factor == Decimal(1)
     assert "清淡" in values
     assert "重油" not in values
 
@@ -343,6 +346,30 @@ def test_accepted_only_never_produces_candidate():
     evidence = [_evidence(index, "recipe_accepted") for index in range(7)]
 
     assert aggregate_preferences(_batch(evidence)).candidates == []
+
+
+@pytest.mark.parametrize("unrelated_strong", [False, True])
+def test_weak_volume_cannot_create_candidate(unrelated_strong):
+    evidence = [
+        _evidence(index, "recipe_accepted", day=index % 7) for index in range(90)
+    ]
+    if unrelated_strong:
+        evidence.extend(
+            _evidence(100 + n, "recipe_prepared", day=n, value="微辣") for n in range(7)
+        )
+    result = aggregate_preferences(_batch(evidence))
+    assert "清淡" not in [item.value for item in result.candidates]
+
+
+def test_future_evidence_is_rejected_before_model():
+    evidence = [_evidence(0, "recipe_prepared", text="喜欢清淡")]
+    now = evidence[0].occurred_at - timedelta(seconds=1)
+    result = build_night_handler(
+        lambda _: _batch(evidence),
+        clock=lambda: now,
+        model_extractor=lambda _: pytest.fail("未来证据不应送模型"),
+    )(_request([evidence[0].evidence_id]))
+    assert result.error.code == "NIGHT_EVIDENCE_FUTURE"
 
 
 def test_opposing_evidence_is_not_reported_as_support():
@@ -366,8 +393,12 @@ def test_opposing_evidence_is_not_reported_as_support():
 
 def test_household_day_boundary_follows_configured_offset():
     """家庭自然日必须真的按配置偏移换算（P1：此前改偏移不影响结果）。"""
-    early = _evidence_at("2026-11-01T00:30:00+08:00", "recipe_prepared", evidence_id="e-a")
-    late = _evidence_at("2026-11-01T23:30:00+08:00", "recipe_prepared", evidence_id="e-b")
+    early = _evidence_at(
+        "2026-11-01T00:30:00+08:00", "recipe_prepared", evidence_id="e-a"
+    )
+    late = _evidence_at(
+        "2026-11-01T23:30:00+08:00", "recipe_prepared", evidence_id="e-b"
+    )
     batch = _batch([early, late])
 
     assert aggregate_preferences(batch).effective_days == 1
@@ -415,6 +446,4 @@ def test_one_failed_request_does_not_block_following(tmp_path):
     results = runner.run_once([first, second])
 
     assert [item.get("batch_id") for item in results] == ["batch-1", "batch-2"]
-    assert all(
-        item.get("response", {}).get("state") == "failed" for item in results
-    )
+    assert all(item.get("response", {}).get("state") == "failed" for item in results)

@@ -298,6 +298,9 @@ def _aggregate_preferences(
         oppose = values["oppose"]
         support_ids = values["support_evidence_ids"]
         oppose_ids = values["oppose_evidence_ids"]
+        # 弱接受记录不能仅凭数量生成推测；强证据必须支持当前候选。
+        if not any(active_by_id[eid].kind != "recipe_accepted" for eid in support_ids):
+            continue
         total = support + oppose
         if (
             total == 0
@@ -399,6 +402,8 @@ def build_night_handler(
                     "NIGHT_EVIDENCE_INVALID", "夜间证据正文校验失败"
                 ) from exc
             _validate_batch(request, batch)
+            if any(item.occurred_at > clock() for item in batch.evidence):
+                raise AgentFailure("NIGHT_EVIDENCE_FUTURE", "夜间证据不能来自未来")
             assert_live()
 
             extracted: tuple[ExtractedPreference, ...] = ()

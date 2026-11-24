@@ -16,6 +16,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 
 from fridge_agents.orchestration.tools import PlanningResult
+from fridge_agents.planning.evidence import numeric_quote_contains
 from fridge_agents.planning.models import HealthExtraction, StructuredModel
 from fridge_agents.planning.skills import load_skill
 
@@ -66,6 +67,13 @@ def build_health_graph(model: StructuredModel, *, clock=lambda: datetime.now(UTC
                 )
             }
         try:
+            if len(request.query) > 2000:
+                return {
+                    "result": PlanningResult(
+                        reply="请将本次画像要求缩短至 2000 字以内，以便完整保留原话。",
+                        missing_fields=["source_text_length"],
+                    )
+                }
             extracted = HealthExtraction.model_validate(
                 model(
                     HealthExtraction,
@@ -156,7 +164,7 @@ def build_health_graph(model: StructuredModel, *, clock=lambda: datetime.now(UTC
                 if quote not in query:
                     raise ValueError("引用不属于本轮")
                 value = getattr(changes, field)
-                if isinstance(value, str) and value not in quote:
+                if isinstance(value, str) and not numeric_quote_contains(value, quote):
                     raise ValueError("目标数字不在原话")
                 if isinstance(value, list) and any(item not in quote for item in value):
                     raise ValueError("列表变更不在原话")

@@ -22,7 +22,11 @@ from fridge_agents.orchestration.review import (
 )
 from fridge_agents.planning.health import HealthHandler
 from fridge_agents.planning.meal import MealPlanner, parse_amount
-from fridge_agents.planning.models import HealthExtraction, ReviewAssessment
+from fridge_agents.planning.models import (
+    HealthExtraction,
+    RankingPolicy,
+    ReviewAssessment,
+)
 from fridge_agents.planning.reviewer import IndependentReviewer
 from fridge_bridge.business import ContextResult, HealthChanges, proposal_hash
 from fridge_bridge.runtime import PlannerRequest, ReviewerRequest
@@ -372,20 +376,22 @@ def test_six_seven_days_change_only_soft_rank(c_input, c_context, c_found):
         "minutes": 15,
         "servings": 2,
     }
-    # 先让第一条有明确偏好，再让历史在七天时足以改变排序。
-    found.items[0].recipe["preference"] = ["清淡"]
+    # 历史仅改变软排序，不能盖过用户明确偏好。
+    facts["recipe-egg"]["minutes"] = 1
     for days, expected in [(6, "recipe-egg"), (7, "recipe-later")]:
         dates = [(NOW.date() - timedelta(days=n)).isoformat() for n in range(days)]
         value = change_input(
             c_input,
             recipe_facts=facts,
-            preferences=["清淡"],
+            preferences=[],
             history={
                 "effective_dates": dates + [dates[0]],
                 "preferred_recipe_ids": ["recipe-later"],
             },
         )
-        result = planner()(value, c_context, found)
+        result = MealPlanner(
+            policy=RankingPolicy(immature_history_weight=0.01), clock=lambda: NOW
+        )(value, c_context, found)
         assert result.proposal.payload.recommended_option_id == expected
         assert (
             planner()(
@@ -425,6 +431,213 @@ def review_values(c_input, c_context, c_found):
 def review_model(schema, prompt, data):
     assert schema is ReviewAssessment
     return ReviewAssessment(semantic_ok=True)
+
+
+@pytest.mark.parametrize(
+    "quoted,ok",
+    [
+        ("18000", False),
+        ("1800.5", False),
+        ("1800.0", True),
+        ("1800", True),
+        ("-1800", False),
+    ],
+)
+def test_health_numeric_evidence_uses_complete_number(c_request, c_context, quoted, ok):
+    query = f"以后每天热量目标{quoted}千卡"
+    result = HealthHandler(
+        health_model(
+            {
+                "changes": {"energy_kcal_target": "1800"},
+                "field_quotes": {"energy_kcal_target": query},
+            }
+        ),
+        clock=lambda: NOW,
+    )(c_request.model_copy(update={"query": query}), c_context)
+    assert (result.proposal is not None) is ok
+
+
+@pytest.mark.parametrize("expired", [True, False])
+def test_pantry_never_overrides_existing_lot(c_input, c_context, c_found, expired):
+    if expired:
+        c_context.inventory[0].expires_at = NOW - timedelta(seconds=1)
+    else:
+        c_context.inventory[0].quantity = None
+    result = planner()(change_input(c_input, pantry=["鸡蛋"]), c_context, c_found)
+    assert result.proposal is None
+    if not expired:
+        assert "inventory_quantity:鸡蛋" in result.missing_fields
+
+
+def test_explicit_preference_wins_over_mature_history(c_input, c_context, c_found):
+    second = deepcopy(c_found.items[0])
+    second.recipe_id = "recipe-history"
+    second.recipe["preference"] = ["重口"]
+    c_found.items[0].recipe["preference"] = ["清淡"]
+    c_found.items.append(second)
+    facts = deepcopy(c_input.conditions["c_planning"]["recipe_facts"])
+    facts[second.recipe_id] = deepcopy(facts["recipe-egg"])
+    result = planner()(
+        change_input(
+            c_input,
+            recipe_facts=facts,
+            preferences=["清淡"],
+            history={
+                "effective_dates": [
+                    (NOW.date() - timedelta(days=n)).isoformat() for n in range(10)
+                ],
+                "preferred_recipe_ids": [second.recipe_id],
+            },
+        ),
+        c_context,
+        c_found,
+    )
+    assert result.proposal.payload.recommended_option_id == "recipe-egg"
+
+
+def test_review_rechecks_deadline_after_model(c_input, c_context, c_found):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    current = [NOW]
+
+    def delayed(*args):
+        current[0] = reviewer.execution_not_after
+        return ReviewAssessment(semantic_ok=True)
+
+    verdict = IndependentReviewer(
+        delayed,
+        read_context=lambda _: c_context,
+        meal_evidence=lambda _: (c_input, c_found),
+        clock=lambda: current[0],
+    )(value, saved, reviewer)
+    assert not verdict.passed
+    assert verdict.approved_option_ids == []
+
+
+def test_review_does_not_send_history_or_unrelated_recipes(c_input, c_context, c_found):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    calls = []
+
+    def inspect(schema, prompt, data):
+        calls.append(data)
+        assert data["explicit_profile"] is None
+        assert "history" not in data["conditions"]
+        assert "recipe_facts" not in data["conditions"]
+        assert data["recipe"] == c_found.items[0].recipe
+        return ReviewAssessment(semantic_ok=True)
+
+    verdict = IndependentReviewer(
+        inspect,
+        read_context=lambda _: c_context,
+        meal_evidence=lambda _: (c_input, c_found),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert verdict.passed and len(calls) == 1
+
+
+def test_health_long_input_asks_without_model(c_request, c_context):
+    result = HealthHandler(
+        lambda *a: pytest.fail("oversized source called model"), clock=lambda: NOW
+    )(c_request.model_copy(update={"query": "字" * 2001}), c_context)
+    assert result.missing_fields == ["source_text_length"]
+
+
+def test_inventory_index_parses_lots_once_per_request(
+    c_input, c_context, c_found, monkeypatch
+):
+    import fridge_agents.planning.meal as module
+
+    original, calls = module.parse_amount, []
+
+    def measured(value):
+        calls.append(value)
+        return original(value)
+
+    monkeypatch.setattr(module, "parse_amount", measured)
+    facts = c_input.conditions["c_planning"]["recipe_facts"]
+    for index in range(1, 10):
+        candidate = deepcopy(c_found.items[0])
+        candidate.recipe_id = f"recipe-{index}"
+        c_found.items.append(candidate)
+        facts[candidate.recipe_id] = deepcopy(facts["recipe-egg"])
+    result = planner()(c_input, c_context, c_found)
+    assert len(result.proposal.payload.options) == 10
+    # 2 个批次一次解析 + 每个候选 2 个材料；候选增多不会重新解析库存。
+    assert len(calls) == 2 + 10 * 2
+
+
+def test_effective_inferences_need_current_profile_binding(c_input, c_context, c_found):
+    inferred = {"key": "cooking_preference", "value": "清淡", "evidence_ids": ["e1"]}
+    value = change_input(c_input, history={"effective_inferences": [inferred]})
+    assert planner()(value, c_context, c_found).error.code == "INFERENCE_SCOPE_MISMATCH"
+
+
+def test_reviewer_independently_rejects_numeric_substring(c_input, c_context, c_found):
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    request = c_input.request.model_copy(update={"query": "以后目标18000千卡"})
+    from fridge_bridge.business import (
+        HealthPayload,
+        ProposalCreate,
+        SourceRef,
+        Versions,
+    )
+
+    proposal = ProposalCreate(
+        kind="health",
+        payload=HealthPayload(
+            changes=HealthChanges(energy_kcal_target="1800"), source_text=request.query
+        ),
+        sources=[
+            SourceRef(
+                source_ref=request.request_id,
+                kind="user",
+                title="本轮原话",
+                observed_at=NOW,
+            )
+        ],
+        expected_versions=Versions(profile_version=2),
+    )
+    saved = saved.model_copy(update={"payload_hash": proposal_hash(proposal)})
+    reviewer = reviewer.model_copy(update={"payload_hash": saved.payload_hash})
+    value = value.model_copy(update={"request": request, "proposal": proposal})
+    verdict = IndependentReviewer(
+        lambda *a: pytest.fail("invalid number reached model"),
+        read_context=lambda _: c_context,
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert not verdict.passed
+
+
+def test_current_valid_inference_only_affects_soft_rank(c_input, c_context, c_found):
+    from fridge_bridge.business import InferredUpdate
+
+    inferred = InferredUpdate(
+        key="cooking_preference", value="清蒸", evidence_ids=["e1", "e2"]
+    )
+    c_context.profile.inferred = [inferred]
+    second = deepcopy(c_found.items[0])
+    second.recipe_id = "steamed"
+    second.recipe["preference"] = ["清蒸"]
+    c_found.items.append(second)
+    facts = deepcopy(c_input.conditions["c_planning"]["recipe_facts"])
+    facts["steamed"] = deepcopy(facts["recipe-egg"])
+    base = change_input(c_input, recipe_facts=facts)
+    assert (
+        planner()(base, c_context, c_found).proposal.payload.recommended_option_id
+        == "recipe-egg"
+    )
+    value = change_input(
+        base, history={"effective_inferences": [inferred.model_dump(mode="json")]}
+    )
+    assert (
+        planner()(value, c_context, c_found).proposal.payload.recommended_option_id
+        == "steamed"
+    )
+    assert (
+        planner()(
+            change_input(value, excluded_foods=["鸡蛋"]), c_context, c_found
+        ).proposal
+        is None
+    )
 
 
 def test_independent_review_and_graph_reach_pending_confirmation(
@@ -622,10 +835,7 @@ def test_review_rejects_recommended_option_that_failed_verification(
     )(value, saved, reviewer)
     assert result.approved_option_ids == ["recipe-egg"]
     assert result.passed is False
-    assert any(
-        item.code == "REVIEW_RECOMMENDATION_REJECTED"
-        for item in result.issues
-    )
+    assert any(item.code == "REVIEW_RECOMMENDATION_REJECTED" for item in result.issues)
 
 
 def test_health_temporary_hallucination_is_rejected(c_request, c_context):

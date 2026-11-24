@@ -4,7 +4,7 @@ import json
 from datetime import date
 from typing import Protocol
 
-from fridge_bridge.business import HealthChanges, Name, Text
+from fridge_bridge.business import HealthChanges, InferredUpdate, Name, Text
 from fridge_bridge.contracts import DTO, ID
 from pydantic import Field, model_validator
 
@@ -51,6 +51,9 @@ class PreferenceHistory(DTO):
     effective_dates: list[date] = Field(default_factory=list, max_length=366)
     preferred_recipe_ids: list[ID] = Field(default_factory=list, max_length=100)
     recent_recipe_ids: list[ID] = Field(default_factory=list, max_length=100)
+    effective_inferences: list[InferredUpdate] = Field(
+        default_factory=list, max_length=100
+    )
 
 
 class RankingPolicy(DTO):
