@@ -8,4 +8,4 @@ RUN pip install --no-cache-dir -r /build/agents/requirements.lock.txt agentarts-
 COPY apps/agents /build/agents
 RUN pip install --no-cache-dir --no-deps /build/agents
 ENV PYTHONUNBUFFERED=1
-CMD ["python", "-m", "fridge_agents.orchestration.serve"]
+CMD ["python", "-m", "fridge_agents.orchestration.transport.serve"]
