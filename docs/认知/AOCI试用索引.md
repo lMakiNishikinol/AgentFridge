@@ -12,6 +12,8 @@
 
 2026-11-24 补充：PR #44 已以 79c0391 合入 main，包含夜间偏好聚合及部署装配代码。候选工作树曾有的 T07 本地事务和④排序适配须以实际 main 源码核对，不能因候选测试或 PR 合并推断它们已接线；真实授权、云地联调及业务写回仍须独立验收。
 
+2026-11-24 再补充：PR #57（RAG → `apps/RAG`）、#53（agents 目录收敛：`orchestration/transport/`、`fridge_agents/night/`、`analysis/rag/js/`）、#51（C 的③④与独立复核，`src/fridge_agents/planning/`）已依次合入 main。合并后 main 实测：agents + nutrition-core `737 passed, 3 skipped`，`apps/RAG` `45 passed, 1 skipped`。这只是离线证据；真实模型、RAG、MCP/T04/T05/W11、数据库与 AgentArts 发布均未执行，`planning` 默认未装配在运行时，`--role` 入口仅重放固定样例。
+
 | 对象 | F 职责 | R 关系 | A 入口 | S 约束与证据状态 |
 | --- | --- | --- | --- | --- |
 | 主智能体 | 对话路由、局部协作、补问恢复 | ③④、T01、共享运行时 DTO | apps/agents/src/fridge_agents/orchestration/main.py | 已抽查 MainInput 的任务和上下文校验；不能据此宣称 W08 或跨进程恢复已交付 |
@@ -24,7 +26,7 @@
 | 对话辅助记忆 | 可选对话记忆，供后续评估接入 | chat worker、AgentArts Memory Space | docs/方案/智能体功能需求.md | 当前 main 不含曾在其他工作区验证的 AgentArts Memory 适配器；历史离线结果不证明当前后端已接线或已连接云端，记忆不替代 PostgreSQL 正式画像 |
 | 页面 | 用户交互与业务 API 接线 | FastAPI、任务及提案状态 | apps/frontend/src/app/router/router.tsx | 入口存在；页面占位与正式接线需分别核实 |
 | 公网中转 | 工具发现及调用中转 | 云端 Agent、本地 connector | apps/relay/relay_app/main.py；docs/开发/AgentArts高代码部署与云地联动.md | 不把 DTO、预留绑定或中转存在视为云地全链路验收 |
-| 菜谱 RAG | 数据采集、整理、向量检索 | DeepSeek、百炼、Milvus、④ | RAG/README.md；RAG/recipe_rag/models.py | 与开发用认知索引分开；AOCI 不进入菜谱检索结果，不替代 Milvus。检索卡及两阶段重排已通过 PR #50 合入 main（829e46d）；运行部署与当前数据需另行验证 |
+| 菜谱 RAG | 数据采集、整理、向量检索 | DeepSeek、百炼、Milvus、④ | apps/RAG/README.md；apps/RAG/recipe_rag/models.py | 与开发用认知索引分开；AOCI 不进入菜谱检索结果，不替代 Milvus。RAG 已随 PR #57 迁入 `apps/RAG`（原仓库根 `RAG/`，2026-11-24）；检索卡及两阶段重排经 PR #50 合入 main。运行部署、本机数据与配置迁移须按 apps/RAG/README.md 在维护窗口另行验收 |
 | 数据库 | 业务与中转持久化 | ORM、迁移、事务 | apps/backend/app/db/models.py；apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | 2026-11-21 曾只读核对本机业务库与 relay 库的 34 张表并建立表级认知；此历史快照不证明当前数据库与迁移一致 |
 | 接口及流程审查 | 记录已注册、预留和缺口 | W/T/R 契约、架构图、实现 | docs/审查/接口与流程图覆盖审查.md | 审查记录 W08/W10/W11 未注册；修改相关行为前重新查当前路由，不能仅引用历史结论 |
 
