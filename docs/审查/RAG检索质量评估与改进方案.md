@@ -164,7 +164,7 @@
 
 ⚠️ 1.2 会改变 `embedding_profile`，`store.ensure_schema` 会以 `MILVUS_SCHEMA_CONFLICT` 拒绝复用旧集合
 （`store.py:63-67`）。**必须新建集合（如 `af_recipes_v2`）并重新索引 605 条**，同步 `RAG_RECIPE_COLLECTION`
-与接口文档回执字段。按 [RAG/README.md](../../apps/RAG/README.md) 的约定，数据库/接口改动须先告知 A 再动代码。
+与接口文档回执字段。按 [apps/RAG/README.md](../../apps/RAG/README.md) 的约定，数据库/接口改动须先告知 A 再动代码。
 
 ### 批次二：两周，改检索结构
 

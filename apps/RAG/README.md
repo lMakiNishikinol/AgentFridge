@@ -26,9 +26,10 @@ Agent2 营养候选检索使用同一服务的 `POST /v1/nutrition/search` 与�
 保留可恢复备份；不要在服务读写文件时复制正在变化的数据。
 
 1. 安全复制原 `RAG/.env` 至 `apps/RAG/.env`，保持密钥不变；勿提交或打印密钥。
-2. 复制原 `RAG/data/` 至 `apps/RAG/data/`，核对文件后保留原副本。若配置了
-   `RAG_DATA_DIR` 或文件型 `RAG_MILVUS_URI`，先核实相对或绝对路径及实际数据位置。
-   旧目录的数据尚在而新默认目录不存在时，启动脚本会中止，避免误用空目录。
+2. 复制原 `RAG/data/` 至 `apps/RAG/data/`，核对文件后把旧副本**移出仓库根**（或改名为
+   `RAG/data.bak` 之外的位置）再删除。若配置了 `RAG_DATA_DIR` 或文件型 `RAG_MILVUS_URI`，
+   先核实相对或绝对路径及实际数据位置。启动脚本与默认配置在「旧 `RAG/data` 尚在而
+   新 `apps/RAG/data` 缺失」时会中止以免误用空目录，因此原位保留旧目录会持续阻断启动。
 3. 在新目录重建 `.venv`，不要复制旧虚拟环境：运行 `uv sync --locked --python 3.12`。
    更新终端工作目录、定时任务、IDE 和启动脚本的路径。
 4. Standalone Compose 的项目名仍为 `agentfridge-rag`；确认实际卷名与现有数据后

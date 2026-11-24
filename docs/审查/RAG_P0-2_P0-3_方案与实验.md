@@ -244,7 +244,7 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 
 未改动任何生产代码。`Recipe.embedding_text()` 与 `store.search` 的修改按
 [CONTRIBUTING](../../CONTRIBUTING.md) 另开分支提交；换集合名涉及数据库安排，按
-[RAG/README.md](../../apps/RAG/README.md) 的约定需先与 A 确认后再执行。
+[apps/RAG/README.md](../../apps/RAG/README.md) 的约定需先与 A 确认后再执行。
 
 ---
 

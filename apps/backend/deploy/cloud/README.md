@@ -44,7 +44,7 @@ docker compose --env-file ./env/compose.env up -d
 
 - **禁止 `docker compose down -v`**：会删除 `backend_data`（用户照片）与 `rag_data`（Milvus Lite 库），两者都是唯一副本。停服务只用 `docker compose down`。
 - postgres：`docker compose exec -T postgres pg_dump -U postgres -Fc <库名> > dump.pgc`
-- 菜谱向量：先停 rag 服务，再按 [RAG/README.md](../../../../apps/RAG/README.md) 用 `recipe_rag export` 导出（参数以该 README 为准）。
+- 菜谱向量：先停 rag 服务，再按 [apps/RAG/README.md](../../../../apps/RAG/README.md) 用 `recipe_rag export` 导出（参数以该 README 为准）。
 
 ## 6. 当前暴露面与已知未做（截至 2026-11-23）
 
