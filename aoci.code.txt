@@ -2,7 +2,7 @@
 
 ===/<repository>/===
 .gitattributes[FC5T]: F:统一文本检出行尾 | R:- | A:Git 属性 | S:LF 用于保持 AOCI 原始字节基线一致；二进制自动检测并保留
-.gitignore[FC4T]: F:忽略机器绑定的 Codex 配置和其备份 | R:- | A:Git 忽略规则 | S:不忽略正式 AOCI 资产
+.gitignore[FC4T]: F:忽略机器绑定的 Codex 配置及其备份、本机运行产物与旧 RAG 目录 | R:- | A:Git 忽略规则 | S:不忽略正式 AOCI 资产；旧 /RAG/ 仅为迁移窗口内的本机数据，搬迁完成即删该规则
 AGENTS.md[SG8S]: F:规定仓库协作交付目录与 AOCI 认知加载、创作及维护纪律 | R:code:aoci.meta.txt | A:Codex 仓库指令 | S:正式资产位于仓库根及 .aoci，AOCI 为交付副本；语义绑定真实证据与机器批次，压缩后重新加载且不得绕过恢复边界
 CONTRIBUTING.md[SG8M]: F:规定三人协作、职责、接口与交付审查 | R:code:.github/pull_request_template.md | A:团队协作规范 | S:全部产出先任务分支再 PR，仅 A 合并；Git 合并不等于平台发布和联调验收
 README.md[SG5T]: F:导航智能冰箱工程、职责和开发状态 | R:code:CONTRIBUTING.md,code:docs/README.md | A:仓库首页 | S:状态带历史日期，目录存在不证明实现；发布验收另留证
@@ -10,68 +10,17 @@ README.md[SG5T]: F:导航智能冰箱工程、职责和开发状态 | R:code:CON
 ===/<repository>/.github/===
 pull_request_template.md[SQ5T]: F:规定 PR 关联任务、验证及发布证据模板 | R:code:CONTRIBUTING.md | A:GitHub 新建 PR | S:至少一名非作者审查，仅 A 合并；废弃内容采用仅留档 Draft PR
 
-===/<repository>/RAG/===
-.env.example[FC5T]: F:提供 RAG 服务、模型、集合与两阶段检索参数模板 | R:code:RAG/init_env.py,code:RAG/recipe_rag/config.py | A:环境配置模板 | S:重排相关度阈值不是余弦阈值；凭据留本地，初始化不覆盖已有 .env
-.gitignore[FS4T]: F:排除 RAG 凭据、数据、缓存与常规及评估虚拟环境 | R:- | A:Git 忽略规则 | S:-
-README.md[SA7M]: F:说明菜谱采集整理、检索卡向量、重排闸门及迁移验收 | R:code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/service.py,code:RAG/eval/README.md | A:RAG 开发导航 | S:重排成功时结果顺序按重排而 score 仍为余弦；降级不施相关度闸门，模型和文本格式变更须新集合；历史样本结果不证明当前服务状态
-compose.yaml[OV7T]: F:部署带持久卷的 Milvus、etcd 与 MinIO | R:code:RAG/milvus.yaml,code:RAG/.env.example | A:Docker Compose | S:端口只绑定回环；初始化容器仅修正卷所有权，Milvus 等待依赖健康后启动
-init_env.py[XS4T]: F:从占位模板生成随机本地密码与 API 令牌 | R:code:RAG/.env.example | A:main | S:独占创建 .env，存在时原样保留
-init_milvus.py[OP7S]: F:初始化并严格核对预留菜谱和指南集合 | R:code:RAG/docs/knowledge-schema-v0.1.md | A:main; ensure_collection | S:不重建冲突集合；模型维度与版本绑定描述；仅接受指定 HNSW COSINE 索引，区别于当前菜谱库入口
-milvus.yaml[FS6T]: F:启用 Milvus 认证及受限管理指标 | R:code:RAG/compose.yaml | A:Milvus user.yaml | S:由 Compose 只读挂载
-pyproject.toml[FV5T]: F:声明 RAG Python 依赖与测试入口 | R:code:RAG/recipe_rag/__main__.py | A:uv 项目配置 | S:Python 限制为3.12；共享契约包从本地 editable 引用
-start_rag.ps1[OV5T]: F:顺序启动本地 RAG 环境与检索服务 | R:code:RAG/compose.yaml,code:RAG/pyproject.toml | A:PowerShell 启动脚本 | S:每步非零立即停止；锁定依赖并等待容器健康，最终前台运行 API
-uv.lock[FV4L]: F:锁定 RAG Python 依赖及跨平台分辨结果 | R:code:RAG/pyproject.toml | A:uv sync --locked | S:Python3.12，桥接契约保留相对 editable 引用
-Dockerfile[OV6T]: F:构建以 Milvus Lite 本地文件提供菜谱检索 API 的镜像 | R:code:apps/backend/deploy/cloud/requirements/rag.txt,code:RAG/recipe_rag/__main__.py | A:仓库根构建上下文；8092 检索服务 | S:默认数据位于 /data，本镜像不运行 etcd 或 MinIO；镜像构建不证明已有索引或部署成功
-
-===/<repository>/RAG/docs/===
-knowledge-schema-v0.1.md[SA5M]: F:定义预留指南和知识片段结构及审核发布约定 | R:code:RAG/init_milvus.py | A:知识规范 v0.1 | S:这是预留规范，不能将当前菜谱采集结果视为已审核指南或保存规则
-批量菜谱采集验收.md[TQ5T]: F:记录菜系采集、去重和真实检索的带日期验收 | R:code:RAG/recipe_rag/inventory.py | A:2026-11-09 验收记录 | S:602 道分类导出与605条向量记录口径不同，包含3条早期未分类样本；未逐菜实做或独立评测
-
-===/<repository>/RAG/examples/===
-recipe.json[FA3T]: F:提供拔丝土豆五字段菜谱样例 | R:code:RAG/recipe_rag/models.py | A:示例 JSON | S:-
-
-===/<repository>/RAG/recipe_rag/===
-__init__.py[LA1T]: F:声明稳定菜谱输出契约的包 | R:- | A:recipe_rag | S:-
-__main__.py[EA7S]: F:提供菜谱采集、整理、索引、重嵌入、检索及服务命令 | R:code:RAG/recipe_rag/reindex.py,code:RAG/recipe_rag/service.py,code:RAG/recipe_rag/migration.py | A:python -m recipe_rag | S:search 的 min-relevance 是重排阈值，0 关闭阈值；采集无结果、批处理失败或配额未达返回非零，serve 单 worker，错误脱敏
-agent2.py[IA5T]: F:为高代码工作流调用菜谱检索 HTTP 服务 | R:code:RAG/recipe_rag/api.py,code:RAG/recipe_rag/models.py | A:RecipeRagClient.search | S:禁跟随重定向，使用 Bearer 令牌；非200和响应校验失败转换为 RagError
-api.py[EN7T]: F:暴露菜谱、营养与健康检查 API | R:code:RAG/recipe_rag/service.py,code:RAG/recipe_rag/models.py | A:create_app | S:仅存活检查免鉴权；令牌至少32字符且恒时比较；响应禁止缓存并附请求标识
-batch.py[AW6M]: F:按菜系配额并发采集两站并持久保存进度 | R:code:RAG/recipe_rag/crawler.py,code:RAG/recipe_rag/regional.py | A:RegionalCollector.run | S:跨站共用锁与菜名去重；每次接受原子保存检查点；被封禁或 robots 不可用时停止对应来源
-batch_process.py[AW6S]: F:有界并发整理已采集批次并增量写入向量库 | R:code:RAG/recipe_rag/providers.py,code:RAG/recipe_rag/store.py | A:process | S:1至8 workers、每批1至10道；身份鉴权错误立即终止；普通失败本轮不重复排队
-config.py[FC7T]: F:读取并校验菜谱和营养集合、模型与重排参数 | R:code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/rerank.py | A:Settings.from_env; profile_for | S:菜谱向量 profile 绑定 recipe-card-v1；菜谱和营养集合须不同；模型及重排凭据限官方 HTTPS 主机，相关数据目录锚定 RAG 根
-crawler.py[IN6M]: F:按公开站点规则抽取带来源哈希的菜谱 | R:code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/regional.py | A:PublicPages.get; crawl; extract_recipe | S:白名单 HTTPS、禁重定向、robots 验证失败关闭；单页限2MB，逐站至少间隔2秒
-curation.py[AA7S]: F:以规范菜名元数据去重并选择较完整配方 | R:code:RAG/recipe_rag/regional.py,code:RAG/recipe_rag/store.py | A:curate; classify_names | S:原事实不改写；apply 要求采集整理已结束，保留比例低于65%拒绝，删除前备份
-files.py[PR5T]: F:提供原子 JSON、文本和类型校验 JSONL 存取 | R:- | A:atomic_text; read_jsonl; write_jsonl | S:同目录临时文件 flush/fsync 后替换；Windows 权限冲突最多8次重试，最终清理临时文件
-international.py[AA6M]: F:分阶段采集国际家常菜并进行普通厨房适用审查 | R:code:RAG/recipe_rag/batch.py,code:RAG/recipe_rag/providers.py | A:collect_international; merge_international | S:暂存避免覆盖中餐进度；审核绑定内容哈希；合并前要求所有采集整理结束并重新验证
-inventory.py[TQ6T]: F:核对来源、事实、菜名、向量并导出分类验收报告 | R:code:RAG/recipe_rag/curation.py,code:RAG/recipe_rag/store.py | A:acceptance | S:九类中餐须超过500道且各类非零；国际菜不计中餐目标；向量库与文档集合及元数据必须完全一致
-migration.py[PR7S]: F:导入导出带 profile 和校验尾部的 JSONL 快照 | R:code:RAG/recipe_rag/store.py,code:RAG/recipe_rag/providers.py | A:export_snapshot; import_snapshot | S:先完整验证文件再打开目标库写入；拒绝重复身份、截断、校验或 profile 不符；导出拒绝已有路径
-models.py[DA7S]: F:定义五字段菜谱、来源、文档及双阶段检索契约 | R:- | A:Recipe; RecipeDocument; SearchRequest; SearchData | S:检索卡只含菜名菜系口味及前八项主料，不含步骤；重排时结果顺序与 cosine score 含义分离；阈值为空取默认、零关闭过滤；来源及文档摘要分别校验
-nutrition.py[PA7S]: F:建立并查询营养参考目录的食品身份向量 | R:code:RAG/recipe_rag/providers.py,code:RAG/init_milvus.py | A:NutritionIndex; index_nutrition | S:仅参考目录，索引不包含营养数值；按目录哈希及生熟状态隔离，检索前核对目录规模；要求 FLAT COSINE
-pipeline.py[AW5T]: F:串联检查点驱动的菜谱整理与增量向量入库 | R:code:RAG/recipe_rag/providers.py,code:RAG/recipe_rag/store.py | A:summarize; index | S:整理按来源哈希及模型跳过，入库按结果哈希和来源跳过；逐项持久化以支持重跑
-providers.py[IA7S]: F:调用 DeepSeek 整理和百炼向量并验证结果 | R:code:RAG/recipe_rag/config.py,code:RAG/recipe_rag/models.py | A:Summarizer; Embeddings; validate_vector | S:模型不可改写菜谱事实；批次索引必须完整唯一；向量有限非零且维度匹配，缓存绑定 profile 与文本哈希
-regional.py[KA6S]: F:解析菜系页面材料步骤并筛选家常菜 | R:code:RAG/recipe_rag/models.py | A:parse_aichaxun; parse_zuocaicai; household_recipe | S:页面菜系冲突和步骤编号缺失拒绝；长度上限依据完整菜谱 JSON 而非短检索卡；菜名归一仅用于去重，稀有原料及过短配方拒绝
-service.py[AA7T]: F:协调向量召回、重排闸门及营养身份检索 | R:code:RAG/recipe_rag/store.py,code:RAG/recipe_rag/rerank.py,code:RAG/recipe_rag/nutrition.py | A:RetrievalService.search; search_nutrition | S:召回至少 top_k 条后按重排分排序并仅凭最高分判断闸门；重排失败回退向量顺序且不应用闸门，hit 的 score 仍是余弦；查询向量不缓存，资源初始化失败时关闭
-store.py[PA7S]: F:管理菜谱集合结构、入库、过滤检索和导出 | R:code:RAG/recipe_rag/config.py,code:RAG/recipe_rag/models.py | A:RecipeStore; open_milvus | S:严格核对 profile、字段和 FLAT COSINE，冲突要求新集合；JSON 限60000字节，按 profile 隔离；召回 limit 可大于 top_k，score 为向量相似度
-reindex.py[AP7T]: F:读取源集合并按当前检索卡重算向量写入目标集合 | R:code:RAG/recipe_rag/store.py,code:RAG/recipe_rag/providers.py | A:reindex | S:源目标集合必须不同；逐批最多十条重新向量化，保留文档事实并按 ID upsert；中途失败可能留下部分目标数据，不删除源集合
-rerank.py[IA7T]: F:调用百炼重排端点并将分数按输入顺序返回 | R:code:RAG/recipe_rag/config.py,code:RAG/recipe_rag/service.py | A:Reranker.score | S:一次请求不自动重试；返回索引必须为完整唯一整数，分数必须有限且在零到一，错误交调用层降级，不传回凭据
-
-===/<repository>/RAG/schemas/===
-recipe.schema.json[FA5S]: F:声明公开五字段菜谱 JSON Schema | R:code:RAG/recipe_rag/models.py | A:Recipe schema | S:拒绝额外字段；可空字段仍要求提供
-
 ===/<repository>/apps/===
-README.md[SG4T]: F:说明 apps 各模块资产归属与协作 | R:code:CONTRIBUTING.md | A:apps 导航 | S:开头仅说明目录的描述为早期状态，使用前核对模块当前实现
+README.md[SG4T]: F:说明 apps 各模块资产归属与分工 | R:code:CONTRIBUTING.md | A:apps 导航 | S:开头「各目录只有说明」为早期状态，使用前核对模块当前实现；RAG 行指向 apps/RAG
 
 ===/<repository>/apps/agents/===
 .gitignore[FS4T]: F:排除智能体环境、凭据及构建缓存 | R:- | A:Git 忽略规则 | S:允许提交 .env.example
-Dockerfile[OV5T]: F:构建安装共享契约、营养核心与智能体包的 Python 运行镜像 | R:code:apps/agents/requirements.lock.txt,code:apps/agents/src/fridge_agents/orchestration/serve.py | A:Docker build; python -m fridge_agents.orchestration.serve | S:镜像安装 AgentArts SDK 0.1.10 并从环境指定的工厂装配；文件未声明非 root 用户或持久卷，不能据此视为安全部署与恢复已完成
+Dockerfile[OV5T]: F:构建安装共享契约、营养核心与智能体包的 Python 运行镜像 | R:code:apps/agents/requirements.lock.txt,code:apps/agents/src/fridge_agents/orchestration/transport/serve.py | A:Docker build; python -m fridge_agents.orchestration.transport.serve | S:镜像安装 AgentArts SDK 0.1.10 并从环境指定工厂装配；CMD 模块路径随目录整改变更，发布前必须重建镜像；未声明非 root 用户或持久卷，不能据此视为安全部署
 Dockerfile.dockerignore[FS5T]: F:限定运行镜像可复制的源码与契约 | R:code:apps/agents/Dockerfile | A:Dockerfile 专属构建忽略 | S:默认全部排除再放行三个包；过滤环境文件及本地运行资产
-README.md[SA6S]: F:说明主编排子图、互斥检索、恢复和 AgentArts 部署边界 | R:code:apps/agents/src/fridge_agents/deploy/factory.py,code:apps/agents/src/fridge_agents/orchestration/main.py | A:智能体开发导航 | S:部署工厂无参数默认拒绝启动，平台可信身份、TLS及持久恢复待验收；③④⑤未注入维持禁用，文件checkpoint单写者
-pyproject.toml[FV5T]: F:声明智能体运行依赖、构建和三个命令入口 | R:code:apps/agents/src/fridge_agents/cli.py,code:apps/agents/src/fridge_agents/orchestration/serve.py | A:hatchling; fridge-agents; fridge-agentarts; fridge-orchestration-demo | S:Python限定3.12，可选 AgentArts SDK 固定0.1.10
+README.md[SA6S]: F:说明主编排子图、互斥检索、恢复、部署边界与目录职责 | R:code:apps/agents/src/fridge_agents/deploy/factory.py,code:apps/agents/src/fridge_agents/orchestration/main.py | A:智能体开发导航 | S:部署工厂无参数默认拒绝启动，平台可信身份、TLS 及持久恢复待验收；③④⑤未注入维持禁用；编号目录一律不得新建，判据见 docs/目录结构规约.md
+pyproject.toml[FV5T]: F:声明智能体运行依赖、构建和三个命令入口 | R:code:apps/agents/src/fridge_agents/cli.py,code:apps/agents/src/fridge_agents/orchestration/transport/serve.py | A:hatchling; fridge-agents; fridge-agentarts; fridge-orchestration-demo | S:Python 限定 3.12，可选 AgentArts SDK 固定 0.1.10；fridge-agentarts 指向 transport.serve，改名后不重装包则控制台脚本失效
 requirements.lock.txt[FV4T]: F:记录 Windows CPython3.12 测试依赖版本快照 | R:code:apps/agents/pyproject.toml | A:pip requirements | S:版本固定但非跨平台哈希锁；本地包须先安装
 deploy.env.example[FC5T]: F:提供部署工厂、模型、授权、媒体和业务适配的离线配置模板 | R:code:apps/agents/src/fridge_agents/deploy/settings.py,code:apps/agents/src/fridge_agents/deploy/factory.py | A:部署环境变量 | S:仅配置环境不能解除工厂默认启动门禁；静态授权仅供联调，不填写真实凭据
-
-===/<repository>/apps/agents/agent2/===
-菜谱RAG接入方式.md[SA5S]: F:说明 agent2 通过授权检索服务查询菜谱 | R:code:RAG/recipe_rag/api.py,code:RAG/recipe_rag/models.py | A:agent2 接入说明 | S:云端回环不能访问本机服务；重排成功时命中按重排分排序而score仍是余弦，文中分数排序说明与当前实现有差异
-营养参考库字段提案.md[SA5T]: F:说明已确认营养目录基准、来源及 Milvus 接入 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json | A:营养参考接入指南 | S:每100克可食部；来源缺值保留空，具体商品以包装为依据
 
 ===/<repository>/apps/agents/data/===
 catalog.json[FA4T]: F:提供 USDA 生茄子参考目录 | R:code:apps/agents/data/provenance.json | A:Catalog 参考输入 | S:参考数据不代表图像测量
@@ -85,7 +34,7 @@ fridge-common.catalog.json[FA5L]: F:保存常用食材及生熟包装状态的�
 fridge-common.sources.csv[FA4M]: F:记录营养目录逐条原始数值、单位与来源对照 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json | A:来源核对 CSV | S:原始食部比例不能代替已确认可食重量
 
 ===/<repository>/apps/agents/docs/===
-RAG接入与使用.md[SA5S]: F:说明②文档导入、条件检索与原文回答链 | R:code:apps/agents/src/fridge_agents/analysis/rag/chain.py | A:文档 RAG 使用指南 | S:首版为2-step，未实现自适应重检索或混合检索
+RAG接入与使用.md[SA5S]: F:说明②文档导入、条件检索与原文回答链 | R:code:apps/agents/src/fridge_agents/analysis/rag/chain.py | A:文档 RAG 使用指南 | S:首版为 2-step，未实现自适应重检索或混合检索；百炼桥接脚本已移入 analysis/rag/js/
 RAG验证记录_20261108.md[TQ4T]: F:记录文档 RAG 的真实调用和离线测试边界 | R:code:apps/agents/docs/RAG接入与使用.md | A:2026-11-08 验证 | S:不涉及库存写入及云端发布
 edge单帧操作脚本_20261115.md[SH5T]: F:说明事件包校验与历史单帧重放操作 | R:code:apps/agents/scripts/run_edge_vision.py | A:单帧操作指南 | S:没有 live 模式；重放及包校验不证明后端受理或入库
 两个子智能体开发说明.md[SA5S]: F:介绍①②独立子图的安装调用与边界 | R:code:apps/agents/src/fridge_agents/cli.py | A:B 子图开发指南 | S:历史首版说明，公共契约接线及 AgentArts 部署须另核对
@@ -104,6 +53,10 @@ edge单帧操作脚本_20261115.md[SH5T]: F:说明事件包校验与历史单帧
 食品分析加固与数据库接口审阅_20261109.md[SA5S]: F:记录②保存判断加固和三项数据能力审阅 | R:code:apps/agents/src/fridge_agents/analysis/graph.py | A:②加固审阅记录 | S:独立拒绝判断不能因资料错误隐藏；历史本地验证不证明后端上线
 食品分析数据能力接口卡_待双方确认_20261109.md[SA5L]: F:汇集②营养、保存规则和快照接口的讨论与冻结 | R:code:apps/agents/docs/食品分析消费适配交付_20261110.md | A:数据能力接口卡 | S:第十四节冻结优先；早期草案不是正式公共 Schema 或可调用端点
 食品分析消费适配交付_20261110.md[SA5S]: F:说明固定资料消费、共享算术和交接边界 | R:code:apps/agents/src/fridge_agents/analysis/handoff.py | A:②消费交付说明 | S:原始字符串输入；可信授权由受控调用层提供，本地模型通过不证明真实授权
+README.md[SQ4T]: F:按使用接线与历史验证分类索引智能体文档 | R:code:apps/agents/README.md,code:docs/README.md | A:智能体文档导航 | S:带日期的审查与验证只代表当时版本，不能作为当前部署、权限或端到端通过的证明
+目录结构规约.md[SQ6M]: F:规定 apps/agents 目录按功能模块划分并给出新增能力与禁止项判据 | R:code:apps/agents/src/fridge_agents/planning/README.md,code:apps/agents/src/fridge_agents/night/runner.py | A:目录规约 | S:禁止 agentN 或按人编号目录，一条命令可跑的能力用 python -m 或 project.scripts；可执行脚本不放 examples；第 6 节登记的未收口项不代表已完成
+菜谱RAG接入方式.md[SA5S]: F:说明 agent2 通过授权检索服务查询菜谱 | R:code:apps/RAG/recipe_rag/api.py,code:apps/RAG/recipe_rag/models.py | A:agent2 接入说明 | S:云端回环不能访问本机服务；重排成功时命中按重排分排序而 score 仍是余弦，文中分数排序说明与当前实现有差异
+营养参考库字段提案.md[SA5T]: F:说明已确认营养目录基准、来源及 Milvus 接入 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json | A:营养参考接入指南 | S:每 100 克可食部；来源缺值保留空，具体商品以包装为依据；迁移后命令在 apps/RAG 下执行
 
 ===/<repository>/apps/agents/examples/===
 analysis_rag_request.json[TA3T]: F:提供熟鸡胸肉保存资料检索请求样例 | R:- | A:analysis RAG 样例 | S:无重量，不推算到期日期
@@ -116,6 +69,7 @@ choice-selection.example.json[TA3T]: F:展示摘要绑定会话中的明确记�
 edge_single_frame_request.json[TH3T]: F:展示事件身份、裁剪帧与私有媒体引用绑定 | R:code:apps/agents/scripts/run_edge_vision.py | A:单帧参数样例 | S:example_only，绑定示例不代表真实受理
 leftover_request.json[TA3T]: F:提供明确剩菜确认与完整烹调冷链历史样例 | R:code:apps/agents/src/fridge_agents/analysis/leftovers.py | A:剩菜 CLI 输入示例 | S:历史时间固定，不应作为当前食品事实
 nutrition_choice_demo.py[TA4T]: F:以模拟 HTTP 演示候选发现及明确选择分析 | R:code:apps/agents/src/fridge_agents/analysis/local_choice.py | A:run_demo | S:拦截真实 HTTP，合成数据不证明后端确认
+c_planning.fixture.json[FA3T]: F:提供③④与独立复核离线演示的脱敏固定样例 | R:code:apps/agents/src/fridge_agents/planning/demo.py | A:--fixture | S:固定时钟与合成资料，example.org 与重复摘要不是公开来源证据；不能用于生产兜底
 
 ===/<repository>/apps/agents/scripts/===
 check_handoff.py[TQ5S]: F:离线核对 B/C 工具、运行时和预留机器契约 | R:code:packages/bridge-contracts/schemas/business_v0.2.json | A:check_handoff | S:预留接口不得标启用；fixture 成功不证明云地联通
@@ -123,7 +77,7 @@ check_vision_quality.py[TQ4T]: F:隔离运行本 checkout 的智能体离线测�
 evaluate_vision.py[TQ4T]: F:评测已保存视觉预测并写新报告 | R:code:apps/agents/src/fridge_agents/vision/evaluation.py | A:main | S:不覆盖输入或旧结果，外部请求为零
 nutrition_choice_files.py[XA5T]: F:提供工作区内 discover/select 文件操作入口 | R:code:apps/agents/src/fridge_agents/analysis/choice_files.py | A:main | S:所有 JSON 顶层须为对象；输出须全新且与输入分离，不访问数据库或 RAG
 run_edge_vision.py[TH6S]: F:校验事件包并可选重放历史视觉响应 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:main | S:仅离线；可信绑定显式传入，输出临时目录整体发布；受理与入库标记始终为否
-setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:拒绝C盘工作区和工作区外 Python；缓存留工作区，安装失败立即停止
+setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:默认使用 apps/agents/.venv 并允许 -Python 覆盖；缓存留工作区，安装失败立即停止
 vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
 
 ===/<repository>/apps/agents/src/fridge_agents/===
@@ -147,29 +101,24 @@ tools.py[IA5T]: F:构造冻结视图及本地目录的只读 LangChain 查询工
 
 ===/<repository>/apps/agents/src/fridge_agents/analysis/rag/===
 __init__.py[LA1T]: F:声明文档 RAG 引用模块 | R:- | A:analysis.rag | S:不参与营养数值计算
-bailian_bridge.mjs[IS7T]: F:在隔离 Node 进程解析官方 CLI 认证并调用百炼 | R:code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:stdin JSON action | S:认证不经 stdout；配置和模块须在工作区；限北京官方域名并绑定已检查端点，禁重定向
 chain.py[AA7T]: F:检索证据后调用回答模型并核验摘录引用 | R:code:apps/agents/src/fridge_agents/analysis/rag/retriever.py,code:apps/agents/src/fridge_agents/analysis/rag/prompts.py | A:FoodRagService.invoke | S:缺条件或无命中不调用回答模型；引用须匹配本轮完整段落且不重复，任一失败清空全部答案及引用
 embeddings.py[IA6T]: F:适配 LangChain 文档与查询向量接口 | R:code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:BailianEmbeddings | S:文档与查询编码分开，单文本4000字符，每批20条；响应索引、维度及数值必须完整有效
 ingest.py[AA6T]: F:按完整段落构造带条件的本地 JSON 向量索引 | R:code:apps/agents/src/fridge_agents/analysis/rag/schemas.py | A:load_corpus; build_index | S:过长段落拒绝而不截断；付费调用前校验输出路径，全部向量成功才替换索引；fixture 显式放行
 prompts.py[FA5T]: F:定义只允许证据完整段落摘录的回答提示词 | R:code:apps/agents/src/fridge_agents/analysis/rag/chain.py | A:ANSWER_PROMPT | S:问题和资料均为数据；不得改写、补营养数字、推算日期或宣称安全
 retriever.py[KA6T]: F:先按食品和保存条件筛选，再按余弦分数召回 | R:code:apps/agents/src/fridge_agents/analysis/rag/ingest.py | A:FoodRetriever.load; search | S:索引与查询编码约定须一致；正文条件来源哈希需匹配；任何相关缺条件阻止付费查询，不用泛化指南替代
 schemas.py[DA6S]: F:定义资料章节、编码配置、索引、查询和引用契约 | R:code:apps/agents/src/fridge_agents/analysis/rag/vectors.py | A:KnowledgeCorpus; VectorIndex; RagResult | S:章节正文与路径互斥；章节和片段身份唯一，向量维度有效；来源URL序列化为字符串供 checkpoint
-transport.py[IS6T]: F:通过隔离子进程复用 CLI 认证调用百炼桥接 | R:code:apps/agents/src/fridge_agents/analysis/rag/bailian_bridge.mjs | A:BailianConnection | S:不返回凭据；inspect 后绑定端点；超时、异常退出和错误对象均脱敏转为 AgentFailure
+transport.py[IS6T]: F:通过隔离子进程复用 CLI 认证调用百炼桥接 | R:code:apps/agents/src/fridge_agents/analysis/rag/js/bailian_bridge.mjs | A:BailianConnection | S:不返回凭据；inspect 后绑定端点；按 js/ 子目录解析桥接脚本；超时、异常退出和错误对象均脱敏转为 AgentFailure
 vectors.py[KA5T]: F:校验非零向量并稳定计算余弦相似度 | R:- | A:validate_vector; cosine | S:拒绝布尔及非有限数；先缩放再归一化避免极端平方溢出，结果夹在正负1
 
 ===/<repository>/apps/agents/src/fridge_agents/orchestration/===
 __init__.py[LA1T]: F:声明主编排构建器包 | R:- | A:orchestration | S:-
-adapters.py[IR8M]: F:提供业务 MCP、菜谱检索及持久工具执行适配 | R:code:apps/agents/src/fridge_agents/orchestration/checkpoints.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:StreamableMCPClient; ToolExecutor | S:先登记稳定执行与操作ID；未知写入先按原操作对账，仅明确 NOT_STARTED 才重试；同逻辑ID不同内容拒绝，跨worker认领仍归业务租约
-agentarts.py[EA7T]: F:将 AgentArts SDK 入口分发到运行时五类操作 | R:code:apps/agents/src/fridge_agents/orchestration/runtime.py | A:create_agentarts_app | S:先由注入 authorize 校验并返回可信 Invocation；同步运行放入线程，SDK 装配不替代平台授权
 checkpoints.py[PR7S]: F:原子持久保存 LangGraph checkpoint 与 pending writes | R:code:apps/agents/src/fridge_agents/orchestration/main.py | A:FileCheckpointSaver | S:默认序列化仅放行具名契约模型；不可替换记录使用独占硬链接且冲突拒绝；只适合单任务执行者，worker租约另管
 demo.py[TA4S]: F:以固定样例验证④并行或依赖读取及本地持久编排 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py | A:run_demo | S:不调用真实视觉或业务工具；读取重叠仅证明本地固定样例
 graph.py[AW7M]: F:构建设备识图分析、显式对话路由和 night 基础图 | R:code:apps/agents/src/fridge_agents/orchestration/tools.py | A:build_device_graph; build_chat_graph; build_night_graph | S:设备仅单一名称明确且无剩菜确认缺口才分析；保留①观察及②失败；有草稿或推测时保留 response=None 供后处理
 main.py[AW8M]: F:构建唯一对话入口、局部协作、补问及提案后处理 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py,code:apps/agents/src/fridge_agents/orchestration/review.py | A:build_main_graph; MainReply | S:补答须当前等待回合且输入版本加一、请求及调用ID全新；补答后清空旧草稿；图回执不等于W08持久受理或W11业务确认
 meal.py[AW8M]: F:编排④互斥并行或上下文依赖检索并汇合规划 | R:code:apps/agents/src/fridge_agents/orchestration/tools.py | A:build_meal_graph; MealServices; RecipeSearchData | S:并行预知查询且多前驱汇合一次；依赖路径先核上下文再检索；作用域及版本须匹配；retrieval 可选，重排结果顺序不能按余弦 score 重排
-night.py[AW6T]: F:逐项调用夜间批次并持久保存已成功回执 | R:code:apps/agents/src/fridge_agents/orchestration/runtime.py,code:apps/agents/src/fridge_agents/orchestration/checkpoints.py | A:NightBatchRunner.run_once | S:能力未启用不登记批次；同批内容冲突拒绝，仅成功结果固化，单项失败不阻断其余批次
 review.py[AW8M]: F:构建保存草稿、规则判定、独立复核及一次修订图 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py | A:build_review_graph | S:全程绑定提案版本哈希；复核调用身份独立且批准项不超规则合格集合；修订同提案加一版本，最多一次；ready不代表用户确认
 runtime.py[AR8M]: F:提供对话回合重放、补答恢复、复核和夜间调用层 | R:code:apps/agents/src/fridge_agents/orchestration/main.py,code:apps/agents/src/fridge_agents/orchestration/graph.py | A:AgentRuntime | S:同请求异内容拒绝；执行期限阻止新运行；夜间未知提交保留推测并对账，过期仅走只读reconcile；默认内存checkpoint及进程锁不能代替业务租约
-serve.py[EV5T]: F:装配环境指定工厂并启动 AgentArts 应用 | R:code:apps/agents/src/fridge_agents/orchestration/agentarts.py | A:main | S:工厂必须返回 runtime 与 authorize，环境值为模块:函数
 tools.py[IA7S]: F:将①②子图及③④⑤处理函数绑定内部工具 | R:code:apps/agents/src/fridge_agents/analysis/graph.py,code:apps/agents/src/fridge_agents/vision/graph.py | A:build_orchestration_tools | S:未注入能力显式未启用；草稿类型与节点匹配，night证据不能超授权批次；图内 DTO不赋业务写权限
 preferences.py[KA8L]: F:按夜间授权证据聚合成熟度与偏好推测并构造处理器 | R:code:packages/bridge-contracts/src/fridge_bridge/runtime.py,code:apps/agents/src/fridge_agents/orchestration/tools.py | A:aggregate_preferences; build_night_handler; night_adapter | S:证据正文须绑定请求批次、上下文、画像版本和全部引用；接受仅为弱证据，失效墓碑阻止复活；零参入口未配置 provider 时禁用，commit 和 reconcile 未接线
 
@@ -839,7 +788,7 @@ script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alem
 README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
 
 ===/<repository>/docs/===
-README.md[SG6T]: F:按任务导航需求、接口、视觉交接与部署证据 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:文档导航 | S:24 路径26操作及 W04 预留为历史口径，当前注册能力应核 OpenAPI 与源码；文档和预留字段不证明真实链路验收
+README.md[SG5T]: F:按任务导航需求、接口、视觉交接、部署与认知索引 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:文档导航 | S:Web 统计以 27 路径 29 操作为准，旧的 24 路径 26 操作是当轮口径；文档与预留字段不证明真实链路验收
 
 ===/<repository>/docs/协作/===
 BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
@@ -864,24 +813,28 @@ verify_local_pipeline.py[XQ6L]: F:分两套已安装环境执行边缘识图目�
 
 ===/<repository>/docs/审查/===
 业务后端接口与需求对齐审查_20261116.md[SQ6T]: F:记录路由前端DTO与新版流程的修正及待接线能力 | R:code:docs/接口规范/接口规范_v0.1.md,code:docs/方案/智能体功能需求.md | A:十一月十六日接口审查 | S:24路径26操作是当时注册事实；预留W08及工具不代表闭环；218项后端为一次性隔离库，16项中转未含五项数据库测试，不能外推今日状态
-接口与流程图覆盖审查.md[SQ7T]: F:对照用户设备夜间流程列明接口表达覆盖、缺失字段与验收场景 | R:code:docs/架构/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:接口覆盖审查 | S:文档及DTO预留不等于路由注册或真实验收；Router无需新增用户入口，实时视频无需包装MCP；补图证据与用户明确再次识图须分开
-RAG_P0-2_P0-3_方案与实验.md[SQ6M]: F:记录菜谱检索卡、两阶段重排和相关度闸门的对照实验与实施 | R:code:RAG/eval/bakeoff.py,code:RAG/eval/gate_probe.py,code:RAG/recipe_rag/service.py | A:2026-11-23方案与实验记录 | S:24个可回答及8个库外样本仅支持有限结论；默认0.20实测误拒2条，阈值仍待扩样校准，历史方案与实施记录须区分
-RAG检索质量评估与改进方案.md[SQ6M]: F:记录菜谱检索基线评估、库外探针及分批改进建议 | R:code:RAG/eval/README.md,code:docs/审查/RAG_P0-2_P0-3_方案与实验.md | A:2026-11-23 RAG质量审查 | S:24题由源菜谱生成且生成模型与判官同源，分数不代表线上质量；旧版无重排描述为评估时状态，后续实现须核源码
+接口与流程图覆盖审查.md[SQ6S]: F:对照用户设备夜间流程列明接口覆盖、缺失字段与验收场景 | R:code:docs/架构/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:接口覆盖审查 | S:文档与 DTO 预留不等于路由注册或真实验收；2026-11-24 状态更新节优先于旧结论，W04—W06 已注册而 W08/W10/W11 仍未注册
+RAG_P0-2_P0-3_方案与实验.md[SQ6M]: F:记录菜谱检索卡、两阶段重排和相关度闸门的对照实验与实施 | R:code:apps/RAG/eval/bakeoff.py,code:apps/RAG/eval/gate_probe.py,code:apps/RAG/recipe_rag/service.py | A:2026-11-23 方案与实验记录 | S:24 个可回答及 8 个库外样本仅支持有限结论；默认 0.20 实测误拒 2 条，阈值仍待扩样校准；路径已改为 apps/RAG，历史方案与实施记录须区分
+RAG检索质量评估与改进方案.md[SQ6M]: F:记录菜谱检索基线评估、库外探针及分批改进建议 | R:code:apps/RAG/eval/README.md,code:docs/审查/RAG_P0-2_P0-3_方案与实验.md | A:2026-11-23 RAG 质量审查 | S:24 题由源菜谱生成且生成与判官同模型，分数不代表线上质量；适配器路径已改为 orchestration/transport/adapters.py
+夜间偏好复核与契约提案_20261122.md[SQ5T]: F:汇总结论⑤的两轮复核问题、修复分支与拟议契约字段 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:apps/agents/src/fridge_agents/orchestration/preferences.py | A:2026-11-24 审查记录 | S:拟议字段未决策前不改契约与机器 Schema；修复在分支 feat/a-agentarts-deploy-20261121，合入前不能当主干状态
+实现完整性与多智能体架构审查_20261119.md[SQ6M]: F:记录需求条目到实现与测试的覆盖矩阵及缺口清单 | R:code:docs/方案/智能体功能需求.md | A:2026-11-19 实现审查 | S:矩阵描述的是当时版本，勾选不等于当前已实现；P 级建议与缺陷须区分，修订前先核当前源码
 
 ===/<repository>/docs/开发/===
-AgentArts高代码部署与云地联动.md[SO7S]: F:规定高代码运行时、业务中转connector边界和三链路部署验证步骤 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:高代码部署指南 | S:Agent不直连业务库，浏览器不持云凭据；主图与night共用运行时；SDK协议须共同验证，离线测试和虚线规划不证明云地联通；未知写入复用原标识对账
-开发与联调记录.md[SQ6M]: F:按日期保留数据迁移、离线回归与真实联调的环境结果和限制 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | A:开发验证时间线 | S:不同日期与重复复跑不混计；旧MySQL隔离备份不代表物理擦除；历史5433及迁移head是当时环境事实，不能推断当前实例或云端运行
+AgentArts高代码部署与云地联动.md[SO7S]: F:规定高代码运行时、业务中转 connector 边界和三链路部署验证步骤 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:高代码部署指南 | S:Agent 不直连业务库，浏览器不持云凭据；本文是步骤与边界，部署结果见上云部署记录；离线测试和虚线规划不证明云地联通；未知写入复用原标识对账
+开发与联调记录.md[SQ6M]: F:按日期保留数据迁移、离线回归、部署与真实联调的环境结果和限制 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | A:开发验证时间线 | S:不同日期与重复复跑不混计；分支未合入 main 的结论单独标明；历史 5433 与迁移 head 是当时环境事实，不能推断当前实例或云端运行
+AgentArts上云与云服务器部署记录_20261121.md[SQ5S]: F:记录云服务器四容器上线、镜像推送、运行时授权失败与存储能力判定 | R:code:docs/开发/AgentArts高代码部署与云地联动.md,code:apps/backend/deploy/cloud/compose.yaml | A:2026-11-21 部署记录 | S:运行时因账号工作空间未授权未创建；环境仅 HTTP 且未做云地联调；除镜像 digest 与容器状态外均须复核，Git 合并不等于云端已发布
 
 ===/<repository>/docs/归档/===
 README.md[SG3T]: F:通过固定Git提交链接导航历史方案和交接归档 | R:- | A:历史文档导航 | S:历史内容用于追溯，当前开发遵循现行需求和接口
 
 ===/<repository>/docs/接口规范/===
 接口规范_v0.1.md[SN8M]: F:定义Web及运维接口身份、状态、幂等版本和页面数据协议 | R:code:apps/backend/docs/openapi_v0.1.json,code:docs/接口规范/跨业务通信契约_v0.2.md | A:Web接口规范 | S:W04单图受理、W05详情及W06人工确认已注册；列表、仅补图未预留，W08与W10/W11尚未启用；202仅表示受理，未知营养不补零，确认规则须另验实现
-跨业务通信契约_v0.2.md[SN8M]: F:定义W/T/R跨业务字段、身份、幂等、期限和流程覆盖状态 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:business-0.2契约 | S:W04单图受理及人工确认有本地实现，补拍与W08/W10/W11仍预留；按回合受理、租约恢复与选项确认是目标，未知写入按原操作对账；第10节保留历史预留状态，不能覆盖第6节现行描述
+跨业务通信契约_v0.2.md[SN8M]: F:定义 W/T/R 跨业务字段、身份、幂等、期限和流程覆盖状态 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:business-0.2 契约 | S:W04 单图受理及人工确认有本地实现，补拍与 W08/W10/W11 仍预留；夜间拟议字段未决策前不改本契约与机器 Schema；按回合受理、租约恢复与选项确认是目标；第 10 节保留历史预留状态，不覆盖第 6 节现行描述
 
 ===/<repository>/docs/方案/专题/===
-主编排程序开发方案.md[SA7S]: F:记录主图双路径、补问恢复、复核与SDK已实现扩展点及接线验收 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:主编排实施方案 | S:固定样例及本地SDK测试不证明真实云地业务验收；③④⑤真实处理仍占位，W08/worker/W11由业务后端另行接线；夜间未知提交恢复只对账且过期不重发
-菜谱初审与异步编排.md[SA6T]: F:明确④图内双路径、Milvus规则初审及持久任务试点的分工验收 | R:code:docs/方案/智能体功能需求.md | A:④并发试点专题 | S:TypeSafe Jev不等于JEPA，前者保留调研、后者仅离线视觉实验；新颖度不能替代可行性和确认守卫，W08持久worker仍待实现
+主编排程序开发方案.md[SA5S]: F:记录主图双路径、补问恢复、复核与 SDK 已实现扩展点及接线验收 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:主编排实施方案 | S:固定样例及本地 SDK 测试不证明真实云地业务验收；③④⑤真实处理仍占位，W08/worker/W11 由业务后端另行接线；表中模块路径以 orchestration/transport 与 night/runner 为准
+菜谱初审与异步编排.md[SA5T]: F:明确④图内双路径、Milvus 规则初审及持久任务试点的分工验收 | R:code:docs/方案/智能体功能需求.md | A:④并发试点专题 | S:TypeSafe Jev 不等于 JEPA，前者保留调研、后者仅离线视觉实验；新颖度不能替代可行性与确认守卫；W08 持久 worker 仍待实现
+边缘视觉方案.md[SA5T]: F:记录门口取放边界、契约投影、真实批次结果与已知问题 | R:code:docs/审查/接口与流程图覆盖审查.md | A:2026-11-24 视觉专题 | S:156/224 与真实批次结果只代表该轮样本；6 条已知问题未关闭；单帧设计不证明云端识图或人工确认已联调
 
 ===/<repository>/docs/方案/===
 智能体功能需求.md[SB8M]: F:规定设备对话夜间三链路、A/B/C职责及五智能体的功能验收 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:docs/架构/README.md | A:功能需求基线 | S:家庭共用画像，默认成年人统一数值目标留空；每物体一次初始识图；先筛可行再排序，不足七个有效自然日降低历史影响；接受为弱证据，纠正删除重算；临时条件不直接转长期设置
@@ -889,13 +842,13 @@ README.md[SG3T]: F:通过固定Git提交链接导航历史方案和交接归档 
 
 ===/<repository>/docs/架构/===
 README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源码及导出图 | R:code:docs/架构/智能冰箱_单对话入口完整架构.mmd | A:架构图导航 | S:图表示目标架构，待开发或可选节点须依实际实现验收；补图关联原事件，再次识图需用户显式操作
-智能冰箱_单对话入口完整架构.mmd[SG6S]: F:以Mermaid展示主对话设备夜间及共享基础设施的目标架构 | R:code:docs/架构/README.md | A:四分区架构图源码 | S:仅主对话有用户入口，R01/review/night为内部调用；限制器具候选和OBS接入仍规划，不把连线当已交付能力
+智能冰箱_单对话入口完整架构.mmd[SG6S]: F:以 Mermaid 展示主对话、设备、夜间及共享基础设施的目标架构 | R:code:docs/架构/README.md | A:四分区架构图源码 | S:仅主对话有用户入口，R01/review/night 为内部调用；限制器具候选和 OBS 接入仍规划，不把连线当已交付能力；菜谱检索服务源码位于 apps/RAG
 智能冰箱_定时任务入口.mmd[SW5T]: F:描绘本地清理与night偏好提取写回及确认的目标流程 | R:code:docs/方案/智能体功能需求.md | A:定时入口图源码 | S:制作食用有效评价按自然日计数，接受弱证据；限制器具候选属扩展待开发；同批及写入标识复用，旧画像版本拒绝
 智能冰箱_用户输入入口.mmd[SW6T]: F:描绘唯一主对话受理、内部规划、复核及用户确认的目标路径 | R:code:docs/接口规范/跨业务通信契约_v0.2.md | A:用户输入图源码 | S:临时条件与长期确认分开；补问挂起原步骤，修订最多一次且新版本重验；W11为用户凭据明确确认，不由规划或复核代替
 智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
 
 ===/<repository>/docs/认知/===
-AOCI试用索引.md[SG4T]: F:保存带日期和有限证据范围的人工系统地图 | R:code:docs/认知/README.md,code:apps/agents/deploy/termux/night_local/core.py | A:试用认知索引 | S:人工地图不替代正式 Whole-Index；PR 合入、合成测试、真实接线与部署验收分别判断，正式状态以工具为准
+AOCI试用索引.md[SG4T]: F:保存带日期和有限证据范围的人工系统地图 | R:code:docs/认知/README.md,code:apps/agents/deploy/termux/night_local/core.py | A:试用认知索引 | S:人工地图不替代正式 Whole-Index；PR 合入、合成测试、真实接线与部署验收分别判断；#57/#53/#51 后的实测只代表离线，正式状态以工具为准
 README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
 
 ===/<repository>/packages/bridge-contracts/===
@@ -928,19 +881,6 @@ decimal_engine.py[KD8S]: F:按冻结策略校验定点输入、换算基准单�
 policies.py[CD6T]: F:解析两套完整冻结算术版本并隔离Decimal上下文 | R:code:packages/nutrition-core/src/fridge_nutrition/types.py | A:LEGACY; ANALYSIS; resolve; verify_versions | S:T06精度28四位HALF_EVEN，分析精度50两位HALF_UP；版本组合须完整相等，未知或混搭拒绝；新Context不继承调用方traps、flags或舍入
 types.py[DD5T]: F:定义纯算术食品基准数量密度营养及错误结果的冻结数据类型 | R:- | A:Versions; Item; Result; NutritionError | S:不承载授权目录或数据库事实；raw_items保存原始字符串副本，不能由输出反推资料精度
 
-===/<repository>/RAG/eval/===
-README.md[SQ5T]: F:说明菜谱检索评估流程、固定样本结果及复现实验 | R:code:RAG/eval/build_golden.py,code:RAG/eval/bakeoff.py | A:RAG 评估导航 | S:问题与参考来自同源菜谱、仅24题且生成与评审同模型，分数不可直接外推线上；固定样本不应每次重生成
-bakeoff.py[TQ6M]: F:对照菜谱文本变体、生成问题向量及重排指标 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/models.py,code:RAG/recipe_rag/store.py | A:questions; embed; eval; all | S:使用本地缓存、百炼向量及可选远端重排；缓存仅按长度判断复用，改样本或文本后须显式更新缓存；实验指标不证明线上效果
-build_golden.py[TQ5S]: F:从分菜系抽取的菜谱生成固定检索问题与参考答案 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:--samples; --seed | S:问题和答案共享源菜谱措辞，命中率存在偏高风险；脚本覆盖 golden 文件并调用远端模型，不应每次评测重生成
-common.py[TA4T]: F:提供菜谱评估的环境加载、上下文格式化与报告写入 | R:code:RAG/eval/golden_questions.json | A:load_env; render_recipe; write_report; stamp | S:从 RAG/.env 填充尚未设置的环境变量；报告写至 data/eval，重复名称会覆盖原文件
-gate_probe.py[TQ5S]: F:对比检索文本逐题排名并探测重排分数阈值 | R:code:RAG/eval/bakeoff.py,code:RAG/eval/common.py | A:main; rerank | S:依赖预先生成的向量与问题文件，向百炼发送问题和候选文本；输出实验分布不能替代生产闸门验收
-golden_questions.json[FQ4M]: F:保存菜谱检索评估的问题、参考答案及来源菜谱身份 | R:code:RAG/eval/score_ragas.py,code:RAG/eval/verify_live.py | A:24 条 dish 与 constraint 问答样例 | S:来源身份用于排名核验，固定样例分数不能代表全量真实用户需求
-negative_probe.py[TQ4T]: F:比较库外问题与库内对照的向量检索命中和分数 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:main; OUT_OF_CORPUS; IN_CORPUS_CONTROL | S:通过现有 collection 只读检索并调用向量服务；脚本叙述的历史默认阈值不能代替当前服务配置
-probe_store.py[TQ4S]: F:统计菜谱集合字段覆盖、重复情况与检索文本长度 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:main | S:查询最多16384条并依赖非空结果；只读集合不证明全量已审核或采集完整
-requirements-eval.txt[FV4T]: F:声明独立 RAG 评估环境的模型评判与数据库依赖 | R:code:RAG/eval/score_ragas.py,code:RAG/eval/verify_live.py | A:pip requirements | S:评估依赖不进入生产锁定依赖；verify_live 另需安装本地 bridge-contracts
-score_ragas.py[TQ5M]: F:调用实际检索与模型回答并用六项 RAGas 指标评分 | R:code:RAG/eval/common.py,code:RAG/recipe_rag/store.py | A:main; retrieve; generate_answer | S:访问真实向量与模型服务，产生网络调用和费用；逐指标异常记空及错误，评分输出含问题、参考答案和回答
-verify_live.py[TQ5T]: F:对真实菜谱检索路径评估排名、闸门拒答及重排降级 | R:code:RAG/eval/golden_questions.json,code:RAG/eval/negative_probe.py,code:RAG/recipe_rag/service.py | A:main | S:同一正样例分别关闭与启用闸门，库外样例另测；调用实际向量及重排服务，降级次数必须单独报告
-
 ===/<repository>/apps/agents/deploy/agentarts/===
 README.md[SO5T]: F:说明 AgentArts 备用部署入口被移除和恢复前验收条件 | R:code:apps/agents/src/fridge_agents/deploy/factory.py | A:AgentArts 部署导航 | S:旧方案使用临时目录不能跨重启恢复；平台身份、TLS、持久卷及目标架构须另行验收
 
@@ -958,16 +898,16 @@ core.py[KA8M]: F:在手机端按有效日、证据强弱与一致性聚合结构
 
 ===/<repository>/apps/agents/src/fridge_agents/deploy/===
 __init__.py[LA1T]: F:声明 AgentArts 部署装配包 | R:- | A:fridge_agents.deploy | S:不代替识图分析及编排业务实现
-auth.py[IS8M]: F:按调用身份登记校验入口、作用域并授权单图媒体 | R:code:apps/agents/src/fridge_agents/deploy/media.py,code:apps/agents/src/fridge_agents/orchestration/agentarts.py | A:build_authorizer; StaticAuthorizationRegistry | S:未登记及越权失败；resume 双侧核对，R01 单图绑定授权摘要；静态登记仅联调且平台身份来源须另行核实
-factory.py[AW8M]: F:装配模型、业务工具、主图与夜间适配器及授权回调 | R:code:apps/agents/src/fridge_agents/deploy/auth.py,code:apps/agents/src/fridge_agents/deploy/settings.py,code:apps/agents/src/fridge_agents/orchestration/runtime.py | A:build; make_read_context | S:build 无显式 Settings 即拒绝启动，部署入口尚未验收；未配置能力不注入假处理器，文件 checkpoint 不证明平台持久恢复
+auth.py[IS8M]: F:按调用身份登记校验入口、作用域并授权单图媒体 | R:code:apps/agents/src/fridge_agents/deploy/media.py,code:apps/agents/src/fridge_agents/orchestration/transport/agentarts.py | A:build_authorizer; StaticAuthorizationRegistry | S:未登记及越权失败；resume 双侧核对，R01 单图绑定授权摘要；静态登记仅联调且平台身份来源须另行核实
+factory.py[AW8M]: F:装配模型、业务工具、主图与夜间适配器及授权回调 | R:code:apps/agents/src/fridge_agents/deploy/auth.py,code:apps/agents/src/fridge_agents/deploy/settings.py,code:apps/agents/src/fridge_agents/orchestration/runtime.py | A:build; make_read_context | S:build 无显式 Settings 即拒绝启动，部署入口尚未验收；未配置能力不注入假处理器，文件 checkpoint 不证明平台持久恢复；工具客户端取自 orchestration.transport.adapters
 media.py[IS7T]: F:下载授权媒体并以摘要校验后保存在本地 | R:code:apps/agents/src/fridge_agents/deploy/auth.py | A:MediaFetcher.fetch; checked_host; release | S:仅 HTTPS 白名单且禁用户凭据，大小受限并核对 SHA-256；可复用相同摘要文件，删除副本失败不阻断识别
 models.py[IA7M]: F:以 HTTPS 适配视觉、聊天和向量模型调用 | R:code:apps/agents/src/fridge_agents/vision/providers.py,code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:HttpVisionProvider.describe; BailianHttpConnection.call | S:只允许官方北京 HTTPS 域名，视觉按图片字节判断类型并限5MiB，返回模型须匹配；inspect 只报告配置不证明远端认证可用
 settings.py[FC7S]: F:读取部署模型、授权、媒体、MCP 和检索环境配置 | R:code:apps/agents/src/fridge_agents/deploy/media.py,code:apps/agents/src/fridge_agents/deploy/factory.py | A:Settings.from_env; Settings.entry_flags | S:必填项缺失即失败，媒体路径须位于工作区；启用 MCP 或 RAG 时分别要求凭据，密钥不进入 repr；静态授权登记仅联调
 smoke.py[TQ4T]: F:构造注入配置的运行时并输出能力开关 | R:code:apps/agents/src/fridge_agents/deploy/factory.py,code:apps/agents/src/fridge_agents/deploy/settings.py | A:main; summary | S:仅检查配置和装配，不启动 SDK 或调用外部服务，不能证明真实部署
 
 ===/<repository>/apps/backend/deploy/cloud/===
-README.md[SV6T]: F:说明云服务器单机 Compose 的环境、迁移、卷和验收边界 | R:code:apps/backend/deploy/cloud/compose.yaml,code:apps/backend/deploy/cloud/nginx.site.conf | A:云服务器运行手册 | S:PostgreSQL 使用外部卷，照片和向量数据使用持久卷；服务不自动执行迁移，禁止 down -v；历史运行状态不证明当前云地联通
-compose.yaml[OV6T]: F:编排 PostgreSQL、业务后端、中转及菜谱检索容器 | R:code:apps/backend/Dockerfile,code:apps/relay/Dockerfile,code:RAG/Dockerfile | A:docker compose | S:PostgreSQL 复用外部卷；业务、relay 和 RAG 端口只绑定回环，业务图片目录与 RAG 数据单独挂卷；启动不自动迁移
+README.md[SV6T]: F:说明云服务器单机 Compose 的环境、迁移、卷和验收边界 | R:code:apps/backend/deploy/cloud/compose.yaml,code:apps/backend/deploy/cloud/nginx.site.conf | A:云服务器运行手册 | S:PostgreSQL 使用外部卷，照片与向量数据用持久卷；服务不自动迁移，禁止 down -v；RAG 构建入口已改为 apps/RAG/Dockerfile；历史运行状态不证明当前云地联通
+compose.yaml[OV6T]: F:编排 PostgreSQL、业务后端、中转及菜谱检索容器 | R:code:apps/backend/Dockerfile,code:apps/relay/Dockerfile,code:apps/RAG/Dockerfile | A:docker compose | S:PostgreSQL 复用外部卷；业务、relay 和 RAG 端口只绑定回环，业务图片目录与 RAG 数据单独挂卷；启动不自动迁移；RAG 的 dockerfile 指向 apps/RAG/Dockerfile
 nginx.site.conf[ON6T]: F:配置云服务器静态站点和业务 API 反向代理 | R:code:apps/backend/deploy/cloud/compose.yaml | A:Nginx server 站点片段 | S:仅监听 HTTP 80；API 保留路径并关闭缓冲供 SSE 使用，assets 找不到返回404；注释提到可选 MCP 但没有对应 location
 
 ===/<repository>/apps/backend/deploy/cloud/env/===
@@ -984,3 +924,98 @@ README.md[SH6T]: F:交接门口视觉链路、复验结果及 C 的标定与缺�
 
 ===/<repository>/docs/协作/视觉交接/evidence/===
 20261123.json[TH5L]: F:记录十段视觉回放的逐动作标签、分阶段命中及视频摘要与云模型调用统计 | R:code:docs/协作/视觉交接/README.md,code:docs/协作/视觉交接/复验与接手清单.md | A:2026-11-23 分阶段证据表 | S:原始视频为合成俯拍；guard 159次受理与review 156次回放及五张云复测不同范围，JSON不包含人工确认写库和批次检查原始证据
+
+===/<repository>/apps/RAG/===
+.env.example[FC5T]: F:提供 RAG 服务、模型、集合与两阶段检索参数模板 | R:code:apps/RAG/init_env.py,code:apps/RAG/recipe_rag/config.py | A:环境配置模板 | S:重排相关度阈值不是余弦阈值；凭据留本地，初始化不覆盖已有 .env
+.gitignore[FS4T]: F:排除 RAG 凭据、数据、缓存与常规及评估虚拟环境 | R:- | A:Git 忽略规则 | S:-
+Dockerfile[OV6T]: F:构建以 Milvus Lite 本地文件提供菜谱检索 API 的镜像 | R:code:apps/backend/deploy/cloud/requirements/rag.txt,code:apps/RAG/recipe_rag/__main__.py | A:仓库根构建上下文；8092 检索服务 | S:构建上下文必须是仓库根且 COPY 源路径以 apps/RAG 前缀，云端 compose 的 dockerfile 指向本文件；默认数据位于 /data，本镜像不跑 etcd 或 MinIO；构建成功不证明已有索引或部署
+README.md[SA7M]: F:说明菜谱采集整理、检索卡向量、重排闸门及从仓库根 RAG 迁入 apps/RAG 的切换步骤 | R:code:apps/RAG/recipe_rag/models.py,code:apps/RAG/recipe_rag/service.py,code:apps/RAG/eval/README.md | A:RAG 开发导航 | S:源码迁移不含 .env、data 与虚拟环境，须在维护窗口人工搬迁且旧 data 原位保留会中止启动；重排成功时结果顺序按重排而 score 仍为余弦，降级不施闸门；模型或文本格式变更须新集合
+compose.yaml[OV7T]: F:部署带持久卷的 Milvus、etcd 与 MinIO | R:code:apps/RAG/milvus.yaml,code:apps/RAG/.env.example | A:Docker Compose | S:目录迁移不改变项目名 agentfridge-rag 与卷名，切换前须核对实际卷；端口只绑定回环；初始化容器仅修正卷所有权，Milvus 等待依赖健康后启动
+init_env.py[XS4T]: F:从占位模板生成随机本地密码与 API 令牌 | R:code:apps/RAG/.env.example | A:main | S:旧 <repo>/RAG/.env 尚存时拒绝生成新凭据并要求先安全复制；独占创建 .env，存在时原样保留
+init_milvus.py[OP7S]: F:初始化并严格核对预留菜谱和指南集合 | R:code:apps/RAG/docs/knowledge-schema-v0.1.md | A:main; ensure_collection | S:不重建冲突集合；模型维度与版本绑定描述；仅接受指定 HNSW COSINE 索引，区别于当前菜谱库入口
+milvus.yaml[FS6T]: F:启用 Milvus 认证及受限管理指标 | R:code:apps/RAG/compose.yaml | A:Milvus user.yaml | S:由 Compose 只读挂载；目录迁移后绑定挂载路径随之改变，重建容器前须核对一致
+pyproject.toml[FV5T]: F:声明 RAG Python 依赖与测试入口 | R:code:apps/RAG/recipe_rag/__main__.py | A:uv 项目配置 | S:Python 限制为 3.12；共享契约包以 ../../packages/bridge-contracts 相对 editable 引用
+start_rag.ps1[OV5T]: F:顺序启动本地 RAG 环境与检索服务 | R:code:apps/RAG/compose.yaml,code:apps/RAG/pyproject.toml | A:PowerShell 启动脚本 | S:每步非零立即停止；锁定依赖并等待容器健康，最终前台运行 API；旧 <repo>/RAG/data 尚存而新数据目录缺失时先中止
+uv.lock[FV4L]: F:锁定 RAG Python 依赖及跨平台分辨结果 | R:code:apps/RAG/pyproject.toml | A:uv sync --locked | S:Python 限定 3.12；桥接契约以 ../../packages 相对 editable 引用
+
+===/<repository>/apps/RAG/docs/===
+knowledge-schema-v0.1.md[SA5M]: F:定义预留指南和知识片段结构及审核发布约定 | R:code:apps/RAG/init_milvus.py | A:知识规范 v0.1 | S:这是预留规范，不能将当前菜谱采集结果视为已审核指南或保存规则
+批量菜谱采集验收.md[TQ5T]: F:记录菜系采集、去重和真实检索的带日期验收 | R:code:apps/RAG/recipe_rag/inventory.py | A:2026-11-09 验收记录 | S:602 道分类导出与 605 条向量记录口径不同，包含 3 条早期未分类样本；未逐菜实做或独立评测
+
+===/<repository>/apps/RAG/eval/===
+README.md[SQ5T]: F:说明菜谱检索评估流程、固定样本结果及复现实验 | R:code:apps/RAG/eval/build_golden.py,code:apps/RAG/eval/bakeoff.py | A:RAG 评估导航 | S:问题与参考来自同源菜谱、仅 24 题且生成与评审同模型，分数不可直接外推线上；固定样本不应每次重生成
+bakeoff.py[TQ6M]: F:对照菜谱文本变体、生成问题向量及重排指标 | R:code:apps/RAG/eval/common.py,code:apps/RAG/recipe_rag/models.py,code:apps/RAG/recipe_rag/store.py | A:questions; embed; eval; all | S:使用本地缓存、百炼向量及可选远端重排；缓存仅按长度判断复用，改样本或文本后须显式更新缓存；实验指标不证明线上效果
+build_golden.py[TQ5S]: F:从分菜系抽取的菜谱生成固定检索问题与参考答案 | R:code:apps/RAG/eval/common.py,code:apps/RAG/recipe_rag/store.py | A:--samples; --seed | S:问题和答案共享源菜谱措辞，命中率存在偏高风险；脚本覆盖 golden 文件并调用远端模型，不应每次评测重生成
+common.py[TA4T]: F:提供菜谱评估的环境加载、上下文格式化与报告写入 | R:code:apps/RAG/eval/golden_questions.json | A:load_env; render_recipe; write_report; stamp | S:从 apps/RAG/.env 填充尚未设置的环境变量；报告写至 data/eval，重复名称会覆盖原文件
+gate_probe.py[TQ5S]: F:对比检索文本逐题排名并探测重排分数阈值 | R:code:apps/RAG/eval/bakeoff.py,code:apps/RAG/eval/common.py | A:main; rerank | S:依赖预先生成的向量与问题文件，向百炼发送问题和候选文本；输出实验分布不能替代生产闸门验收
+golden_questions.json[FQ4M]: F:保存菜谱检索评估的问题、参考答案及来源菜谱身份 | R:code:apps/RAG/eval/score_ragas.py,code:apps/RAG/eval/verify_live.py | A:24 条 dish 与 constraint 问答样例 | S:来源身份用于排名核验，固定样例分数不能代表全量真实用户需求
+negative_probe.py[TQ4T]: F:比较库外问题与库内对照的向量检索命中和分数 | R:code:apps/RAG/eval/common.py,code:apps/RAG/recipe_rag/store.py | A:main; OUT_OF_CORPUS; IN_CORPUS_CONTROL | S:通过现有 collection 只读检索并调用向量服务；脚本叙述的历史默认阈值不能代替当前服务配置
+probe_store.py[TQ4S]: F:统计菜谱集合字段覆盖、重复情况与检索文本长度 | R:code:apps/RAG/eval/common.py,code:apps/RAG/recipe_rag/store.py | A:main | S:查询最多 16384 条并依赖非空结果；只读集合不证明全量已审核或采集完整
+requirements-eval.txt[FV4T]: F:声明独立 RAG 评估环境的模型评判与数据库依赖 | R:code:apps/RAG/eval/score_ragas.py,code:apps/RAG/eval/verify_live.py | A:pip requirements | S:评估依赖不进入生产锁定依赖；verify_live 另需安装本地 bridge-contracts
+score_ragas.py[TQ5M]: F:调用实际检索与模型回答并用六项 RAGas 指标评分 | R:code:apps/RAG/eval/common.py,code:apps/RAG/recipe_rag/store.py | A:main; retrieve; generate_answer | S:访问真实向量与模型服务，产生网络调用和费用；逐指标异常记空及错误，评分输出含问题、参考答案和回答
+verify_live.py[TQ5T]: F:对真实菜谱检索路径评估排名、闸门拒答及重排降级 | R:code:apps/RAG/eval/golden_questions.json,code:apps/RAG/eval/negative_probe.py,code:apps/RAG/recipe_rag/service.py | A:main | S:同一正样例分别关闭与启用闸门，库外样例另测；调用实际向量及重排服务，降级次数必须单独报告
+
+===/<repository>/apps/RAG/examples/===
+recipe.json[FA3T]: F:提供拔丝土豆五字段菜谱样例 | R:code:apps/RAG/recipe_rag/models.py | A:示例 JSON | S:-
+
+===/<repository>/apps/RAG/recipe_rag/===
+__init__.py[LA1T]: F:声明稳定菜谱输出契约的包 | R:- | A:recipe_rag | S:-
+__main__.py[EA7S]: F:提供菜谱采集、整理、索引、重嵌入、检索及服务命令 | R:code:apps/RAG/recipe_rag/reindex.py,code:apps/RAG/recipe_rag/service.py,code:apps/RAG/recipe_rag/migration.py | A:python -m recipe_rag | S:search 的 min-relevance 是重排阈值，0 关闭阈值；采集无结果、批处理失败或配额未达返回非零，serve 单 worker，错误脱敏
+agent2.py[IA5T]: F:为高代码工作流调用菜谱检索 HTTP 服务 | R:code:apps/RAG/recipe_rag/api.py,code:apps/RAG/recipe_rag/models.py | A:RecipeRagClient.search | S:禁跟随重定向，使用 Bearer 令牌；非 200 和响应校验失败转换为 RagError
+api.py[EN7T]: F:暴露菜谱、营养与健康检查 API | R:code:apps/RAG/recipe_rag/service.py,code:apps/RAG/recipe_rag/models.py | A:create_app | S:仅存活检查免鉴权；令牌至少 32 字符且恒时比较；响应禁止缓存并附请求标识
+batch.py[AW6M]: F:按菜系配额并发采集两站并持久保存进度 | R:code:apps/RAG/recipe_rag/crawler.py,code:apps/RAG/recipe_rag/regional.py | A:RegionalCollector.run | S:跨站共用锁与菜名去重；每次接受原子保存检查点；被封禁或 robots 不可用时停止对应来源
+batch_process.py[AW6S]: F:有界并发整理已采集批次并增量写入向量库 | R:code:apps/RAG/recipe_rag/providers.py,code:apps/RAG/recipe_rag/store.py | A:process | S:1 至 8 workers、每批 1 至 10 道；身份鉴权错误立即终止；普通失败本轮不重复排队
+config.py[FC7T]: F:读取并校验菜谱和营养集合、模型、重排与数据目录参数 | R:code:apps/RAG/recipe_rag/models.py,code:apps/RAG/recipe_rag/rerank.py | A:Settings.from_env; profile_for | S:菜谱向量 profile 绑定 recipe-card-v1；菜谱和营养集合须不同；模型及重排凭据限官方 HTTPS 主机；数据目录锚定 apps/RAG 根，旧 <repo>/RAG/data 尚存而新默认目录缺失时拒绝启动
+crawler.py[IN6M]: F:按公开站点规则抽取带来源哈希的菜谱 | R:code:apps/RAG/recipe_rag/models.py,code:apps/RAG/recipe_rag/regional.py | A:PublicPages.get; crawl; extract_recipe | S:白名单 HTTPS、禁重定向、robots 验证失败关闭；单页限 2MB，逐站至少间隔 2 秒
+curation.py[AA7S]: F:以规范菜名元数据去重并选择较完整配方 | R:code:apps/RAG/recipe_rag/regional.py,code:apps/RAG/recipe_rag/store.py | A:curate; classify_names | S:原事实不改写；apply 要求采集整理已结束，保留比例低于 65% 拒绝，删除前备份
+files.py[PR5T]: F:提供原子 JSON、文本和类型校验 JSONL 存取 | R:- | A:atomic_text; read_jsonl; write_jsonl | S:同目录临时文件 flush/fsync 后替换；Windows 权限冲突最多 8 次重试，最终清理临时文件
+international.py[AA6M]: F:分阶段采集国际家常菜并进行普通厨房适用审查 | R:code:apps/RAG/recipe_rag/batch.py,code:apps/RAG/recipe_rag/providers.py | A:collect_international; merge_international | S:暂存避免覆盖中餐进度；审核绑定内容哈希；合并前要求所有采集整理结束并重新验证
+inventory.py[TQ6T]: F:核对来源、事实、菜名、向量并导出分类验收报告 | R:code:apps/RAG/recipe_rag/curation.py,code:apps/RAG/recipe_rag/store.py | A:acceptance | S:九类中餐须超过 500 道且各类非零；国际菜不计中餐目标；向量库与文档集合及元数据必须完全一致
+migration.py[PR7S]: F:导入导出带 profile 和校验尾部的 JSONL 快照 | R:code:apps/RAG/recipe_rag/store.py,code:apps/RAG/recipe_rag/providers.py | A:export_snapshot; import_snapshot | S:先完整验证文件再打开目标库写入；拒绝重复身份、截断、校验或 profile 不符；导出拒绝已有路径
+models.py[DA7S]: F:定义五字段菜谱、来源、文档及双阶段检索契约 | R:- | A:Recipe; RecipeDocument; SearchRequest; SearchData | S:检索卡只含菜名菜系口味及前八项主料，不含步骤；重排时结果顺序与 cosine score 含义分离；阈值为空取默认、零关闭过滤；来源及文档摘要分别校验
+nutrition.py[PA7S]: F:建立并查询营养参考目录的食品身份向量 | R:code:apps/RAG/recipe_rag/providers.py,code:apps/RAG/init_milvus.py | A:NutritionIndex; index_nutrition | S:仅参考目录，索引不包含营养数值；按目录哈希及生熟状态隔离，检索前核对目录规模；要求 FLAT COSINE
+pipeline.py[AW5T]: F:串联检查点驱动的菜谱整理与增量向量入库 | R:code:apps/RAG/recipe_rag/providers.py,code:apps/RAG/recipe_rag/store.py | A:summarize; index | S:整理按来源哈希及模型跳过，入库按结果哈希和来源跳过；逐项持久化以支持重跑
+providers.py[IA7S]: F:调用 DeepSeek 整理和百炼向量并验证结果 | R:code:apps/RAG/recipe_rag/config.py,code:apps/RAG/recipe_rag/models.py | A:Summarizer; Embeddings; validate_vector | S:模型不可改写菜谱事实；批次索引必须完整唯一；向量有限非零且维度匹配，缓存绑定 profile 与文本哈希
+regional.py[KA6S]: F:解析菜系页面材料步骤并筛选家常菜 | R:code:apps/RAG/recipe_rag/models.py | A:parse_aichaxun; parse_zuocaicai; household_recipe | S:页面菜系冲突和步骤编号缺失拒绝；长度上限依据完整菜谱 JSON 而非短检索卡；菜名归一仅用于去重，稀有原料及过短配方拒绝
+reindex.py[AP7T]: F:读取源集合并按当前检索卡重算向量写入目标集合 | R:code:apps/RAG/recipe_rag/store.py,code:apps/RAG/recipe_rag/providers.py | A:reindex | S:源目标集合必须不同；逐批最多十条重新向量化，保留文档事实并按 ID upsert；中途失败可能留下部分目标数据，不删除源集合
+rerank.py[IA7T]: F:调用百炼重排端点并将分数按输入顺序返回 | R:code:apps/RAG/recipe_rag/config.py,code:apps/RAG/recipe_rag/service.py | A:Reranker.score | S:一次请求不自动重试；返回索引必须为完整唯一整数，分数必须有限且在零到一，错误交调用层降级，不传回凭据
+service.py[AA7T]: F:协调向量召回、重排闸门及营养身份检索 | R:code:apps/RAG/recipe_rag/store.py,code:apps/RAG/recipe_rag/rerank.py,code:apps/RAG/recipe_rag/nutrition.py | A:RetrievalService.search; search_nutrition | S:召回至少 top_k 条后按重排分排序并仅凭最高分判断闸门；重排失败回退向量顺序且不应用闸门，hit 的 score 仍是余弦；查询向量不缓存，资源初始化失败时关闭
+store.py[PA7S]: F:管理菜谱集合结构、入库、过滤检索和导出 | R:code:apps/RAG/recipe_rag/config.py,code:apps/RAG/recipe_rag/models.py | A:RecipeStore; open_milvus | S:严格核对 profile、字段和 FLAT COSINE，冲突要求新集合；JSON 限 60000 字节，按 profile 隔离；召回 limit 可大于 top_k，score 为向量相似度
+
+===/<repository>/apps/RAG/schemas/===
+recipe.schema.json[FA5S]: F:声明公开五字段菜谱 JSON Schema | R:code:apps/RAG/recipe_rag/models.py | A:Recipe schema | S:拒绝额外字段；可空字段仍要求提供
+
+===/<repository>/apps/agents/src/fridge_agents/analysis/rag/js/===
+bailian_bridge.mjs[IS7T]: F:在隔离 Node 进程解析官方 CLI 认证并调用百炼 | R:code:apps/agents/src/fridge_agents/analysis/rag/transport.py | A:stdin JSON action | S:认证不经 stdout；配置和模块须在工作区；限北京官方域名并绑定已检查端点，禁重定向；脚本按 js/ 子目录自定位
+
+===/<repository>/apps/agents/src/fridge_agents/night/===
+__init__.py[LA1T]: F:导出⑤夜间批处理入口 NightBatchRunner | R:code:apps/agents/src/fridge_agents/night/runner.py | A:fridge_agents.night | S:仅批处理入口，不含定时触发与 PostgreSQL 读写
+runner.py[AW6T]: F:逐项调用夜间批次并持久保存已成功回执 | R:code:apps/agents/src/fridge_agents/orchestration/runtime.py,code:apps/agents/src/fridge_agents/orchestration/checkpoints.py | A:NightBatchRunner.run_once | S:能力未启用不登记批次；同批内容冲突拒绝，仅成功结果固化，单项失败不阻断其余批次
+
+===/<repository>/apps/agents/src/fridge_agents/orchestration/transport/===
+__init__.py[LA1T]: F:声明对外 I/O 传输层包，与图逻辑分离 | R:- | A:fridge_agents.orchestration.transport | S:-
+adapters.py[IR8M]: F:提供业务 MCP、菜谱检索及持久工具执行适配 | R:code:apps/agents/src/fridge_agents/orchestration/checkpoints.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:StreamableMCPClient; ToolExecutor | S:先登记稳定执行与操作 ID；未知写入先按原操作对账，仅明确 NOT_STARTED 才重试；同逻辑 ID 不同内容拒绝，跨 worker 认领仍归业务租约
+agentarts.py[EA7T]: F:将 AgentArts SDK 入口分发到运行时五类操作 | R:code:apps/agents/src/fridge_agents/orchestration/runtime.py | A:create_agentarts_app | S:先由注入 authorize 校验并返回可信 Invocation；同步运行放入线程，SDK 装配不替代平台授权
+serve.py[EV5T]: F:装配环境指定的工厂并启动 AgentArts 应用 | R:code:apps/agents/src/fridge_agents/orchestration/transport/agentarts.py | A:main | S:工厂必须返回 runtime 与 authorize，环境值为模块:函数；未配置时直接失败而不是默认放行
+
+===/<repository>/apps/agents/src/fridge_agents/planning/===
+README.md[SA5S]: F:说明③④与独立复核首轮交付的运行方式、接入点与已知限制 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py,code:apps/agents/src/fridge_agents/planning/reviewer.py | A:planning 交付导航 | S:默认运行时未装配本模块，角色视图仅重放固定样例；c_planning 与 recipe_facts 是图内 DTO 不是冻结公共契约；A 须显式接线 apply_current_conditions 与独立 review 身份
+VALIDATION.md[SQ4T]: F:记录③④与复核首轮的验证范围、实跑数字与未验证项 | R:code:apps/agents/src/fridge_agents/planning/README.md | A:2026-11-24 验证记录 | S:真实模型、RAG、MCP/T04/T05/W11、数据库与 AgentArts 均未执行；3 项因可选 SDK 未装跳过；合并前后的回归数字须区分
+__init__.py[LA1T]: F:声明③④与独立复核模块包 | R:- | A:fridge_agents.planning | S:-
+demo.py[TA5S]: F:以固定样例重放③④草稿与独立复核并支持 --role 单角色视图 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py,code:apps/agents/src/fridge_agents/orchestration/review.py | A:python -m fridge_agents.planning.demo --role health|meal | S:所有模型、保存、T04/T05 均为内存替身，不调用真实服务也不写库；external_requests 与 user_confirmed 是固定值而非实测计数；仅仓库内运行时才默认取 examples 样例
+entrypoints.py[EA4T]: F:构造单角色离线视图供 demo --role 复用 | R:code:apps/agents/src/fridge_agents/planning/demo.py | A:build_role_output; run_role | S:输出顶层键为 role，不再使用 agentN 命名；只做视图裁剪，不新增模型调用或写库
+health.py[DA7M]: F:提取③健康画像的当次条件与长期变更草稿 | R:code:apps/agents/src/fridge_agents/planning/models.py,code:apps/agents/src/fridge_agents/planning/skills.py | A:HealthHandler; plan | S:逐字段须有用户明确原话；当次条件与长期变更分离，长期变更绑定画像版本待确认；清空须有明确依据，数值目标不得默认生成；模型失败脱敏并返回错误
+meal.py[DA7M]: F:按可信条件过滤候选并软排序生成④建议 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py,code:apps/agents/src/fridge_agents/planning/models.py | A:MealPlanner; RankingPolicy | S:禁忌、厨具、时间、份量与库存为硬条件；临期、偏好、历史、多样性与耗时只参与软排序；不以余弦覆盖 RAG 重排顺序；lot_id 必须真实，补购项单列；营养缺依据保持未知
+models.py[DA5S]: F:定义③④与复核的图内 DTO 及结构化模型适配 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py | A:HealthExtraction; PlanningResult; ReviewAssessment | S:这些是图内 DTO，不是已冻结公共字段；禁止额外字段，未接入的维生素目标直接拒绝
+reviewer.py[DA6S]: F:独立复核草稿的版本、来源、做法与逐选项语义 | R:code:apps/agents/src/fridge_agents/planning/models.py | A:IndependentReviewer | S:校验独立 invocation、任务、上下文、期限、版本与 hash；库存、来源、做法不符或模型失败一律拒绝；推荐项未通过核验即判整体未通过；不写库也不替用户确认
+skills.py[FA4T]: F:按白名单加载三份节点指令 | R:code:apps/agents/src/fridge_agents/planning/instructions/meal-draft/SKILL.md | A:load_skill | S:只允许白名单名称，路径限制在 instructions 目录内
+turn.py[DA4T]: F:把③产生的当次条件并入④的图内输入 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py | A:apply_current_conditions | S:只合并当次条件，长期变更须待确认后才写画像；调用方须保证条件来源可信
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/household-profile-draft/===
+SKILL.md[FA3T]: F:约束③画像草稿节点的提取范围与输出格式 | R:code:apps/agents/src/fridge_agents/planning/health.py | A:load_skill | S:只允许引用本轮用户原话或明确画像，禁止补全缺失数值
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/meal-draft/===
+SKILL.md[FA3T]: F:约束④饮食建议节点的候选筛选与输出格式 | R:code:apps/agents/src/fridge_agents/planning/meal.py | A:load_skill | S:只使用可信条件与已检索候选，不得虚构库存、营养或来源
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/proposal-review/===
+SKILL.md[FA3T]: F:约束独立复核节点的逐选项核验与判据 | R:code:apps/agents/src/fridge_agents/planning/reviewer.py | A:load_skill | S:只放行核实通过的选项，不得替用户确认也不得写库
