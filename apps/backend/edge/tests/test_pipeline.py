@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-import pytest
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
 from edge.config import default_config
 from edge.pipeline import Pipeline
 from edge.publish import Publisher
@@ -316,12 +316,14 @@ def test_small_food_inside_arm_sized_motion_still_has_zone_evidence(tmp_path):
     assert len(publisher.pending()) == 1
 
 
-def test_retreat_cannot_lend_strong_evidence_to_the_next_crossing(tmp_path):
+@pytest.mark.parametrize("cancellation_confidence", [0.12, 0.8])
+def test_retreat_cannot_lend_strong_evidence_to_the_next_crossing(tmp_path, cancellation_confidence):
     publisher, pipeline = build(tmp_path)
     centers = (40, 40, 85, 90, 40, 40, 85, 90, 130, 135)
     outcomes = []
     for index, center_y in enumerate(centers):
-        item = detection(center_y=center_y, confidence=0.8 if index < 4 else 0.12)
+        confidence = cancellation_confidence if index == 5 else (0.8 if index < 4 else 0.12)
+        item = detection(center_y=center_y, confidence=confidence)
         outcomes.extend(pipeline.step(
             frame(index, detections=(item,)),
             motion_supported=True,
