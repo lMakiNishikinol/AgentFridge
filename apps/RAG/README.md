@@ -2,11 +2,11 @@
 
 本目录由 **A** 建设和维护。当前使用本机 Docker **Milvus Standalone 3.0.4**，配套 etcd、MinIO 和持久卷；DeepSeek 整理菜谱，阿里云百炼生成向量，FastAPI 向高代码智能体提供检索。A 购买云端服务后自行迁移。
 
-Agent2 营养候选检索使用同一服务的 `POST /v1/nutrition/search` 与独立集合 `af_nutrition_v1`。运行 `nutrition-index` 导入参考目录并建立向量索引。[营养目录、导入命令和 Agent2 接入方式](../apps/agents/agent2/营养参考库字段提案.md)
+Agent2 营养候选检索使用同一服务的 `POST /v1/nutrition/search` 与独立集合 `af_nutrition_v1`。运行 `nutrition-index` 导入参考目录并建立向量索引。[营养目录、导入命令和 Agent2 接入方式](../agents/agent2/营养参考库字段提案.md)
 
 批量建设已扩展至八大菜系加东北菜，并补充普通家庭可制作的西餐、日式、东南亚、印度菜。最终条数、菜系列表和来源见 [批量采集验收](docs/批量菜谱采集验收.md)，机器可读验收结果位于 `data/batch/acceptance-report.json`。
 
-菜谱公开输出严格采用 `cuisine`、`name`、`materials`、`step`、`preference` 五个键。该采集库供②/④调用；②保存规则、③膳食指南仍须使用各自有来源与适用范围的资料。业务事实和正式画像由现有业务数据库负责。[智能体功能需求](../docs/方案/智能体功能需求.md#rag-knowledge)
+菜谱公开输出严格采用 `cuisine`、`name`、`materials`、`step`、`preference` 五个键。该采集库供②/④调用；②保存规则、③膳食指南仍须使用各自有来源与适用范围的资料。业务事实和正式画像由现有业务数据库负责。[智能体功能需求](../../docs/方案/智能体功能需求.md#rag-knowledge)
 
 ## 初次链路验证（2026-11-09）
 
@@ -18,6 +18,24 @@ Agent2 营养候选检索使用同一服务的 `POST /v1/nutrition/search` 与�
 - 美食天下与豆果本次返回 403，下厨房发生访问跳转；已记录并跳过。三站适配器有结构测试，尚未通过本环境的真实采集验收。
 
 上面 3 条为初次链路样本，后续批量数据另按下述流程采集、归一和验收。真实数据、向量缓存和模型密钥保存在被 Git 忽略的本机文件中。
+
+## 从仓库根目录 RAG 迁移
+
+源码现位于 `apps/RAG`。本机 `.env`、`data/` 和 Python 虚拟环境不由 Git 迁移，
+现有服务也不会因代码迁移自动切换。请在安排好的维护窗口完成以下步骤，迁移前
+保留可恢复备份；不要在服务读写文件时复制正在变化的数据。
+
+1. 安全复制原 `RAG/.env` 至 `apps/RAG/.env`，保持密钥不变；勿提交或打印密钥。
+2. 复制原 `RAG/data/` 至 `apps/RAG/data/`，核对文件后保留原副本。若配置了
+   `RAG_DATA_DIR` 或文件型 `RAG_MILVUS_URI`，先核实相对或绝对路径及实际数据位置。
+   旧目录的数据尚在而新默认目录不存在时，启动脚本会中止，避免误用空目录。
+3. 在新目录重建 `.venv`，不要复制旧虚拟环境：运行 `uv sync --locked --python 3.12`。
+   更新终端工作目录、定时任务、IDE 和启动脚本的路径。
+4. Standalone Compose 的项目名仍为 `agentfridge-rag`；确认实际卷名与现有数据后
+   才在维护窗口调整运行服务。不要执行 `docker compose down -v` 或重建数据卷。
+   新路径的 `milvus.yaml` 是新的绑定挂载路径，重建容器前需确认配置一致。
+   云端构建改用 `apps/RAG/Dockerfile`；原有 `rag.env` 与 `/data` 卷保持独立，
+   不应复制到镜像中。部署和服务切换须另行验收。
 
 ## 十个固定口味标签
 
@@ -114,7 +132,7 @@ flowchart LR
 
 ## 安装与启动
 
-要求 Windows Docker Desktop（Linux 容器）、Python 3.12、uv。在 `AgentFridge/RAG` 执行：
+要求 Windows Docker Desktop（Linux 容器）、Python 3.12、uv。在 `AgentFridge/apps/RAG` 执行：
 
 ```powershell
 python init_env.py
@@ -260,7 +278,7 @@ uv run --locked --env-file .env python -m recipe_rag acceptance
 主料取前 8 项，步骤只随上下文返回、不进向量。这不是风格偏好，是实测结论：在 605 条语料
 和 24 条固定问题上，把整份菜谱 JSON 换成这张卡后 `hit@1` 从 21/24 升到 24/24、`MRR` 从
 0.9306 升到 1.0000；把前两步加回向量则回落到 23/24。完整对照与阈值来源见
-[审查报告](../docs/审查/RAG_P0-2_P0-3_方案与实验.md)。
+[审查报告](../../docs/审查/RAG_P0-2_P0-3_方案与实验.md)。
 
 该变更使 `embedding_profile` 改变，因此集合从 `af_recipes_v1` 迁到 `af_recipes_v2`，迁移用：
 

@@ -21,6 +21,35 @@ from recipe_rag.models import Recipe, RecipeDocument, RagError, SearchData, Sear
 from recipe_rag.nutrition import NutritionIndex
 from recipe_rag.providers import Embeddings, Summarizer, validate_vector
 from recipe_rag.store import RecipeStore, open_milvus
+import init_env
+import recipe_rag.config as rag_config
+
+
+def test_moved_project_refuses_new_credentials_when_legacy_env_exists(tmp_path, monkeypatch):
+    current = tmp_path / "apps" / "RAG"
+    legacy = tmp_path / "RAG"
+    current.mkdir(parents=True)
+    legacy.mkdir()
+    (current / ".env.example").write_text("RAG_API_TOKEN=GENERATE_API_TOKEN\n", encoding="utf-8")
+    (legacy / ".env").write_text("existing secret", encoding="utf-8")
+    monkeypatch.setattr(init_env, "__file__", str(current / "init_env.py"))
+    with pytest.raises(SystemExit, match="Existing RAG/.env"):
+        init_env.main()
+    assert not (current / ".env").exists()
+    assert (legacy / ".env").read_text(encoding="utf-8") == "existing secret"
+
+
+def test_moved_project_refuses_to_silently_use_empty_data(tmp_path, monkeypatch):
+    current = tmp_path / "apps" / "RAG"
+    (tmp_path / "RAG" / "data").mkdir(parents=True)
+    current.mkdir(parents=True)
+    monkeypatch.setattr(rag_config, "ROOT", current)
+    with pytest.raises(ValidationError, match="Existing RAG/data"):
+        Settings(data_dir=current / "data")
+    with pytest.raises(ValidationError, match="Existing RAG/data"):
+        Settings(data_dir="data")
+    explicit = tmp_path / "RAG" / "data"
+    assert Settings(data_dir=explicit).data_dir == explicit
 
 
 MARKDOWN = """# 蒜香土豆的做法

@@ -4,7 +4,7 @@
 #
 #   uv venv .venv-eval --python .venv/Scripts/python.exe
 #   uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.txt
-#   uv pip install --python .venv-eval/Scripts/python.exe --editable ../packages/bridge-contracts
+#   uv pip install --python .venv-eval/Scripts/python.exe --editable ../../packages/bridge-contracts
 #   .venv-eval/Scripts/python.exe eval/probe_store.py
 #   .venv-eval/Scripts/python.exe eval/negative_probe.py
 #   .venv-eval/Scripts/python.exe eval/score_ragas.py

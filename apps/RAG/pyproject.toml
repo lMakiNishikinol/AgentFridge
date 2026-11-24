@@ -27,4 +27,4 @@ addopts = "-p no:cacheprovider"
 package = false
 
 [tool.uv.sources]
-agentfridge-bridge-contracts = { path = "../packages/bridge-contracts", editable = true }
+agentfridge-bridge-contracts = { path = "../../packages/bridge-contracts", editable = true }

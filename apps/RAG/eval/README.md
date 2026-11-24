@@ -29,7 +29,7 @@ agent adapter 的方式渲染 top-5 上下文 → 用同一个 DeepSeek 模型�
 评估依赖与生产依赖分开，避免把 langchain/datasets/pandas 塞进服务的锁定依赖：
 
 ```powershell
-cd AgentFridge/RAG
+cd AgentFridge/apps/RAG
 uv venv .venv-eval --python .venv/Scripts/python.exe
 uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.txt
 
@@ -60,7 +60,7 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 | `qa`（3 个生成问句，多向量取最大） | 20/24 | 0.8958 |
 | `hybrid card+qa` | 21/24 | 0.9236 |
 
-结论与取舍见 [审查报告](../../docs/审查/RAG_P0-2_P0-3_方案与实验.md)。改 `embedding_text()`
+结论与取舍见 [审查报告](../../../docs/审查/RAG_P0-2_P0-3_方案与实验.md)。改 `embedding_text()`
 会让 `embedding_profile` 变化，必须新建集合，旧集合留作回滚。
 
 `gate_probe.py` 另外回答一个问题：重排分数能否把库外问题分开。实测库外 8 条的
@@ -81,7 +81,7 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 
 `context_recall` 恒为 1.0 是设计使然：golden 问题的源菜谱几乎总在 top-5 内，所以瓶颈不在召回，
 在**排序、相关度闸门和生成时的上下文纪律**。详见
-[审查报告](../../docs/审查/RAG检索质量评估与改进方案.md)。
+[审查报告](../../../docs/审查/RAG检索质量评估与改进方案.md)。
 
 ## 已知局限（不要过度解读）
 
