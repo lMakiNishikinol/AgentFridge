@@ -100,6 +100,7 @@ def explain_motion(
     motion_boxes: tuple[Box, ...],
     *,
     overlap_threshold: float = 0.1,
+    containment_threshold: float = DEFAULT_CONTAINMENT_THRESHOLD,
 ) -> bool:
     """True when this detection is backed by motion evidence in this frame."""
     if detection.origin == "motion":
@@ -108,6 +109,6 @@ def explain_motion(
     # component. IoU alone incorrectly removes its actual motion evidence.
     return any(
         iou(detection.box, motion) >= overlap_threshold
-        or intersection_ratio(detection.box, motion) >= DEFAULT_CONTAINMENT_THRESHOLD
+        or intersection_ratio(detection.box, motion) >= containment_threshold
         for motion in motion_boxes
     )

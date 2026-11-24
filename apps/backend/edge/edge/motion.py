@@ -41,7 +41,12 @@ class MotionGate:
 
 
 class Mog2Motion:
-    """MOG2 background subtraction on a downscaled grayscale thumbnail."""
+    """MOG2 background subtraction on a downscaled grayscale thumbnail.
+
+    Components above 65% of the frame are rejected as global illumination
+    changes. This fixed guard is not the configurable minimum motion area;
+    changing it requires replay validation against the original video corpus.
+    """
 
     def __init__(self, *, thumb_width: int = 480, thumb_height: int = 270, history: int = 200,
                  var_threshold: float = 24.0, min_area_norm: float = 0.004) -> None:

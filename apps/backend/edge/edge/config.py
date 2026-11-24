@@ -179,6 +179,9 @@ class Config:
     thermal: ThermalConfig = ThermalConfig()
     log_level: str = "INFO"
 
+    def __post_init__(self) -> None:
+        self.validate()
+
     # -- validation -----------------------------------------------------
     def validate(self) -> Config:
         zone = self.zone
