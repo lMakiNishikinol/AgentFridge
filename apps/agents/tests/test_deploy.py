@@ -35,6 +35,13 @@ DIGEST = hashlib.sha256(IMAGE).hexdigest()
 MEDIA_URL = f"https://obs.cn-north-4.myhuaweicloud.com/signed/{DIGEST}.jpg"
 
 
+def test_runtime_factory_fails_closed_without_explicit_offline_settings(monkeypatch):
+    for key, value in base_env().items():
+        monkeypatch.setenv(key, value)
+    with pytest.raises(SettingsError, match="部署入口尚未验收"):
+        build()
+
+
 def base_env(**overrides) -> dict[str, str]:
     env = {
         "AGENTFRIDGE_WORKSPACE": str(AGENTS_ROOT),

@@ -58,10 +58,23 @@ class RecipeCandidate(DTO):
     score: float = Field(ge=-1.00001, le=1.00001)
 
 
+class RecipeSearchRetrieval(DTO):
+    """两阶段检索的自述信息。items 顺序即相关度顺序，不要按 score 重排。"""
+
+    recall_k: int
+    recalled: int
+    reranked: bool = False
+    threshold: float | None = None
+    top_score: float | None = None
+    rejected: bool = False
+    degraded: bool = False
+
+
 class RecipeSearchData(DTO):
     items: list[RecipeCandidate]
     embedding_model: str
     embedding_profile: str
+    retrieval: RecipeSearchRetrieval | None = None
 
 
 class ScopedRead(DTO, Generic[T]):

@@ -81,7 +81,7 @@ python -B -m pytest tests ../../packages/nutrition-core/tests -q --basetemp "$PW
 
 并行样例输出 `reads_overlapped=true`，依赖串行输出 `false`。两者以相同固定候选产生待复核草稿，响应为 `draft/blocked`，不是已确认菜谱。pytest 会清理指定的专用测试目录。测试包括①②调用、③④⑤占位、双路完成次序、作用域冲突、关键缺项、无候选、文件恢复、补答重放、复合请求条件更新、独立复核身份／哈希／选项、未知写入对账和夜间恢复。
 
-`agentarts.py` 通过可选依赖 `agentarts-sdk==0.1.10` 装配实际 SDK。安装 `.[dev,agentarts]` 可运行 `/invocations` 的本地 HTTP 测试；没有 SDK 时该项跳过。启动工厂由 `AGENTFRIDGE_RUNTIME_FACTORY=模块:函数` 指定，返回 `(AgentRuntime, authorize)`；本项目默认装配为 `fridge_agents.deploy.factory:build`（见下节）。`authorize(Invocation, RequestContext)` 必须校验平台身份及请求归属，绑定可信家庭、工具授权和媒体映射后返回 `Invocation`，不要使用示例中的测试放行函数部署。支持 `R01`、`R02`、`review`、`night`、`resume` 分发；`resume.input` 为 `{original, reply}`。R01 在授权／媒体适配后使用 B 的 `VisionInput`，公共 `VisionRequest` 的媒体下载与解析仍需目标环境提供。
+`agentarts.py` 通过可选依赖 `agentarts-sdk==0.1.10` 装配实际 SDK。安装 `.[dev,agentarts]` 可运行 `/invocations` 的本地 HTTP 测试；没有 SDK 时该项跳过。启动工厂由 `AGENTFRIDGE_RUNTIME_FACTORY=模块:函数` 指定，返回 `(AgentRuntime, authorize)`；本项目的部署工厂目前默认拒绝启动（见下节）。`authorize(Invocation, RequestContext)` 必须校验平台身份及请求归属，绑定可信家庭、工具授权和媒体映射后返回 `Invocation`，不要使用示例中的测试放行函数部署。支持 `R01`、`R02`、`review`、`night`、`resume` 分发；`resume.input` 为 `{original, reply}`。R01 在授权／媒体适配后使用 B 的 `VisionInput`，公共 `VisionRequest` 的媒体下载与解析仍需目标环境提供。
 
 从仓库根构建与验证 Linux 镜像。
 
@@ -95,7 +95,7 @@ Dockerfile 的上下文白名单排除 `.env`、`.local`、虚拟环境和缓存
 
 ### 部署装配（`deploy` 包）
 
-`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build` 时，`serve.py` 用 `deploy.factory` 装配真实运行时并返回 `(AgentRuntime, authorize)`。环境变量模板见 [deploy.env.example](deploy.env.example)，变量含义与验收步骤见[上云部署清单](../../../deliverables/智能冰箱/AgentArts上云部署清单_20261121.md)。
+`deploy.factory` 可供离线装配测试。无参数调用的部署入口默认拒绝启动：平台可信身份、TLS 和检查点持久化尚未完成实际验收，不能以环境变量或静态测试登记表视为已验证。环境变量模板见 [deploy.env.example](deploy.env.example)。
 
 | 模块 | 职责 |
 | --- | --- |

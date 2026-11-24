@@ -90,7 +90,7 @@ class RecipeStore:
         }
         self.client.upsert(self.settings.collection, data=[row])
 
-    def search(self, request, vector):
+    def search(self, request, vector, limit=None):
         filters = ["embedding_profile == " + json.dumps(self.settings.embedding_profile)]
         if request.cuisine is not None:
             filters.append("cuisine == " + json.dumps(request.cuisine, ensure_ascii=False))
@@ -99,7 +99,7 @@ class RecipeStore:
             filters.append(operator + '(recipe["preference"], ' + json.dumps([taste.value for taste in request.preference]) + ")")
         results = self.client.search(
             self.settings.collection, data=[validate_vector(vector, self.settings.embedding_dim)], anns_field="embedding",
-            filter=" and ".join(filters), limit=request.top_k,
+            filter=" and ".join(filters), limit=limit or request.top_k,
             output_fields=["recipe_id", "recipe", "source"], search_params={"metric_type": "COSINE"},
         )
         hits = []

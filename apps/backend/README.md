@@ -2,17 +2,6 @@
 
 A 维护的 Python FastAPI 业务服务。2026-11-09 用户已确认数据库改为 PostgreSQL；切换记录见[数据库变更记录](../../docs/开发/开发与联调记录.md#postgres-migration)。基础脚手架沿 BE01—BE06，当前依赖为：Python 3.12、FastAPI、Uvicorn、Pydantic、同步 SQLAlchemy/Psycopg 3、Alembic、服务端 Cookie 会话、Argon2、结构化日志与 pytest/Ruff。当前没有接入真实 AgentArts 工作流。
 
-## AgentArts 对话记忆（可选）
-
-`AF_MEMORY_ENABLED=false` 为默认值；启用时还必须提供 `AF_MEMORY_SPACE_ID` 和
-`AF_MEMORY_API_KEY`。后端不声明 `agentarts-sdk` 依赖，适配器仅在实际使用时惰性导入；
-SDK 缺失或云端异常均按非权威辅助数据 fail-open，不影响聊天主流程。
-
-当前已注册的 chat 路由只有历史读取与置顶，没有 W08 发送消息或模型回复调用点，
-因此本轮只提供 `get_conversation_memory()` 可注入依赖，不伪造接线。后续应在 W08/聊天
-worker 中于规划前调用 `last_k`/`search`，并在权威聊天消息与成功回复持久化后调用
-`append`；Memory 不能替代 PostgreSQL 聊天记录、画像或业务事务。
-
 ## 本地启动
 
 在本目录运行，完整配置和 Docker 替代方式见[本地启动说明](docs/PostgreSQL迁移与本地启动_20261109.md)。已有 `.env` 会保留，密码不显示在命令输出中。

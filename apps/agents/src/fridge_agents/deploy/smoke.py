@@ -7,6 +7,7 @@
 import json
 
 from fridge_agents.deploy.factory import build
+from fridge_agents.deploy.settings import Settings
 
 
 def summary(runtime, authorize) -> dict:
@@ -20,7 +21,7 @@ def summary(runtime, authorize) -> dict:
 
 
 def main() -> int:
-    runtime, authorize = build()
+    runtime, authorize = build(Settings.from_env())
     print(json.dumps(summary(runtime, authorize), ensure_ascii=False, indent=2))
     return 0
 

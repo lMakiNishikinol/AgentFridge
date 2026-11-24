@@ -165,7 +165,10 @@ def _identity_factory(settings: Settings):
 
 
 def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
-    settings = settings or Settings.from_env()
+    if settings is None:
+        raise SettingsError(
+            "部署入口尚未验收：须先核实平台身份、TLS 和持久化；当前仅支持离线装配测试"
+        )
     workspace = Workspace(settings.workspace)
     # 必须在导入 LangChain / Pillow 之后、首次使用之前调用，缓存才会落在工作区。
     workspace.configure_process()

@@ -61,6 +61,10 @@ def main():
     query.add_argument("--preference", nargs="+", choices=list(TASTE_LABELS), default=[])
     query.add_argument("--preference-match", choices=["any", "all"], default="any")
     query.add_argument("--min-score", type=float, default=-1)
+    query.add_argument("--min-relevance", type=float, default=None,
+                       help="Rerank relevance floor; 0 disables the gate")
+    reindex = commands.add_parser("reindex", help="Re-embed another collection into the configured one")
+    reindex.add_argument("--from", dest="source", required=True)
     for name in ("export", "import"):
         commands.add_parser(name).add_argument("path", type=Path)
     serve = commands.add_parser("serve")
@@ -113,12 +117,16 @@ def main():
                 store.close()
         elif args.command == "search":
             request = SearchRequest(query=args.query, top_k=args.top_k, cuisine=args.cuisine, preference=args.preference,
-                                    preference_match=args.preference_match, min_score=args.min_score)
+                                    preference_match=args.preference_match, min_score=args.min_score,
+                                    min_relevance=args.min_relevance)
             service = RetrievalService(settings)
             try:
                 result = service.search(request).model_dump(mode="json")
             finally:
                 service.close()
+        elif args.command == "reindex":
+            from .reindex import reindex
+            result = reindex(settings, args.source)
         elif args.command == "export":
             result = export_snapshot(settings, args.path)
         elif args.command == "import":
