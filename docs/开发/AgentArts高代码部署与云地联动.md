@@ -29,7 +29,7 @@ flowchart LR
 
 LangGraph 承担团队编写的状态图与编排，AgentArts 承担云端托管运行及其接口。两者位于同一条云端实现路线，不把核心编排移到本地 FastAPI。官方 SDK 支持 LangChain／LangGraph 等高代码框架。[华为 SDK 介绍](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_037.html)、[LangGraph 概览](https://docs.langchain.com/oss/python/langgraph/overview)
 
-RAG 检索调用同样使用高代码实现。菜谱知识库采用自建 Milvus，当前由本机 Docker Standalone 持久化存储，后续由 A 迁移上云。DeepSeek 整理菜谱，百炼生成文档与查询向量；高代码图经受鉴权的检索 API 调用。启动、Pydantic 规范、agent2 预留客户端及迁移命令见 [RAG 开发目录](../../RAG/README.md)。
+RAG 检索调用同样使用高代码实现。菜谱知识库采用自建 Milvus，当前由本机 Docker Standalone 持久化存储，后续由 A 迁移上云。DeepSeek 整理菜谱，百炼生成文档与查询向量；高代码图经受鉴权的检索 API 调用。启动、Pydantic 规范、agent2 预留客户端及迁移命令见 [RAG 开发目录](../../apps/RAG/README.md)。
 
 平台运行时可通过 REST API 调用，请求和响应 JSON 由 Agent 代码定义。外部入口包括 `POST /runtimes/{runtime_name}/invocations`，容器 SDK 内部入口与外部网关地址要区分；不沿用低代码 `inputs` 封装、画布变量类型或 HTTP 节点 50s 限制作为高代码固定规则。[运行时调用概述](https://support.huaweicloud.com/highcode-agentarts/agentarts_10_130.html)
 

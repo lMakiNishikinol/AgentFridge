@@ -10,7 +10,7 @@ resolution-markers = [
 [[package]]
 name = "agentfridge-bridge-contracts"
 version = "0.1.0"
-source = { editable = "../packages/bridge-contracts" }
+source = { editable = "../../packages/bridge-contracts" }
 dependencies = [
     { name = "pydantic" },
 ]
@@ -41,7 +41,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "agentfridge-bridge-contracts", editable = "../packages/bridge-contracts" },
+    { name = "agentfridge-bridge-contracts", editable = "../../packages/bridge-contracts" },
     { name = "beautifulsoup4", specifier = ">=4.13,<5" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", specifier = ">=0.28,<0.29" },
