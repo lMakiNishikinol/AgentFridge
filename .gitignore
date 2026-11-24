@@ -1,3 +1,13 @@
 # AOCI agent host integration (machine-bound; do not commit)
 .codex/config.toml
 .codex/config.toml.backup.*
+
+# 本机运行产物
+.local/
+__pycache__/
+*.pyc
+
+# 旧 RAG 目录：RAG 已迁至 apps/RAG（PR #57）。旧目录只保留本机数据与虚拟环境
+# （.env、data/、.venv），不随 Git 迁移；按 apps/RAG/README.md 在维护窗口完成搬迁后
+# 再把整个目录移出仓库根并删除本规则。
+/RAG/
