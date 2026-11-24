@@ -263,7 +263,7 @@ uv pip install --python .venv-eval/Scripts/python.exe -r eval/requirements-eval.
 | `recipe_rag/regional.py` | 长度守卫改为量菜谱 JSON 本体（检索卡恒短，原守卫已失效） |
 | `apps/agents/.../orchestration/meal.py` | `RecipeSearchData` 增可选 `retrieval`，兼容新增响应字段（DTO 为 `extra=forbid`，不加会 422） |
 | `apps/RAG/.env.example`、`apps/RAG/.env` | 集合切 v2，新增重排四项 |
-| `apps/RAG/README.md`、`apps/agents/agent2/菜谱RAG接入方式.md` | 补检索卡、两阶段、闸门语义与 `items` 顺序约定 |
+| `apps/RAG/README.md`、`apps/agents/docs/菜谱RAG接入方式.md` | 补检索卡、两阶段、闸门语义与 `items` 顺序约定 |
 | `apps/RAG/eval/` | 新增 `verify_live.py`（端到端验收，无判官成本）；`bakeoff.py` 的 `json` 变体改为显式构造旧格式，`card` 变体直接调用生产方法防止漂移 |
 
 ### 验证记录

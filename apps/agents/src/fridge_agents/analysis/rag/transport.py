@@ -19,7 +19,7 @@ class BailianConnection:
         if action != "inspect" and self._inspection is not None:
             payload["expected_endpoint"] = self._inspection["endpoint"]
         node, _ = self.locator._node_command()
-        bridge = self.workspace.inside(Path(__file__).with_name("bailian_bridge.mjs"))
+        bridge = self.workspace.inside(Path(__file__).parent / "js" / "bailian_bridge.mjs")
         try:
             environment = self.locator._cli_environment()
             response = subprocess.run([str(node), str(bridge)], cwd=self.workspace.root, env=environment,
