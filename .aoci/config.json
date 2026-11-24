@@ -277,6 +277,39 @@
         "enabled": true
       },
       {
+        "rule_id": "agent-learnings",
+        "action": "exclude",
+        "pattern": ".learnings",
+        "pattern_kind": "directory",
+        "reason": "本机 agent 经验记录，未入库；需要正式纳管时改为 index 规则",
+        "source": "user",
+        "created_by": "deepseek-harness",
+        "order": 0,
+        "enabled": true
+      },
+      {
+        "rule_id": "legacy-rag-dir",
+        "action": "exclude",
+        "pattern": "RAG",
+        "pattern_kind": "directory",
+        "reason": "旧 RAG 目录已迁 apps/RAG；仅存本机 .env／data／.venv，未入库也不入索引",
+        "source": "user",
+        "created_by": "deepseek-harness",
+        "order": 0,
+        "enabled": true
+      },
+      {
+        "rule_id": "local-runtime-dirs",
+        "action": "exclude",
+        "pattern": ".local",
+        "pattern_kind": "directory",
+        "reason": "本机 pytest／临时运行产物，不入认知索引，避免每次测试污染 observe 指纹",
+        "source": "user",
+        "created_by": "deepseek-harness",
+        "order": 0,
+        "enabled": true
+      },
+      {
         "rule_id": "aoci-delivery-copy",
         "action": "exclude",
         "pattern": "AOCI",
