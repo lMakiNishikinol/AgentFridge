@@ -1,0 +1,94 @@
+{
+  "fixture_origin": "synthetic",
+  "packet_dir": "packet",
+  "event_binding": {
+    "event_id": "demo-event-cola",
+    "request_id": "demo-request",
+    "task_id": "demo-task",
+    "observed_event_version": 0,
+    "inference_run_id": "demo-run"
+  },
+  "primary": {
+    "event_id": "demo-event-cola",
+    "track_id": "demo-track-cola",
+    "object_id": "demo-cola-a",
+    "frame_id": "demo-crop-100",
+    "frame_number": 100,
+    "path": "packet/demo-crop-100.png",
+    "sha256": "2272ae94eb07d53aab17e0f0956d135ef9e3cc48d8d78189a7c4d249d7d32892"
+  },
+  "approved_auxiliary": {
+    "event_id": "demo-event-cola",
+    "track_id": "demo-track-cola",
+    "object_id": "demo-cola-a",
+    "frame_id": "demo-aux-110",
+    "frame_number": 110,
+    "path": "auxiliary.png",
+    "sha256": "d137503329cc21f2e0333bb6bdf96e273deeba164c112ab872992c84782cf537"
+  },
+  "same_track_swap": {
+    "event_id": "demo-event-cola",
+    "track_id": "demo-track-cola",
+    "object_id": "demo-cola-b",
+    "frame_id": "demo-swap-112",
+    "frame_number": 112,
+    "path": "swap.png",
+    "sha256": "c10ed6f9a4fa3c4452b8c1473a490b275aa53bf727724f294fa285f54dbfc55c"
+  },
+  "observation_gap": {
+    "missing_observations": [
+      116,
+      117,
+      118,
+      119
+    ],
+    "proposal": {
+      "event_id": "demo-event-cola",
+      "track_id": "demo-track-cola",
+      "object_id": "demo-cola-a",
+      "frame_id": "demo-gap-144",
+      "frame_number": 144,
+      "path": "after-gap.png",
+      "sha256": "5254dcec59fc1a8d0e0583240e73f7d0668980982be90d84a98689276b8aea4b"
+    }
+  },
+  "fixed_responses": {
+    "single": {
+      "evidence_frame_ids": [
+        "demo-crop-100"
+      ],
+      "batch": {
+        "foods": [
+          {
+            "food_name": "不确定",
+            "category": "不确定",
+            "status": "uncertain",
+            "count": null,
+            "alternatives": [
+              "可乐",
+              "其他罐装饮料"
+            ],
+            "reason": "合成主图只显示截断罐身，固定响应保留名称缺口。"
+          }
+        ]
+      }
+    },
+    "pair": {
+      "evidence_frame_ids": [
+        "demo-aux-110"
+      ],
+      "batch": {
+        "foods": [
+          {
+            "food_name": "可乐",
+            "category": "其他",
+            "status": "identified",
+            "count": null,
+            "alternatives": [],
+            "reason": "固定响应把名称判断归因于合成辅助图的完整罐身。"
+          }
+        ]
+      }
+    }
+  }
+}

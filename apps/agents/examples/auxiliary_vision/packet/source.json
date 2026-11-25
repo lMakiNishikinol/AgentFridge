@@ -1,0 +1,28 @@
+{
+  "source_frame_id": "demo-source-100",
+  "captured_at": "2026-01-01T00:00:00+00:00",
+  "source_width": 96,
+  "source_height": 88,
+  "source_sha256": "eb4287dffdcea289f266dbcce7c85df3ec9f8414407102a9d4be08001e6cec96",
+  "source_digest_basis": "frame.image",
+  "source_media_type": "image/png",
+  "crop_xyxy": [
+    52,
+    20,
+    79,
+    67
+  ],
+  "detections": [],
+  "event_id": "demo-event-cola",
+  "direction": "in",
+  "zones": [
+    "outside",
+    "gate",
+    "inside"
+  ],
+  "crop_frame_id": "demo-crop-100",
+  "extras": {
+    "primary_track_id": "demo-track-cola",
+    "demo_frame_number": 100
+  }
+}

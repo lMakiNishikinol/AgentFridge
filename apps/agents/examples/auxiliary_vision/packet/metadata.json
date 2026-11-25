@@ -1,0 +1,29 @@
+{
+  "contract_version": "vision-reservation-0.1",
+  "event_id": "demo-event-cola",
+  "occurred_at": "2026-01-01T00:00:00+00:00",
+  "direction": "in",
+  "direction_state": "confirmed",
+  "evidence": {
+    "motion_observed": true,
+    "zones": [
+      "outside",
+      "gate",
+      "inside"
+    ],
+    "detector_version": "synthetic",
+    "tracker_version": "synthetic"
+  },
+  "frames": [
+    {
+      "frame_id": "demo-crop-100",
+      "captured_at": "2026-01-01T00:00:00+00:00",
+      "width": 27,
+      "height": 47,
+      "media_type": "image/png",
+      "byte_size": 269,
+      "sha256": "2272ae94eb07d53aab17e0f0956d135ef9e3cc48d8d78189a7c4d249d7d32892",
+      "detections": []
+    }
+  ]
+}
