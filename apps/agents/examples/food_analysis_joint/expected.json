@@ -1,0 +1,276 @@
+{
+  "mode": "synthetic_offline",
+  "cases": {
+    "normal": {
+      "input": {
+        "request_id": "joint-normal",
+        "food_name": "茄子",
+        "food_state": "raw",
+        "weight_g": "250",
+        "storage": "fridge",
+        "temperature_c": "4",
+        "opened": false,
+        "stored_at": "2026-11-08T09:00:00+08:00",
+        "as_of": "2026-11-08T10:00:00+08:00"
+      },
+      "analysis_requested": true,
+      "analysis_calls": 1,
+      "skip_reason": null,
+      "result": {
+        "request_id": "joint-normal",
+        "food_name": "茄子",
+        "mode": "fixture",
+        "status": "ready",
+        "nutrition_record_id": "fixture_eggplant_raw",
+        "nutrition_per_100g": {
+          "energy_kcal": "100",
+          "protein_g": "2",
+          "fat_g": "0",
+          "carbohydrate_g": "20",
+          "fiber_g": "1",
+          "sodium_mg": "2"
+        },
+        "nutrition_for_weight": {
+          "energy_kcal": "250.00",
+          "protein_g": "5.00",
+          "fat_g": "0.00",
+          "carbohydrate_g": "50.00",
+          "fiber_g": "2.50",
+          "sodium_mg": "5.00"
+        },
+        "weight_g": "250",
+        "nutrition_sources": [
+          {
+            "source_id": "fixture_nutrition",
+            "title": "人工测试数字，不是茄子真实营养值",
+            "url": "https://example.invalid/fixture/nutrition",
+            "version": "fixture-1"
+          }
+        ],
+        "storage_advice": {
+          "label_expiry_date": null,
+          "recommended_use_by_min": "2026-11-10T09:00:00+08:00",
+          "recommended_use_by_max": "2026-11-11T09:00:00+08:00",
+          "rule_id": "fixture_fridge_rule",
+          "sources": [
+            {
+              "source_id": "fixture_storage",
+              "title": "人工测试期限，不是实际保存指导",
+              "url": "https://example.invalid/fixture/storage",
+              "version": "fixture-1"
+            }
+          ],
+          "notice": "仅为所给条件下的保存参考，不能确定食品实际是否安全；包装日期不替代开封后规则。"
+        },
+        "missing_fields": [],
+        "nutrition_candidates": [
+          "fixture_eggplant_raw"
+        ],
+        "error": null,
+        "rag": null,
+        "leftover_advice": null,
+        "input_snapshot": null,
+        "reference_queries": {},
+        "calculation_versions": {
+          "calculation_version": "nutrition-decimal50-v1",
+          "rounding_version": "nutrition-2dp-half-up-v1",
+          "display_version": "nutrition-display-2dp-v1"
+        },
+        "calculation_error": null,
+        "confirmation_status": null
+      }
+    },
+    "skip": {
+      "input": {
+        "request_id": "joint-skip",
+        "food_name": "茄子",
+        "food_state": "raw",
+        "weight_g": "250",
+        "storage": "fridge",
+        "temperature_c": "4",
+        "opened": false,
+        "stored_at": "2026-11-08T09:00:00+08:00",
+        "as_of": "2026-11-08T10:00:00+08:00"
+      },
+      "analysis_requested": false,
+      "analysis_calls": 0,
+      "skip_reason": "analysis_not_requested",
+      "result": null
+    },
+    "missing_weight": {
+      "input": {
+        "request_id": "joint-missing_weight",
+        "food_name": "茄子",
+        "food_state": "raw",
+        "weight_g": null,
+        "storage": "fridge",
+        "temperature_c": "4",
+        "opened": false,
+        "stored_at": "2026-11-08T09:00:00+08:00",
+        "as_of": "2026-11-08T10:00:00+08:00"
+      },
+      "analysis_requested": true,
+      "analysis_calls": 1,
+      "skip_reason": null,
+      "result": {
+        "request_id": "joint-missing_weight",
+        "food_name": "茄子",
+        "mode": "fixture",
+        "status": "needs_input",
+        "nutrition_record_id": "fixture_eggplant_raw",
+        "nutrition_per_100g": {
+          "energy_kcal": "100",
+          "protein_g": "2",
+          "fat_g": "0",
+          "carbohydrate_g": "20",
+          "fiber_g": "1",
+          "sodium_mg": "2"
+        },
+        "nutrition_for_weight": null,
+        "weight_g": null,
+        "nutrition_sources": [
+          {
+            "source_id": "fixture_nutrition",
+            "title": "人工测试数字，不是茄子真实营养值",
+            "url": "https://example.invalid/fixture/nutrition",
+            "version": "fixture-1"
+          }
+        ],
+        "storage_advice": {
+          "label_expiry_date": null,
+          "recommended_use_by_min": "2026-11-10T09:00:00+08:00",
+          "recommended_use_by_max": "2026-11-11T09:00:00+08:00",
+          "rule_id": "fixture_fridge_rule",
+          "sources": [
+            {
+              "source_id": "fixture_storage",
+              "title": "人工测试期限，不是实际保存指导",
+              "url": "https://example.invalid/fixture/storage",
+              "version": "fixture-1"
+            }
+          ],
+          "notice": "仅为所给条件下的保存参考，不能确定食品实际是否安全；包装日期不替代开封后规则。"
+        },
+        "missing_fields": [
+          "weight_g"
+        ],
+        "nutrition_candidates": [
+          "fixture_eggplant_raw"
+        ],
+        "error": null,
+        "rag": null,
+        "leftover_advice": null,
+        "input_snapshot": null,
+        "reference_queries": {},
+        "calculation_versions": null,
+        "calculation_error": null,
+        "confirmation_status": null
+      }
+    },
+    "ambiguous": {
+      "input": {
+        "request_id": "joint-ambiguous",
+        "food_name": "茄子",
+        "food_state": "raw",
+        "weight_g": "250",
+        "storage": "fridge",
+        "temperature_c": "4",
+        "opened": false,
+        "stored_at": "2026-11-08T09:00:00+08:00",
+        "as_of": "2026-11-08T10:00:00+08:00"
+      },
+      "analysis_requested": true,
+      "analysis_calls": 1,
+      "skip_reason": null,
+      "result": {
+        "request_id": "joint-ambiguous",
+        "food_name": "茄子",
+        "mode": "fixture",
+        "status": "needs_input",
+        "nutrition_record_id": null,
+        "nutrition_per_100g": null,
+        "nutrition_for_weight": null,
+        "weight_g": "250",
+        "nutrition_sources": [],
+        "storage_advice": {
+          "label_expiry_date": null,
+          "recommended_use_by_min": "2026-11-10T09:00:00+08:00",
+          "recommended_use_by_max": "2026-11-11T09:00:00+08:00",
+          "rule_id": "fixture_fridge_rule",
+          "sources": [
+            {
+              "source_id": "fixture_storage",
+              "title": "人工测试期限，不是实际保存指导",
+              "url": "https://example.invalid/fixture/storage",
+              "version": "fixture-1"
+            }
+          ],
+          "notice": "仅为所给条件下的保存参考，不能确定食品实际是否安全；包装日期不替代开封后规则。"
+        },
+        "missing_fields": [
+          "nutrition_record_id"
+        ],
+        "nutrition_candidates": [
+          "fixture_eggplant_raw",
+          "fixture_second"
+        ],
+        "error": null,
+        "rag": null,
+        "leftover_advice": null,
+        "input_snapshot": null,
+        "reference_queries": {},
+        "calculation_versions": null,
+        "calculation_error": null,
+        "confirmation_status": null
+      }
+    },
+    "lookup_failure": {
+      "input": {
+        "request_id": "joint-lookup_failure",
+        "food_name": "茄子",
+        "food_state": "raw",
+        "weight_g": "250",
+        "storage": "fridge",
+        "temperature_c": "4",
+        "opened": false,
+        "stored_at": "2026-11-08T09:00:00+08:00",
+        "as_of": "2026-11-08T10:00:00+08:00"
+      },
+      "analysis_requested": true,
+      "analysis_calls": 1,
+      "skip_reason": null,
+      "result": {
+        "request_id": "joint-lookup_failure",
+        "food_name": "茄子",
+        "mode": "fixture",
+        "status": "error",
+        "nutrition_record_id": null,
+        "nutrition_per_100g": null,
+        "nutrition_for_weight": null,
+        "weight_g": "250",
+        "nutrition_sources": [],
+        "storage_advice": {
+          "label_expiry_date": null,
+          "recommended_use_by_min": null,
+          "recommended_use_by_max": null,
+          "rule_id": null,
+          "sources": [],
+          "notice": "仅为所给条件下的保存参考，不能确定食品实际是否安全；包装日期不替代开封后规则。"
+        },
+        "missing_fields": [],
+        "nutrition_candidates": [],
+        "error": {
+          "code": "SOURCE_TOOL_FAILED",
+          "message": "资料查询工具失败或返回了无效数据"
+        },
+        "rag": null,
+        "leftover_advice": null,
+        "input_snapshot": null,
+        "reference_queries": {},
+        "calculation_versions": null,
+        "calculation_error": null,
+        "confirmation_status": null
+      }
+    }
+  }
+}
