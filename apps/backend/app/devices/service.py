@@ -17,6 +17,46 @@ from app.sessions.models import Household
 
 EDGE_JOB_KIND = "edge_initial"
 MAX_LOT_QUANTITY = Decimal("99999999999999.9999")
+PUBLIC_EVENT_ERRORS = {
+    "INVALID_INPUT": "图片或识图输入无效，请人工标注或关联原事件补拍",
+    "MODEL_TIMEOUT": "本次识图超时，请人工标注或关联原事件补拍",
+    "INITIAL_RESULT_UNKNOWN": "首次识图结果未知，请通过原事件人工补充",
+    "INVALID_MODEL_JSON": "识图结果格式无效，请通过原事件人工补充",
+    "VISION_CALL_FAILED": "本次识图调用失败，请通过原事件人工补充",
+    "ANALYSIS_FAILED": "本次食品分析失败，请核对原事件资料",
+    "DEVICE_PROCESSING_FAILED": "设备事件处理未完成，请通过原事件人工补充",
+}
+
+
+def _public_event_error(job):
+    code = (job.error or {}).get("code") if job is not None else None
+    if code not in PUBLIC_EVENT_ERRORS:
+        code = "DEVICE_PROCESSING_FAILED"
+    return {"code": code, "message": PUBLIC_EVENT_ERRORS[code]}
+
+
+def _event_questions(event, job, model, observation):
+    """Project hints from the same validated observation into existing W05 questions."""
+    questions = []
+    if (
+        observation.get("event_id") == event.event_id
+        and observation.get("inference_run_id") == event.id
+        and observation.get("observed_event_version") == 0
+    ):
+        for index, food in enumerate((model.get("vision_result") or {}).get("foods", [])):
+            hint = food.get("reshoot_hint")
+            if isinstance(hint, str) and hint.strip():
+                questions.append(
+                    {
+                        "field": f"items.{index}.reshoot_hint",
+                        "question": hint.strip()[:255],
+                    }
+                )
+    for field in (job.result or {}).get("missing_fields", []):
+        questions.append({"field": field, "question": f"请确认 {field}"})
+    if not questions:
+        questions = [{"field": "food_identity", "question": "请人工确认食品名称和数量"}]
+    return questions[:30]
 
 
 def receive_edge_event(
@@ -119,21 +159,16 @@ def _find_event(db, household_id: str, event_id: str) -> ReceivedEdgeEvent:
 def event_detail(event, job) -> FoodEvent:
     frame = event.manifest["frames"][0]
     image = {"frame_id": frame["frame_id"], "media_ref": event.id, "sha256": frame["sha256"]}
+    task = {"task_id": event.task_id, "task_state": job.state if job is not None else None}
     if event.resolution is not None:
-        return FoodEvent(**event.resolution, images=[image])
-    state = {"queued": "queued", "running": "recognizing"}.get(job.state, "waiting_user")
+        return FoodEvent(**event.resolution, images=[image], **task)
+    # A failure is not a request for confirmation; never mask it as waiting_user.
+    state = {"queued": "queued", "running": "recognizing", "waiting_user": "waiting_user"}.get(
+        job.state if job is not None else None, "failed"
+    )
     model = event.processing_result or {}
     observation = (model.get("vision_result") or {}).get("response") or {}
-    gaps = (job.result or {}).get("missing_fields", [])
-    questions = [
-        {
-            "field": field,
-            "question": f"请确认 {field}",
-        }
-        for field in gaps[:30]
-    ]
-    if state == "waiting_user" and not questions:
-        questions = [{"field": "food_identity", "question": "请人工确认食品名称和数量"}]
+    questions = _event_questions(event, job, model, observation) if state == "waiting_user" else []
     items = [
         {"name": item["name"], "quantity": item["quantity"], "unit": item["unit"]}
         for item in observation.get("items", [])
@@ -146,9 +181,11 @@ def event_detail(event, job) -> FoodEvent:
         direction=event.manifest["direction"],
         items=items,
         questions=questions,
-        inference_run_id=event.id if job.attempt else None,
+        inference_run_id=event.id if job is not None and job.attempt else None,
         resolution_source=None,
         images=[image],
+        error=_public_event_error(job) if state == "failed" else None,
+        **task,
     )
 
 

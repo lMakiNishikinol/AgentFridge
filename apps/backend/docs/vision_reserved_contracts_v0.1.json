@@ -329,6 +329,383 @@
       "title": "EventAccepted",
       "type": "object"
     },
+    "EventResolution": {
+      "$defs": {
+        "Ingredient": {
+          "additionalProperties": false,
+          "properties": {
+            "lot_id": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lot Id"
+            },
+            "name": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "quantity": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,14}(?:\\.[0-9]{1,4})?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Quantity"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Unit"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "Ingredient",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "in",
+            "out"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "expected_event_version": {
+          "minimum": 0,
+          "title": "Expected Event Version",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Ingredient"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "expected_event_version",
+        "direction",
+        "items"
+      ],
+      "title": "EventResolution",
+      "type": "object"
+    },
+    "FoodEvent": {
+      "$defs": {
+        "EventError": {
+          "additionalProperties": false,
+          "description": "Public device failure; raw provider diagnostics are never returned here.",
+          "properties": {
+            "code": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            },
+            "message": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "title": "EventError",
+          "type": "object"
+        },
+        "EventImage": {
+          "additionalProperties": false,
+          "properties": {
+            "frame_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "media_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Media Ref",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "frame_id",
+            "media_ref",
+            "sha256"
+          ],
+          "title": "EventImage",
+          "type": "object"
+        },
+        "EventQuestion": {
+          "additionalProperties": false,
+          "properties": {
+            "choices": {
+              "items": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Choices",
+              "type": "array"
+            },
+            "field": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Field",
+              "type": "string"
+            },
+            "question": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Question",
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "question"
+          ],
+          "title": "EventQuestion",
+          "type": "object"
+        },
+        "Ingredient": {
+          "additionalProperties": false,
+          "properties": {
+            "lot_id": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lot Id"
+            },
+            "name": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "quantity": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{1,14}(?:\\.[0-9]{1,4})?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Quantity"
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Unit"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "title": "Ingredient",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "in",
+            "out",
+            "ambiguous"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EventError"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "event_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_version": {
+          "minimum": 0,
+          "title": "Event Version",
+          "type": "integer"
+        },
+        "images": {
+          "items": {
+            "$ref": "#/$defs/EventImage"
+          },
+          "maxItems": 3,
+          "title": "Images",
+          "type": "array"
+        },
+        "inference_run_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Inference Run Id"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Ingredient"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/EventQuestion"
+          },
+          "maxItems": 30,
+          "title": "Questions",
+          "type": "array"
+        },
+        "resolution_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "vision",
+                "manual"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resolution Source"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "recognizing",
+            "waiting_user",
+            "failed",
+            "resolved",
+            "rejected"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "task_state": {
+          "anyOf": [
+            {
+              "enum": [
+                "queued",
+                "running",
+                "waiting_user",
+                "retryable",
+                "succeeded",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task State"
+        }
+      },
+      "required": [
+        "event_id",
+        "event_version",
+        "state",
+        "direction",
+        "questions",
+        "items",
+        "inference_run_id",
+        "resolution_source"
+      ],
+      "title": "FoodEvent",
+      "type": "object"
+    },
     "VisionObservation": {
       "$defs": {
         "LabelEvidence": {

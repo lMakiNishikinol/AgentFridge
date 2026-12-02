@@ -4,7 +4,7 @@ import argparse
 import json
 
 from app.core.config import BACKEND_ROOT
-from app.devices.contracts import EdgeEventMetadata, EventAccepted
+from app.devices.contracts import EdgeEventMetadata, EventAccepted, EventResolution, FoodEvent
 from app.vision.contracts import VisionObservation, VisionRequest
 
 
@@ -26,6 +26,8 @@ def contract_document():
             for model in (
                 EdgeEventMetadata,
                 EventAccepted,
+                FoodEvent,
+                EventResolution,
                 VisionRequest,
                 VisionObservation,
             )
@@ -34,9 +36,7 @@ def contract_document():
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Export device and vision integration contracts"
-    )
+    parser = argparse.ArgumentParser(description="Export device and vision integration contracts")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     content = json.dumps(contract_document(), ensure_ascii=False, sort_keys=True, indent=2) + "\n"

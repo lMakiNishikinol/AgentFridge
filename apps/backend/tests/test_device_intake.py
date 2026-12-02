@@ -134,7 +134,10 @@ def test_manual_put_back_reuses_explicit_lot_and_preserves_facts(logged_in, data
         )
         path = f"/api/v1/food-events/{event_id}"
         waiting = client.get(path).json()["data"]
-        assert waiting["state"] == "waiting_user"
+        assert waiting["state"] == "failed"
+        assert waiting["task_id"] == claimed.task_id
+        assert waiting["task_state"] == "failed"
+        assert waiting["questions"] == []
         assert (
             client.get(f"/api/v1/media/{waiting['images'][0]['media_ref']}").content == claimed.crop
         )

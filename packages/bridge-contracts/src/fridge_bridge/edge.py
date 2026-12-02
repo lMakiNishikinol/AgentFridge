@@ -96,16 +96,31 @@ class EventImage(DTO):
     sha256: Digest
 
 
+class EventError(DTO):
+    """Public device failure; raw provider diagnostics are never returned here."""
+
+    code: Name
+    message: Name
+
+
 class FoodEvent(DTO):
     event_id: Identifier
     event_version: Version
-    state: Literal["queued", "recognizing", "waiting_user", "resolved", "rejected"]
+    state: Literal[
+        "queued", "recognizing", "waiting_user", "failed", "resolved", "rejected"
+    ]
     direction: Literal["in", "out", "ambiguous"]
     questions: list[EventQuestion] = Field(max_length=30)
     items: list[Ingredient] = Field(max_length=100)
     inference_run_id: Identifier | None
     resolution_source: Literal["vision", "manual"] | None
     images: list[EventImage] = Field(default_factory=list, max_length=3)
+    task_id: Identifier | None = None
+    task_state: (
+        Literal["queued", "running", "waiting_user", "retryable", "succeeded", "failed"]
+        | None
+    ) = None
+    error: EventError | None = None
 
 
 class EventResolution(DTO):
@@ -126,14 +141,19 @@ class ReshootMetadata(DTO):
         return self
 
 
-def validate_event_write(current: FoodEvent, *, expected_version: int):
+def validate_event_write(current: FoodEvent, *, expected_version: int, allow_failed: bool = False):
     if current.event_version != expected_version:
         raise ValueError("EVENT_VERSION_CONFLICT")
-    if current.state not in {"queued", "recognizing", "waiting_user"}:
+    if current.state == "failed" and not allow_failed:
+        raise ValueError("EVENT_PROCESSING_FAILED")
+    allowed = {"queued", "recognizing", "waiting_user"}
+    if allow_failed:
+        allowed.add("failed")
+    if current.state not in allowed:
         raise ValueError("EVENT_ALREADY_RESOLVED")
 
 
 def validate_reshoot(current: FoodEvent, metadata: ReshootMetadata):
     if current.event_id != metadata.event_id:
         raise ValueError("EVENT_ID_MISMATCH")
-    validate_event_write(current, expected_version=metadata.expected_event_version)
+    validate_event_write(current, expected_version=metadata.expected_event_version, allow_failed=True)

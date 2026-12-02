@@ -496,6 +496,12 @@ def test_reshoot_and_late_inference_cannot_replace_manual_resolution():
     )
     validate_observation_write(current, request, observation)
     assert current.images[0].media_ref == request.images[0].media_ref
+    current.state = "failed"
+    with pytest.raises(ValueError, match="EVENT_PROCESSING_FAILED"):
+        validate_observation_write(current, request, observation)
+    from fridge_bridge.edge import validate_event_write
+
+    validate_event_write(current, expected_version=2, allow_failed=True)
     current.state, current.resolution_source = "resolved", "manual"
     with pytest.raises(ValueError):
         validate_observation_write(current, request, observation)

@@ -1211,6 +1211,30 @@
         "title": "EventAccepted",
         "type": "object"
       },
+      "EventError": {
+        "additionalProperties": false,
+        "description": "Public device failure; raw provider diagnostics are never returned here.",
+        "properties": {
+          "code": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "EventError",
+        "type": "object"
+      },
       "EventImage": {
         "additionalProperties": false,
         "properties": {
@@ -1317,6 +1341,16 @@
             "title": "Direction",
             "type": "string"
           },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "event_id": {
             "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
             "title": "Event Id",
@@ -1383,11 +1417,43 @@
               "queued",
               "recognizing",
               "waiting_user",
+              "failed",
               "resolved",
               "rejected"
             ],
             "title": "State",
             "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "task_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "running",
+                  "waiting_user",
+                  "retryable",
+                  "succeeded",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task State"
           }
         },
         "required": [
