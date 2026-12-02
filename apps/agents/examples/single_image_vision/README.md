@@ -17,7 +17,7 @@
 python -B -m pip install ./packages/bridge-contracts ./packages/nutrition-core './apps/agents[dev]'
 python -B apps/agents/scripts/check_single_image_vision.py
 python -B apps/agents/scripts/check_single_image_vision.py --case model_failure
-python -B -m pytest --noconftest -q apps/agents/tests/test_single_image_vision_fixtures.py --basetemp build/single-image-vision-test
+python -B -m pytest --noconftest -q apps/agents/tests/test_single_image_vision_fixtures.py --basetemp .single-image-vision-test
 ```
 
 可用 `--output <新文件路径>` 保存完整报告。脚本核对 R01 状态、错误码、Provider 调用次数和最后执行的阶段，专项测试还将响应、内部观察、错误及执行轨迹与预期输出逐项比较。完整报告另保留请求、固定响应和模型追溯字段。预期故障正确出现时该联验用例通过。
