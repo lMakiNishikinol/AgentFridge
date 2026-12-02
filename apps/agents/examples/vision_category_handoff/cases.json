@@ -1,0 +1,200 @@
+[
+  {
+    "id": "food",
+    "image": "single_image_vision/tomato.png",
+    "image_sha256": "36d3730b29bf85113b1f2d8e15052b46dc8f682a821a5c5fc9c4e5c61496053a",
+    "fixture_annotation": {
+      "source": "synthetic_fixture_annotation",
+      "kind": "food",
+      "visible_objects": [
+        "番茄"
+      ]
+    },
+    "fixed_foods": [
+      {
+        "food_name": "西红柿",
+        "category": "蔬菜",
+        "food_form": "ingredient",
+        "status": "identified",
+        "count": 1,
+        "alternatives": [],
+        "reason": "合成图中可见单独摆放的物体。"
+      }
+    ],
+    "expected": {
+      "r01_state": "identified",
+      "r01_names": [
+        "番茄"
+      ],
+      "device_state": "waiting_user",
+      "device_missing_fields": [
+        "weight_g"
+      ],
+      "analysis_food_names": [
+        "番茄"
+      ]
+    }
+  },
+  {
+    "id": "explicit_non_food",
+    "image": "vision_category_handoff/key.png",
+    "image_sha256": "246b9117d23ce8b025e1681660f62a800f66684789b74281dd4dcd8436bc5a97",
+    "fixture_annotation": {
+      "source": "synthetic_fixture_annotation",
+      "kind": "explicit_non_food",
+      "visible_objects": [
+        "钥匙"
+      ],
+      "basis": "合成图中只绘制了带孔和齿的钥匙。"
+    },
+    "fixed_foods": [],
+    "expected": {
+      "r01_state": "no_food_evidence",
+      "r01_names": [],
+      "device_state": "waiting_user",
+      "device_missing_fields": [
+        "food_identity"
+      ],
+      "analysis_food_names": []
+    }
+  },
+  {
+    "id": "uncertain_content",
+    "image": "auxiliary_vision/packet/demo-crop-100.png",
+    "image_sha256": "2272ae94eb07d53aab17e0f0956d135ef9e3cc48d8d78189a7c4d249d7d32892",
+    "fixture_annotation": {
+      "source": "synthetic_fixture_annotation",
+      "kind": "uncertain_content",
+      "visible_objects": [
+        "截断罐身"
+      ],
+      "basis": "只凭该图无法确定罐内物品。"
+    },
+    "fixed_foods": [
+      {
+        "food_name": "不确定",
+        "category": "不确定",
+        "status": "uncertain",
+        "count": null,
+        "alternatives": [
+          "可乐",
+          "其他罐装饮料"
+        ],
+        "reason": "只见局部罐身。",
+        "evidence_gaps": [
+          "完整罐身和标签不可见"
+        ],
+        "reshoot_hint": "补拍完整罐身和标签。"
+      }
+    ],
+    "expected": {
+      "r01_state": "needs_input",
+      "r01_names": [
+        null
+      ],
+      "device_state": "waiting_user",
+      "device_missing_fields": [
+        "category",
+        "food_identity",
+        "name",
+        "quantity"
+      ],
+      "analysis_food_names": []
+    }
+  },
+  {
+    "id": "multiple_foods",
+    "image": "vision_category_handoff/tomato-and-apple.png",
+    "image_sha256": "21af38d8e1d3168bf9cf8e77644994ad8573bd8975243f628c7e1011e49a28d3",
+    "fixture_annotation": {
+      "source": "synthetic_fixture_annotation",
+      "kind": "multiple_foods",
+      "visible_objects": [
+        "番茄",
+        "苹果"
+      ]
+    },
+    "fixed_foods": [
+      {
+        "food_name": "西红柿",
+        "category": "蔬菜",
+        "food_form": "ingredient",
+        "status": "identified",
+        "count": 1,
+        "alternatives": [],
+        "reason": "合成图中可见单独摆放的物体。"
+      },
+      {
+        "food_name": "苹果",
+        "category": "水果",
+        "food_form": "ingredient",
+        "status": "identified",
+        "count": 1,
+        "alternatives": [],
+        "reason": "合成图中可见单独摆放的物体。"
+      }
+    ],
+    "expected": {
+      "r01_state": "identified",
+      "r01_names": [
+        "番茄",
+        "苹果"
+      ],
+      "device_state": "waiting_user",
+      "device_missing_fields": [
+        "food_identity"
+      ],
+      "analysis_food_names": []
+    },
+    "handoff_example": {
+      "kind": "expected_flow_only",
+      "event_id": "demo-event-multiple_foods",
+      "observed_event_version": 0,
+      "inference_run_id": "demo-run-multiple_foods",
+      "observed_items": [
+        {
+          "food_index": 0,
+          "name": "番茄"
+        },
+        {
+          "food_index": 1,
+          "name": "苹果"
+        }
+      ],
+      "before_confirmation": {
+        "confirmed_food_indices": null,
+        "analysis_requests": []
+      },
+      "after_confirmation_example": {
+        "confirmed_food_indices": [
+          0,
+          1
+        ],
+        "next_step": "由可信调用层校验确认绑定，再逐项核对身份和分析条件后提供给②。"
+      }
+    }
+  },
+  {
+    "id": "empty_result_counterexample",
+    "image": "single_image_vision/tomato.png",
+    "image_sha256": "36d3730b29bf85113b1f2d8e15052b46dc8f682a821a5c5fc9c4e5c61496053a",
+    "fixture_annotation": {
+      "source": "synthetic_fixture_annotation",
+      "kind": "empty_result_control",
+      "visible_objects": [
+        "番茄"
+      ],
+      "basis": "与食品用例使用同一张图，并将固定响应改为空数组。"
+    },
+    "fixed_foods": [],
+    "expected": {
+      "r01_state": "no_food_evidence",
+      "r01_names": [],
+      "device_state": "waiting_user",
+      "device_missing_fields": [
+        "food_identity"
+      ],
+      "analysis_food_names": []
+    }
+  }
+]
