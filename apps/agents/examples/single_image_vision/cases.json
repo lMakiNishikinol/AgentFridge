@@ -1,0 +1,159 @@
+[
+  {
+    "id": "success",
+    "input": {
+      "request": {
+        "request_id": "demo-request-success",
+        "task_id": "demo-task-success",
+        "event_id": "demo-event-success",
+        "observed_event_version": 0,
+        "inference_run_id": "demo-run-success",
+        "images": [
+          {
+            "frame_id": "demo-frame-success",
+            "media_ref": "demo-image",
+            "sha256": "36d3730b29bf85113b1f2d8e15052b46dc8f682a821a5c5fc9c4e5c61496053a"
+          }
+        ]
+      },
+      "local_images": {
+        "demo-image": "single_image_vision/tomato.png"
+      }
+    },
+    "provider": {
+      "source": "fixed_response",
+      "batch": {
+        "foods": [
+          {
+            "food_name": "西红柿",
+            "category": "蔬菜",
+            "count": 1,
+            "status": "identified",
+            "alternatives": [],
+            "reason": "合成番茄样例的固定响应。"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "r01_state": "identified",
+      "error_code": null,
+      "provider_calls": 1,
+      "final_stage": "map_r01"
+    }
+  },
+  {
+    "id": "uncertain",
+    "input": {
+      "request": {
+        "request_id": "demo-request-uncertain",
+        "task_id": "demo-task-uncertain",
+        "event_id": "demo-event-uncertain",
+        "observed_event_version": 0,
+        "inference_run_id": "demo-run-uncertain",
+        "images": [
+          {
+            "frame_id": "demo-frame-uncertain",
+            "media_ref": "demo-image",
+            "sha256": "2272ae94eb07d53aab17e0f0956d135ef9e3cc48d8d78189a7c4d249d7d32892"
+          }
+        ]
+      },
+      "local_images": {
+        "demo-image": "auxiliary_vision/packet/demo-crop-100.png"
+      }
+    },
+    "provider": {
+      "source": "fixed_response",
+      "batch": {
+        "foods": [
+          {
+            "food_name": "不确定",
+            "category": "不确定",
+            "count": null,
+            "status": "uncertain",
+            "alternatives": [
+              "可乐",
+              "其他罐装饮料"
+            ],
+            "reason": "罐身在图像边缘截断。",
+            "evidence_gaps": [
+              "缺少完整商品包装"
+            ],
+            "reshoot_hint": "拍摄罐身全貌及正面标签。"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "r01_state": "needs_input",
+      "error_code": null,
+      "provider_calls": 1,
+      "final_stage": "map_r01"
+    }
+  },
+  {
+    "id": "bad_image",
+    "input": {
+      "request": {
+        "request_id": "demo-request-bad_image",
+        "task_id": "demo-task-bad_image",
+        "event_id": "demo-event-bad_image",
+        "observed_event_version": 0,
+        "inference_run_id": "demo-run-bad_image",
+        "images": [
+          {
+            "frame_id": "demo-frame-bad_image",
+            "media_ref": "demo-image",
+            "sha256": "41d9eb2aa9fd17f3db3835a63eeaaa437828028143c89cf15dd48dd9709b20ca"
+          }
+        ]
+      },
+      "local_images": {
+        "demo-image": "single_image_vision/broken.png"
+      }
+    },
+    "provider": {
+      "source": "not_called"
+    },
+    "expected": {
+      "r01_state": null,
+      "error_code": "INVALID_INPUT",
+      "provider_calls": 0,
+      "final_stage": "check_input"
+    }
+  },
+  {
+    "id": "model_failure",
+    "input": {
+      "request": {
+        "request_id": "demo-request-model_failure",
+        "task_id": "demo-task-model_failure",
+        "event_id": "demo-event-model_failure",
+        "observed_event_version": 0,
+        "inference_run_id": "demo-run-model_failure",
+        "images": [
+          {
+            "frame_id": "demo-frame-model_failure",
+            "media_ref": "demo-image",
+            "sha256": "36d3730b29bf85113b1f2d8e15052b46dc8f682a821a5c5fc9c4e5c61496053a"
+          }
+        ]
+      },
+      "local_images": {
+        "demo-image": "single_image_vision/tomato.png"
+      }
+    },
+    "provider": {
+      "source": "injected_error",
+      "code": "MODEL_TIMEOUT",
+      "message": "离线样例注入的模型调用超时。"
+    },
+    "expected": {
+      "r01_state": null,
+      "error_code": "MODEL_TIMEOUT",
+      "provider_calls": 1,
+      "final_stage": "recognize_and_validate"
+    }
+  }
+]
