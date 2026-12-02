@@ -79,6 +79,7 @@ nutrition_choice_files.py[XA5T]: F:提供工作区内 discover/select 文件操�
 run_edge_vision.py[TH6S]: F:校验事件包并可选重放历史视觉响应 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:main | S:仅离线；可信绑定显式传入，输出临时目录整体发布；受理与入库标记始终为否
 setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:默认使用 apps/agents/.venv 并允许 -Python 覆盖；缓存留工作区，安装失败立即停止
 vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
+demo_auxiliary_vision.py[TH5M]: F:运行主图辅助图及异常回退的合成离线对照并生成报告 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:main; build_report | S:辅助图核事件物体身份、断档、摘要与解码；双图仅演示观察，单图复用R01；输出独占新建，异常用例不符返回非零，绝不证明真实模型或业务写入
 
 ===/<repository>/apps/agents/src/fridge_agents/===
 __init__.py[LA2T]: F:声明智能体包及版本 | R:- | A:fridge_agents | S:-
@@ -788,7 +789,7 @@ script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alem
 README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
 
 ===/<repository>/docs/===
-README.md[SG5T]: F:按任务导航需求、接口、视觉交接、部署与认知索引 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:文档导航 | S:Web 统计以 27 路径 29 操作为准，旧的 24 路径 26 操作是当轮口径；文档与预留字段不证明真实链路验收
+README.md[SG5T]: F:按任务导航需求接口审查部署及C改进交付包 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/README.md | A:文档导航 | S:基线27路径29操作与历史24路径26操作分开；新包为待开发方案，预留字段与离线证据不代表真实链路验收
 
 ===/<repository>/docs/协作/===
 BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
@@ -796,7 +797,7 @@ GitHub操作指南_三人协作.md[SG6L]: F:指导三人以Desktop或CLI完成�
 
 ===/<repository>/docs/协作/智能体/===
 B_识图与食品分析.md[SA6T]: F:交接 B 的单帧识图、食品分析及 MVP 前后工作 | R:code:apps/agents/README.md,code:docs/协作/食品分析/字段冻结补充.md | A:B 功能交接 | S:首轮 MVP 优先现有能力，标签证据与分类扩展按测试结果后排；②两位 HALF_UP 与 T06 四位 HALF_EVEN 分别从原值计算，真实发布由 A 接可信授权事务
-C_画像菜谱与夜间学习.md[SA6T]: F:规划C画像菜谱独立复核与夜间子图交付 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:C功能交接 | S:11月16尚未开工不外推今日；默认目标空，先可行再排序；night同运行时，T07归A
+C_画像菜谱与夜间学习.md[SA6T]: F:交接C画像菜谱独立复核夜间学习并导航后续改造 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/README.md | A:C功能交接 | S:11月16未开工是历史口径；新交付包仍待实施；night同运行时，T07归A；公共确认及生产事务不转给C
 
 ===/<repository>/docs/协作/食品分析/交付/20261115/===
 README.md[SA5T]: F:记录十一月十五日B候选整合、证据选择及边缘适配的离线验证 | R:code:docs/协作/食品分析/交付/verify_local_pipeline.py | A:B候选交付导航 | S:历史PR与提交不等于当前合并状态；内存归档、合成Provider和目录审计不证明真实发布，food_id与营养record_id不可混用
@@ -818,6 +819,7 @@ RAG_P0-2_P0-3_方案与实验.md[SQ6M]: F:记录菜谱检索卡、两阶段重�
 RAG检索质量评估与改进方案.md[SQ6M]: F:记录菜谱检索基线评估、库外探针及分批改进建议 | R:code:apps/RAG/eval/README.md,code:docs/审查/RAG_P0-2_P0-3_方案与实验.md | A:2026-11-23 RAG 质量审查 | S:24 题由源菜谱生成且生成与判官同模型，分数不代表线上质量；适配器路径已改为 orchestration/transport/adapters.py
 夜间偏好复核与契约提案_20261122.md[SQ5T]: F:汇总结论⑤的两轮复核问题、修复分支与拟议契约字段 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:apps/agents/src/fridge_agents/orchestration/preferences.py | A:2026-11-24 审查记录 | S:拟议字段未决策前不改契约与机器 Schema；修复在分支 feat/a-agentarts-deploy-20261121，合入前不能当主干状态
 实现完整性与多智能体架构审查_20261119.md[SQ6M]: F:记录需求条目到实现与测试的覆盖矩阵及缺口清单 | R:code:docs/方案/智能体功能需求.md | A:2026-11-19 实现审查 | S:矩阵描述的是当时版本，勾选不等于当前已实现；P 级建议与缺陷须区分，修订前先核当前源码
+画像菜谱智能体结构调研_20261201.md[SA6M]: F:审查③④基线节点策略补问循环独立复核及部署接线缺口 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/orchestration/main.py | A:③④基线结构调研 | S:83项为12月1日历史离线回归，本轮未重跑；候选遍历不是LangGraph回边；复合请求meal先于health且③补答缺上下文，工厂缺装配；新目标另见交付包，ready不等于W11确认
 
 ===/<repository>/docs/开发/===
 AgentArts高代码部署与云地联动.md[SO7S]: F:规定高代码运行时、业务中转 connector 边界和三链路部署验证步骤 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:高代码部署指南 | S:Agent 不直连业务库，浏览器不持云凭据；本文是步骤与边界，部署结果见上云部署记录；离线测试和虚线规划不证明云地联通；未知写入复用原标识对账
@@ -848,7 +850,7 @@ README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源�
 智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
 
 ===/<repository>/docs/认知/===
-AOCI试用索引.md[SG4T]: F:保存带日期和有限证据范围的人工系统地图 | R:code:docs/认知/README.md,code:apps/agents/deploy/termux/night_local/core.py | A:试用认知索引 | S:人工地图不替代正式 Whole-Index；PR 合入、合成测试、真实接线与部署验收分别判断；#57/#53/#51 后的实测只代表离线，正式状态以工具为准
+AOCI试用索引.md[SG4T]: F:保存有限证据的人工系统地图并导航C改造交付与收尾记录 | R:code:docs/认知/README.md,code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/README.md | A:试用认知索引 | S:不替代正式Whole-Index；访谈总结剩菜探索与实验事务仍待实施，历史83项及双子agent方案自审不代表本轮实现或部署验收
 README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
 
 ===/<repository>/packages/bridge-contracts/===
@@ -1019,3 +1021,40 @@ SKILL.md[FA3T]: F:约束④饮食建议节点的候选筛选与输出格式 | R:
 
 ===/<repository>/apps/agents/src/fridge_agents/planning/instructions/proposal-review/===
 SKILL.md[FA3T]: F:约束独立复核节点的逐选项核验与判据 | R:code:apps/agents/src/fridge_agents/planning/reviewer.py | A:load_skill | S:只放行核实通过的选项，不得替用户确认也不得写库
+
+===/<repository>/apps/agents/examples/auxiliary_vision/===
+README.md[SH5T]: F:说明合成主图辅助图对照的复跑步骤与证据边界 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:离线视觉演示入口 | S:固定响应与合成帧不证明真实识图；双图观察仅供演示，不构成后端受理或库存写入
+example-conflicting_identity.json[TH3S]: F:保存同轨换件辅助图被拒后的单主图输入输出样例 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:同轨换件对照 | S:合成固定响应；数量未知；回退不执行真实识图
+example-primary_only.json[TH3S]: F:保存单张截断罐身主图的未知食品观察样例 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:单主图对照 | S:合成固定响应；名称与数量保持未知，不证明业务受理
+example-primary_with_auxiliary.json[TH3S]: F:保存同件主图辅助图与固定可乐观察的对照样例 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:双图离线对照 | S:双图不输出正式R01；名称有据但数量仍未知
+sample.json[TH4T]: F:定义单主图双图换件断档及固定响应的合成证据集 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:build_report输入 | S:辅助图仅限已批准的同件连续帧；单图不确定、双图可乐均来自固定响应，不能作为模型准确率
+
+===/<repository>/apps/agents/examples/auxiliary_vision/packet/===
+metadata.json[TH3T]: F:提供合成可乐取入事件的单裁图元数据 | R:code:apps/agents/examples/auxiliary_vision/packet/source.json | A:演示事件包校验输入 | S:一张裁图及固定运动证据不代表真实设备事件
+source.json[TH3T]: F:绑定合成原帧摘要与事件裁剪坐标和轨迹身份 | R:code:apps/agents/examples/auxiliary_vision/packet/metadata.json | A:演示裁图来源校验 | S:摘要绑定合成原帧；轨迹及帧号不是线上关联证明
+
+===/<repository>/docs/协作/智能体/交付/C_画像与菜谱改进_20261201/===
+AI执行指令.md[SA6T]: F:指导C的编码AI分阶段实现访谈总结剩菜探索与复核 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:C编码AI交接指令 | S:C限planning图内能力；主图唯一interrupt及JSON状态，公共字段和真实事务由A接线；未接端口须禁用或明确fixture，不允许默认成功
+README.md[SA6T]: F:汇总C改进包的产品决定源码基线原图目标图与使用顺序 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/AI执行指令.md | A:C开发包入口 | S:基线f4a4ba9；新增能力未实现，四份Skill未加载；实验配方明确好吃后按版本转历史；子agent自审不替代B复跑、A合并或真实联调
+收尾核对_20261202.md[SQ5T]: F:记录续接时未完交付事项检查结果与A/B/C后续任务 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/验收清单.md | A:本次收尾及余项核对 | S:793项removed是隔离树缺少本机产物；14项全仓错误为原有；历史83项及他人分支成绩不冒充本轮验证，索引终态和推送身份另在PR留证
+方案自审.md[SQ5T]: F:记录工程与需求两个独立子agent的发现修订和复核 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:方案自审记录 | S:两次独立调用不等于不同模型厂商；五项问题仅在方案层闭环，不证明新增实现、真实恢复或部署验收
+设计与外部接入.md[SA6T]: F:设计③访谈总结及④剩菜创新外部程序接口与恢复门禁 | R:code:apps/agents/src/fridge_agents/planning/reviewer.py | A:C改造设计与依赖依据 | S:主图唯一中断、checkpoint存JSON；C不直连库；新候选另设证据复核且保留原守卫；搜索预算跨恢复，评价按版本幂等转历史并支持撤销重算
+验收清单.md[SQ6T]: F:列出③访谈恢复④剩菜联网独立复核与实验评价的验收场景 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:C分阶段复验清单 | S:表格是预期行为，不是已执行结果；包含独立进程JSON恢复、全路径剩菜判断、评价撤销重算和wheel资源；真实业务恢复及事务由A另验
+
+===/<repository>/docs/协作/智能体/交付/C_画像与菜谱改进_20261201/diagrams/===
+baseline.mmd[SA5T]: F:绘制基线③提取④互斥读取与提案复核的原有结构 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py | A:原链路Mermaid源码 | S:③无内部自动循环，④只生成new；修订最多一次且需注入，ready仍待用户确认
+experiment-target.mmd[SA6T]: F:绘制实验配方试做评价转历史及撤销重算的目标流程 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:实验流程Mermaid源码 | S:目标尚未实现；评分绑定实际版本，仅给分先询问；明确好吃才幂等转历史，撤销相关⑤证据需重算
+health-target.mmd[SA6T]: F:绘制③多轮访谈总结子图与最终确认的目标流程 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:画像目标Mermaid源码 | S:主图独占interrupt并还原账本和重读版本；个人自述确认家庭范围后才形成限制，总结不承担独立复核或写入
+meal-target.mmd[SA6T]: F:绘制④新做复热剩菜改造联网扩展及复核目标流程 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:菜谱目标Mermaid源码 | S:每条leftover引用均核②有效适用判断；搜索预算跨补答恢复保留，网络故障不当无候选；mode与实验属性分开
+
+===/<repository>/docs/协作/智能体/交付/C_画像与菜谱改进_20261201/skills/diet-health-interview/===
+SKILL.md[FA4T]: F:定义③饮食健康访谈的逐问和证据整理节点指令草案 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:访谈Skill草案 | S:每轮一个关键问题，允许部分建档；个人自述需确认家庭范围；尚未加载，不直接等待或写库
+
+===/<repository>/docs/协作/智能体/交付/C_画像与菜谱改进_20261201/skills/leftover-remix/===
+SKILL.md[FA4T]: F:定义整体剩菜批次加配料改造成新菜的节点指令草案 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:剩菜改造Skill草案 | S:不重置保存起点，不重复分配熟菜内部原料；实验改造走试做评价，常规改造仍须正式确认；尚未加载
+
+===/<repository>/docs/协作/智能体/交付/C_画像与菜谱改进_20261201/skills/meal-exploration/===
+SKILL.md[FA4T]: F:定义联网来源与模型新增步骤分离的探索菜谱指令草案 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:菜谱探索Skill草案 | S:搜索不发送个人健康自述；模型新增部分标实验，关键条件未知阻断试做；明确好吃后才转历史；尚未加载
+
+===/<repository>/docs/协作/智能体/交付/C_画像与菜谱改进_20261201/skills/profile-summary/===
+SKILL.md[FA4T]: F:定义跨轮证据汇总与家庭画像差异预览的节点指令草案 | R:code:docs/协作/智能体/交付/C_画像与菜谱改进_20261201/设计与外部接入.md | A:画像总结Skill草案 | S:未提及维持旧值，清空需明确证据；未知不补零；无独立复核身份或写权；尚未加载

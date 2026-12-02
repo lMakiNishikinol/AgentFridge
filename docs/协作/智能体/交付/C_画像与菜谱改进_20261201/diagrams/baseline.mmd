@@ -1,0 +1,41 @@
+flowchart TD
+  subgraph H["原③：health.py 静态实现"]
+    HS([START]) --> EX[extract]
+    EX -->|失败| HE([END])
+    EX --> DR[draft：证据核对与当次/长期分离]
+    DR --> HO([草稿 / 说明 / missing_fields])
+  end
+  subgraph M["原④：orchestration/meal.py + planning/meal.py"]
+    MS([START]) --> P[prepare]
+    P -->|独立查询| PC[parallel_context]
+    P -->|独立查询| PS[parallel_search]
+    PC --> J[join_reads：双前驱汇合]
+    PS --> J
+    P -->|依赖查询| DC[dependent_context]
+    DC -->|成功| C[check_context_requirements]
+    C --> B[build_query]
+    B --> DS[dependent_search]
+    DS --> J
+    DC -->|失败| J
+    J --> PL[plan：确定性筛选、分配、排序]
+    PL --> MO([只生成mode=new / 补问 / 无解 / 失败])
+  end
+  subgraph R["原后处理扩展图：须注入真实服务"]
+    SAVE[save] --> RULE[validate]
+    RULE -->|通过| REV[review：独立身份]
+    RULE -->|可修订| FIX[revise：最多一次]
+    REV -->|可修订| FIX
+    FIX --> SAVE
+    REV -->|通过| REC[record]
+    REC --> READY([ready：仍待用户确认])
+    REV -->|阻断| BLOCK([blocked])
+    RULE -->|阻断| BLOCK
+  end
+  HO -. 主图可注入proposal_graph .-> SAVE
+  MO -. 主图可注入proposal_graph .-> SAVE
+  HO -. 缺项交主图interrupt并新回合重跑 .-> HS
+  MO -. 缺项交主图interrupt并新回合重跑 .-> MS
+  C -->|缺项或失败| ME([END])
+  B -->|失败| ME
+  J -->|错误或作用域不符| ME
+  P -->|已有缺项| ME

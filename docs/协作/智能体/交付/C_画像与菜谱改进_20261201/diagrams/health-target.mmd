@@ -1,0 +1,27 @@
+flowchart TD
+  IN([身体情况 / 饮食健康提问 / 建档 / 纠正]) --> LOAD[load_profile：可信T01当前画像或默认参考]
+  LOAD --> INTENT[intent_scope：咨询、长期建档、当次要求]
+  INTENT --> EX[extract_evidence：逐消息原话、纠正及适用范围]
+  EX --> QA[answer_question：按需给饮食相关解释]
+  QA --> GAP{gap_decision：下一步}
+  GAP -->|仅咨询已完成| ANSWER([返回回答])
+  GAP -->|关键缺项或冲突| ASK[ask_next Skill：一轮一个关键问题]
+  ASK --> WAIT[③返回问题及JSON状态；A主图唯一interrupt]
+  WAIT -->|暂停| PAUSE([会话草稿待续；不写正式画像])
+  WAIT -->|补答| RES[A主图resume：校验当前回合、还原账本、重读版本]
+  RES --> EX
+  GAP -->|可总结或选择部分画像| N
+  subgraph SUM["③内部profile_summary子图"]
+    N[normalize：整理证据] --> C[resolve_conflicts：纠正和家庭适用范围]
+    C --> S[summarize：事实、未知、家庭限制diff]
+    S --> E[evidence_check：逐项核对原消息]
+  end
+  E -->|冲突/缺依据| ASK
+  E --> PREVIEW[用户审阅总结预览]
+  PREVIEW -->|修改| ASK
+  PREVIEW -->|提交| REVIEW[T04与独立T05]
+  REVIEW -->|问题| PREVIEW
+  REVIEW -->|通过| CONFIRM[W11用户确认同一版本/hash]
+  CONFIRM --> DB[(后端事务保存画像及版本)]
+  DB --> DONE([返回已生效画像])
+  EX -. 当次限制先交④；长期变更仍待确认 .-> TURN([本轮条件输出])

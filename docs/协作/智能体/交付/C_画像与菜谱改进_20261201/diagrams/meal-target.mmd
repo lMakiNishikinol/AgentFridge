@@ -1,0 +1,44 @@
+flowchart TD
+  IN([新做 / 复热 / 剩菜改造 / 创新]) --> READ[读取子图：T01与Milvus按依赖双路径]
+  READ --> CON[合并家庭及当次条件；核对输入版本]
+  CON -->|关键事实缺失| ASK[HITL补问]
+  ASK -->|补答重读| READ
+  CON --> MODE{规划类型}
+  MODE -->|new| NEW[本地菜谱候选]
+  MODE -->|reheat| HEAT[核②适用结果并选复热方法]
+  MODE -->|remix| L1
+  subgraph REMIX["剩菜改造子图"]
+    L1[整体熟菜lot、成分、份量和保存历史] --> L2[消费②当前适用判断]
+    L2 -->|可用| L3[改造Skill：熟菜加配料形成新菜]
+    L3 --> L4[记录原lot、追加用料、步骤与实验标记]
+  end
+  L2 -->|信息不足| ASK
+  L2 -->|不可用| BAD([排除该批次并说明])
+  HEAT -->|适用且可用| MERGE
+  HEAT -->|信息不足| ASK
+  HEAT -->|不可用| BAD
+  NEW --> MERGE
+  L4 --> MERGE
+  MODE -->|明确创新| W1
+  subgraph WEB["Tavily只读扩展子图：由A提供端口"]
+    W1[最小查询及持久任务预算] --> W2[Search：候选URL]
+    W2 --> W3[按需Extract；记录成功与失败]
+    W3 --> W4[资料结构化及来源快照]
+  end
+  W4 --> GEN[探索Skill：来源事实与模型新增步骤分别标明]
+  GEN --> MERGE[合并去重；保留模式与实验属性]
+  MERGE --> HARD[程序硬筛：限制、用量、厨具和时间；所有leftover引用均核②有效适用判断]
+  HARD -->|缺用户事实| ASK
+  HARD -->|覆盖不足且有预算| W1
+  HARD -->|无解或预算耗尽| NONE([说明缺口和调整选项])
+  HARD -->|有可行候选| RANK[确定性软排序；同分保留RAG顺序]
+  RANK --> REV[T04及独立逐选项复核]
+  REV -->|可修订且未修订| FIX[新版本修订一次]
+  FIX --> HARD
+  REV -->|阻断| NONE
+  REV -->|通过| KIND{experimental}
+  KIND -->|否| CONF[用户正式确认后保存所选历史]
+  KIND -->|是| TRY[用户审阅选择试做后存独立实验区]
+  W2 -->|失败| FALLBACK[标记unavailable；保留已有可行本地结果]
+  W3 -->|无可用正文| FALLBACK
+  FALLBACK --> HARD
