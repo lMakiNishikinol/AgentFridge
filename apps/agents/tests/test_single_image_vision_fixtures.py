@@ -8,6 +8,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[3]
+EXAMPLES = ROOT / "apps/agents/examples"
 
 
 def test_offline_single_image_fixtures():
@@ -24,12 +25,19 @@ def test_offline_single_image_fixtures():
     cases = {case["id"]: case for case in report["cases"]}
     assert len(report["cases"]) == len(cases) == 4
     assert set(cases) == {"success", "uncertain", "bad_image", "model_failure"}
+    expected_path = EXAMPLES / "single_image_vision/expected-output.json"
+    expected = json.loads(expected_path.read_text(encoding="utf-8"))
+    assert set(expected) == set(cases)
     for case in cases.values():
         assert case["passed"]
+        assert expected[case["id"]] == {
+            "provider_calls": case["actual"]["provider_calls"], "trace": case["trace"],
+            **{key: case["result"][key] for key in ("response", "foods", "error")},
+        }
         request = case["input"]["request"]
         frame, = request["images"]
         relative = case["input"]["local_images"][frame["media_ref"]]
-        assert sha256((ROOT / "apps/agents/examples" / relative).read_bytes()).hexdigest() == frame["sha256"]
+        assert sha256((EXAMPLES / relative).read_bytes()).hexdigest() == frame["sha256"]
         response = case["result"]["response"]
         if response:
             for field in ("event_id", "observed_event_version", "inference_run_id"):
