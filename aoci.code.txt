@@ -3,8 +3,8 @@
 ===/<repository>/===
 .gitattributes[FC5T]: F:统一文本检出行尾 | R:- | A:Git 属性 | S:LF 用于保持 AOCI 原始字节基线一致；二进制自动检测并保留
 .gitignore[FC4T]: F:忽略机器绑定的 Codex 配置及其备份、本机运行产物与旧 RAG 目录 | R:- | A:Git 忽略规则 | S:不忽略正式 AOCI 资产；旧 /RAG/ 仅为迁移窗口内的本机数据，搬迁完成即删该规则
-AGENTS.md[SG8S]: F:规定仓库协作交付目录与 AOCI 认知加载、创作及维护纪律 | R:code:aoci.meta.txt | A:Codex 仓库指令 | S:正式资产位于仓库根及 .aoci，AOCI 为交付副本；语义绑定真实证据与机器批次，压缩后重新加载且不得绕过恢复边界
-CONTRIBUTING.md[SG8M]: F:规定三人协作、职责、接口与交付审查 | R:code:.github/pull_request_template.md | A:团队协作规范 | S:全部产出先任务分支再 PR，仅 A 合并；Git 合并不等于平台发布和联调验收
+AGENTS.md[SG8S]: F:规定B开发边缘及测试工具、A执行测试的分工与仓库认知治理纪律 | R:code:aoci.meta.txt,code:docs/协作/B交接_20261202/README.md | A:Codex仓库指令 | S:正式资产位于仓库根及.aoci，AOCI为交付副本；语义绑定真实证据和机器批次，压缩后重新加载且不得绕过恢复边界；旧C视觉开发职责已转B
+CONTRIBUTING.md[SG8M]: F:规定三人协作、职责、接口与交付审查 | R:code:.github/pull_request_template.md,code:docs/协作/B交接_20261202/README.md | A:团队协作规范 | S:全部产出先任务分支再PR，仅A合并；B开发①②、边缘与测试工具，A采集标注、评测和真机验收；Git合并不等于发布或联调通过
 README.md[SG5T]: F:导航智能冰箱工程、职责和开发状态 | R:code:CONTRIBUTING.md,code:docs/README.md | A:仓库首页 | S:状态带历史日期，目录存在不证明实现；发布验收另留证
 
 ===/<repository>/.github/===
@@ -79,6 +79,7 @@ nutrition_choice_files.py[XA5T]: F:提供工作区内 discover/select 文件操�
 run_edge_vision.py[TH6S]: F:校验事件包并可选重放历史视觉响应 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:main | S:仅离线；可信绑定显式传入，输出临时目录整体发布；受理与入库标记始终为否
 setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:默认使用 apps/agents/.venv 并允许 -Python 覆盖；缓存留工作区，安装失败立即停止
 vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
+demo_auxiliary_vision.py[TA5M]: F:验证合成单主图、辅助图及拒收后回退的固定响应流程 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py,code:apps/agents/examples/auxiliary_vision/sample.json | A:main; build_report | S:同件批准由样例给定；全程固定响应，双图仅输出演示观察而非正式R01；输出文件独占创建，辅助图丢失仍留回退结果并非零退出
 
 ===/<repository>/apps/agents/src/fridge_agents/===
 __init__.py[LA2T]: F:声明智能体包及版本 | R:- | A:fridge_agents | S:-
@@ -288,7 +289,7 @@ service.py[AB6T]: F:读取家庭画像并选择默认或个性化展示 | R:code
 
 ===/<repository>/apps/backend/edge/===
 .gitattributes[FV3T]: F:固定边缘安装脚本检出为LF | R:code:apps/backend/edge/install.sh | A:Git属性 | S:避免Windows检出行尾破坏Unix shell执行
-README.md[SH6S]: F:说明边缘取流、运动和检测跟踪、单图事件包与 W04 上传 | R:code:apps/backend/edge/edge/pipeline.py,code:apps/backend/edge/edge/upload.py | A:边缘工程入口 | S:独立 upload 仅在持久受理后 ACK；纯运动或待审类别默认留本地，Neo5 锁屏、8小时稳定性及功耗仍须真机留证
+README.md[SH6S]: F:说明B维护的边缘取流、检测跟踪、单图包和W04上传 | R:code:apps/backend/edge/edge/pipeline.py,code:apps/backend/edge/edge/upload.py | A:边缘工程入口 | S:B开发边缘及测试工具、A执行采集评测和真机验收；upload仅在持久受理后ACK；纯运动待审默认留本地，锁屏8小时等仍需真机留证
 config.example.toml[FH5T]: F:提供边缘取流、检测跟踪、门区、裁剪及温控示例 | R:code:apps/backend/edge/edge/config.py | A:配置模板 | S:需按真机标定门区和模型路径；COCO 类别26仅待审，换模型须核类别表；默认不将纯运动候选升级为事件
 install.sh[OV6T]: F:安装Termux或Linux边缘源码并生成启动器及离线自检 | R:code:apps/backend/edge/pyproject.toml | A:sh install.sh | S:重建目标app目录但保留已有config.toml及models；不自动安装视觉栈；自检失败退出，成功删除专用自检输出
 pyproject.toml[FV5T]: F:声明边缘包、可选视觉跟踪依赖和测试入口 | R:code:apps/backend/edge/edge/cli.py | A:fridge-edge; setuptools | S:Python至少3.11；Termux视觉栈由平台安装，ByteTrack固定supervision版本；测试禁默认tmpdir和缓存插件
@@ -788,14 +789,14 @@ script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alem
 README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
 
 ===/<repository>/docs/===
-README.md[SG5T]: F:按任务导航需求、接口、视觉交接、部署与认知索引 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:文档导航 | S:Web 统计以 27 路径 29 操作为准，旧的 24 路径 26 操作是当轮口径；文档与预留字段不证明真实链路验收
+README.md[SG5T]: F:按任务导航需求、接口、B交接、结构调研及历史验证 | R:code:docs/协作/B交接_20261202/README.md,code:docs/方案/智能体功能需求.md | A:文档导航 | S:Web口径为27路径29操作，24路径26操作属历史；分工已改为B开发边缘、A测试；文档和预留字段不证明真实链路验收
 
 ===/<repository>/docs/协作/===
 BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
 GitHub操作指南_三人协作.md[SG6L]: F:指导三人以Desktop或CLI完成任务分支PR与同步 | R:code:CONTRIBUTING.md,code:.github/pull_request_template.md | A:GitHub操作指南 | S:示例非已执行；仅A合并处理跨分支冲突，B/C同分支快进；废弃留档Draft，Git合并非平台发布
 
 ===/<repository>/docs/协作/智能体/===
-B_识图与食品分析.md[SA6T]: F:交接 B 的单帧识图、食品分析及 MVP 前后工作 | R:code:apps/agents/README.md,code:docs/协作/食品分析/字段冻结补充.md | A:B 功能交接 | S:首轮 MVP 优先现有能力，标签证据与分类扩展按测试结果后排；②两位 HALF_UP 与 T06 四位 HALF_EVEN 分别从原值计算，真实发布由 A 接可信授权事务
+B_识图与食品分析.md[SA6T]: F:交接B的识图分析并登记边缘及本地测试工具新职责 | R:code:docs/协作/B交接_20261202/README.md,code:docs/协作/食品分析/字段冻结补充.md | A:B功能交接 | S:2026-12-02职责更新优先于旧阶段安排；A执行测试和可信发布；②两位HALF_UP与T06四位HALF_EVEN各从原值计算
 C_画像菜谱与夜间学习.md[SA6T]: F:规划C画像菜谱独立复核与夜间子图交付 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:C功能交接 | S:11月16尚未开工不外推今日；默认目标空，先可行再排序；night同运行时，T07归A
 
 ===/<repository>/docs/协作/食品分析/交付/20261115/===
@@ -837,7 +838,7 @@ README.md[SG3T]: F:通过固定Git提交链接导航历史方案和交接归档 
 边缘视觉方案.md[SA5T]: F:记录门口取放边界、契约投影、真实批次结果与已知问题 | R:code:docs/审查/接口与流程图覆盖审查.md | A:2026-11-24 视觉专题 | S:156/224 与真实批次结果只代表该轮样本；6 条已知问题未关闭；单帧设计不证明云端识图或人工确认已联调
 
 ===/<repository>/docs/方案/===
-智能体功能需求.md[SB8M]: F:规定设备对话夜间三链路、A/B/C职责及五智能体的功能验收 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:docs/架构/README.md | A:功能需求基线 | S:家庭共用画像，默认成年人统一数值目标留空；每物体一次初始识图；先筛可行再排序，不足七个有效自然日降低历史影响；接受为弱证据，纠正删除重算；临时条件不直接转长期设置
+智能体功能需求.md[SB8M]: F:规定三链路及五智能体功能验收和B开发边缘A测试的职责 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:docs/架构/README.md | A:功能需求基线 | S:家庭共用画像、默认成年人统一数值目标空；每物体一张图一次初始识图；先可行再排序，不足七个有效自然日降低历史影响，接受为弱证据，纠正删除重算；临时条件不直接转长期设置
 智能冰箱技术路线与创新建议_待确认.md[SG5M]: F:保留模型、边缘、中转、评测及工程实践的待确认研究建议 | R:code:docs/方案/智能体功能需求.md | A:待确认建议索引 | S:PostgreSQL已确认替换旧MySQL取舍，不代表其余建议获批；参数起点、样本门槛及部署示意不等于生效配置或真实成绩
 
 ===/<repository>/docs/架构/===
@@ -848,7 +849,7 @@ README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源�
 智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
 
 ===/<repository>/docs/认知/===
-AOCI试用索引.md[SG4T]: F:保存带日期和有限证据范围的人工系统地图 | R:code:docs/认知/README.md,code:apps/agents/deploy/termux/night_local/core.py | A:试用认知索引 | S:人工地图不替代正式 Whole-Index；PR 合入、合成测试、真实接线与部署验收分别判断；#57/#53/#51 后的实测只代表离线，正式状态以工具为准
+AOCI试用索引.md[SG4T]: F:保存有限人工地图并登记B开发边缘与测试工具的新分工 | R:code:docs/认知/README.md,code:docs/协作/B交接_20261202/README.md | A:试用认知索引 | S:人工地图不替Whole-Index；工具待开发，历史数字不证明现版真机或云端验收
 README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
 
 ===/<repository>/packages/bridge-contracts/===
@@ -919,8 +920,8 @@ rag.txt[FV4M]: F:固定云服务器菜谱 RAG 镜像 Python 依赖及分发包�
 relay.txt[FV4L]: F:固定云服务器 relay 镜像 Python 运行依赖及分发包哈希 | R:code:apps/relay/Dockerfile,code:apps/relay/uv.lock | A:pip requirements | S:由 uv 导出且未包含项目自身；镜像另装本地 bridge 包，relay 与业务数据库各自配置
 
 ===/<repository>/docs/协作/视觉交接/===
-README.md[SH6T]: F:交接门口视觉链路、复验结果及 C 的标定与缺陷排查任务 | R:code:docs/协作/视觉交接/复验与接手清单.md,code:docs/协作/视觉交接/evidence/20261123.json,code:apps/backend/edge/edge/pipeline.py | A:2026-11-23 视觉交接入口 | S:156/224属固定合成俯拍视频的1cd7ff9回放；159次实际W04为上一轮guard口径，最新仅五张历史裁图调用；Neo5和真实AgentArts部署另验
-复验与接手清单.md[SH6T]: F:列出视觉复跑条件、样本核对、已知风险及真机和W04验收步骤 | R:code:docs/协作/视觉交接/evidence/20261123.json,code:apps/backend/edge/edge/pipeline.py,code:apps/backend/edge/edge/upload.py | A:C 的视觉复验清单 | S:156/224绑定1cd7ff9与固定IoU覆盖率方向标准；撤回帧残留等为审查待修风险，真机和真实AgentArts未由离线回放证明
+README.md[SH6T]: F:留存门口视觉历史代码与证据并导航B开发A测试的新交接 | R:code:docs/协作/B交接_20261202/README.md,code:docs/协作/视觉交接/evidence/20261123.json | A:视觉历史交接入口 | S:旧C视觉后续职责已转B；156/224属1cd7ff9合成俯拍回放，与159次W04及5张云复测范围不同，不证明当前真机或AgentArts验收
+复验与接手清单.md[SH6T]: F:列明历史视觉缺口、材料与录像真机W04复验方法 | R:code:docs/协作/视觉交接/evidence/20261123.json,code:apps/backend/edge/edge/pipeline.py | A:B整改与A测试参考清单 | S:六项问题为历史审查须先核现版；156/224绑定固定代码和评分规则，不能沿用为新版本成绩；B提供程序脚本，A执行评测与真机验收
 
 ===/<repository>/docs/协作/视觉交接/evidence/===
 20261123.json[TH5L]: F:记录十段视觉回放的逐动作标签、分阶段命中及视频摘要与云模型调用统计 | R:code:docs/协作/视觉交接/README.md,code:docs/协作/视觉交接/复验与接手清单.md | A:2026-11-23 分阶段证据表 | S:原始视频为合成俯拍；guard 159次受理与review 156次回放及五张云复测不同范围，JSON不包含人工确认写库和批次检查原始证据
@@ -1019,3 +1020,22 @@ SKILL.md[FA3T]: F:约束④饮食建议节点的候选筛选与输出格式 | R:
 
 ===/<repository>/apps/agents/src/fridge_agents/planning/instructions/proposal-review/===
 SKILL.md[FA3T]: F:约束独立复核节点的逐选项核验与判据 | R:code:apps/agents/src/fridge_agents/planning/reviewer.py | A:load_skill | S:只放行核实通过的选项，不得替用户确认也不得写库
+
+===/<repository>/apps/agents/examples/auxiliary_vision/===
+README.md[SA4T]: F:说明主图与辅助图合成对照的材料、安装及复跑步骤 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:辅助图离线演示说明 | S:固定响应和合成图不证明真实识别提升；双图不属正式R01
+example-conflicting_identity.json[TA3S]: F:保存同轨换件辅助图被拒并回退主图的完整样例 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:换件回退对照 | S:轨迹相同但物体身份不同；无真实推理或业务写入
+example-primary_only.json[TA3S]: F:保存单主图固定响应的未知食品观察及R01测试输出 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:单主图对照 | S:名称数量未知保留空值；未验证后端受理或库存写入
+example-primary_with_auxiliary.json[TA3S]: F:保存主图与已批准辅助图固定返回可乐的对照样例 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:双图对照 | S:归因于辅助帧的固定响应，不证明模型提升；R01为空
+sample.json[FA4T]: F:定义合成事件的主辅帧身份、换件断档与固定识别响应 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:辅助图演示样例 | S:辅助帧批准及物体身份为预设；名称改善不是实测准确率
+
+===/<repository>/apps/agents/examples/auxiliary_vision/packet/===
+metadata.json[TH3T]: F:提供合成罐装饮料单图事件的方向、运动和裁图清单 | R:code:apps/agents/examples/auxiliary_vision/sample.json | A:单图包校验输入 | S:合成事件与固定时间不代表真实相机采集或业务受理
+source.json[TH3T]: F:绑定合成主图的原帧摘要、裁剪坐标及样例轨迹 | R:code:apps/agents/examples/auxiliary_vision/sample.json | A:裁图来源校验输入 | S:extras中的身份由样例指定，不证明自动跨帧关联
+
+===/<repository>/docs/协作/B交接_20261202/===
+README.md[SH6T]: F:交接B的①②与YOLO开发、测试工具需求和A的测试依赖 | R:code:docs/协作/B交接_20261202/测试工具需求.md,code:docs/协作/B交接_20261202/复跑与回传.md | A:2026-12-02 B交接入口 | S:A采集标注并执行验收，B开发后按回传修复；PR66为未合并候选，先对照避免重做；工具尚未实现，单图一次初始识图边界不变
+复跑与回传.md[SQ5T]: F:规定B交付的安装复跑步骤、A的真机验收及双方回传证据 | R:code:docs/协作/B交接_20261202/README.md,code:apps/agents/scripts/check_handoff.py | A:交接复跑与回传要求 | S:命令不是执行证明；本次未重跑运行测试，历史90与82项不当当前验收；全库9项旧链接问题在未改文件
+测试工具需求.md[SQ6T]: F:定义Windows本地视频回放标注、两种结果模式及①②后端联验工具 | R:code:apps/backend/app/devices/router.py,code:apps/backend/app/devices/service.py | A:B待开发的测试工具需求 | S:B开发A使用；现场与电脑重跑分别报告；W05不返回完整②结果，A需提供测试证据能力；不自动调用W06或写库存，未知不算零
+
+===/<repository>/docs/调研/===
+智能体1_2与YOLO结构调研_20261201.md[SA6S]: F:审查①②节点策略、有界子图、边缘持续循环与设备调用边界并绘制流程图 | R:code:apps/agents/src/fridge_agents/vision/graph.py,code:apps/agents/src/fridge_agents/analysis/graph.py,code:apps/backend/edge/edge/pipeline.py | A:2026-12-01结构调研及12-02交接补充 | S:90与82项为历史离线证据，未跑真实模型和真机；worker直连本地子图不等于AgentArts接线；PR66已有未合入修复，不应重复开发
