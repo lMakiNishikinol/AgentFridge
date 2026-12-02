@@ -1,4 +1,4 @@
-"""Five offline food-analysis cases through the existing orchestration tool."""
+"""Offline food-analysis cases and one-turn weight follow-ups."""
 import json
 import sys
 from pathlib import Path
@@ -10,6 +10,33 @@ from fridge_agents.analysis.graph import build_analysis_agent
 from fridge_agents.analysis.schemas import Catalog
 from fridge_agents.analysis.tools import AnalysisTools, build_catalog_tools
 from fridge_agents.orchestration.tools import build_orchestration_tools
+
+
+def weight_followup(raw, tools, answer):
+    request = raw | {'request_id': 'joint-weight-' + answer['status'], 'weight_g': None}
+    agent = Mock(wraps=build_analysis_agent(tools))
+    analyze = build_orchestration_tools(Mock(), agent).analyze
+    initial = analyze.invoke({'request': request}).model_dump(mode='json')
+    assert initial['status'] == 'needs_input'
+    assert 'weight_g' in initial['missing_fields']
+    assert initial['nutrition_for_weight'] is None
+
+    # The caller simulates a single answer to the weight question.
+    retry = request | {'weight_g': answer['weight_g']} if answer['status'] == 'provided' else None
+    final = analyze.invoke({'request': retry}).model_dump(mode='json') if retry is not None else initial
+    if retry is not None:
+        assert agent.invoke.call_count == 2
+        assert final['status'] == 'ready'
+        assert 'weight_g' not in final['missing_fields']
+        assert final['nutrition_for_weight']['energy_kcal'] == '180.00'
+    else:
+        assert agent.invoke.call_count == 1
+        assert final['weight_g'] is None and final['nutrition_for_weight'] is None
+        assert final['nutrition_per_100g'] == initial['nutrition_per_100g']
+    return {'initial_input': request, 'initial_result': initial,
+            'question': '这份食品重多少克？不知道也可以。', 'answer': answer,
+            'retry_input': retry, 'final_result': final, 'analysis_calls': agent.invoke.call_count,
+            'flow_status': 'recalculated' if retry is not None else 'ended_weight_unknown'}
 
 
 def run():
@@ -53,7 +80,10 @@ def run():
     assert results['lookup_failure']['status'] == 'error'
     assert results['lookup_failure']['error']['code'] == 'SOURCE_TOOL_FAILED'
     assert results['lookup_failure']['nutrition_for_weight'] is None
-    return {'mode': 'synthetic_offline', 'cases': report}
+    return {'mode': 'synthetic_offline', 'cases': report, 'weight_followups': {
+        'provided': weight_followup(raw, normal, {'status': 'provided', 'weight_g': '180'}),
+        'unknown': weight_followup(raw, normal, {'status': 'unknown'}),
+    }}
 
 
 if __name__ == '__main__':
