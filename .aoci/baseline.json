@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:54:44Z",
-  "updated_at": "2026-12-02T04:49:36Z",
+  "updated_at": "2026-12-02T11:47:29Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -41,9 +41,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "a577fd13f0166bf88a391f18599b0d4a54cdf96a32f3c273292a763b486226c5",
-      "size": 193461,
-      "normalized_sha256": "a577fd13f0166bf88a391f18599b0d4a54cdf96a32f3c273292a763b486226c5"
+      "sha256": "1c09fd2ed4aebe5849496d3c993ea790a1e85009fbacc9bd4eccfb412648ab4a",
+      "size": 196567,
+      "normalized_sha256": "1c09fd2ed4aebe5849496d3c993ea790a1e85009fbacc9bd4eccfb412648ab4a"
     },
     "aoci.database.txt": {
       "role": "index",
@@ -735,6 +735,24 @@
       "size": 2277,
       "normalized_sha256": "93f83ffa8e05e422dd57108e2e895e8a87efee6aa749fe49c5b54d588ad99b9c"
     },
+    "apps/agents/examples/single_image_vision/README.md": {
+      "role": "index",
+      "sha256": "de7609c8595eb1fffac75e960a0f19a3e58f4cc46381b6c5059e5fdeee08cdce",
+      "size": 2471,
+      "normalized_sha256": "de7609c8595eb1fffac75e960a0f19a3e58f4cc46381b6c5059e5fdeee08cdce"
+    },
+    "apps/agents/examples/single_image_vision/cases.json": {
+      "role": "index",
+      "sha256": "3549fa62adcf58bac6354b7e060ea63ff0a1d3f3befe2cd81fa8db92c7243547",
+      "size": 4252,
+      "normalized_sha256": "3549fa62adcf58bac6354b7e060ea63ff0a1d3f3befe2cd81fa8db92c7243547"
+    },
+    "apps/agents/examples/single_image_vision/expected-output.json": {
+      "role": "index",
+      "sha256": "dea1f384763b43f8b35500b7daab56a4fa8194ecf518ae49628bbc138c1cf4bd",
+      "size": 3858,
+      "normalized_sha256": "dea1f384763b43f8b35500b7daab56a4fa8194ecf518ae49628bbc138c1cf4bd"
+    },
     "apps/agents/pyproject.toml": {
       "role": "index",
       "sha256": "93ccf77a8f55f95cdd922ac717eb93b6136e0b42dd5a056ef8e892649a03258f",
@@ -752,6 +770,12 @@
       "sha256": "17520576388a60deaf66b54bb608e2a15b31d3ef5488e4651a14968104936a46",
       "size": 6071,
       "normalized_sha256": "17520576388a60deaf66b54bb608e2a15b31d3ef5488e4651a14968104936a46"
+    },
+    "apps/agents/scripts/check_single_image_vision.py": {
+      "role": "index",
+      "sha256": "933ba6ec2d337b195455b5984af24695e4fb25fcbabf1b7820efd2b76a458e59",
+      "size": 3182,
+      "normalized_sha256": "933ba6ec2d337b195455b5984af24695e4fb25fcbabf1b7820efd2b76a458e59"
     },
     "apps/agents/scripts/check_vision_quality.py": {
       "role": "index",
@@ -1389,6 +1413,12 @@
       "size": 4207,
       "normalized_sha256": "7728d2747463f7587addd4271f9a845e8aedf6f4993412f3d874714776f8235c"
     },
+    "apps/agents/tests/test_single_image_vision_fixtures.py": {
+      "role": "observe",
+      "sha256": "6cecd7ae847fd06f1aa828309eaca8c0aad5af601996d9210daf69c35b08c376",
+      "size": 3143,
+      "normalized_sha256": "6cecd7ae847fd06f1aa828309eaca8c0aad5af601996d9210daf69c35b08c376"
+    },
     "apps/agents/tests/test_vision.py": {
       "role": "observe",
       "sha256": "1af3bb7d13ecbfa1c0e769d5671bafa27a43cdc34a89b6d5a044b6af48130913",
@@ -1726,9 +1756,9 @@
     },
     "apps/backend/app/devices/service.py": {
       "role": "index",
-      "sha256": "93434b52f66bb90da956a5bbc34c45c98cbb8686529b68d9228c04aeb2bea36e",
-      "size": 9789,
-      "normalized_sha256": "93434b52f66bb90da956a5bbc34c45c98cbb8686529b68d9228c04aeb2bea36e"
+      "sha256": "d2be2368e7332da2ea13107e331d6f9dc984cbab3609e1e0903839875e6c3b3f",
+      "size": 11831,
+      "normalized_sha256": "d2be2368e7332da2ea13107e331d6f9dc984cbab3609e1e0903839875e6c3b3f"
     },
     "apps/backend/app/devices/worker.py": {
       "role": "index",
@@ -2118,15 +2148,15 @@
     },
     "apps/backend/docs/openapi_v0.1.json": {
       "role": "index",
-      "sha256": "be4206d110dc480eeb0b92801425254fc4a96a93438c0e177175e11c21082005",
-      "size": 223180,
-      "normalized_sha256": "be4206d110dc480eeb0b92801425254fc4a96a93438c0e177175e11c21082005"
+      "sha256": "fe5aab8342e8a215b8db5ab3e16551275f82d09cfdfd4bf98999f7934a7a7503",
+      "size": 224816,
+      "normalized_sha256": "fe5aab8342e8a215b8db5ab3e16551275f82d09cfdfd4bf98999f7934a7a7503"
     },
     "apps/backend/docs/vision_reserved_contracts_v0.1.json": {
       "role": "index",
-      "sha256": "6df5c98b9161fcbf7e086985a4d45de327a9a80171294b6effd1442d75c56e03",
-      "size": 16874,
-      "normalized_sha256": "6df5c98b9161fcbf7e086985a4d45de327a9a80171294b6effd1442d75c56e03"
+      "sha256": "141d15a2bcc84237d47a9cefd1dd6323e1fa987b9f0254f657dbcd315424be6d",
+      "size": 26068,
+      "normalized_sha256": "141d15a2bcc84237d47a9cefd1dd6323e1fa987b9f0254f657dbcd315424be6d"
     },
     "apps/backend/docs/前端页面后端实现与联调_20261028.md": {
       "role": "index",
@@ -2478,9 +2508,9 @@
     },
     "apps/backend/scripts/export_integration_contracts.py": {
       "role": "index",
-      "sha256": "a30359e9c34a9ffe38c7c51821b8ef47f307b7927b0e800f4f7d970b8fbe19d4",
-      "size": 1859,
-      "normalized_sha256": "a30359e9c34a9ffe38c7c51821b8ef47f307b7927b0e800f4f7d970b8fbe19d4"
+      "sha256": "97c23f8fbe01be79f5e2518540414058db7b868f605aa6dfd072bad8bd8b7344",
+      "size": 1933,
+      "normalized_sha256": "97c23f8fbe01be79f5e2518540414058db7b868f605aa6dfd072bad8bd8b7344"
     },
     "apps/backend/scripts/export_openapi.py": {
       "role": "index",
@@ -2639,9 +2669,9 @@
     },
     "apps/backend/tests/test_business_contracts.py": {
       "role": "observe",
-      "sha256": "ddccc32b56fedb50eef66004b390f6958315b5a6e5b8354d27f7abe0307f6858",
-      "size": 23132,
-      "normalized_sha256": "ddccc32b56fedb50eef66004b390f6958315b5a6e5b8354d27f7abe0307f6858"
+      "sha256": "91156aa0c82c80db181d3e0dcae07cc423c6a4f448364a3e3e299bd4ea9c89aa",
+      "size": 23426,
+      "normalized_sha256": "91156aa0c82c80db181d3e0dcae07cc423c6a4f448364a3e3e299bd4ea9c89aa"
     },
     "apps/backend/tests/test_chat_history.py": {
       "role": "observe",
@@ -2655,11 +2685,17 @@
       "size": 3623,
       "normalized_sha256": "83a5710251fe4f7e90ea2e069ef7ad874c2f953c162ec7d2cb289660619d75a1"
     },
+    "apps/backend/tests/test_device_event_presentation.py": {
+      "role": "observe",
+      "sha256": "4bb99c3e4ac94531591119d9b070bdbf0bac1875f2879886980e9122cf081978",
+      "size": 10299,
+      "normalized_sha256": "4bb99c3e4ac94531591119d9b070bdbf0bac1875f2879886980e9122cf081978"
+    },
     "apps/backend/tests/test_device_intake.py": {
       "role": "observe",
-      "sha256": "deebf8467c8746e34290619a81fbbc0f844a11dea770dc50a0f7eddf591d9ba0",
-      "size": 7185,
-      "normalized_sha256": "deebf8467c8746e34290619a81fbbc0f844a11dea770dc50a0f7eddf591d9ba0"
+      "sha256": "671eceea62ae5aa8222013a2aaaa4add77b78e6893ee4e9643eaea4e41a21274",
+      "size": 7323,
+      "normalized_sha256": "671eceea62ae5aa8222013a2aaaa4add77b78e6893ee4e9643eaea4e41a21274"
     },
     "apps/backend/tests/test_food_workspace.py": {
       "role": "observe",
@@ -4203,9 +4239,9 @@
     },
     "docs/README.md": {
       "role": "index",
-      "sha256": "82ed43d05a16c7ed8fea2539516ff2440deb7b5dab210f463d058e1e14318093",
-      "size": 8200,
-      "normalized_sha256": "82ed43d05a16c7ed8fea2539516ff2440deb7b5dab210f463d058e1e14318093"
+      "sha256": "3453af82a302d692906d8b4bbf0f3aae150560eb8c2e228dbc9b23f36a46fa2e",
+      "size": 8610,
+      "normalized_sha256": "3453af82a302d692906d8b4bbf0f3aae150560eb8c2e228dbc9b23f36a46fa2e"
     },
     "docs/协作/BC开发交接与MCP接入说明.md": {
       "role": "index",
@@ -4213,23 +4249,35 @@
       "size": 16877,
       "normalized_sha256": "fd3764800077a0155aaaf54c262f07c68aca8ca85c8c31c9a8f4011065398bbd"
     },
+    "docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md": {
+      "role": "index",
+      "sha256": "69026914a2076c5e7abf9372bc124fffae6ae9c43596365125628af1e4fd23ea",
+      "size": 8739,
+      "normalized_sha256": "69026914a2076c5e7abf9372bc124fffae6ae9c43596365125628af1e4fd23ea"
+    },
     "docs/协作/B交接_20261202/README.md": {
       "role": "index",
-      "sha256": "d0aa2f5e05b5ee2b73e9df61bf5638f3f5c942f8fe1d5db6c00f71d17071e92f",
-      "size": 8695,
-      "normalized_sha256": "d0aa2f5e05b5ee2b73e9df61bf5638f3f5c942f8fe1d5db6c00f71d17071e92f"
+      "sha256": "6ef3e30c949f8bbcef1efb9f0a27aa7a9bb990ef8ba03e85c0373ee424e5a3ee",
+      "size": 9221,
+      "normalized_sha256": "6ef3e30c949f8bbcef1efb9f0a27aa7a9bb990ef8ba03e85c0373ee424e5a3ee"
+    },
+    "docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json": {
+      "role": "index",
+      "sha256": "a5b212c04be5f7830187819aadfcbed58853eb79409e5274b0e333704f62ac4e",
+      "size": 7569,
+      "normalized_sha256": "fd2be50e1a0a66ac16bca1ce541366dc1590c35bf61f9bed8f8c43db8497de56"
     },
     "docs/协作/B交接_20261202/复跑与回传.md": {
       "role": "index",
-      "sha256": "84d00d16888ff097dbf0d283c4544204dd432e980816fcd2a94347ff6ef64b09",
+      "sha256": "316deb08bc377be489ba0bd670dfb89bc76c44d2b66ab75aeea646df97df433d",
       "size": 6919,
-      "normalized_sha256": "84d00d16888ff097dbf0d283c4544204dd432e980816fcd2a94347ff6ef64b09"
+      "normalized_sha256": "316deb08bc377be489ba0bd670dfb89bc76c44d2b66ab75aeea646df97df433d"
     },
     "docs/协作/B交接_20261202/测试工具需求.md": {
       "role": "index",
-      "sha256": "35e662a0c39f539aeffdfe672c9dca8ee517e53d78bcecb6bb883987a2f52189",
-      "size": 9631,
-      "normalized_sha256": "35e662a0c39f539aeffdfe672c9dca8ee517e53d78bcecb6bb883987a2f52189"
+      "sha256": "3011288c424344148b99d4fb78d7da8801f4f68aa9b49dfc23b05ec36b91a169",
+      "size": 9926,
+      "normalized_sha256": "3011288c424344148b99d4fb78d7da8801f4f68aa9b49dfc23b05ec36b91a169"
     },
     "docs/协作/GitHub操作指南_三人协作.md": {
       "role": "index",
@@ -4371,15 +4419,15 @@
     },
     "docs/接口规范/接口规范_v0.1.md": {
       "role": "index",
-      "sha256": "1e50ff0cb332c32b07e0536c8b5fbc7c7b68dcf762a239e2b71b71fbb3fc4068",
-      "size": 32678,
-      "normalized_sha256": "1e50ff0cb332c32b07e0536c8b5fbc7c7b68dcf762a239e2b71b71fbb3fc4068"
+      "sha256": "7e1a05089dac1aa562d85dd873fc472b0b6a27a9c7680fcc3ef771ab4d661089",
+      "size": 33826,
+      "normalized_sha256": "7e1a05089dac1aa562d85dd873fc472b0b6a27a9c7680fcc3ef771ab4d661089"
     },
     "docs/接口规范/跨业务通信契约_v0.2.md": {
       "role": "index",
-      "sha256": "66a34c11224eb496826ec42ed7452792af7b6178135921d7ac9462b6cccd1f52",
-      "size": 47708,
-      "normalized_sha256": "66a34c11224eb496826ec42ed7452792af7b6178135921d7ac9462b6cccd1f52"
+      "sha256": "18b770da3a96ecd6d6f25aae432709848afd67d70c87c4b133c42303c471c70c",
+      "size": 48371,
+      "normalized_sha256": "18b770da3a96ecd6d6f25aae432709848afd67d70c87c4b133c42303c471c70c"
     },
     "docs/方案/专题/主编排程序开发方案.md": {
       "role": "index",
@@ -4487,9 +4535,9 @@
     },
     "docs/认知/AOCI试用索引.md": {
       "role": "index",
-      "sha256": "677a0a89593170a54edf5d06a70e60c2d02e4f9b86bd2fb920eb8acf7a46701e",
-      "size": 8181,
-      "normalized_sha256": "677a0a89593170a54edf5d06a70e60c2d02e4f9b86bd2fb920eb8acf7a46701e"
+      "sha256": "2e1ff93e59fd2c9d47f3b47c6f31ff8d489ba2ba054b0a5532d2356426e631e3",
+      "size": 8951,
+      "normalized_sha256": "2e1ff93e59fd2c9d47f3b47c6f31ff8d489ba2ba054b0a5532d2356426e631e3"
     },
     "docs/认知/README.md": {
       "role": "index",
@@ -4497,11 +4545,23 @@
       "size": 5126,
       "normalized_sha256": "cbea967cb6a9bef717b08e8145bba05a1002e949cb4e21a3a4d1ada62b32ae9a"
     },
+    "docs/调研/YOLO边缘程序循环与策略调研_20261202.md": {
+      "role": "index",
+      "sha256": "b0c565f1e1e4216ecafa0f53c2c5b2f724156f190694611b069b8e2458977012",
+      "size": 13652,
+      "normalized_sha256": "b0c565f1e1e4216ecafa0f53c2c5b2f724156f190694611b069b8e2458977012"
+    },
     "docs/调研/智能体1_2与YOLO结构调研_20261201.md": {
       "role": "index",
-      "sha256": "e3f2f70ad69706ec1587d5effdcc619f48d0878ca3b2eec356e117ec7b47dcf8",
-      "size": 14914,
-      "normalized_sha256": "e3f2f70ad69706ec1587d5effdcc619f48d0878ca3b2eec356e117ec7b47dcf8"
+      "sha256": "dbf6120981565ca7ea4202b99d743dfe892f530fbeb90af0ff5517f64c7c270d",
+      "size": 15254,
+      "normalized_sha256": "dbf6120981565ca7ea4202b99d743dfe892f530fbeb90af0ff5517f64c7c270d"
+    },
+    "docs/调研/智能体1_2结构与节点策略调研_20261202.md": {
+      "role": "index",
+      "sha256": "2df2c69c8c09bb1f5b0cba526ef30044cc99d7727e9ff9e377e73a22f17c4550",
+      "size": 16117,
+      "normalized_sha256": "2df2c69c8c09bb1f5b0cba526ef30044cc99d7727e9ff9e377e73a22f17c4550"
     },
     "packages/bridge-contracts/.gitignore": {
       "role": "index",
@@ -4529,9 +4589,9 @@
     },
     "packages/bridge-contracts/schemas/business_v0.2.json": {
       "role": "index",
-      "sha256": "0a02d0fd95f9c09bb3870d8879a3994157d0693522e298808a1927bc6e9567dd",
-      "size": 351057,
-      "normalized_sha256": "0a02d0fd95f9c09bb3870d8879a3994157d0693522e298808a1927bc6e9567dd"
+      "sha256": "8758af50a7eb0ce49a13010a2c63f569970dd8d0feed3779ef8474ef33d6a9a4",
+      "size": 353311,
+      "normalized_sha256": "8758af50a7eb0ce49a13010a2c63f569970dd8d0feed3779ef8474ef33d6a9a4"
     },
     "packages/bridge-contracts/src/fridge_bridge/__init__.py": {
       "role": "index",
@@ -4559,9 +4619,9 @@
     },
     "packages/bridge-contracts/src/fridge_bridge/edge.py": {
       "role": "index",
-      "sha256": "b700db30bec584010dcc46c68d4eeab46ea301b74fc5763eb1eaca6342016203",
-      "size": 4925,
-      "normalized_sha256": "272413ca3d8638066987112d165340d9b893d93c2ae89db1c8ca77423900e24d"
+      "sha256": "d0533486725e764917d241abc156bed8e371857a0b87f7f942f78ac70041c0f5",
+      "size": 5388,
+      "normalized_sha256": "d0533486725e764917d241abc156bed8e371857a0b87f7f942f78ac70041c0f5"
     },
     "packages/bridge-contracts/src/fridge_bridge/lifecycle.py": {
       "role": "index",

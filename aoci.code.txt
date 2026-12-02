@@ -80,6 +80,7 @@ run_edge_vision.py[TH6S]: F:校验事件包并可选重放历史视觉响应 | R
 setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:默认使用 apps/agents/.venv 并允许 -Python 覆盖；缓存留工作区，安装失败立即停止
 vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
 demo_auxiliary_vision.py[TA5M]: F:验证合成单主图、辅助图及拒收后回退的固定响应流程 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py,code:apps/agents/examples/auxiliary_vision/sample.json | A:main; build_report | S:同件批准由样例给定；全程固定响应，双图仅输出演示观察而非正式R01；输出文件独占创建，辅助图丢失仍留回退结果并非零退出
+check_single_image_vision.py[TA5T]: F:用固定Provider沿①正式单图入口校验四组状态及错误分支 | R:code:apps/agents/src/fridge_agents/vision/graph.py,code:apps/agents/examples/single_image_vision/cases.json | A:main; run_case | S:真实模型与后端标志均为否；只对照状态错误调用数和末阶段，完整观察由专项测试比对；输出文件独占创建
 
 ===/<repository>/apps/agents/src/fridge_agents/===
 __init__.py[LA2T]: F:声明智能体包及版本 | R:- | A:fridge_agents | S:-
@@ -216,8 +217,8 @@ FastAPI基础后端搭建与组件选型_已确认_20261027.md[SG5M]: F:保留 B
 FastAPI基础后端搭建与组件选型建议_待确认_20261027.md[SG2T]: F:将旧待确认链接转到已确认选型正文 | R:code:apps/backend/docs/FastAPI基础后端搭建与组件选型_已确认_20261027.md | A:历史链接兼容入口 | S:不维护第二份正文
 PostgreSQL迁移与本地启动_20261109.md[SV6S]: F:说明业务与中转 PostgreSQL 分库、迁移、启动及验证流程 | R:code:apps/backend/scripts/postgres_local.py,code:apps/backend/scripts/database_snapshot.py | A:PostgreSQL 本地运行指南 | S:ZIP与Docker二选一；初始化不重置既有密码；测试仅清理_test隔离库；历史head和验证记录不能替代当前状态
 README.md[SG4T]: F:导航后端选型、迁移、接口快照与验证记录 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md,code:apps/backend/docs/openapi_v0.1.json | A:后端文档入口 | S:历史调研与实际实现分开，统一导航及正式契约仍有独立入口
-openapi_v0.1.json[FN7L]: F:保存已注册业务 API 的 OpenAPI 路径、响应和 Cookie 会话契约快照 | R:code:apps/backend/app/application.py,code:apps/backend/scripts/export_openapi.py | A:OpenAPI3.1 接口快照 | S:包含 W04 food-events 接收、查询及人工解决路由；不包含 W08 对话受理或 W11 确认，快照不能证明当前运行与部署
-vision_reserved_contracts_v0.1.json[FN6L]: F:导出单物体事件和识图请求观察的机器契约 | R:code:apps/backend/app/devices/contracts.py,code:apps/backend/app/vision/contracts.py | A:vision-reservation-0.1 | S:快照标记 W04 已注册；接收为 multipart 元数据与一张按 frame_id 匹配的裁图，R01 私有媒体引用由可信适配解析；不证明实际部署
+openapi_v0.1.json[FN7L]: F:保存已注册业务API与W05失败任务引用及公开错误的OpenAPI快照 | R:code:apps/backend/app/application.py,code:apps/backend/scripts/export_openapi.py | A:OpenAPI3.1快照 | S:包含W04受理和人工确认；FoodEvent新增failed及task_id/task_state/error；W08与W11仍无注册路由，快照不证明部署或真实运行
+vision_reserved_contracts_v0.1.json[FN6L]: F:保存单图清单、R01及FoodEvent与人工确认的机器契约 | R:code:apps/backend/scripts/export_integration_contracts.py,code:packages/bridge-contracts/src/fridge_bridge/edge.py | A:设备与视觉边界快照 | S:W04仍恰一张匹配frame_id的裁图；W05可返回failed及任务与错误，schema存在不证明补拍路由启用或部署
 前端页面后端实现与联调_20261028.md[SB5S]: F:记录页面增量后端能力、迁移、HTTP验证及前端待接线项 | R:code:apps/backend/app/application.py,code:docs/接口规范/接口规范_v0.1.md | A:2026-10-28 联调记录 | S:保留MySQL历史事实而非当前数据库路线；24路径26操作不等于完整MVP，照片证据不等于识图，发送和W11确认待接线
 后端脚手架实现与验证_20261027.md[SB4T]: F:保存基础FastAPI脚手架、会话、数据库及TCP验证记录 | R:code:apps/backend/docs/本地启动与联调.md | A:2026-10-27 验证记录 | S:初版7路径8操作及MySQL命令为历史，不能替代当前PostgreSQL启动与云端验收
 本地启动与联调.md[SV4T]: F:将当前后端和中转启动引向PostgreSQL说明 | R:code:apps/backend/docs/PostgreSQL迁移与本地启动_20261109.md | A:本地启动导航 | S:已有私有配置不重建，seed不重置迁入账号
@@ -236,7 +237,7 @@ contracts.py[LH5T]: F:兼容导出共享包拥有的边缘事件与图片契约 
 ports.py[IH7T]: F:核对上传帧字节并声明设备事件持久受理端口 | R:code:apps/backend/app/devices/contracts.py | A:validate_frame_uploads; EdgeEventReceiver | S:帧集合唯一且与清单一致，大小MIME哈希尺寸及可解码格式均核对；ACK应在提交后；默认接收端503未启用
 models.py[PH7T]: F:定义设备身份及已接收边缘事件和私有裁图的持久模型 | R:code:apps/backend/app/devices/service.py,code:apps/backend/app/jobs/models.py | A:EdgeDevice; ReceivedEdgeEvent | S:仅存令牌摘要；家庭事件及设备幂等键各有唯一约束，任务引用唯一；裁图与处理结果延迟加载，事务提交语义由服务负责
 router.py[EN7S]: F:提供设备单图事件受理、查询及人工确认接口 | R:code:apps/backend/app/devices/service.py,code:apps/backend/app/devices/ports.py | A:POST /api/v1/food-events; GET /api/v1/food-events/{event_id}; POST resolve | S:受理使用设备 Bearer 和幂等键；一事件仅一张裁图，完整解码并核对清单和可选来源；确认使用用户写身份
-service.py[AB8M]: F:事务受理设备事件、创建任务并处理人工库存确认 | R:code:apps/backend/app/devices/models.py,code:apps/backend/app/inventory/models.py,code:apps/backend/app/core/mutations.py | A:receive_edge_event; get_event; resolve_event | S:同设备事件及幂等键须绑定同一载荷；只允许等待或失败事件按版本人工确认，库存变更、流水和审计同事务
+service.py[AB8M]: F:事务受理设备事件、投影含失败状态的W05详情并执行人工库存确认 | R:code:apps/backend/app/devices/models.py,code:apps/backend/app/core/mutations.py,code:packages/bridge-contracts/src/fridge_bridge/edge.py | A:receive_edge_event; get_event; resolve_event | S:同设备事件和幂等键绑定同载荷；W05失败不补问，错误只返白名单固定文案；补拍建议核同事件版本推理；人工解决优先迟到错误，确认库存流水审计同事务
 worker.py[AW8M]: F:认领设备事件并运行一次初始视觉和食品分析 | R:code:apps/backend/app/devices/service.py,code:apps/agents/src/fridge_agents/vision/graph.py | A:claim; finish; DeviceProcessor.process; run_once | S:仅 attempt=0 的 queued 可认领；租约过期标记初始结果未知并转人工，不自动重识图；完成须匹配未过期租约，成功仍等待人工确认
 
 ===/<repository>/apps/backend/app/integration/===
@@ -334,7 +335,7 @@ __init__.py[LG1T]: F:声明只由开发者显式运行的本地命令包 | R:- |
 audit_catalog_nutrition.py[TQ6L]: F:离线对照营养JSON、来源CSV与演示目录并输出名称候选审计 | R:code:apps/backend/app/catalog/schemas.py,code:apps/backend/app/catalog/seed.py | A:audit; main | S:实际路径限本仓且防输入输出硬链接覆盖；不确认身份或评估适用性；重复ID保留差异不选一条，退出1有差异报告而退出2是输入失败
 database_snapshot.py[OP7M]: F:编码类型化业务关系快照并执行受摘要保护的本地导入核验 | R:code:apps/backend/app/db/models.py | A:inspect; verify; import | S:生产拒绝，测试库须_test；导入需目标备份摘要，锁全业务表并校验head；整批导入后核对不符回滚，JSON空值区别SQL NULL
 export_business_contracts.py[XN6T]: F:导出业务工具及未启用HTTP绑定的契约快照 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/schemas/business_v0.2.json | A:contract_document; --check | S:预留绑定保持enabled=false，与实际Web OpenAPI分开；导出不注册接口
-export_integration_contracts.py[XN5T]: F:导出设备事件与视觉模型的机器契约快照 | R:code:apps/backend/app/devices/contracts.py,code:apps/backend/app/vision/contracts.py | A:contract_document; --check | S:标记 W04 已注册，接收 multipart 元数据及按 frame_id 匹配的一张物体裁图；快照校验不证明服务已部署
+export_integration_contracts.py[XN5T]: F:导出并检查设备、R01、事件详情与人工确认的共享模型快照 | R:code:apps/backend/app/devices/contracts.py,code:apps/backend/app/vision/contracts.py | A:contract_document; --check | S:包含FoodEvent与EventResolution，W04单图格式不变；快照通过不代表真实受理或部署
 export_openapi.py[XN5T]: F:从实际FastAPI装配导出或核对已注册路由OpenAPI | R:code:apps/backend/app/application.py,code:apps/backend/docs/openapi_v0.1.json | A:main; --check | S:只导出已实现路由，不包含独立预留契约
 init_local_env.py[OV3T]: F:转发本地配置初始化至PostgreSQL专用实现 | R:code:apps/backend/scripts/init_postgres_env.py | A:main | S:不再提供旧数据库初始化路径
 init_postgres_env.py[OS6T]: F:以随机凭据独占生成业务及relay本地PostgreSQL配置 | R:code:apps/backend/app/core/config.py | A:main; write_private | S:已有业务配置原样保留；兼容同回环端口relay密码但不覆盖已有relay配置；不打印凭据，端口限1024至65535
@@ -789,7 +790,7 @@ script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alem
 README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
 
 ===/<repository>/docs/===
-README.md[SG5T]: F:按任务导航需求、接口、B交接、结构调研及历史验证 | R:code:docs/协作/B交接_20261202/README.md,code:docs/方案/智能体功能需求.md | A:文档导航 | S:Web口径为27路径29操作，24路径26操作属历史；分工已改为B开发边缘、A测试；文档和预留字段不证明真实链路验收
+README.md[SG5T]: F:按任务导航完整①②与YOLO调研、PR71答复及B交接等项目文档 | R:code:docs/协作/B交接_20261202/README.md,code:docs/方案/智能体功能需求.md | A:文档导航 | S:B开发边缘和工具、A执行测试；W05修复标注为分支待部署，历史结果与本轮离线证据不混算
 
 ===/<repository>/docs/协作/===
 BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
@@ -829,8 +830,8 @@ AgentArts上云与云服务器部署记录_20261121.md[SQ5S]: F:记录云服务�
 README.md[SG3T]: F:通过固定Git提交链接导航历史方案和交接归档 | R:- | A:历史文档导航 | S:历史内容用于追溯，当前开发遵循现行需求和接口
 
 ===/<repository>/docs/接口规范/===
-接口规范_v0.1.md[SN8M]: F:定义Web及运维接口身份、状态、幂等版本和页面数据协议 | R:code:apps/backend/docs/openapi_v0.1.json,code:docs/接口规范/跨业务通信契约_v0.2.md | A:Web接口规范 | S:W04单图受理、W05详情及W06人工确认已注册；列表、仅补图未预留，W08与W10/W11尚未启用；202仅表示受理，未知营养不补零，确认规则须另验实现
-跨业务通信契约_v0.2.md[SN8M]: F:定义 W/T/R 跨业务字段、身份、幂等、期限和流程覆盖状态 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:business-0.2 契约 | S:W04 单图受理及人工确认有本地实现，补拍与 W08/W10/W11 仍预留；夜间拟议字段未决策前不改本契约与机器 Schema；按回合受理、租约恢复与选项确认是目标；第 10 节保留历史预留状态，不覆盖第 6 节现行描述
+接口规范_v0.1.md[SN8M]: F:定义Web与运维身份状态幂等分页及W05失败和补拍提示字段 | R:code:apps/backend/docs/openapi_v0.1.json,code:docs/接口规范/跨业务通信契约_v0.2.md | A:Web接口规范 | S:W04-W06已注册；W05分支新增failed、任务引用和脱敏error，只有waiting_user返回问题，合入部署后生效；补拍路由仍预留；202仅受理，未知营养不补零
+跨业务通信契约_v0.2.md[SN8M]: F:定义W/T/R作用域幂等版本与设备失败、补充和确认的跨业务契约 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:business-0.2契约 | S:W05明确failed及任务错误和同事件补拍提示，本轮分支实现待部署；不自动重新识图，补拍与W08/W10/W11仍预留；逐轮恢复和选项确认是目标，第10节历史状态不覆盖第6节
 
 ===/<repository>/docs/方案/专题/===
 主编排程序开发方案.md[SA5S]: F:记录主图双路径、补问恢复、复核与 SDK 已实现扩展点及接线验收 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:主编排实施方案 | S:固定样例及本地 SDK 测试不证明真实云地业务验收；③④⑤真实处理仍占位，W08/worker/W11 由业务后端另行接线；表中模块路径以 orchestration/transport 与 night/runner 为准
@@ -849,7 +850,7 @@ README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源�
 智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
 
 ===/<repository>/docs/认知/===
-AOCI试用索引.md[SG4T]: F:保存有限人工地图并登记B开发边缘与测试工具的新分工 | R:code:docs/认知/README.md,code:docs/协作/B交接_20261202/README.md | A:试用认知索引 | S:人工地图不替Whole-Index；工具待开发，历史数字不证明现版真机或云端验收
+AOCI试用索引.md[SG4T]: F:保存有限人工地图并导航完整①②YOLO调研和W05答复 | R:code:docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md | A:试用认知索引 | S:不替Whole-Index；71合入与W05分支修复分别记，固定响应结果不证明真实云地或真机
 README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
 
 ===/<repository>/packages/bridge-contracts/===
@@ -859,14 +860,14 @@ pyproject.toml[FC3T]: F:定义仅依赖Pydantic的Python3.12传输契约包及Ha
 
 ===/<repository>/packages/bridge-contracts/schemas/===
 analysis_v1.json[CD7L]: F:保存分析候选、数据视图、授权上下文与发布请求回执的机器可读模型快照 | R:code:packages/bridge-contracts/src/fridge_bridge/analysis.py | A:analysis-contracts-v1快照 | S:文件名v1不表示仅含旧版清单；快照包含manifest_v2，JSON Schema不能替代Python语义守卫或发布事务
-business_v0.2.json[CB7L]: F:汇总 business-0.2 工具、运行时模型和预留 HTTP 绑定的机器契约 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/contracts.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:跨业务契约快照 | S:本快照的预留绑定均标记未启用，不代表所有 HTTP 路由均未注册；W04 已注册事实另见视觉契约及实际路由
+business_v0.2.json[CB7L]: F:汇总七项业务工具运行时与含失败任务信息的事件机器契约 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/edge.py,code:packages/bridge-contracts/src/fridge_bridge/runtime.py | A:business-0.2机器快照 | S:FoodEvent新增failed及任务引用和公开错误；预留HTTP绑定仍未启用，不代表已注册W04停用；快照不能替代事务或真实接线
 
 ===/<repository>/packages/bridge-contracts/src/fridge_bridge/===
 __init__.py[CG2T]: F:标识fridge_bridge共享线协议包及其应用隔离边界 | R:code:packages/bridge-contracts/pyproject.toml | A:fridge_bridge命名空间 | S:包不得导入任一应用设置或ORM
 analysis.py[DD8L]: F:定义分析绑定、冻结清单、来源证据、授权视图及发布回执并校验一致性 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/schemas/analysis_v1.json | A:分析数据视图与发布守卫 | S:正式发布只收V2清单；绑定摘要策略和输入确认版本须匹配，核验授权修订、执行租约代次、指针版本及最短期限；不读取权威状态或提交事务，调用方须锁定真实状态原子写入
 business.py[DB8L]: F:定义七项业务工具和提案确认模型并校验独立复核、版本及结果绑定 | R:code:packages/bridge-contracts/src/fridge_bridge/contracts.py,code:packages/bridge-contracts/schemas/business_v0.2.json | A:工具提案复核与夜间写回守卫 | S:复核身份独立于规划调用；确认精确绑定提案版本哈希并检查当前库存画像及选项；夜间仅写当前批次授权推测；纯守卫不替代数据库权威读取及事务
 contracts.py[IN7M]: F:定义中转授权、工具输入、命令摘要、投递租约及回执心跳契约 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py | A:云端工具与connector线协议 | S:写工具必填operation_id；reviewer须有result_refs，profile_commit须有batch_id；模型business禁止家庭设备授权SQL等权威字段，不实现持久认领调度
-edge.py[IH7S]: F:定义边缘帧物体事件、人工解决和补拍契约及状态版本守卫 | R:code:packages/bridge-contracts/src/fridge_bridge/lifecycle.py | A:边缘事件与人工补充守卫 | S:初始恰一张独立裁图，检测标签不构成食品身份；设备绑定来自可信上下文；写入匹配当前事件版本且仍未解决，补拍须同事件
+edge.py[IH7S]: F:定义单图事件、含任务错误的详情、人工解决与补拍版本守卫 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py,code:packages/bridge-contracts/src/fridge_bridge/lifecycle.py | A:边缘DTO及事件写入校验 | S:初始恰一裁图，检测标签不定食品身份；failed带任务错误，写入默认拒绝失败，显式用户补充才放行；旧版本与已解决事件仍拒绝
 lifecycle.py[DD7S]: F:定义候选回收历史及营养食用确认并校验生命周期转换 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py,code:packages/bridge-contracts/src/fridge_bridge/edge.py | A:候选过期回收恢复守卫 | S:候选拍摄后三小时到期；实际回收后二十四小时才清理，恢复早于清理期限且不改库存；转换核当前版本，不执行定时持久化
 nutrition_rag.py[ID5T]: F:定义营养目录身份检索回包并对排序身份记录计算目录摘要 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py | A:营养目录检索契约 | S:摘要覆盖名称状态别名等身份字段而非营养数值；不执行网络检索或承载营养事实
 runtime.py[IR7S]: F:定义聊天规划复核夜间运行载荷并校验身份关联与图片授权期限 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py,code:packages/bridge-contracts/src/fridge_bridge/business.py | A:R01; R02; review; night契约 | S:注册表仅预留映射；补答须thread，复核身份独立，执行期限早于回复期限；图片授权由可信适配器提供并校HTTPS主机受众有效期，不执行调度
@@ -1033,9 +1034,20 @@ metadata.json[TH3T]: F:提供合成罐装饮料单图事件的方向、运动和
 source.json[TH3T]: F:绑定合成主图的原帧摘要、裁剪坐标及样例轨迹 | R:code:apps/agents/examples/auxiliary_vision/sample.json | A:裁图来源校验输入 | S:extras中的身份由样例指定，不证明自动跨帧关联
 
 ===/<repository>/docs/协作/B交接_20261202/===
-README.md[SH6T]: F:交接B的①②与YOLO开发、测试工具需求和A的测试依赖 | R:code:docs/协作/B交接_20261202/测试工具需求.md,code:docs/协作/B交接_20261202/复跑与回传.md | A:2026-12-02 B交接入口 | S:A采集标注并执行验收，B开发后按回传修复；PR66为未合并候选，先对照避免重做；工具尚未实现，单图一次初始识图边界不变
-复跑与回传.md[SQ5T]: F:规定B交付的安装复跑步骤、A的真机验收及双方回传证据 | R:code:docs/协作/B交接_20261202/README.md,code:apps/agents/scripts/check_handoff.py | A:交接复跑与回传要求 | S:命令不是执行证明；本次未重跑运行测试，历史90与82项不当当前验收；全库9项旧链接问题在未改文件
-测试工具需求.md[SQ6T]: F:定义Windows本地视频回放标注、两种结果模式及①②后端联验工具 | R:code:apps/backend/app/devices/router.py,code:apps/backend/app/devices/service.py | A:B待开发的测试工具需求 | S:B开发A使用；现场与电脑重跑分别报告；W05不返回完整②结果，A需提供测试证据能力；不自动调用W06或写库存，未知不算零
+README.md[SH6T]: F:交接①②与YOLO整改、测试工具及A的W05修复和验收依赖 | R:code:docs/协作/B交接_20261202/测试工具需求.md,code:docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md | A:B交接总入口 | S:B开发A采集标注测试；71已合入而W05修复待部署；66仍为未合并候选须先核对，工具尚未实现，不放宽单图一次初始识图
+复跑与回传.md[SQ5T]: F:规定B程序交付、A测试执行及双向回传并记录W05专项验证 | R:code:docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md | A:复跑与回传要求 | S:初轮文档与第二轮W05修复分列；445项后端与12项组合检查有重合不累加，历史90/82不当本轮验收；真实模型和真机未跑
+测试工具需求.md[SQ6T]: F:定义Windows本地视频对照标注、两种运行模式及①②测试后端接线 | R:code:apps/backend/app/devices/service.py,code:docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md | A:B待开发工具需求 | S:B开发A使用；新W05失败字段与补拍提示须待合入部署；完整②结果仍需A提供证据接口，不自动W06写库存，现场与电脑重跑分报
+PR71审阅与W05问题答复_20261202.md[SQ6T]: F:答复B的PR71合入、W05失败投影与补拍字段并给出同组回归证据 | R:code:apps/backend/app/devices/service.py,code:docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json | A:2026-12-02 B问题答复 | S:71已合入c0ca618，W05修复待合入部署；TestClient持久化与认证替身不证明真实W04或PG；默认拒绝失败事件迟到识图，人工补充显式放行
 
 ===/<repository>/docs/调研/===
-智能体1_2与YOLO结构调研_20261201.md[SA6S]: F:审查①②节点策略、有界子图、边缘持续循环与设备调用边界并绘制流程图 | R:code:apps/agents/src/fridge_agents/vision/graph.py,code:apps/agents/src/fridge_agents/analysis/graph.py,code:apps/backend/edge/edge/pipeline.py | A:2026-12-01结构调研及12-02交接补充 | S:90与82项为历史离线证据，未跑真实模型和真机；worker直连本地子图不等于AgentArts接线；PR66已有未合入修复，不应重复开发
+智能体1_2与YOLO结构调研_20261201.md[SA6S]: F:保留①②与YOLO初轮结构审查并导航12月2日完整调研 | R:code:docs/调研/智能体1_2结构与节点策略调研_20261202.md,code:docs/调研/YOLO边缘程序循环与策略调研_20261202.md | A:历史初稿 | S:90与82项为历史离线证据；完整解码表述由新版纠正；PR66已有未合入候选，初稿不代表本轮实现或真实验收
+YOLO边缘程序循环与策略调研_20261202.md[SH6S]: F:逐阶段审查YOLO持续循环、关联跨区选帧发布策略并给出参数与评测图 | R:code:apps/backend/edge/edge/runtime.py,code:apps/backend/edge/edge/pipeline.py | A:2026-12-02边缘程序完整调研 | S:默认IoU不等于ByteTrack，静态ONNX仅降频；纯运动待审留本地，PR66未合入，本轮未跑真实ONNX或真机
+智能体1_2结构与节点策略调研_20261202.md[SA6S]: F:审查①②状态与逐节点策略调用预算、设备外层循环及W05修复并绘图 | R:code:apps/agents/src/fridge_agents/vision/graph.py,code:apps/agents/src/fridge_agents/analysis/graph.py | A:2026-12-02智能体完整调研 | S:子图无回边或持久checkpointer；固定响应不证明真实模型和云地；verify非主动全像素解码；71已合入，W05修复分支待部署
+
+===/<repository>/apps/agents/examples/single_image_vision/===
+README.md[SA4T]: F:说明①单图成功、未知、坏图及超时四组样例与复跑步骤 | R:code:apps/agents/scripts/check_single_image_vision.py | A:单图离线联验入口 | S:合成图与固定响应不证明真实模型、后端受理或库存写入
+cases.json[TA4S]: F:定义四组单图请求、媒体摘要、固定响应及故障注入预期 | R:code:apps/agents/scripts/check_single_image_vision.py | A:单图联验输入 | S:各事件任务帧与推理标识独立；坏图摘要正确仍应在模型前失败
+expected-output.json[TA4S]: F:保存四组单图的预期R01、内部观察、错误、轨迹及调用数 | R:code:apps/agents/scripts/check_single_image_vision.py | A:专项测试对照数据 | S:预期文件不是本轮运行证据；未知数值为空，固定响应不代表真实识别
+
+===/<repository>/docs/协作/B交接_20261202/evidence/===
+W05单图联验_20261202.json[TH5M]: F:保存四组样例同事件的Provider与分析次数、任务错误码及W05响应 | R:code:apps/backend/tests/test_device_event_presentation.py,code:apps/backend/app/devices/service.py | A:W05脱敏联验证据 | S:绑定测试源码摘要，采用固定响应和持久化认证替身；FastAPI进程内请求不证明真实W04网络受理或数据库事务
