@@ -10,6 +10,8 @@
 
 ## 系统地图
 
+2026-12-02 分工补充：B 接手 `apps/backend/edge/` 的 YOLO 边缘程序及 Windows 本地网页测试工具开发，继续负责①②；A 提供设备，执行视频采集、人工标注、离线评测及真机验收，维护后端 worker、业务事务和 AgentArts 接线。当前交付见 [B 交接包](../协作/B交接_20261202/README.md)，结构证据见 [①②与 YOLO 调研](../调研/智能体1_2与YOLO结构调研_20261201.md)。测试工具是已确认的待开发要求，不是现有能力；旧视觉交接中 C 的后续边缘职责已转给 B，历史成绩不视为本轮验收。
+
 2026-11-24 补充：PR #44 已以 79c0391 合入 main，包含夜间偏好聚合及部署装配代码。候选工作树曾有的 T07 本地事务和④排序适配须以实际 main 源码核对，不能因候选测试或 PR 合并推断它们已接线；真实授权、云地联调及业务写回仍须独立验收。
 
 2026-11-24 再补充：PR #57（RAG → `apps/RAG`）、#53（agents 目录收敛：`orchestration/transport/`、`fridge_agents/night/`、`analysis/rag/js/`）、#51（C 的③④与独立复核，`src/fridge_agents/planning/`）已依次合入 main。合并后 main 实测：agents + nutrition-core `737 passed, 3 skipped`，`apps/RAG` `45 passed, 1 skipped`。这只是离线证据；真实模型、RAG、MCP/T04/T05/W11、数据库与 AgentArts 发布均未执行，`planning` 默认未装配在运行时，`--role` 入口仅重放固定样例。
