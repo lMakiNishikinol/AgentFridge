@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:54:44Z",
-  "updated_at": "2026-12-02T11:47:29Z",
+  "updated_at": "2026-12-02T12:36:58Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -29,9 +29,9 @@
     },
     "CONTRIBUTING.md": {
       "role": "index",
-      "sha256": "bd22a1b887e4ac378a1fb3bcfb688fb8217f18d603cf0c2be892e852f67adbc5",
-      "size": 23367,
-      "normalized_sha256": "bd22a1b887e4ac378a1fb3bcfb688fb8217f18d603cf0c2be892e852f67adbc5"
+      "sha256": "36ecfeeacc801b6b23342bc996aab09d360725255d60a2e4262ad47fed16fea1",
+      "size": 23769,
+      "normalized_sha256": "36ecfeeacc801b6b23342bc996aab09d360725255d60a2e4262ad47fed16fea1"
     },
     "README.md": {
       "role": "index",
@@ -41,9 +41,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "1c09fd2ed4aebe5849496d3c993ea790a1e85009fbacc9bd4eccfb412648ab4a",
-      "size": 196567,
-      "normalized_sha256": "1c09fd2ed4aebe5849496d3c993ea790a1e85009fbacc9bd4eccfb412648ab4a"
+      "sha256": "509c3bf9a58bb09b1b4154b413c9add5b6177846e3d6e2920726a8e1f44a621c",
+      "size": 196297,
+      "normalized_sha256": "509c3bf9a58bb09b1b4154b413c9add5b6177846e3d6e2920726a8e1f44a621c"
     },
     "aoci.database.txt": {
       "role": "index",
@@ -4239,9 +4239,9 @@
     },
     "docs/README.md": {
       "role": "index",
-      "sha256": "3453af82a302d692906d8b4bbf0f3aae150560eb8c2e228dbc9b23f36a46fa2e",
-      "size": 8610,
-      "normalized_sha256": "3453af82a302d692906d8b4bbf0f3aae150560eb8c2e228dbc9b23f36a46fa2e"
+      "sha256": "91854b6254e1e0d365cebc476b68e35e6287e76941cd6f0c93188381d9d743f6",
+      "size": 9015,
+      "normalized_sha256": "91854b6254e1e0d365cebc476b68e35e6287e76941cd6f0c93188381d9d743f6"
     },
     "docs/协作/BC开发交接与MCP接入说明.md": {
       "role": "index",
@@ -4257,9 +4257,9 @@
     },
     "docs/协作/B交接_20261202/README.md": {
       "role": "index",
-      "sha256": "6ef3e30c949f8bbcef1efb9f0a27aa7a9bb990ef8ba03e85c0373ee424e5a3ee",
-      "size": 9221,
-      "normalized_sha256": "6ef3e30c949f8bbcef1efb9f0a27aa7a9bb990ef8ba03e85c0373ee424e5a3ee"
+      "sha256": "1eef1a380dd83033154c8c2040a655468f6ef75ebed85c6fc50bf2a092a36b80",
+      "size": 10393,
+      "normalized_sha256": "1eef1a380dd83033154c8c2040a655468f6ef75ebed85c6fc50bf2a092a36b80"
     },
     "docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json": {
       "role": "index",
@@ -4269,15 +4269,15 @@
     },
     "docs/协作/B交接_20261202/复跑与回传.md": {
       "role": "index",
-      "sha256": "316deb08bc377be489ba0bd670dfb89bc76c44d2b66ab75aeea646df97df433d",
-      "size": 6919,
-      "normalized_sha256": "316deb08bc377be489ba0bd670dfb89bc76c44d2b66ab75aeea646df97df433d"
+      "sha256": "80029b631e2414ff467d1863f49a79b55a2be739c06855b6c6a32d08ad8b5599",
+      "size": 7423,
+      "normalized_sha256": "80029b631e2414ff467d1863f49a79b55a2be739c06855b6c6a32d08ad8b5599"
     },
     "docs/协作/B交接_20261202/测试工具需求.md": {
       "role": "index",
-      "sha256": "3011288c424344148b99d4fb78d7da8801f4f68aa9b49dfc23b05ec36b91a169",
-      "size": 9926,
-      "normalized_sha256": "3011288c424344148b99d4fb78d7da8801f4f68aa9b49dfc23b05ec36b91a169"
+      "sha256": "6391f99371929a9f8ec70399c4bfeae1bbd2b4bca82f6a658933a32eca742ef9",
+      "size": 11225,
+      "normalized_sha256": "6391f99371929a9f8ec70399c4bfeae1bbd2b4bca82f6a658933a32eca742ef9"
     },
     "docs/协作/GitHub操作指南_三人协作.md": {
       "role": "index",
@@ -4287,9 +4287,9 @@
     },
     "docs/协作/智能体/B_识图与食品分析.md": {
       "role": "index",
-      "sha256": "c2b2b9f706cb50104607a2ab6844dedbf72d20bd182cce6ef90b4dd712f28307",
-      "size": 5745,
-      "normalized_sha256": "c2b2b9f706cb50104607a2ab6844dedbf72d20bd182cce6ef90b4dd712f28307"
+      "sha256": "87b0adfa0e0a7e03e6a6dad018ba808fb385e36a3340f48fa07d5ae52e981fce",
+      "size": 6109,
+      "normalized_sha256": "87b0adfa0e0a7e03e6a6dad018ba808fb385e36a3340f48fa07d5ae52e981fce"
     },
     "docs/协作/智能体/C_画像菜谱与夜间学习.md": {
       "role": "index",
@@ -4435,6 +4435,12 @@
       "size": 22234,
       "normalized_sha256": "f07436d76bceb4b81e054fc8aed2f0da1564ac3fbf7212d9a4fff722df3b3d9c"
     },
+    "docs/方案/专题/智能体1_2与原生边缘改进方案_20261202.md": {
+      "role": "index",
+      "sha256": "f067a0191069c08c6917c97601330f2641db3c0b6e3189241d85e5844bae1373",
+      "size": 15978,
+      "normalized_sha256": "f067a0191069c08c6917c97601330f2641db3c0b6e3189241d85e5844bae1373"
+    },
     "docs/方案/专题/菜谱初审与异步编排.md": {
       "role": "index",
       "sha256": "826882de99607dc75d7a0bad74a945f141196df5534f1cbf5fce15cc1d791811",
@@ -4449,9 +4455,9 @@
     },
     "docs/方案/智能体功能需求.md": {
       "role": "index",
-      "sha256": "4485acde52e19844981adadac999002b170da6b511d969961d064c5985f5e186",
-      "size": 27095,
-      "normalized_sha256": "4485acde52e19844981adadac999002b170da6b511d969961d064c5985f5e186"
+      "sha256": "dd5b5e9cfb3d558078a34f55bee2a12c072b24b71293bdd182219729291d4151",
+      "size": 27991,
+      "normalized_sha256": "dd5b5e9cfb3d558078a34f55bee2a12c072b24b71293bdd182219729291d4151"
     },
     "docs/方案/智能冰箱技术路线与创新建议_待确认.md": {
       "role": "index",
@@ -4535,9 +4541,9 @@
     },
     "docs/认知/AOCI试用索引.md": {
       "role": "index",
-      "sha256": "2e1ff93e59fd2c9d47f3b47c6f31ff8d489ba2ba054b0a5532d2356426e631e3",
-      "size": 8951,
-      "normalized_sha256": "2e1ff93e59fd2c9d47f3b47c6f31ff8d489ba2ba054b0a5532d2356426e631e3"
+      "sha256": "85c998bf5336e4a396c804ef2e9e24581b18beef88f17b2b3b1f1e497031b0c1",
+      "size": 9792,
+      "normalized_sha256": "85c998bf5336e4a396c804ef2e9e24581b18beef88f17b2b3b1f1e497031b0c1"
     },
     "docs/认知/README.md": {
       "role": "index",
@@ -4547,9 +4553,9 @@
     },
     "docs/调研/YOLO边缘程序循环与策略调研_20261202.md": {
       "role": "index",
-      "sha256": "b0c565f1e1e4216ecafa0f53c2c5b2f724156f190694611b069b8e2458977012",
-      "size": 13652,
-      "normalized_sha256": "b0c565f1e1e4216ecafa0f53c2c5b2f724156f190694611b069b8e2458977012"
+      "sha256": "4a6d86794805def70da78376d830bbe3e574240d4181dc24794acd169fab54f2",
+      "size": 14463,
+      "normalized_sha256": "4a6d86794805def70da78376d830bbe3e574240d4181dc24794acd169fab54f2"
     },
     "docs/调研/智能体1_2与YOLO结构调研_20261201.md": {
       "role": "index",
@@ -4559,9 +4565,9 @@
     },
     "docs/调研/智能体1_2结构与节点策略调研_20261202.md": {
       "role": "index",
-      "sha256": "2df2c69c8c09bb1f5b0cba526ef30044cc99d7727e9ff9e377e73a22f17c4550",
-      "size": 16117,
-      "normalized_sha256": "2df2c69c8c09bb1f5b0cba526ef30044cc99d7727e9ff9e377e73a22f17c4550"
+      "sha256": "e7f1c80d151a8aa393fa8e9f864f9ab9a14ae20563abe2b047a7c921910392df",
+      "size": 17553,
+      "normalized_sha256": "e7f1c80d151a8aa393fa8e9f864f9ab9a14ae20563abe2b047a7c921910392df"
     },
     "packages/bridge-contracts/.gitignore": {
       "role": "index",
