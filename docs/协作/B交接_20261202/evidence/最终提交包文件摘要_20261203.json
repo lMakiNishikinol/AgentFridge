@@ -1,0 +1,124 @@
+{
+  "format": "b-final-handoff-file-manifest/v1",
+  "date": "2026-12-03",
+  "branch": "handoff/b-final-package-20261202",
+  "source_base_commit": "99f4d5fb5a3ab248801c36d6aba3a59d680b4d37",
+  "binding": "git_index_blob_bytes",
+  "entrypoint": "docs/协作/B交接_20261202/最终提交包.md",
+  "scope": "key_documents_and_existing_W05_fix_not_native_implementation",
+  "excludes": [
+    "self",
+    "AOCI_runtime_assets",
+    "private_media",
+    "model_weights",
+    "credentials",
+    "local_environments"
+  ],
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 15460,
+      "sha256": "4df1ec21c675f061b1c6aac89c181cb2cb99b8559fb42f0db213ac9a9dfa43a5"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "bytes": 23769,
+      "sha256": "36ecfeeacc801b6b23342bc996aab09d360725255d60a2e4262ad47fed16fea1"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 9319,
+      "sha256": "961a4a3957f803c25cd7a9f403235bed09b3ea62ea8acc4df45ba2b4ffe14ec2"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/最终提交包.md",
+      "bytes": 13241,
+      "sha256": "a26954a0d1a6582385dbfbc15a01deeb9e3d7e3a4fd2aad88aff939e2db6db40"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/双Agent复核与修订_20261203.md",
+      "bytes": 7248,
+      "sha256": "91b74b3ac684a2b552fb90302c9568c4bdbf2ec153897a946d45ce06a8edf33d"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/README.md",
+      "bytes": 10655,
+      "sha256": "296a5a90df65bc0a96cc5bb32925c2a9f0fa69d6cdc504163bbcfbefb2a11781"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/测试工具需求.md",
+      "bytes": 11836,
+      "sha256": "61de7b0cc2814948660b6a8b1938171127a33609c260a9da676a3d154779f3ae"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/复跑与回传.md",
+      "bytes": 7423,
+      "sha256": "80029b631e2414ff467d1863f49a79b55a2be739c06855b6c6a32d08ad8b5599"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md",
+      "bytes": 8739,
+      "sha256": "69026914a2076c5e7abf9372bc124fffae6ae9c43596365125628af1e4fd23ea"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json",
+      "bytes": 7332,
+      "sha256": "fd2be50e1a0a66ac16bca1ce541366dc1590c35bf61f9bed8f8c43db8497de56"
+    },
+    {
+      "path": "docs/方案/专题/智能体1_2与原生边缘改进方案_20261202.md",
+      "bytes": 20070,
+      "sha256": "e9d38a9306ae30d3762e0a2a83141f4bb9da704c2fe930599090c7ed7b4c783b"
+    },
+    {
+      "path": "docs/调研/智能体1_2结构与节点策略调研_20261202.md",
+      "bytes": 17553,
+      "sha256": "e7f1c80d151a8aa393fa8e9f864f9ab9a14ae20563abe2b047a7c921910392df"
+    },
+    {
+      "path": "docs/调研/YOLO边缘程序循环与策略调研_20261202.md",
+      "bytes": 14463,
+      "sha256": "4a6d86794805def70da78376d830bbe3e574240d4181dc24794acd169fab54f2"
+    },
+    {
+      "path": "docs/方案/智能体功能需求.md",
+      "bytes": 27991,
+      "sha256": "dd5b5e9cfb3d558078a34f55bee2a12c072b24b71293bdd182219729291d4151"
+    },
+    {
+      "path": "apps/backend/app/devices/service.py",
+      "bytes": 11831,
+      "sha256": "d2be2368e7332da2ea13107e331d6f9dc984cbab3609e1e0903839875e6c3b3f"
+    },
+    {
+      "path": "packages/bridge-contracts/src/fridge_bridge/edge.py",
+      "bytes": 5388,
+      "sha256": "d0533486725e764917d241abc156bed8e371857a0b87f7f942f78ac70041c0f5"
+    },
+    {
+      "path": "apps/backend/tests/test_device_event_presentation.py",
+      "bytes": 10299,
+      "sha256": "4bb99c3e4ac94531591119d9b070bdbf0bac1875f2879886980e9122cf081978"
+    },
+    {
+      "path": "apps/backend/scripts/export_integration_contracts.py",
+      "bytes": 1933,
+      "sha256": "97c23f8fbe01be79f5e2518540414058db7b868f605aa6dfd072bad8bd8b7344"
+    },
+    {
+      "path": "apps/backend/docs/openapi_v0.1.json",
+      "bytes": 224816,
+      "sha256": "fe5aab8342e8a215b8db5ab3e16551275f82d09cfdfd4bf98999f7934a7a7503"
+    },
+    {
+      "path": "apps/backend/docs/vision_reserved_contracts_v0.1.json",
+      "bytes": 26068,
+      "sha256": "141d15a2bcc84237d47a9cefd1dd6323e1fa987b9f0254f657dbcd315424be6d"
+    },
+    {
+      "path": "packages/bridge-contracts/schemas/business_v0.2.json",
+      "bytes": 353311,
+      "sha256": "8758af50a7eb0ce49a13010a2c63f569970dd8d0feed3779ef8474ef33d6a9a4"
+    }
+  ]
+}
