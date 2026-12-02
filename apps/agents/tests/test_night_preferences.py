@@ -26,6 +26,20 @@ from fridge_agents.orchestration.preferences import (
 from fridge_bridge.runtime import NightRequest
 
 
+@pytest.fixture(autouse=True)
+def fixed_fixture_clock(monkeypatch):
+    """固定旧样例的业务时间；不依赖测试机是否已过 2026-12-01。"""
+    from fridge_agents.planning.night import preferences
+
+    class FixtureDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            moment = datetime.fromisoformat("2026-11-24T23:00:00+08:00")
+            return moment.astimezone(tz) if tz else moment.replace(tzinfo=None)
+
+    monkeypatch.setattr(preferences, "datetime", FixtureDateTime)
+
+
 def _request(evidence_ids, *, batch_id="night-batch", context_id="household-context"):
     return NightRequest(
         request_id="night-request",
