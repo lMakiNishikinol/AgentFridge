@@ -1,0 +1,237 @@
+{
+  "mode": "offline_fixture_with_persistence_substitute",
+  "pr71_reviewed_sha": "f979a5cea445f2c68befd984beb8bdcd62c8e34b",
+  "pr71_merged_sha": "c0ca6189b6637ee9885fd1080098e360530b66bc",
+  "transport": "FastAPI TestClient; real W05 route and response validation; substituted persistence and authentication",
+  "source_sha256": {
+    "apps/backend/app/devices/service.py": "d2be2368e7332da2ea13107e331d6f9dc984cbab3609e1e0903839875e6c3b3f",
+    "packages/bridge-contracts/src/fridge_bridge/edge.py": "d0533486725e764917d241abc156bed8e371857a0b87f7f942f78ac70041c0f5",
+    "apps/backend/tests/test_device_event_presentation.py": "4bb99c3e4ac94531591119d9b070bdbf0bac1875f2879886980e9122cf081978"
+  },
+  "cases": [
+    {
+      "case": "success",
+      "mode": "offline_fixture_with_persistence_substitute",
+      "provider_calls": 1,
+      "analysis_calls": 1,
+      "task": {
+        "task_id": "demo-task-success",
+        "state": "waiting_user",
+        "error_code": null
+      },
+      "w05": {
+        "ok": true,
+        "request_id": "query-success",
+        "data": {
+          "event_id": "demo-event-success",
+          "event_version": 0,
+          "state": "waiting_user",
+          "direction": "in",
+          "questions": [
+            {
+              "field": "food_state",
+              "question": "请确认 food_state",
+              "choices": []
+            },
+            {
+              "field": "lot_confirmation",
+              "question": "请确认 lot_confirmation",
+              "choices": []
+            },
+            {
+              "field": "nutrition_reference",
+              "question": "请确认 nutrition_reference",
+              "choices": []
+            },
+            {
+              "field": "opened",
+              "question": "请确认 opened",
+              "choices": []
+            },
+            {
+              "field": "storage_reference",
+              "question": "请确认 storage_reference",
+              "choices": []
+            },
+            {
+              "field": "temperature_c",
+              "question": "请确认 temperature_c",
+              "choices": []
+            },
+            {
+              "field": "weight_g",
+              "question": "请确认 weight_g",
+              "choices": []
+            }
+          ],
+          "items": [
+            {
+              "lot_id": null,
+              "name": "番茄",
+              "quantity": "1",
+              "unit": "piece"
+            }
+          ],
+          "inference_run_id": "receipt-success",
+          "resolution_source": null,
+          "images": [
+            {
+              "frame_id": "demo-frame-success",
+              "media_ref": "receipt-success",
+              "sha256": "36d3730b29bf85113b1f2d8e15052b46dc8f682a821a5c5fc9c4e5c61496053a"
+            }
+          ],
+          "task_id": "demo-task-success",
+          "task_state": "waiting_user",
+          "error": null
+        },
+        "error": null
+      }
+    },
+    {
+      "case": "uncertain",
+      "mode": "offline_fixture_with_persistence_substitute",
+      "provider_calls": 1,
+      "analysis_calls": 0,
+      "task": {
+        "task_id": "demo-task-uncertain",
+        "state": "waiting_user",
+        "error_code": null
+      },
+      "w05": {
+        "ok": true,
+        "request_id": "query-uncertain",
+        "data": {
+          "event_id": "demo-event-uncertain",
+          "event_version": 0,
+          "state": "waiting_user",
+          "direction": "in",
+          "questions": [
+            {
+              "field": "items.0.reshoot_hint",
+              "question": "拍摄罐身全貌及正面标签。",
+              "choices": []
+            },
+            {
+              "field": "category",
+              "question": "请确认 category",
+              "choices": []
+            },
+            {
+              "field": "food_identity",
+              "question": "请确认 food_identity",
+              "choices": []
+            },
+            {
+              "field": "lot_confirmation",
+              "question": "请确认 lot_confirmation",
+              "choices": []
+            },
+            {
+              "field": "name",
+              "question": "请确认 name",
+              "choices": []
+            },
+            {
+              "field": "quantity",
+              "question": "请确认 quantity",
+              "choices": []
+            }
+          ],
+          "items": [],
+          "inference_run_id": "receipt-uncertain",
+          "resolution_source": null,
+          "images": [
+            {
+              "frame_id": "demo-frame-uncertain",
+              "media_ref": "receipt-uncertain",
+              "sha256": "2272ae94eb07d53aab17e0f0956d135ef9e3cc48d8d78189a7c4d249d7d32892"
+            }
+          ],
+          "task_id": "demo-task-uncertain",
+          "task_state": "waiting_user",
+          "error": null
+        },
+        "error": null
+      }
+    },
+    {
+      "case": "bad_image",
+      "mode": "offline_fixture_with_persistence_substitute",
+      "provider_calls": 0,
+      "analysis_calls": 0,
+      "task": {
+        "task_id": "demo-task-bad_image",
+        "state": "failed",
+        "error_code": "INVALID_INPUT"
+      },
+      "w05": {
+        "ok": true,
+        "request_id": "query-bad_image",
+        "data": {
+          "event_id": "demo-event-bad_image",
+          "event_version": 0,
+          "state": "failed",
+          "direction": "in",
+          "questions": [],
+          "items": [],
+          "inference_run_id": "receipt-bad_image",
+          "resolution_source": null,
+          "images": [
+            {
+              "frame_id": "demo-frame-bad_image",
+              "media_ref": "receipt-bad_image",
+              "sha256": "41d9eb2aa9fd17f3db3835a63eeaaa437828028143c89cf15dd48dd9709b20ca"
+            }
+          ],
+          "task_id": "demo-task-bad_image",
+          "task_state": "failed",
+          "error": {
+            "code": "INVALID_INPUT",
+            "message": "图片或识图输入无效，请人工标注或关联原事件补拍"
+          }
+        },
+        "error": null
+      }
+    },
+    {
+      "case": "model_failure",
+      "mode": "offline_fixture_with_persistence_substitute",
+      "provider_calls": 1,
+      "analysis_calls": 0,
+      "task": {
+        "task_id": "demo-task-model_failure",
+        "state": "failed",
+        "error_code": "MODEL_TIMEOUT"
+      },
+      "w05": {
+        "ok": true,
+        "request_id": "query-model_failure",
+        "data": {
+          "event_id": "demo-event-model_failure",
+          "event_version": 0,
+          "state": "failed",
+          "direction": "in",
+          "questions": [],
+          "items": [],
+          "inference_run_id": "receipt-model_failure",
+          "resolution_source": null,
+          "images": [
+            {
+              "frame_id": "demo-frame-model_failure",
+              "media_ref": "receipt-model_failure",
+              "sha256": "36d3730b29bf85113b1f2d8e15052b46dc8f682a821a5c5fc9c4e5c61496053a"
+            }
+          ],
+          "task_id": "demo-task-model_failure",
+          "task_state": "failed",
+          "error": {
+            "code": "MODEL_TIMEOUT",
+            "message": "本次识图超时，请人工标注或关联原事件补拍"
+          }
+        },
+        "error": null
+      }
+    }
+  ]
+}
