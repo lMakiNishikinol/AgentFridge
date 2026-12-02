@@ -1,0 +1,154 @@
+{
+  "success": {
+    "provider_calls": 1,
+    "trace": [
+      "check_input",
+      "recognize_and_validate",
+      "map_r01"
+    ],
+    "response": {
+      "event_id": "demo-event-success",
+      "observed_event_version": 0,
+      "inference_run_id": "demo-run-success",
+      "state": "identified",
+      "items": [
+        {
+          "name": "番茄",
+          "category": "fresh",
+          "quantity": "1",
+          "unit": "piece",
+          "evidence_frame_ids": [
+            "demo-frame-success"
+          ],
+          "information_gaps": [],
+          "label_evidence": []
+        }
+      ],
+      "missing_fields": [],
+      "provider_ref": "bailian-cli:test",
+      "provider_version": "single-image-fixture",
+      "completed_at": "2026-01-01T00:00:00Z"
+    },
+    "foods": [
+      {
+        "food_name": "番茄",
+        "category": "蔬菜",
+        "food_form": "unknown",
+        "visible_ingredients": [],
+        "count": 1,
+        "status": "identified",
+        "alternatives": [],
+        "reason": "合成番茄样例的固定响应。",
+        "evidence_gaps": [],
+        "reshoot_hint": null,
+        "raw_model_name": "西红柿",
+        "standard_name": "番茄",
+        "normalization": {
+          "original": "西红柿",
+          "standard": "番茄",
+          "basis": "exact_alias",
+          "rule_id": "tomato-zh-1",
+          "version": "vision-alias-1"
+        },
+        "raw_visible_ingredients": [],
+        "ingredient_normalizations": []
+      }
+    ],
+    "error": null
+  },
+  "uncertain": {
+    "provider_calls": 1,
+    "trace": [
+      "check_input",
+      "recognize_and_validate",
+      "map_r01"
+    ],
+    "response": {
+      "event_id": "demo-event-uncertain",
+      "observed_event_version": 0,
+      "inference_run_id": "demo-run-uncertain",
+      "state": "needs_input",
+      "items": [
+        {
+          "name": null,
+          "category": "unknown",
+          "quantity": null,
+          "unit": null,
+          "evidence_frame_ids": [
+            "demo-frame-uncertain"
+          ],
+          "information_gaps": [
+            "name",
+            "category",
+            "quantity"
+          ],
+          "label_evidence": []
+        }
+      ],
+      "missing_fields": [
+        "category",
+        "name",
+        "quantity"
+      ],
+      "provider_ref": "bailian-cli:test",
+      "provider_version": "single-image-fixture",
+      "completed_at": "2026-01-01T00:00:00Z"
+    },
+    "foods": [
+      {
+        "food_name": "不确定",
+        "category": "不确定",
+        "food_form": "unknown",
+        "visible_ingredients": [],
+        "count": null,
+        "status": "uncertain",
+        "alternatives": [
+          "可乐",
+          "其他罐装饮料"
+        ],
+        "reason": "罐身在图像边缘截断。",
+        "evidence_gaps": [
+          "缺少完整商品包装"
+        ],
+        "reshoot_hint": "拍摄罐身全貌及正面标签。",
+        "raw_model_name": "不确定",
+        "standard_name": null,
+        "normalization": {
+          "original": "不确定",
+          "standard": "不确定",
+          "basis": "uncertain",
+          "rule_id": null,
+          "version": "vision-alias-1"
+        },
+        "raw_visible_ingredients": [],
+        "ingredient_normalizations": []
+      }
+    ],
+    "error": null
+  },
+  "bad_image": {
+    "provider_calls": 0,
+    "trace": [
+      "check_input"
+    ],
+    "response": null,
+    "foods": [],
+    "error": {
+      "code": "INVALID_INPUT",
+      "message": "请求字段、图片文件或路径校验失败"
+    }
+  },
+  "model_failure": {
+    "provider_calls": 1,
+    "trace": [
+      "check_input",
+      "recognize_and_validate"
+    ],
+    "response": null,
+    "foods": [],
+    "error": {
+      "code": "MODEL_TIMEOUT",
+      "message": "离线样例注入的模型调用超时。"
+    }
+  }
+}
