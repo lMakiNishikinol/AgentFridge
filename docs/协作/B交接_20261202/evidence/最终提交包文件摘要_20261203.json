@@ -2,7 +2,7 @@
   "format": "b-final-handoff-file-manifest/v1",
   "date": "2026-12-03",
   "branch": "handoff/b-final-package-20261202",
-  "source_base_commit": "99f4d5fb5a3ab248801c36d6aba3a59d680b4d37",
+  "source_base_commit": "116ac921d9d0028c7f9dcd06f49c36786c165f89",
   "binding": "git_index_blob_bytes",
   "entrypoint": "docs/协作/B交接_20261202/最终提交包.md",
   "scope": "key_documents_and_existing_W05_fix_not_native_implementation",
@@ -27,13 +27,13 @@
     },
     {
       "path": "docs/README.md",
-      "bytes": 9319,
-      "sha256": "961a4a3957f803c25cd7a9f403235bed09b3ea62ea8acc4df45ba2b4ffe14ec2"
+      "bytes": 9585,
+      "sha256": "e1d5eb1c182c325ca0fab39e4c3414e9ef1e5416f6f582d62e11a8eafe089bd0"
     },
     {
       "path": "docs/协作/B交接_20261202/最终提交包.md",
-      "bytes": 13241,
-      "sha256": "a26954a0d1a6582385dbfbc15a01deeb9e3d7e3a4fd2aad88aff939e2db6db40"
+      "bytes": 14166,
+      "sha256": "cb20ec1a55a694cdb7de95d296ce71f192cd5adee66f6f6ec38d71195708299a"
     },
     {
       "path": "docs/协作/B交接_20261202/双Agent复核与修订_20261203.md",
@@ -42,18 +42,18 @@
     },
     {
       "path": "docs/协作/B交接_20261202/README.md",
-      "bytes": 10655,
-      "sha256": "296a5a90df65bc0a96cc5bb32925c2a9f0fa69d6cdc504163bbcfbefb2a11781"
+      "bytes": 10942,
+      "sha256": "e7902737fbbd6419a5304afc8a82a5e070125e277b0a262a931564f0dcbb785c"
     },
     {
       "path": "docs/协作/B交接_20261202/测试工具需求.md",
-      "bytes": 11836,
-      "sha256": "61de7b0cc2814948660b6a8b1938171127a33609c260a9da676a3d154779f3ae"
+      "bytes": 12259,
+      "sha256": "64813b6c1036e4c2b78299f6236249fb313207074948c6ed33ebdd5d859356b3"
     },
     {
       "path": "docs/协作/B交接_20261202/复跑与回传.md",
-      "bytes": 7423,
-      "sha256": "80029b631e2414ff467d1863f49a79b55a2be739c06855b6c6a32d08ad8b5599"
+      "bytes": 8254,
+      "sha256": "7f25c339946aa95d8e224af2b8cf99d6000223607d803d2ad3f1db7f2c48f909"
     },
     {
       "path": "docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md",
@@ -119,6 +119,53 @@
       "path": "packages/bridge-contracts/schemas/business_v0.2.json",
       "bytes": 353311,
       "sha256": "8758af50a7eb0ce49a13010a2c63f569970dd8d0feed3779ef8474ef33d6a9a4"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/PR73审阅与下一步交接_20261203.md",
+      "bytes": 12935,
+      "sha256": "b88c5260ef19cad6c1f5e18316722c9ef68916743216b25600afdf06865f5a78"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/evidence/PR73独立复验_20261203.json",
+      "bytes": 12962,
+      "sha256": "3ff020513c9804c4c072a361d2ce753c5292c8a75690deb64e65e2d552c0ff35"
+    },
+    {
+      "path": "apps/agents/examples/vision_category_handoff/README.md",
+      "bytes": 2897,
+      "sha256": "9db11256c760a63d5dfcef106b238273d26bf3b41ee7060ad2eee5ceb9138651"
+    },
+    {
+      "path": "apps/agents/examples/vision_category_handoff/cases.json",
+      "bytes": 5271,
+      "sha256": "af467b5d001f8201ecdcbf1f267eb26df9f0fbb6f647498c467619edd2d23e23"
+    },
+    {
+      "path": "apps/agents/examples/vision_category_handoff/expected-output.json",
+      "bytes": 2852,
+      "sha256": "603cf7dc53646383e85dd585eaeb022cf9e47380dd3983aad411e2c6ebe50d37"
+    },
+    {
+      "path": "apps/agents/examples/vision_category_handoff/key.png",
+      "bytes": 549,
+      "sha256": "246b9117d23ce8b025e1681660f62a800f66684789b74281dd4dcd8436bc5a97"
+    },
+    {
+      "path": "apps/agents/examples/vision_category_handoff/tomato-and-apple.png",
+      "bytes": 825,
+      "sha256": "21af38d8e1d3168bf9cf8e77644994ad8573bd8975243f628c7e1011e49a28d3"
+    },
+    {
+      "path": "apps/agents/scripts/check_vision_category_handoff.py",
+      "bytes": 4452,
+      "sha256": "4b8457f9a27809faa79c48a1f591f87205d507d02a109fc7f815b2beac38f7d9"
+    },
+    {
+      "path": "apps/agents/tests/test_vision_category_handoff_fixtures.py",
+      "bytes": 4437,
+      "sha256": "bcdad3ab566bfe3936dce7c83a668aea2df435e61b7a16e3940c7c4d9d19eee6"
     }
-  ]
+  ],
+  "integrated_pr73_sha": "3cc8b69a428f0db65e91fcc851116d181aa236a4",
+  "pr73_integration_commit": "2b0fb9489d92aff71e70d5716dd8d39a8e1a00dd"
 }
