@@ -130,7 +130,9 @@ class Pipeline:
             if not detection.track_id or not detection.box.is_valid:
                 continue
             moving = (
-                explain_motion(detection, motion_boxes) if motion_supported else True
+                explain_motion(detection, motion_boxes,
+                               containment_threshold=self.candidates.containment_threshold)
+                if motion_supported else True
             )
             if not moving:
                 # Tracker continuity is useful, but a stationary detection
@@ -196,9 +198,9 @@ class Pipeline:
                     zones=list(decision.zones_path),
                 )
                 outcomes.append(StepOutcome(decision, error=f"not_published:{decision.reason}"))
-                # The observation ending a retreat can begin a new attempt.
-                # Earlier frames belong to the rejected attempt.
-                self._qualities[detection.track_id] = [quality]
+                # The cancellation frame still belongs to the rejected attempt.
+                # Reusing it can lend strong evidence to a later weak crossing.
+                self._qualities[detection.track_id] = []
         return outcomes
 
     def _handoff_motion_origin(
@@ -216,6 +218,10 @@ class Pipeline:
         active_ids = {item.track_id for item in tracked}
         previous_ids = []
         for track_id, history in self._qualities.items():
+            if not history:
+                # A cancellation clears the record: no earlier frame is left to
+                # lend a motion origin from.
+                continue
             latest = history[-1]
             gap = (moment - latest.captured_at).total_seconds()
             if track_id in active_ids or not 0 < gap <= min(0.25, self.config.zone.max_gap_s):
