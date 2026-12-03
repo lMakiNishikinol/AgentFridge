@@ -1,0 +1,137 @@
+{
+  "food": {
+    "r01": {
+      "state": "identified",
+      "items": [
+        {
+          "name": "番茄",
+          "category": "fresh",
+          "quantity": "1",
+          "unit": "piece",
+          "evidence_frame_ids": [
+            "demo-frame-food"
+          ],
+          "information_gaps": [],
+          "label_evidence": []
+        }
+      ],
+      "missing_fields": []
+    },
+    "device_outcome": {
+      "state": "waiting_user",
+      "missing_fields": [
+        "weight_g"
+      ],
+      "error": null
+    },
+    "analysis_food_names": [
+      "番茄"
+    ]
+  },
+  "explicit_non_food": {
+    "r01": {
+      "state": "no_food_evidence",
+      "items": [],
+      "missing_fields": []
+    },
+    "device_outcome": {
+      "state": "waiting_user",
+      "missing_fields": [
+        "food_identity"
+      ],
+      "error": null
+    },
+    "analysis_food_names": []
+  },
+  "uncertain_content": {
+    "r01": {
+      "state": "needs_input",
+      "items": [
+        {
+          "name": null,
+          "category": "unknown",
+          "quantity": null,
+          "unit": null,
+          "evidence_frame_ids": [
+            "demo-frame-uncertain_content"
+          ],
+          "information_gaps": [
+            "name",
+            "category",
+            "quantity"
+          ],
+          "label_evidence": []
+        }
+      ],
+      "missing_fields": [
+        "category",
+        "name",
+        "quantity"
+      ]
+    },
+    "device_outcome": {
+      "state": "waiting_user",
+      "missing_fields": [
+        "category",
+        "food_identity",
+        "name",
+        "quantity"
+      ],
+      "error": null
+    },
+    "analysis_food_names": []
+  },
+  "multiple_foods": {
+    "r01": {
+      "state": "identified",
+      "items": [
+        {
+          "name": "番茄",
+          "category": "fresh",
+          "quantity": "1",
+          "unit": "piece",
+          "evidence_frame_ids": [
+            "demo-frame-multiple_foods"
+          ],
+          "information_gaps": [],
+          "label_evidence": []
+        },
+        {
+          "name": "苹果",
+          "category": "fresh",
+          "quantity": "1",
+          "unit": "piece",
+          "evidence_frame_ids": [
+            "demo-frame-multiple_foods"
+          ],
+          "information_gaps": [],
+          "label_evidence": []
+        }
+      ],
+      "missing_fields": []
+    },
+    "device_outcome": {
+      "state": "waiting_user",
+      "missing_fields": [
+        "food_identity"
+      ],
+      "error": null
+    },
+    "analysis_food_names": []
+  },
+  "empty_result_counterexample": {
+    "r01": {
+      "state": "no_food_evidence",
+      "items": [],
+      "missing_fields": []
+    },
+    "device_outcome": {
+      "state": "waiting_user",
+      "missing_fields": [
+        "food_identity"
+      ],
+      "error": null
+    },
+    "analysis_food_names": []
+  }
+}
