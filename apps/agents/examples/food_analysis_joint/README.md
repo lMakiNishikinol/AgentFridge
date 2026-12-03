@@ -33,4 +33,16 @@ python -B apps/agents/examples/food_analysis_joint_demo.py
 
 本轮结束后，分析结果仍可能有缺项。调用方根据回合状态决定是否继续等待答复，根据分析结果展示已有资料及缺项。
 
+## 单项补问调用方接入
+
+样例通过 `analysis.weight_followup.WeightFollowup` 处理回合。调用方用已有分析输入与结果创建待答回合，并提供可信的 `ItemScope(task_id, food_index, input_version)`。补答调用 `submit(scope, reply_id, answer, recalculate)`。分析适配器按该作用域只调用当前食品项。初次分析与重算继续使用现有 `analyze` 工具。
+
+同一回合答克重时，只在原请求副本更新 `weight_g`。重放同一补答 ID 和内容时返回已记录的结果。答「不知道」时回合结束，首次分析结果原样保留。其他任务、食品下标或输入版本的补答均拒绝且不消费当前回合。
+
+下面的回归在同一任务创建两项待答食品，实际调用分析图并核对同任务另一项的状态和调用次数。复跑前沿用本文的环境变量。
+
+```powershell
+python -B -m pytest -q apps/agents/tests/test_weight_followup_acceptance.py
+```
+
 离线替身仅在进程内用补答 ID 保存回执。生产幂等和恢复仍待 A 在测试后端验证，验收记录应关联脱敏任务 ID、补问回合状态、分析调用次数和最终结果。样例字段用于展示流程。
