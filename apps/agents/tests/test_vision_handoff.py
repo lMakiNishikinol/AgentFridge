@@ -1,0 +1,66 @@
+import pytest
+
+from fridge_agents.errors import AgentFailure
+from fridge_agents.orchestration.graph import build_device_graph
+from fridge_agents.vision.handoff import ObservationBinding, TrustedDecision, observation_sha256
+from test_orchestration import assemble_tools, device_input
+
+
+def trusted(kind, indices=(), *, stale=False):
+    def resolve(value, result):
+        req = value.request
+        binding = ObservationBinding(
+            event_id=req.event_id, observed_event_version=req.observed_event_version,
+            inference_run_id=req.inference_run_id, observation_ref="fixture-observation",
+            observation_version=2, observation_sha256=observation_sha256(result),
+        )
+        confirmed = binding.model_copy(update={"observation_version": 1}) if stale else binding
+        return binding, TrustedDecision(binding=confirmed, kind=kind, food_indices=indices)
+
+    return resolve
+
+
+@pytest.mark.parametrize(("scenario", "expected"), [
+    ("empty", "insufficient_evidence"), ("non_food", "explicit_non_food"),
+    ("uncertain", "uncertain"), ("failure", "failed"),
+])
+def test_device_handoff_states(assemble_tools, device_input, monkeypatch, scenario, expected):
+    assemble, provider = assemble_tools
+    provider.foods = []
+    resolver = trusted("non_food") if scenario == "non_food" else None
+    if scenario == "uncertain":
+        provider.foods = [{**provider.food, "food_name": "不确定", "category": "不确定",
+                           "count": None, "status": "uncertain"}]
+    if scenario == "failure":
+        def timeout(_image, _prompt):
+            raise AgentFailure("MODEL_TIMEOUT", "固定故障")
+
+        monkeypatch.setattr(provider, "describe", timeout)
+    state = build_device_graph(assemble(), resolve_trusted_decision=resolver).compile().invoke(device_input)
+    assert state["vision_handoff_state"] == expected
+    assert state["confirmed_analysis_inputs"] == ()
+    assert state["analysis_result"] is None
+    if scenario == "non_food":
+        assert state["outcome"].state == "succeeded"
+    if scenario == "failure":
+        assert state["outcome"].error.code == "MODEL_TIMEOUT"
+
+
+@pytest.mark.parametrize(("indices", "stale", "expected"), [
+    (None, False, "waiting_food_list_confirmation"),
+    ((1, 0), False, "ready"),
+    ((0, 2), False, "failed"),
+    ((0, 0), False, "failed"),
+    ((0, 1), True, "failed"),
+])
+def test_multiple_food_confirmation(assemble_tools, device_input, indices, stale, expected):
+    assemble, provider = assemble_tools
+    provider.foods = [provider.food, {**provider.food, "food_name": "苹果", "category": "水果"}]
+    resolver = trusted("confirmed_food_list", indices, stale=stale) if indices is not None else None
+    state = build_device_graph(assemble(), resolve_trusted_decision=resolver).compile().invoke(device_input)
+    assert state["vision_handoff_state"] == expected
+    assert state["analysis_result"] is None
+    inputs = state["confirmed_analysis_inputs"]
+    assert [item.food_name for item in inputs] == (["茄子", "苹果"] if expected == "ready" else [])
+    assert len({item.request_id for item in inputs}) == len(inputs)
+    assert all(item.weight_g is None and item.leftover_history is None for item in inputs)
