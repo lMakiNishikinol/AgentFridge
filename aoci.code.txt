@@ -81,6 +81,7 @@ setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 
 vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
 demo_auxiliary_vision.py[TA5M]: F:验证合成单主图、辅助图及拒收后回退的固定响应流程 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py,code:apps/agents/examples/auxiliary_vision/sample.json | A:main; build_report | S:同件批准由样例给定；全程固定响应，双图仅输出演示观察而非正式R01；输出文件独占创建，辅助图丢失仍留回退结果并非零退出
 check_single_image_vision.py[TA5T]: F:用固定Provider沿①正式单图入口校验四组状态及错误分支 | R:code:apps/agents/src/fridge_agents/vision/graph.py,code:apps/agents/examples/single_image_vision/cases.json | A:main; run_case | S:真实模型与后端标志均为否；只对照状态错误调用数和末阶段，完整观察由专项测试比对；输出文件独占创建
+check_vision_category_handoff.py[TA5S]: F:以固定视觉响应和分析替身执行五组设备子图并生成报告 | R:code:apps/agents/examples/vision_category_handoff/cases.json,code:apps/agents/src/fridge_agents/orchestration/graph.py | A:main; run_case | S:显式不执行清单确认，标注仅入报告；输出独占新建，固定调用不证明真实模型或归档
 
 ===/<repository>/apps/agents/src/fridge_agents/===
 __init__.py[LA2T]: F:声明智能体包及版本 | R:- | A:fridge_agents | S:-
@@ -790,7 +791,7 @@ script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alem
 README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
 
 ===/<repository>/docs/===
-README.md[SG5T]: F:按任务导航系统文档及B最终交接和双Agent复核 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:文档导航 | S:新增文档须登记；目标与现状分开，原生和新交互不代表实现或验收
+README.md[SG5T]: F:导航系统文档B最终包及PR73后续联验安排 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:文档导航 | S:新增文档须登记；PR73固定样例不代表新归档或确认后调度已实现
 
 ===/<repository>/docs/协作/===
 BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
@@ -851,7 +852,7 @@ README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源�
 智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
 
 ===/<repository>/docs/认知/===
-AOCI试用索引.md[SG4T]: F:导航有限系统证据与B最终包及双Agent修订 | R:code:docs/README.md | A:人工试用索引 | S:不替代Whole-Index；最终方案未实现
+AOCI试用索引.md[SG4T]: F:导航有限系统证据最终包及PR73后续依赖 | R:code:docs/README.md | A:人工试用索引 | S:不替代Whole-Index；PR73未入main，新业务待实现
 README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
 
 ===/<repository>/packages/bridge-contracts/===
@@ -1035,12 +1036,13 @@ metadata.json[TH3T]: F:提供合成罐装饮料单图事件的方向、运动和
 source.json[TH3T]: F:绑定合成主图的原帧摘要、裁剪坐标及样例轨迹 | R:code:apps/agents/examples/auxiliary_vision/sample.json | A:裁图来源校验输入 | S:extras中的身份由样例指定，不证明自动跨帧关联
 
 ===/<repository>/docs/协作/B交接_20261202/===
-README.md[SH7S]: F:导航B识图分析原生边缘与测试工具的最终开发交接 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:B开发交接入口 | S:最终分支承接99f4d5f而非前轮全部已验收；B开发A测试，每事件一图一次初始识图；W05修复仍待合入部署
-复跑与回传.md[SQ6S]: F:规定基线复跑原生App交付和A执行测试的证据要求 | R:code:docs/协作/B交接_20261202/README.md | A:B复跑与回传指南 | S:Python及Termux命令仅验旧基线；纯电池约2至3小时取代8小时硬门槛；历史替身数字不作新功能成绩
-测试工具需求.md[SH7S]: F:定义Windows同核心重跑模型切换标注报告与后端链路工具 | R:code:docs/方案/专题/智能体1_2与原生边缘改进方案_20261202.md | A:本地测试工具需求 | S:空袋等有效取放是边缘真阳性，三层真值分开；保存旋转裁剪及PTS映射，不猜配；手机电脑分报告且不自动写库存
+README.md[SH7S]: F:导航B最终交接和PR73后续识图分析开发 | R:code:docs/协作/B交接_20261202/PR73审阅与下一步交接_20261203.md | A:B开发交接入口 | S:PR73只交离线样例和确认前拦截；新原生及业务流程待开发，B开发A测试，初始识图每事件一次
+复跑与回传.md[SQ6S]: F:规定基线和PR73复跑原生交付及A执行测试的证据 | R:code:docs/协作/B交接_20261202/PR73审阅与下一步交接_20261203.md | A:B复跑与回传指南 | S:类别样例不验正式归档或确认后调度，16项含4不累加；Python命令是基线而非APK，完整纯电池测试3小时
+测试工具需求.md[SH7S]: F:定义Windows同核心重跑标注模型切换及逐项链路展示 | R:code:docs/协作/B交接_20261202/PR73审阅与下一步交接_20261203.md | A:本地工具需求 | S:确认后校验固定观察引用版本摘要再展示逐项结果；空列表不归档；三层真值分开，手机电脑分别报告
 PR71审阅与W05问题答复_20261202.md[SQ6T]: F:答复B的PR71合入、W05失败投影与补拍字段并给出同组回归证据 | R:code:apps/backend/app/devices/service.py,code:docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json | A:2026-12-02 B问题答复 | S:71已合入c0ca618，W05修复待合入部署；TestClient持久化与认证替身不证明真实W04或PG；默认拒绝失败事件迟到识图，人工补充显式放行
 双Agent复核与修订_20261203.md[SQ6T]: F:记录①②及原生边缘两路独立复核的十二项交接修订 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:双Agent复核报告 | S:基线99f4d5f；十一项P1及一项P2是开发设计关口，不是十二个线上缺陷或运行代码修复
-最终提交包.md[SH7S]: F:汇集B最终材料接口冻结卡生命周期实施顺序与验收矩阵 | R:code:docs/方案/专题/智能体1_2与原生边缘改进方案_20261202.md | A:最终提交包唯一接手入口 | S:方案交付不等于APK发布；部分分析完成不代表库存确认，旧W06不可循环用于多项；边缘全部物体与食品识别分母独立
+最终提交包.md[SH7S]: F:汇集B最终材料接口生命周期实施顺序及PR73接续 | R:code:docs/协作/B交接_20261202/PR73审阅与下一步交接_20261203.md | A:最终包唯一入口 | S:已审阅样例不代表原生或新业务已实现；部分分析结束不等库存确认；主线与交接分支状态分开
+PR73审阅与下一步交接_20261203.md[SA7S]: F:记录PR73独立审阅固定观察绑定及A/B后端联验任务 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:PR73接续交接 | S:3cc8b69仅整合交接分支未入main；样例标注和空结果不触发归档；确认后待实现；16项包含4项不累加
 
 ===/<repository>/docs/调研/===
 智能体1_2与YOLO结构调研_20261201.md[SA6S]: F:保留①②与YOLO初轮结构审查并导航12月2日完整调研 | R:code:docs/调研/智能体1_2结构与节点策略调研_20261202.md,code:docs/调研/YOLO边缘程序循环与策略调研_20261202.md | A:历史初稿 | S:90与82项为历史离线证据；完整解码表述由新版纠正；PR66已有未合入候选，初稿不代表本轮实现或真实验收
@@ -1054,4 +1056,10 @@ expected-output.json[TA4S]: F:保存四组单图的预期R01、内部观察、�
 
 ===/<repository>/docs/协作/B交接_20261202/evidence/===
 W05单图联验_20261202.json[TH5M]: F:保存四组样例同事件的Provider与分析次数、任务错误码及W05响应 | R:code:apps/backend/tests/test_device_event_presentation.py,code:apps/backend/app/devices/service.py | A:W05脱敏联验证据 | S:绑定测试源码摘要，采用固定响应和持久化认证替身；FastAPI进程内请求不证明真实W04网络受理或数据库事务
-最终提交包文件摘要_20261203.json[OQ5S]: F:绑定最终交接关键文档和既有W05代码证据的文件摘要 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:最终包关键文件清单 | S:摘要针对Git索引blob字节，排除自身及AOCI运行资产；文件一致不证明新程序已实现或实测
+最终提交包文件摘要_20261203.json[OQ5S]: F:绑定最终包及PR73接续的三十个关键文件摘要 | R:code:docs/协作/B交接_20261202/最终提交包.md | A:关键文件清单 | S:摘要针对Git索引blob字节且排除自身AOCI运行资产；来源一致不代表新程序已验收
+PR73独立复验_20261203.json[TA5L]: F:保存五组独立复验摘要源码绑定观察摘要和整合验证范围 | R:code:apps/agents/scripts/check_vision_category_handoff.py | A:PR73脱敏复验证据 | S:引用为离线fixture身份非可信后端产物；未执行归档确认后调度或库存副作用检查；16含4不累加
+
+===/<repository>/apps/agents/examples/vision_category_handoff/===
+README.md[SA5T]: F:说明食品类别五组固定响应与清单确认前联验及复跑 | R:code:apps/agents/scripts/check_vision_category_handoff.py | A:视觉类别样例导航 | S:空结果不证明非食品，明确非食品来自独立标注；确认后只作示意，不代表归档或调度已接线
+cases.json[TA5M]: F:定义五组类别图片摘要独立标注固定食品响应及交接示意 | R:code:apps/agents/scripts/check_vision_category_handoff.py | A:类别联验输入 | S:钥匙与番茄空响应均无食品证据，标注只为真值；清单确认后记录不是正式产物引用或已执行结果
+expected-output.json[TA4S]: F:固定五组R01设备状态与分析调用的预期结果 | R:code:apps/agents/tests/test_vision_category_handoff_fixtures.py | A:类别专项断言基准 | S:只含确认前固定响应，不证明真实识图或确认后执行

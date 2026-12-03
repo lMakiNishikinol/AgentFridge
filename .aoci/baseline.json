@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:54:44Z",
-  "updated_at": "2026-12-02T16:15:22Z",
+  "updated_at": "2026-12-03T07:45:29Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -41,9 +41,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "d6353f2df1808f12047c201dd47abe2837836f1b46cd72b32be3a23612117a14",
-      "size": 197211,
-      "normalized_sha256": "d6353f2df1808f12047c201dd47abe2837836f1b46cd72b32be3a23612117a14"
+      "sha256": "8e15d5f99629812ed084ab90cb1e3c2dd495e610d451896a2e15d35560a198b7",
+      "size": 199117,
+      "normalized_sha256": "8e15d5f99629812ed084ab90cb1e3c2dd495e610d451896a2e15d35560a198b7"
     },
     "aoci.database.txt": {
       "role": "index",
@@ -753,6 +753,24 @@
       "size": 3858,
       "normalized_sha256": "dea1f384763b43f8b35500b7daab56a4fa8194ecf518ae49628bbc138c1cf4bd"
     },
+    "apps/agents/examples/vision_category_handoff/README.md": {
+      "role": "index",
+      "sha256": "9db11256c760a63d5dfcef106b238273d26bf3b41ee7060ad2eee5ceb9138651",
+      "size": 2897,
+      "normalized_sha256": "9db11256c760a63d5dfcef106b238273d26bf3b41ee7060ad2eee5ceb9138651"
+    },
+    "apps/agents/examples/vision_category_handoff/cases.json": {
+      "role": "index",
+      "sha256": "af467b5d001f8201ecdcbf1f267eb26df9f0fbb6f647498c467619edd2d23e23",
+      "size": 5271,
+      "normalized_sha256": "af467b5d001f8201ecdcbf1f267eb26df9f0fbb6f647498c467619edd2d23e23"
+    },
+    "apps/agents/examples/vision_category_handoff/expected-output.json": {
+      "role": "index",
+      "sha256": "603cf7dc53646383e85dd585eaeb022cf9e47380dd3983aad411e2c6ebe50d37",
+      "size": 2852,
+      "normalized_sha256": "603cf7dc53646383e85dd585eaeb022cf9e47380dd3983aad411e2c6ebe50d37"
+    },
     "apps/agents/pyproject.toml": {
       "role": "index",
       "sha256": "93ccf77a8f55f95cdd922ac717eb93b6136e0b42dd5a056ef8e892649a03258f",
@@ -776,6 +794,12 @@
       "sha256": "933ba6ec2d337b195455b5984af24695e4fb25fcbabf1b7820efd2b76a458e59",
       "size": 3182,
       "normalized_sha256": "933ba6ec2d337b195455b5984af24695e4fb25fcbabf1b7820efd2b76a458e59"
+    },
+    "apps/agents/scripts/check_vision_category_handoff.py": {
+      "role": "index",
+      "sha256": "4b8457f9a27809faa79c48a1f591f87205d507d02a109fc7f815b2beac38f7d9",
+      "size": 4452,
+      "normalized_sha256": "4b8457f9a27809faa79c48a1f591f87205d507d02a109fc7f815b2beac38f7d9"
     },
     "apps/agents/scripts/check_vision_quality.py": {
       "role": "index",
@@ -1442,6 +1466,12 @@
       "sha256": "d00e067329f9e9b4dfa46ed5229a7938e8026b0d41b58097e2d0a96485c0308d",
       "size": 4610,
       "normalized_sha256": "d00e067329f9e9b4dfa46ed5229a7938e8026b0d41b58097e2d0a96485c0308d"
+    },
+    "apps/agents/tests/test_vision_category_handoff_fixtures.py": {
+      "role": "observe",
+      "sha256": "bcdad3ab566bfe3936dce7c83a668aea2df435e61b7a16e3940c7c4d9d19eee6",
+      "size": 4437,
+      "normalized_sha256": "bcdad3ab566bfe3936dce7c83a668aea2df435e61b7a16e3940c7c4d9d19eee6"
     },
     "apps/agents/tests/test_vision_edge_adapter.py": {
       "role": "observe",
@@ -4239,9 +4269,9 @@
     },
     "docs/README.md": {
       "role": "index",
-      "sha256": "961a4a3957f803c25cd7a9f403235bed09b3ea62ea8acc4df45ba2b4ffe14ec2",
-      "size": 9319,
-      "normalized_sha256": "961a4a3957f803c25cd7a9f403235bed09b3ea62ea8acc4df45ba2b4ffe14ec2"
+      "sha256": "e1d5eb1c182c325ca0fab39e4c3414e9ef1e5416f6f582d62e11a8eafe089bd0",
+      "size": 9585,
+      "normalized_sha256": "e1d5eb1c182c325ca0fab39e4c3414e9ef1e5416f6f582d62e11a8eafe089bd0"
     },
     "docs/协作/BC开发交接与MCP接入说明.md": {
       "role": "index",
@@ -4255,11 +4285,23 @@
       "size": 8739,
       "normalized_sha256": "69026914a2076c5e7abf9372bc124fffae6ae9c43596365125628af1e4fd23ea"
     },
+    "docs/协作/B交接_20261202/PR73审阅与下一步交接_20261203.md": {
+      "role": "index",
+      "sha256": "b88c5260ef19cad6c1f5e18316722c9ef68916743216b25600afdf06865f5a78",
+      "size": 12935,
+      "normalized_sha256": "b88c5260ef19cad6c1f5e18316722c9ef68916743216b25600afdf06865f5a78"
+    },
     "docs/协作/B交接_20261202/README.md": {
       "role": "index",
-      "sha256": "296a5a90df65bc0a96cc5bb32925c2a9f0fa69d6cdc504163bbcfbefb2a11781",
-      "size": 10655,
-      "normalized_sha256": "296a5a90df65bc0a96cc5bb32925c2a9f0fa69d6cdc504163bbcfbefb2a11781"
+      "sha256": "e7902737fbbd6419a5304afc8a82a5e070125e277b0a262a931564f0dcbb785c",
+      "size": 10942,
+      "normalized_sha256": "e7902737fbbd6419a5304afc8a82a5e070125e277b0a262a931564f0dcbb785c"
+    },
+    "docs/协作/B交接_20261202/evidence/PR73独立复验_20261203.json": {
+      "role": "index",
+      "sha256": "69108ee58f5c3376a981fadfe99448b0762dda43ef69cf48ff9849e145a57f7f",
+      "size": 13326,
+      "normalized_sha256": "3ff020513c9804c4c072a361d2ce753c5292c8a75690deb64e65e2d552c0ff35"
     },
     "docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json": {
       "role": "index",
@@ -4269,9 +4311,9 @@
     },
     "docs/协作/B交接_20261202/evidence/最终提交包文件摘要_20261203.json": {
       "role": "index",
-      "sha256": "42f7d59652da2da3b9a570851a22db0f52444721693478ab23a6550db9f5e004",
-      "size": 4488,
-      "normalized_sha256": "cabcd8d3362899e162b4fae803a9c12d47a94ea6592bd906e133c47c0708b024"
+      "sha256": "bb811d275613e9182dcae207f540306f1e20555e47fb22a995037ece82b2eeb3",
+      "size": 6430,
+      "normalized_sha256": "2c78b174c6ba517e08d1174546f695c16d6526c68480c7b9b2f7da295ca8f64a"
     },
     "docs/协作/B交接_20261202/双Agent复核与修订_20261203.md": {
       "role": "index",
@@ -4281,21 +4323,21 @@
     },
     "docs/协作/B交接_20261202/复跑与回传.md": {
       "role": "index",
-      "sha256": "80029b631e2414ff467d1863f49a79b55a2be739c06855b6c6a32d08ad8b5599",
-      "size": 7423,
-      "normalized_sha256": "80029b631e2414ff467d1863f49a79b55a2be739c06855b6c6a32d08ad8b5599"
+      "sha256": "7f25c339946aa95d8e224af2b8cf99d6000223607d803d2ad3f1db7f2c48f909",
+      "size": 8254,
+      "normalized_sha256": "7f25c339946aa95d8e224af2b8cf99d6000223607d803d2ad3f1db7f2c48f909"
     },
     "docs/协作/B交接_20261202/最终提交包.md": {
       "role": "index",
-      "sha256": "a26954a0d1a6582385dbfbc15a01deeb9e3d7e3a4fd2aad88aff939e2db6db40",
-      "size": 13241,
-      "normalized_sha256": "a26954a0d1a6582385dbfbc15a01deeb9e3d7e3a4fd2aad88aff939e2db6db40"
+      "sha256": "cb20ec1a55a694cdb7de95d296ce71f192cd5adee66f6f6ec38d71195708299a",
+      "size": 14166,
+      "normalized_sha256": "cb20ec1a55a694cdb7de95d296ce71f192cd5adee66f6f6ec38d71195708299a"
     },
     "docs/协作/B交接_20261202/测试工具需求.md": {
       "role": "index",
-      "sha256": "61de7b0cc2814948660b6a8b1938171127a33609c260a9da676a3d154779f3ae",
-      "size": 11836,
-      "normalized_sha256": "61de7b0cc2814948660b6a8b1938171127a33609c260a9da676a3d154779f3ae"
+      "sha256": "64813b6c1036e4c2b78299f6236249fb313207074948c6ed33ebdd5d859356b3",
+      "size": 12259,
+      "normalized_sha256": "64813b6c1036e4c2b78299f6236249fb313207074948c6ed33ebdd5d859356b3"
     },
     "docs/协作/GitHub操作指南_三人协作.md": {
       "role": "index",
@@ -4559,9 +4601,9 @@
     },
     "docs/认知/AOCI试用索引.md": {
       "role": "index",
-      "sha256": "ad7f1b0ea1b7d0236aba3b695240078b1c9c3500871d08f95c02121058143c41",
-      "size": 10384,
-      "normalized_sha256": "ad7f1b0ea1b7d0236aba3b695240078b1c9c3500871d08f95c02121058143c41"
+      "sha256": "6131d454dab2757ae3ec236369e38a81e00d090c14449c4ca548a414e205ef00",
+      "size": 10970,
+      "normalized_sha256": "6131d454dab2757ae3ec236369e38a81e00d090c14449c4ca548a414e205ef00"
     },
     "docs/认知/README.md": {
       "role": "index",
