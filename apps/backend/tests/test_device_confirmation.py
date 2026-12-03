@@ -5,10 +5,37 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.dependencies import current_principal
+from app.core.security import Principal
 from app.devices.confirmation import fixed_observation
 from app.devices.worker import ClaimedEvent, DeviceProcessor, run_once
 from tests.test_device_intake import device as device
 from tests.test_device_intake import event_parts, post
+
+
+def test_food_list_http_rejects_missing_user_session(unit_client):
+    path = "/api/v1/food-events/event_a/food-list-confirmation"
+    assert unit_client.get(path).status_code == 401
+    assert unit_client.post(path, json={}).status_code == 401
+
+
+def test_food_list_http_checks_csrf_before_queueing(unit_client, monkeypatch):
+    from app.devices import router
+
+    def unexpected(*_args):
+        pytest.fail("unauthorized request reached the queue")
+
+    monkeypatch.setattr(router, "queue_food_list", unexpected)
+    unit_client.app.dependency_overrides[current_principal] = lambda: Principal(
+        user_id="user",
+        household_id="house",
+        session_id="session",
+        csrf_token="expected",
+        expires_at=datetime.now(UTC),
+    )
+    headers = {"Origin": "http://localhost:5173", "X-CSRF-Token": "wrong", "Idempotency-Key": "one"}
+    path = "/api/v1/food-events/event_a/food-list-confirmation"
+    assert unit_client.post(path, json={}, headers=headers).status_code == 403
 
 
 @pytest.fixture
