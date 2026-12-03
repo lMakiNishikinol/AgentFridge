@@ -1,0 +1,36 @@
+# 食品分析离线联验
+
+从仓库根目录运行。需要 Python 3.12 和已安装 `apps/agents/requirements.lock.txt` 所列第三方依赖的环境。以下命令从当前检出的源码加载应用和两个本地包。
+
+```powershell
+$env:PYTHONPATH="$PWD\apps\agents\src;$PWD\packages\bridge-contracts\src;$PWD\packages\nutrition-core\src"
+$env:LANGSMITH_TRACING='false'
+$env:LANGCHAIN_TRACING_V2='false'
+python -B apps/agents/examples/food_analysis_joint_demo.py
+```
+
+脚本内置断言，失败时返回非零退出码。标准输出为 JSON，可与本目录的 `expected.json` 逐字段比较。`input.json` 和 `catalog.json` 是可共享的合成资料。歧义场景派生第二条参考，查询失败场景使用本地工具替身。数值和保存窗口仅供测试。
+
+| 场景 | 预期 |
+| --- | --- |
+| 正常分析 | `ready`，250 g 对应 250.00 kcal |
+| 条件跳过 | 样例调用方设定无需分析，图调用 0 次，结果为 null |
+| 缺重量 | `needs_input`，缺 `weight_g`，无份量营养值 |
+| 候选歧义 | `needs_input`，保留 `fixture_eggplant_raw` 和 `fixture_second`，缺 `nutrition_record_id` |
+| 资料查询失败 | `error`，错误码 `SOURCE_TOOL_FAILED`，无份量营养值 |
+
+条件跳过由样例调用方模拟。生产 worker 的触发和跳过规则由 A 联验。其余四组通过现有 `analyze` 工具调用分析图。
+
+## 调用方验收表
+
+原五组在 `cases` 下。两组补问样例在 `weight_followups` 下，使用同一份合成目录和原分析图。调用方询问「这份食品重多少克？不知道也可以。」流程状态和分析结果状态分别记录。
+
+| 调用方阶段 | 行为和分析结果 | 离线证据 | A 在测试后端核验 |
+| --- | --- | --- | --- |
+| 待答 | 首次缺重量时发出一次补问。分析结果为 `needs_input`，`missing_fields` 包含 `weight_g`，重量和份量营养为 `null`。 | 两组首次分析各调用图 1 次，`initial_flow_status=waiting_for_weight`。 | 待答状态和对应任务可查询，补答关联当前回合。 |
+| 补答后重算 | 用户答 180 克。保留首次输入，重算只更新 `weight_g`。重放同一条补答应返回同一回执或结果，只触发一次重算。 | 同一补答 ID 在进程内顺序提交两次，第二次复用首次补答的结果，新增分析调用 0 次。全流程共 2 次，最终 `ready`、180.00 kcal。 | 重复受理、并发重试和 worker 重启恢复均只触发一次重算。核对持久回合、回执、输入版本和实际调用次数。 |
+| 答「不知道」后本轮结束 | 结束本轮补问，保留首次分析及每 100 克参考值。分析结果仍为 `needs_input`，保留 `weight_g` 缺项，重量和份量营养仍为 `null`。 | 无重算输入，共调用图 1 次，`flow_status=ended_weight_unknown`。 | 任务记录本轮结束，后续查询仍返回缺项，不自动重开该补问或再次分析。 |
+
+本轮结束后，分析结果仍可能有缺项。调用方根据回合状态决定是否继续等待答复，根据分析结果展示已有资料及缺项。
+
+离线替身仅在进程内用补答 ID 保存回执。生产幂等和恢复仍待 A 在测试后端验证，验收记录应关联脱敏任务 ID、补问回合状态、分析调用次数和最终结果。样例字段用于展示流程。
