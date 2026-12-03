@@ -91,6 +91,7 @@ class Settings:
     mcp: McpSettings | None = None
     rag: RagSettings | None = None
     meal_services: str | None = None
+    planning_services: str | None = None
     night_adapter: str | None = None
     review_adapter: str | None = None
     registry_factory: str | None = None
@@ -99,7 +100,7 @@ class Settings:
     @property
     def entry_flags(self) -> dict[str, bool]:
         return {
-            "meal": self.meal_services is not None,
+            "meal": self.meal_services is not None or self.planning_services is not None,
             "review": self.review_adapter is not None,
             "night": self.night_adapter is not None,
             "tools": self.mcp is not None,
@@ -190,6 +191,7 @@ class Settings:
             meal_services=_optional(values, "AGENTFRIDGE_MEAL_SERVICES"),
             night_adapter=_optional(values, "AGENTFRIDGE_NIGHT_ADAPTER"),
             review_adapter=_optional(values, "AGENTFRIDGE_REVIEW_ADAPTER"),
+            planning_services=_optional(values, "AGENTFRIDGE_PLANNING_SERVICES"),
             registry_factory=registry_factory,
             dev_registry=dev_registry,
         )

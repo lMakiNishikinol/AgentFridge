@@ -16,7 +16,7 @@ class PlanningDTO(DTO):
 class LeftoverEvidence(PlanningDTO):
     lot_id: ID
     context_id: ID
-    input_version: int = Field(ge=1, strict=True)
+    input_version: int = Field(ge=0, strict=True)
     inventory_version: int = Field(ge=0, strict=True)
     lot_hash: Digest
     decision: Literal["conditional_storage", "do_not_store", "needs_input"]
@@ -173,7 +173,7 @@ class PreparationCheck(PlanningDTO):
 
     candidate_hash: Digest
     context_hash: Digest
-    input_version: int = Field(ge=1, strict=True)
+    input_version: int = Field(ge=0, strict=True)
     reference_id: ID
     assessed_at: AwareDatetime
     valid_until: AwareDatetime
@@ -185,7 +185,7 @@ class ReviewEvidence(PlanningDTO):
     input_hash: Digest
     task_id: ID
     context_id: ID
-    input_version: int = Field(ge=1, strict=True)
+    input_version: int = Field(ge=0, strict=True)
     planner_invocation_id: ID
     context_hash: Digest
     candidates: list[CandidateDraft] = Field(max_length=10)

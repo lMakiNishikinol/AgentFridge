@@ -3,9 +3,9 @@
 入口：`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build`
 （见 orchestration/transport/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
 
-未实现的子智能体不注入假 handler：③④⑤保持 `CONTRACT_NOT_ENABLED`，由
-`AGENTFRIDGE_MEAL_SERVICES` / `AGENTFRIDGE_REVIEW_ADAPTER` / `AGENTFRIDGE_NIGHT_ADAPTER`
-按模块:函数接入。
+未配置的子智能体保持 `CONTRACT_NOT_ENABLED`，不注入假 handler。
+③④通过 `AGENTFRIDGE_PLANNING_SERVICES` 显式接入新主图适配；旧④、复核及⑤
+仍可分别通过 MEAL_SERVICES / REVIEW_ADAPTER / NIGHT_ADAPTER 按模块:函数接入。
 """
 
 import importlib
@@ -27,15 +27,20 @@ from fridge_agents.deploy.auth import (
 from fridge_agents.deploy.media import MediaFetcher
 from fridge_agents.deploy.models import BailianHttpConnection, HttpVisionProvider
 from fridge_agents.deploy.settings import Settings, SettingsError
+from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
+from fridge_agents.orchestration.main import MainServices
+from fridge_agents.orchestration.meal import (
+    MealInput,
+    MealServices,
+    ScopedRead,
+    build_meal_graph,
+)
+from fridge_agents.orchestration.runtime import AgentRuntime
+from fridge_agents.orchestration.tools import build_orchestration_tools
 from fridge_agents.orchestration.transport.adapters import (
     StreamableMCPClient,
     ToolExecutor,
 )
-from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
-from fridge_agents.orchestration.main import MainServices
-from fridge_agents.orchestration.meal import MealInput, MealServices, ScopedRead, build_meal_graph
-from fridge_agents.orchestration.runtime import AgentRuntime
-from fridge_agents.orchestration.tools import build_orchestration_tools
 from fridge_agents.vision.graph import build_vision_agent
 
 log = logging.getLogger("fridge_agents.deploy")
@@ -62,7 +67,7 @@ def instantiate(target: str) -> object:
         return factory()
     except SettingsError:
         raise
-    except Exception as exc:  # noqa: BLE001 - 注入对象的任意异常都应表现为配置错误
+    except Exception as exc:
         raise SettingsError(f"注入对象 {target} 构造失败：{type(exc).__name__}") from exc
 
 
@@ -146,6 +151,17 @@ def _review_adapter(settings: Settings):
     return reviewer
 
 
+def _main_services(settings: Settings) -> MainServices:
+    if settings.planning_services is None:
+        return MainServices(meal_graph=_meal_graph(settings))
+    if settings.meal_services is not None:
+        raise SettingsError("PLANNING_SERVICES 与旧 MEAL_SERVICES 不能同时配置")
+    services = instantiate(settings.planning_services)
+    if not isinstance(services, MainServices) or services.planning is None:
+        raise SettingsError("AGENTFRIDGE_PLANNING_SERVICES 必须返回含 planning 的 MainServices")
+    return services
+
+
 def _night_adapter(settings: Settings) -> tuple:
     if settings.night_adapter is None:
         return None, None, None
@@ -196,7 +212,7 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
     tools = build_orchestration_tools(vision, analysis, night_handler=night_handler)
     runtime = AgentRuntime(
         tools,
-        MainServices(meal_graph=_meal_graph(settings)),
+        _main_services(settings),
         checkpointer=FileCheckpointSaver(Path(settings.checkpoint_dir)),
         reviewer=_review_adapter(settings),
         commit_night=commit_night,
