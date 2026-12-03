@@ -115,3 +115,31 @@ def test_confirmation_after_observation_roundtrip_without_image(assemble_tools, 
     result.response.items.reverse()
     with pytest.raises(ValueError, match="固定观察绑定"):
         prepare_analysis_handoff(request, result, binding=binding, decision=decision)
+
+
+def test_confirming_list_cannot_supply_an_unknown_food_identity(assemble_tools, device_input):
+    assemble, provider = assemble_tools
+    provider.foods = [
+        provider.food,
+        {**provider.food, "food_name": "不确定", "category": "不确定",
+         "count": None, "status": "uncertain", "alternatives": ["苹果", "梨"]},
+    ]
+    graph = build_device_graph(assemble(), resolve_trusted_decision=trusted("confirmed_food_list", (0, 1)))
+    result = graph.compile().invoke(device_input)
+    assert result["vision_handoff_state"] == "uncertain"
+    assert result["vision_result"].foods[1].alternatives == ["苹果", "梨"]
+    assert result["confirmed_analysis_inputs"] == ()
+    assert result["analysis_result"] is None
+
+
+def test_same_name_foods_keep_distinct_inputs_and_no_inferred_weight(assemble_tools, device_input):
+    assemble, provider = assemble_tools
+    provider.foods = [provider.food, {**provider.food, "count": None}]
+    graph = build_device_graph(assemble(), resolve_trusted_decision=trusted("confirmed_food_list", (0, 1)))
+    result = graph.compile().invoke(device_input)
+    assert result["vision_handoff_state"] == "ready"
+    assert [item.quantity for item in result["vision_result"].response.items] == ["1", None]
+    first, second = result["confirmed_analysis_inputs"]
+    assert first.food_name == second.food_name == "茄子"
+    assert (first.request_id, second.request_id) == ("vision-1-food-0", "vision-1-food-1")
+    assert first.weight_g is second.weight_g is None
