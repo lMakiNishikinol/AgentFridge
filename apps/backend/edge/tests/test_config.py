@@ -5,8 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
-from edge.config import Config, ConfigError, default_config
+from edge.config import Config, ConfigError, DetectorConfig, PublishConfig, default_config
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 
@@ -31,6 +30,12 @@ def test_defaults_are_valid():
     config = default_config("edge-data")
 
     assert config.thermal.warn_c < config.thermal.hot_c < config.thermal.critical_c
+
+
+def test_direct_construction_also_rejects_conflicting_publication():
+    with pytest.raises(ConfigError, match="review_only_class_ids"):
+        Config(detector=DetectorConfig(review_only_class_ids=(26,)),
+               publish=PublishConfig(publish_motion_only=True))
 
 
 def test_review_only_classes_cannot_be_combined_with_motion_only_publication():

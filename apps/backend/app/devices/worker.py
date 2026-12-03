@@ -232,6 +232,16 @@ def run_once(sessions, processor: DeviceProcessor) -> bool:
     return True
 
 
+def close_provider(provider):
+    """兼容无 close 的 VisionProvider；清理失败不能掩盖任务退出原因。"""
+    try:
+        close = getattr(provider, "close", None)
+        if callable(close):
+            close()
+    except Exception:  # noqa: BLE001 -- 资源清理边界，不泄漏提供方异常内容。
+        logger.warning("device_provider_close_failed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
@@ -249,8 +259,10 @@ def main():
             if not run_once(sessions, processor):
                 sleep(1)
     finally:
-        engine.dispose()
-        processor.provider.close()
+        try:
+            engine.dispose()
+        finally:
+            close_provider(processor.provider)
 
 
 if __name__ == "__main__":

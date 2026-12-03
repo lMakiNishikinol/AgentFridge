@@ -118,6 +118,10 @@ python -m edge run --config config.toml
 
 ## 测试
 
+MOG2 保留固定的 65% 画面面积上限以过滤全幅闪变，它不同于可配置的最小运动面积。
+修改上限或轨迹证据逻辑须重跑原十段正负例回放。C 的修复与待实机事项见
+[复验与接手清单](../../../docs/协作/视觉交接/复验与接手清单.md)。
+
 ```bash
 cd apps/backend/edge
 python -m pytest -q     # 不需要相机和模型；光流像素回归与 CLI replay 用例需要 OpenCV 与 numpy
