@@ -4,11 +4,11 @@ from hashlib import sha256
 import json
 from typing import Annotated, Literal
 
-from fridge_bridge.vision import validate_observation
+from fridge_bridge.vision import VisionRequest, validate_observation
 from pydantic import Field, StringConstraints
 
 from fridge_agents.analysis.schemas import AnalysisInput
-from fridge_agents.vision.schemas import StrictModel, VisionInput, VisionResult
+from fridge_agents.vision.schemas import StrictModel, VisionResult
 
 
 class ObservationBinding(StrictModel):
@@ -36,17 +36,17 @@ def observation_sha256(result: VisionResult) -> str:
 
 
 def prepare_analysis_handoff(
-    vision_input: VisionInput,
+    request: VisionRequest,
     result: VisionResult,
     *,
     binding: ObservationBinding | None = None,
     decision: TrustedDecision | None = None,
 ) -> tuple[str, tuple[AnalysisInput, ...]]:
-    """返回分流状态和已具名的逐项输入，保留观察本身供调用方使用。"""
+    """使用原请求及固定观察生成逐项输入，无需重新读取图片。"""
     result = VisionResult.model_validate(result.model_dump())
     if result.error is not None:
         return "failed", ()
-    observation = validate_observation(vision_input.request, result.response)
+    observation = validate_observation(request, result.response)
     if decision is not None:
         decision = TrustedDecision.model_validate(decision.model_dump())
         if (binding is None or decision.binding != binding
@@ -73,7 +73,7 @@ def prepare_analysis_handoff(
            or "leftover_confirmation_scope" in item.information_gaps
            or "item_separation" in item.information_gaps for item in items):
         return "uncertain", ()
-    request_id = vision_input.request.request_id
+    request_id = request.request_id
     return "ready", tuple(
         AnalysisInput(request_id=request_id if len(items) == 1 else f"{request_id}-food-{index}",
                       food_name=item.name, confirmed_leftover=item.category == "leftover")
