@@ -77,6 +77,4 @@ def test_storage_advice_to_meal_gate(c_input, c_context, case, decision, expecte
     assert bool(output.candidates) == (case == "same_lot")
     assert preparation.call_count == int(case == "same_lot")
     print(f"{case}: B={advice.decision}; C={sorted(codes)}; preparation={preparation.call_count}")
-    if case == "other_lot_rejected" and codes == {"LEFTOVER_REJECTED"}:
-        pytest.xfail("387b461 reads do_not_store before verifying lot binding")
     assert codes == expected
