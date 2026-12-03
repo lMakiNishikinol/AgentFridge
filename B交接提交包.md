@@ -6,7 +6,7 @@
 
 整理前完整提交为 `8a0289873585527d60a9d45df74b6af28e71b3d2`，已保存到[备份分支](https://github.com/lMakiNishikinol/AgentFridge/tree/archive/b-final-package-20261203-8a02898)。W05修复、样例、调研全文和原始复验证据仍在该版本；本次整理没有将其合入main或部署。整理时main为 `387b461637e4c8b6fac8a08109ae5c427555adbe`，已含C的#64；B开工前须再同步main并核对A指定的基线，不将备份分支当成最新运行源码。
 
-目录：[职责与确认项](#decisions) · [开发进度](#progress) · [现状结构与策略](#baseline) · [①②完整目标](#agents) · [App与模型](#android) · [Windows工具](#windows) · [契约与验收](#acceptance) · [自审及提交](#delivery) · [历史证据](#evidence) · [给B的执行提示词](#prompt)
+目录：[职责与确认项](#decisions) · [开发进度](#progress) · [现状结构与策略](#baseline) · [①②完整目标](#agents) · [App与模型](#android) · [Windows工具](#windows) · [契约与验收](#acceptance) · [自审及提交](#delivery) · [历史证据](#evidence) · [给B的执行提示词](#prompt) · [PR75剩菜证据及最新进度](#leftover-evidence)
 
 <a name="decisions"></a>
 
@@ -32,6 +32,8 @@
 | 本轮模型测试 | 先固定响应/故障注入验证后端分支；真实模型后续另行留证。手机结果与电脑结果分别报告。 |
 
 <a name="progress"></a>
+
+最新核对：B新增#75的②→④离线联验，独立复跑8 passed、1 xfailed；没有新增App程序交付证据。字段来源、组装入口缺口及接线责任见[第11节](#leftover-evidence)。以下进度表仍按可见源码/PR分层记账。
 
 ## 2. B实际做到哪一步
 
@@ -324,7 +326,7 @@ B自审是作者质量检查，不冒充独立复核；正式PR仍需非作者�
 | #71及W05 | [原答复](https://github.com/lMakiNishikinol/AgentFridge/blob/8a0289873585527d60a9d45df74b6af28e71b3d2/docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md)、[同事件脱敏证据](https://github.com/lMakiNishikinol/AgentFridge/blob/8a0289873585527d60a9d45df74b6af28e71b3d2/docs/协作/B交接_20261202/evidence/W05单图联验_20261202.json)。445 passed/4 skipped/91 deselected及组合专项13属旧范围，和其他专项有重叠，不累加。 |
 | #73 | [PR](https://github.com/lMakiNishikinol/AgentFridge/pull/73)、[3cc8b69复跑说明](https://github.com/lMakiNishikinol/AgentFridge/blob/3cc8b69a428f0db65e91fcc851116d181aa236a4/apps/agents/examples/vision_category_handoff/README.md)、[独立证据](https://github.com/lMakiNishikinol/AgentFridge/blob/8a0289873585527d60a9d45df74b6af28e71b3d2/docs/协作/B交接_20261202/evidence/PR73独立复验_20261203.json)。固定响应+②替身，只到确认前拦截。 |
 | #70 | [PR](https://github.com/lMakiNishikinol/AgentFridge/pull/70)、[2a7dc065说明](https://github.com/lMakiNishikinol/AgentFridge/blob/2a7dc065bc60848a09e571d54d75afba935eca33/apps/agents/examples/food_analysis_joint/README.md)、[独立复跑摘要](https://github.com/lMakiNishikinol/AgentFridge/blob/8a0289873585527d60a9d45df74b6af28e71b3d2/docs/协作/B交接_20261202/evidence/PR70进度复跑_20261203.json)。五组+两种单轮补答完整JSON匹配，不是pytest七项。 |
-| #75与旧边缘候选 | [#75](https://github.com/lMakiNishikinol/AgentFridge/pull/75)新离线材料，本次未复跑；[#66](https://github.com/lMakiNishikinol/AgentFridge/pull/66)旧修复候选，缺历史录像复验，不算B原生交付。 |
+| #75与旧边缘候选 | [#75](https://github.com/lMakiNishikinol/AgentFridge/pull/75)已按bb8b061独立复跑8 passed、1 xfailed，当前入口与责任见[第11节](#leftover-evidence)；[#66](https://github.com/lMakiNishikinol/AgentFridge/pull/66)旧修复候选，缺历史录像复验，不算B原生交付。 |
 
 本单文件分支按A明确要求不携带AOCI或代码资产；原治理资产在备份保留，不声明本分支正式索引已对齐。B的功能分支仍遵循最新main的AGENTS/契约与维护要求。
 
@@ -345,3 +347,76 @@ App必须直接使用手机摄像头，交可安装APK和可复现构建。边�
 Windows网页支持现场导入、同核心离线重跑、逐帧对照、人工标注续存、两个模型切换区、JSON/CSV/报告导出及经A后端的①②完整链路；手机/电脑结果分开，缺能力显示依赖，不能伪造成功或自动改库存。
 
 每份程序PR附本文件第8节自审表，展开每个图中节点和正常/异常/未知/恢复分支，绑定正式源码、可运行入口、测试命令、实际结果和SHA；列自审问题、修复与未完成依赖。作者自审、非作者审阅、A的真实联验分别记录，不把替身/样例/跳过算正式通过。最终以整套图实现及A验收为完成标准。需要技术字段时提交具体契约差异与样例，不重复询问本文件已拍板的产品选择。
+
+
+<a name="leftover-evidence"></a>
+
+## 11. PR75剩菜证据入口与B最新进度
+
+> 2026-12-03 更新。状态：源码审查及离线复跑完成，后端证据组装待接线。范围：B程序/App进度、②到④剩菜证据、跨批次反例与A/B/C分工。源码依据：当前main的387b461637e4c8b6fac8a08109ae5c427555adbe、PR75的bb8b0613c8b728b0a8314f795a807282ec1b861c；交接包承接8a02898，未因此整合C的新源码或合并#75。
+
+### B 恢复后的可见进度
+
+| 范围 | 本轮新增证据 | 结论 |
+| --- | --- | --- |
+| ①②程序 | B新增[Draft PR75](https://github.com/lMakiNishikinol/AgentFridge/pull/75)，只有一份测试和一份说明，调用既有②保存判断与C的④门禁。#70/#73的可见SHA仍为2a7dc065/3cc8b69。 | 有继续做跨模块离线复验；尚无按目标图完整更新①②的新增正式模块PR。 |
+| Android App及共同核心 | 当前main与#75检出未找到AndroidManifest、Gradle/Kotlin工程或APK；本轮PR列表也没有新的App程序PR。 | 尚无可核对的App跟进交付，不能据此认定B本机没有未公开工作。下一次须回传分支/SHA、工程入口、构建命令及APK，而非仅口头状态。 |
+| Windows评测工具 | 本轮没有新的可运行网页/回放标注工具交付证据。 | 仍按[按图交付要求](#delivery)推进，不因#75通过而勾选完成。 |
+
+当前分工和目标未变：①②完整按图更新、自审，同时推进App；三份主程序PR分别审阅，工具可配套PR，最终整套验收。#75的②→④测试是新增接线材料，不替代上述程序交付。
+
+### 谁组装：已有入口与待接线入口
+
+**当前没有已实现的“②剩菜证据→④本轮可信输入”后端组装入口。** A应在T01 `fridge_context` 的可信后端读取/适配层完成组装与重新核验，然后经可信适配向④注入图内 `conditions.c_planning.leftover_evidence`。这是接线位置安排，不是新增HTTP路由已存在的声明。不能让用户请求、生成模型或B的fixture自行填写可信绑定。
+
+| 现有入口 | 能做什么 | 不能据此推断 |
+| --- | --- | --- |
+| [inventory.repository.read_inventory](https://github.com/lMakiNishikinol/AgentFridge/blob/bb8b0613c8b728b0a8314f795a807282ec1b861c/apps/backend/app/inventory/repository.py) → [service.list_inventory/lot_data](https://github.com/lMakiNishikinol/AgentFridge/blob/bb8b0613c8b728b0a8314f795a807282ec1b861c/apps/backend/app/inventory/service.py) | 同一Session读取家庭inventory_version和库存行，Web结果带批次version、数量/单位、保存/烹调时间。默认连接为REPEATABLE READ。 | Web分页结果不是已经冻结的T01全量上下文；跨页/跨请求不能直接拼接成同一次库存读取。 |
+| [analysis_data.service.read_analysis_snapshot](https://github.com/lMakiNishikinol/AgentFridge/blob/bb8b0613c8b728b0a8314f795a807282ec1b861c/apps/backend/app/analysis_data/service.py) | 需read_authority，调用授权网关，核对结果身份、请求/载荷摘要及分析尝试/视图关联；返回历史快照。 | 返回currentness_checked=false；不是当前批次适用证书。默认UnavailableAuthority拒绝授权，真实网关仍需A注入。 |
+| 同服务的get_data_view / publish_analysis_result | 已有资料视图有效性、来源撤回/替代、发布授权及发布时适用性检查。 | 发布时通过不代表④使用时仍有效；它们不是批次血缘、当前库存或候选制作核验的完整检查器。 |
+| [工厂make_read_context](https://github.com/lMakiNishikinol/AgentFridge/blob/387b461637e4c8b6fac8a08109ae5c427555adbe/apps/agents/src/fridge_agents/deploy/factory.py#L91) → ToolExecutor.read_context | 已有客户端经MCP调用fridge_context并解码ContextResult。 | 客户端存在不证明后端工具执行端已实现。当前[BusinessToolPort](https://github.com/lMakiNishikinol/AgentFridge/blob/bb8b0613c8b728b0a8314f795a807282ec1b861c/apps/backend/app/integration/ports.py)仍为预留/禁用执行端，[application](https://github.com/lMakiNishikinol/AgentFridge/blob/bb8b0613c8b728b0a8314f795a807282ec1b861c/apps/backend/app/application.py)没有注册analysis_data或新组装路由。 |
+
+### 字段 → 现有记录或入口 → 当前状态 → 负责人
+
+下列“待补”是代码与契约缺口，不要求B凭空制造数据。A拥有业务权威与持久映射，B拥有②判断/事实校验，C拥有④消费门禁及候选核验策略。
+
+| 字段 | 现有记录或入口 | 当前状态与需要接线的内容 | 负责人 |
+| --- | --- | --- | --- |
+| lot_id、批次版本 | FoodLot.id/version；read_inventory、lot_data | 可读取；须从同一库存快照核对。当前公共ContextLot没有批次version字段，LeftoverEvidence也没有lot_version；A需冻结可追溯版本表达，不能只靠名字或food_index找批次。 | A提供快照/契约/映射；C核对消费。 |
+| inventory_version、当前quantity/unit | Household.inventory_version；FoodLot.quantity/unit；InventoryData | 可读取；同一次读取冻结后生成④上下文。改数量、单位或放回原批次会更新版本，旧证据不可直接重绑为新事实。 | A。 |
+| ②观察项与输入版本 | analysis_observations；analysis_item_confirmations；AnalysisBinding中的event/observation版本、摘要、food_index、input_version | 分析侧绑定已有结构；尚无稳定的lot_id↔观察食品项/确认版本映射。新批次或原批次回放必须由业务确认事务登记关联，不能用数组位置或同名推断。 | A持久映射；B保留并核验分析绑定。 |
+| result_ref、结果摘要及当前指针 | analysis_results.snapshot/payload_digest；analysis_current_publications按家庭/用户/事件/food_index定位 | 历史结果和事件项当前指针已有记录结构，但不是按lot_id定位。W06的job.result_ref为设备事件记录ID，不能当②的ares结果引用。待A把批次映射到正确②结果及输入/事实版本。 | A；B回传结果出处；C拒绝错源。 |
+| ④本轮context_id/input_version与lot_hash | ContextResult；[LeftoverEvidence及门禁](https://github.com/lMakiNishikinol/AgentFridge/blob/387b461637e4c8b6fac8a08109ae5c427555adbe/apps/agents/src/fridge_agents/planning/meal_evidence.py#L16) | 门禁检查本轮context、规划input_version、inventory_version和digest(lot.model_dump(mode="json"))。这里input_version是④本轮版本，不是原②输入版本；须分别保存对应关系。lot_hash不是原始SQL行摘要，也不包含当前DTO未表达的批次版本/历史。reference_id只是ID，尚无明确的后端result_ref映射。 | A组装/冻结投影与摘要；C核验；B提供原分析版本。 |
+| 首次保存时间storage_started_at | FoodLot.stored_at；②冻结输入stored_at及其事实证据 | 同原批次放回保留stored_at；新批次stored_at为新建时刻。仅有当前行不能证明全血缘首次保存时间；须查已确认原始历史，不能拿新stored_at覆盖旧起点。 | A保存/读取来源及历史；B校验②输入。 |
+| 原烹调时间cooked_at | FoodLot.cooked_at；FrozenInput.raw_input/effective_input及LeftoverHistory.cooked_at | 可以有精确时间或未知；新批次未自动继承。现有Web cooked_on修正会清空cooked_at，只有日期不能伪造精确时刻。复热不重置原烹调时间。 | A维护证据/精度；B按未知或真实时间判断。 |
+| 已确认components | ①内部visible_ingredients；分析字段事实/确认记录可承载带来源事实；recipe_history.ingredients保存菜谱快照 | 无当前批次权威成分集合及关联入口。可见原料不是完整成分，菜谱接受/快照不是实际烹调证明；必须关联实际制作及用户确认，或保留成分缺项。不能据“未见”声称不含限制成分。 | A来源与确认持久化；B保留事实来源；C限制筛查。 |
+| 复热/新批次关联原批次 | W06 resolution含所选lot_id；InventoryAdjustment记录前后数量/单位和原因 | 同批次可追踪数量变化；当前没有复热/拆分/合并/新批次的可信父子血缘记录，也没有完整保存史累积入口。不能凭名称或最近一条记录继承；来源不明保留缺项并请求确认。 | A业务记录/事务；B消费历史；C不擅自补齐。 |
+| 当前读权限与原结果身份 | read_analysis_snapshot(read_authority=...)、AuthorityGateway.verify | 内部检查钩子已有，默认拒绝；A注入真实身份与授权。通过快照读取只证明允许读及内容绑定，不证明当前可用于本轮规划。 | A。 |
+| 当前批次/事实版本及②策略版本 | 库存版本、分析输入/确认版本、LeftoverAdvice.policy_version=household-leftovers-2；资料来源版本与状态 | 历史快照未做完整当前性重验。LeftoverEvidence未携带②policy_version；现有计算/舍入Policies不能充当剩菜策略版本。A需向B核对策略及事实变化，必要时重新调用②，再生成本轮证据。 | A重验/调度与契约；B版本化②判断；C消费校验。 |
+| assessed_at | ②输入as_of；analysis_results.created_at；④LeftoverEvidence.assessed_at | 现有②LeftoverAdvice无assessed_at字段。as_of、存库时间和本轮复核时间意义不同；A记录基于哪份事实/策略在何时重新评估，不能复制created_at冒充实时复核。 | A封装可信复核证据；B提供计算时点与策略。 |
+| valid_until | 资料视图/来源/授权期限；②recommended_use_by窗口；④LeftoverEvidence.valid_until | 有各自期限，尚无④本轮证据有效期计算器。②建议使用窗口不是自动授予证据TTL。A按当前授权、来源有效性、事实新鲜度及适用策略上界保守取限；无法证明则不给有效凭证，不照搬fixture的NOW+1h。 | A制定/执行证据期限；B说明②窗口边界；C核对区间。 |
+| decision/missing_fields、conditional_storage | assess_leftovers、LeftoverAdvice；④leftover_issues | ②判断与缺项可用，但必须先验批次归属与当前绑定，再读结论。conditional_storage只给条件化保存依据，不能代表复热/改造许可。 | B输出；C先验归属再消费；A供可信绑定。 |
+| 具体候选的工序/器具/份量/剩菜状态 | MealExtensionPlanner.preparation_port → PreparationCheck(candidate_hash/context_hash/input_version/时间) | 已有独立候选核验端口和缺省阻断，#75正常组使用固定替身；真实核验实现与接线未验证。按候选及当前事实复核，不因保存判断通过而跳过。 | C实现候选核验策略与消费适配；A提供可信事实、装配和真实联验；B按需提供分析依据。 |
+
+### 接线顺序与回归矩阵
+
+1. A在T01可信读取/适配层取得同一库存快照及本轮授权；选定批次、数量/单位、版本、上下文和原观察项/结果/事实来源。跨批次或无法证明归属先阻断，再读取/应用②结论。
+2. A调用既有历史快照读取并注入真实读权限，核对②原始事实、策略及来源是否仍适用；不把currentness_checked=false改名当作通过。资料、事实、批次或策略变化需刷新，不能只改context_id和lot_hash继续用旧判断。
+3. A生成可追溯本轮证据和assessed_at/valid_until；公共Schema与图内LeftoverEvidence补齐版本/结果来源表达后交C消费。B提供版本化②结果及缺项语义；来源不足走补充，不伪造合格记录。
+4. C按“绑定→时效→②结论/缺项→成分与模式→具体候选制作核验”执行；真正同批次的不利事实继续保留。A固定响应联验后再做真实HTTP/隔离PG和真实适用性联验，后者未执行保持未验证。
+
+| 编号 | 接线回归 | 预期与责任 |
+| --- | --- | --- |
+| R75-01 | 其他批次do_not_store（#75原反例） | LEFTOVER_BINDING_INVALID，候选0，制作调用0；C修正门禁读取顺序，A接线回归。 |
+| R75-02 | 其他批次conditional_storage或needs_input；错context/规划输入/库存版本/lot_hash | 全部先判绑定错误；不能出现放行、错误归因或错误补问。A/B/C各测生产/消费边界。 |
+| R75-03 | 同批次do_not_store；保存史缺项；过期；缺候选制作核验 | 分别保留拒绝、待补充、过期和制作待核验路径，不能因顺序修正抹掉真正不利判断。C定向回归，A消费。 |
+| R75-04 | 同批次放回/改数量单位；批次版本变更而ContextLot可见投影未变 | 旧映射和适用证据失效；不得仅靠lot_hash接受旧批次版本。A冻结契约和事务回归。 |
+| R75-05 | 新批次无血缘、复热、日期精度降低、成分未确认 | 不重置原烹调/首次保存，不自动继承原批次；未知保持缺项。A事实/血缘回归，B重新判断。 |
+| R75-06 | 撤权、来源撤回、②策略升级、旧result_ref或旧②输入版本 | 历史内容仍可按授权读取与当前可用性分开；无当前证书则阻断/重新评估。A/B。 |
+| R75-07 | 同批次保存判断通过，但候选工序/器具/份量/状态不适用 | 制作核验拒绝或待补充；固定替身通过不算真实适用性通过。C策略，A联验。 |
+
+### 独立复跑结论
+
+已在隔离检出bb8b061运行#75测试，结果8 passed、1 xfailed，与B回报一致；跨批次do_not_store实际LEFTOVER_REJECTED，候选0、制作核验0。#75仅对此已知错误码条件标记xfail，修复后应得到9 passed，不能把xfailed计为通过或“无问题”。
+
+本轮只核对入口、证据与接线安排，没有修改C门禁、合并#75、调用真实模型或数据库，也没有运行手机。后端R75矩阵已列为接线验收要求，尚未执行。复跑使用上述固定SHA的源码；本节记录九组结果和接线范围，不另附文件。
