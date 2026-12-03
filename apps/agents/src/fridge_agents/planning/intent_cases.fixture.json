@@ -1,0 +1,15 @@
+{
+  "origin": "human-labeled-synthetic",
+  "real_model_evaluated": false,
+  "cases": [
+    {"id":"H02a-self-report","text":"我血糖偏高","intent":"consult","routes":["health"]},
+    {"id":"H02a-health-question","text":"最近身体怎么样","intent":"consult","routes":["health"]},
+    {"id":"H02b-mixed","text":"我血糖偏高，今晚吃什么","intent":"composite","routes":["health","meal"]},
+    {"id":"H03-no-profile","text":"只咨询饮食健康，不想建档","intent":"consult","routes":["health"]},
+    {"id":"profile-explicit","text":"请帮我建立家庭饮食画像","intent":"profile","routes":["health"]},
+    {"id":"meal-only","text":"两个人今晚做什么菜","intent":"meal","routes":["meal"]},
+    {"id":"meal-no-health","text":"把这份剩菜改造一下","intent":"meal","routes":["meal"]},
+    {"id":"query-stock","text":"冰箱里还剩几个鸡蛋","intent":"query","routes":["query"]},
+    {"id":"uncertain","text":"帮我调整一下","intent":"clarify","question":"你希望调整饮食画像还是本次菜谱？","routes":["health"]}
+  ]
+}

@@ -4,9 +4,11 @@ import json
 from datetime import date
 from typing import Protocol
 
-from fridge_bridge.business import HealthChanges, Name, Text
+from fridge_bridge.business import HealthChanges, InferredUpdate, Name, Text
 from fridge_bridge.contracts import DTO, ID
 from pydantic import Field, model_validator
+
+from fridge_agents.planning.meal_evidence import LeftoverEvidence
 
 
 class StructuredModel(Protocol):
@@ -51,6 +53,9 @@ class PreferenceHistory(DTO):
     effective_dates: list[date] = Field(default_factory=list, max_length=366)
     preferred_recipe_ids: list[ID] = Field(default_factory=list, max_length=100)
     recent_recipe_ids: list[ID] = Field(default_factory=list, max_length=100)
+    effective_inferences: list[InferredUpdate] = Field(
+        default_factory=list, max_length=100
+    )
 
 
 class RankingPolicy(DTO):
@@ -81,6 +86,10 @@ class RecipeFacts(DTO):
 
 
 class MealConditions(DTO):
+    required_lot_ids: list[ID] = Field(default_factory=list, max_length=100)
+    leftover_evidence: dict[ID, LeftoverEvidence] = Field(
+        default_factory=dict, max_length=100
+    )
     people: int | None = Field(default=None, ge=1, le=100, strict=True)
     available_equipment: list[Name] | None = Field(default=None, max_length=30)
     max_minutes: int | None = Field(default=None, ge=1, le=1440, strict=True)

@@ -1,0 +1,157 @@
+{
+  "clock": "2026-11-24T23:00:00+08:00",
+  "mode": "offline_fixture",
+  "request": {
+    "context_id": "night-demo-context",
+    "expected_profile_version": 2,
+    "reply_deadline_at": "2026-11-25T01:05:00+08:00",
+    "request_id": "night-demo-request",
+    "evidence_refs": [
+      "night-text-0",
+      "night-text-1",
+      "night-text-2",
+      "night-text-3",
+      "night-text-4",
+      "night-text-5",
+      "night-text-6"
+    ],
+    "checkpoint_id": "night-demo-checkpoint",
+    "batch_id": "night-demo-batch",
+    "execution_not_after": "2026-11-25T01:00:00+08:00",
+    "task_id": "night-demo-task",
+    "invocation_id": "night-demo-invocation"
+  },
+  "batch": {
+    "expected_profile_version": 2,
+    "window_end": "2026-11-24T00:00:00+08:00",
+    "evidence": [
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-0",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-17T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      },
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-1",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-18T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      },
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-2",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-19T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      },
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-3",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-20T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      },
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-4",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-21T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      },
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-5",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-22T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      },
+      {
+        "structured_preferences": [],
+        "valid": true,
+        "kind": "evaluation",
+        "evidence_id": "night-text-6",
+        "version": 1,
+        "state": "active",
+        "occurred_at": "2026-11-23T20:00:00+08:00",
+        "feedback_text": "这次我喜欢清蒸，下次也想这样做。"
+      }
+    ],
+    "window_start": "2026-11-17T00:00:00+08:00",
+    "invalidated_preferences": [],
+    "batch_id": "night-demo-batch",
+    "context_id": "night-demo-context"
+  },
+  "model_output": {
+    "items": [
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-0"
+      },
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-1"
+      },
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-2"
+      },
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-3"
+      },
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-4"
+      },
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-5"
+      },
+      {
+        "value": "清蒸",
+        "stance": "support",
+        "key": "cooking_preference",
+        "quote": "我喜欢清蒸",
+        "evidence_id": "night-text-6"
+      }
+    ]
+  }
+}

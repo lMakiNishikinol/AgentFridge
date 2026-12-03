@@ -4,7 +4,16 @@ from pathlib import Path
 
 
 def load_skill(name):
-    if name not in {"household-profile-draft", "meal-draft", "proposal-review"}:
+    if name not in {
+        "household-profile-draft",
+        "meal-draft",
+        "proposal-review",
+        "diet-health-interview",
+        "profile-summary",
+        "meal-exploration",
+        "leftover-remix",
+        "meal-reheat",
+    }:
         raise ValueError("Unknown planning skill")
     return (Path(__file__).parent / "instructions" / name / "SKILL.md").read_text(
         encoding="utf-8"

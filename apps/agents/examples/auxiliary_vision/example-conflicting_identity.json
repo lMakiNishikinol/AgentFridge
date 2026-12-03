@@ -1,0 +1,133 @@
+{
+  "input": {
+    "event_binding": {
+      "request_id": "demo-request",
+      "task_id": "demo-task",
+      "event_id": "demo-event-cola",
+      "observed_event_version": 0,
+      "inference_run_id": "demo-run"
+    },
+    "auxiliary_proposal": {
+      "event_id": "demo-event-cola",
+      "track_id": "demo-track-cola",
+      "object_id": "demo-cola-b",
+      "frame_id": "demo-swap-112",
+      "frame_number": 112,
+      "path": "swap.png",
+      "sha256": "c10ed6f9a4fa3c4452b8c1473a490b275aa53bf727724f294fa285f54dbfc55c"
+    },
+    "images": [
+      {
+        "event_id": "demo-event-cola",
+        "track_id": "demo-track-cola",
+        "object_id": "demo-cola-a",
+        "frame_id": "demo-crop-100",
+        "frame_number": 100,
+        "path": "packet/demo-crop-100.png",
+        "sha256": "2272ae94eb07d53aab17e0f0956d135ef9e3cc48d8d78189a7c4d249d7d32892"
+      }
+    ]
+  },
+  "output": {
+    "response_source": "fixed_fixture",
+    "real_model_called": false,
+    "backend_acceptance_verified": false,
+    "inventory_applied": false,
+    "auxiliary_rejection": "conflicting_identity",
+    "fixed_call": {
+      "received_frame_ids": [
+        "demo-crop-100"
+      ],
+      "evidence_frame_ids": [
+        "demo-crop-100"
+      ],
+      "raw_batch": {
+        "foods": [
+          {
+            "food_name": "不确定",
+            "category": "不确定",
+            "status": "uncertain",
+            "count": null,
+            "alternatives": [
+              "可乐",
+              "其他罐装饮料"
+            ],
+            "reason": "合成主图只显示截断罐身，固定响应保留名称缺口。"
+          }
+        ]
+      }
+    },
+    "state": "needs_input",
+    "foods": [
+      {
+        "observation": {
+          "food_name": "不确定",
+          "category": "不确定",
+          "food_form": "unknown",
+          "visible_ingredients": [],
+          "count": null,
+          "status": "uncertain",
+          "alternatives": [
+            "可乐",
+            "其他罐装饮料"
+          ],
+          "reason": "合成主图只显示截断罐身，固定响应保留名称缺口。",
+          "evidence_gaps": [],
+          "reshoot_hint": null,
+          "raw_model_name": "不确定",
+          "standard_name": null,
+          "normalization": {
+            "original": "不确定",
+            "standard": "不确定",
+            "basis": "uncertain",
+            "rule_id": null,
+            "version": "vision-alias-1"
+          },
+          "raw_visible_ingredients": [],
+          "ingredient_normalizations": []
+        },
+        "quantity": null,
+        "unit": null,
+        "information_gaps": [
+          "name",
+          "category",
+          "quantity"
+        ],
+        "evidence_frame_ids": [
+          "demo-crop-100"
+        ]
+      }
+    ],
+    "r01_test_output": {
+      "event_id": "demo-event-cola",
+      "observed_event_version": 0,
+      "inference_run_id": "demo-run",
+      "state": "needs_input",
+      "items": [
+        {
+          "name": null,
+          "category": "unknown",
+          "quantity": null,
+          "unit": null,
+          "evidence_frame_ids": [
+            "demo-crop-100"
+          ],
+          "information_gaps": [
+            "name",
+            "category",
+            "quantity"
+          ],
+          "label_evidence": []
+        }
+      ],
+      "missing_fields": [
+        "category",
+        "name",
+        "quantity"
+      ],
+      "provider_ref": "bailian-cli:test",
+      "provider_version": "synthetic-fixed-response",
+      "completed_at": "2026-01-01T00:00:00Z"
+    }
+  }
+}

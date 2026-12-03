@@ -10,6 +10,8 @@
 
 ## 系统地图
 
+2026-12-03 C 交付复审：[PR #64](https://github.com/lMakiNishikinol/AgentFridge/pull/64)已交③多轮访谈/确定性总结、④复热/剩菜改造/联网扩展与新候选独立复核、⑤文本提取及聚合，运行算法统一在 `planning/`，`orchestration/preferences.py`仅兼容重导出。A 本轮复审修复默认画像版本0、否定清空及恢复证据/网页回执一致性，证据见[C交付复审](../审查/C交付复审_20261203.md)。新公共DTO、主图/worker、真实端口、实验区/撤销事务和AgentArts仍待接线，[下一轮联验包](../协作/智能体/交付/C_接线联验_20261203/README.md)列职责与场景；不得将图内完成等同真实业务验收。
+
 2026-11-24 补充：PR #44 已以 79c0391 合入 main，包含夜间偏好聚合及部署装配代码。候选工作树曾有的 T07 本地事务和④排序适配须以实际 main 源码核对，不能因候选测试或 PR 合并推断它们已接线；真实授权、云地联调及业务写回仍须独立验收。
 
 2026-11-24 再补充：PR #57（RAG → `apps/RAG`）、#53（agents 目录收敛：`orchestration/transport/`、`fridge_agents/night/`、`analysis/rag/js/`）、#51（C 的③④与独立复核，`src/fridge_agents/planning/`）已依次合入 main。合并后 main 实测：agents + nutrition-core `737 passed, 3 skipped`，`apps/RAG` `45 passed, 1 skipped`。这只是离线证据；真实模型、RAG、MCP/T04/T05/W11、数据库与 AgentArts 发布均未执行，`planning` 默认未装配在运行时，`--role` 入口仅重放固定样例。

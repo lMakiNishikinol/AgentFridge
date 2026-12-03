@@ -16,6 +16,7 @@ from pydantic import AwareDatetime, Field, HttpUrl
 
 from fridge_agents.orchestration.meal import MealInput, RecipeSearchData
 from fridge_agents.orchestration.tools import PlanningResult
+from fridge_agents.planning.meal_evidence import leftover_issues
 from fridge_agents.planning.models import (
     MealConditions,
     RankingPolicy,
@@ -88,6 +89,21 @@ class MealPlanner:
             if len(lot_ids) != len(set(lot_ids)):
                 return failure("DUPLICATE_LOT", "库存快照包含重复批次")
             conditions = self.conditions(value)
+            available_ids = {
+                lot.lot_id
+                for lot in context.inventory
+                if lot.category != "unknown"
+                and (lot.expires_at is None or lot.expires_at > self.clock())
+            }
+            if set(conditions.required_lot_ids) - available_ids:
+                return failure(
+                    "REQUIRED_LOT_UNAVAILABLE", "指定批次不存在、不可用或已过期"
+                )
+            if any(
+                item not in context.profile.inferred
+                for item in conditions.history.effective_inferences
+            ):
+                return failure("INFERENCE_SCOPE_MISMATCH", "有效推测不属于当前授权画像")
         except (ValueError, TypeError):
             return failure("MEAL_CONDITIONS_INVALID", "用餐条件不合法")
         missing = list(context.missing_fields)
@@ -118,15 +134,29 @@ class MealPlanner:
 
         return RetrievalPlan(mode="dependent")
 
-    def _allocate(self, recipe, context, conditions, now):
-        ingredients, shopping, missing = [], [], []
-        remaining = {}
-        lots = sorted(
+    @staticmethod
+    def _inventory_index(context):
+        """每轮只排序、解析库存一次；索引不跨请求缓存。"""
+        by_name, amounts = {}, {}
+        for lot in sorted(
             context.inventory,
             key=lambda lot: lot.expires_at or datetime.max.replace(tzinfo=UTC),
-        )
+        ):
+            by_name.setdefault(lot.name, []).append(lot)
+            amounts[lot.lot_id] = (
+                parse_amount(f"{lot.quantity} {lot.unit}")
+                if lot.quantity is not None
+                else None
+            )
+        return by_name, amounts
+
+    def _allocate(self, recipe, conditions, now, inventory_index):
+        ingredients, shopping, missing = [], [], []
+        remaining = {}
+        by_name, amounts = inventory_index
         for material in recipe.materials:
-            if material.name in conditions.pantry:
+            lots = by_name.get(material.name, ())
+            if material.name in conditions.pantry and not lots:
                 measured = parse_amount(material.amount)
                 ingredients.append(
                     Ingredient(
@@ -149,11 +179,7 @@ class MealPlanner:
                     or (lot.expires_at and lot.expires_at <= now)
                 ):
                     continue
-                available = (
-                    parse_amount(f"{lot.quantity} {lot.unit}")
-                    if lot.quantity is not None
-                    else None
-                )
+                available = amounts[lot.lot_id]
                 if available is None or available[1] != unit:
                     matched_unknown = True
                     continue
@@ -203,6 +229,7 @@ class MealPlanner:
         feasible, missing = [], []
         seen = set()
         try:
+            inventory_index = self._inventory_index(context)
             for candidate in found.items:
                 if candidate.recipe_id in seen:
                     return failure("DUPLICATE_RECIPE", "检索返回重复菜谱标识")
@@ -230,10 +257,35 @@ class MealPlanner:
                     missing.append("portion_conversion:" + candidate.recipe_id)
                     continue
                 ingredients, shopping, gaps = self._allocate(
-                    recipe, context, conditions, now
+                    recipe, conditions, now, inventory_index
                 )
                 missing.extend(gaps)
                 if ingredients is None or gaps:
+                    continue
+                used = {
+                    ingredient.lot_id for ingredient in ingredients if ingredient.lot_id
+                }
+                if set(conditions.required_lot_ids) - used:
+                    continue
+                leftover_problems = [
+                    problem
+                    for lot in context.inventory
+                    if lot.lot_id in used and lot.category == "leftover"
+                    for problem in leftover_issues(
+                        lot,
+                        conditions.leftover_evidence.get(lot.lot_id),
+                        mode="new",
+                        value=value,
+                        context=context,
+                        now=now,
+                    )
+                ]
+                if leftover_problems:
+                    missing.extend(
+                        problem.code
+                        for problem in leftover_problems
+                        if problem.severity == "missing"
+                    )
                     continue
                 source = RecipeSource.model_validate(candidate.source)
                 reference = SourceRef(
@@ -283,6 +335,18 @@ class MealPlanner:
                 )
                 history = float(
                     candidate.recipe_id in conditions.history.preferred_recipe_ids
+                    or any(
+                        item.key in {"food_preference", "cooking_preference"}
+                        and any(
+                            item.value in text
+                            for text in [
+                                recipe.name,
+                                *recipe.preference,
+                                *(m.name for m in recipe.materials),
+                            ]
+                        )
+                        for item in conditions.history.effective_inferences
+                    )
                 )
                 recent = float(
                     candidate.recipe_id in conditions.history.recent_recipe_ids
@@ -295,7 +359,9 @@ class MealPlanner:
                     - policy.diversity_weight * recent
                     + policy.time_weight / facts.minutes
                 )
-                feasible.append((bool(shopping), -score, option, reference))
+                feasible.append(
+                    (bool(shopping), not preference, -score, option, reference)
+                )
         except (ValueError, TypeError, ArithmeticError):
             return failure("RECIPE_DATA_INVALID", "菜谱、来源或数量无法通过结构校验")
         if not feasible:
@@ -307,15 +373,15 @@ class MealPlanner:
             return PlanningResult(
                 reply="当前没有满足禁忌、库存、厨具和时间条件的方案，请补充食材或明确调整条件。"
             )
-        feasible.sort(key=lambda row: (row[0], row[1]))
+        feasible.sort(key=lambda row: (row[0], row[1], row[2]))
         selected = feasible[:10]
         proposal = ProposalCreate(
             kind="meal",
             payload=MealPayload(
-                options=[row[2] for row in selected],
-                recommended_option_id=selected[0][2].option_id,
+                options=[row[3] for row in selected],
+                recommended_option_id=selected[0][3].option_id,
             ),
-            sources=[row[3] for row in selected],
+            sources=[row[4] for row in selected],
             expected_versions=context.versions,
         )
         return PlanningResult(
