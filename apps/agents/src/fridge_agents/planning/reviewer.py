@@ -6,6 +6,7 @@ from fridge_bridge.business import HealthPayload, Issue, Versions, proposal_hash
 from langgraph.errors import GraphBubbleUp
 
 from fridge_agents.orchestration.review import ReviewVerdict
+from fridge_agents.planning.evidence import explicit_clear, numeric_quote_contains
 from fridge_agents.planning.meal import MealPlanner
 from fridge_agents.planning.models import ReviewAssessment
 from fridge_agents.planning.skills import load_skill
@@ -116,16 +117,42 @@ class IndependentReviewer:
                         {
                             "query": request.query,
                             "option": option.model_dump(mode="json"),
-                            "explicit_profile": context.profile.model_dump(mode="json"),
-                            "conditions": meal_input.conditions.get("c_planning", {}),
+                            "explicit_profile": context.profile.explicit.model_dump(
+                                mode="json"
+                            )
+                            if context.profile.explicit
+                            else None,
+                            "conditions": self.planner.conditions(
+                                meal_input
+                            ).model_dump(
+                                mode="json",
+                                exclude={
+                                    "recipe_facts",
+                                    "history",
+                                    "leftover_evidence",
+                                },
+                            ),
+                            "leftover_evidence": {
+                                lot_id: evidence.model_dump(mode="json")
+                                for lot_id, evidence in self.planner.conditions(
+                                    meal_input
+                                ).leftover_evidence.items()
+                                if lot_id in {i.lot_id for i in option.ingredients}
+                            },
+                            "recipe_facts": self.planner.conditions(meal_input)
+                            .recipe_facts[option.option_id]
+                            .model_dump(mode="json"),
+                            "recipe": next(
+                                item.recipe
+                                for item in found.items
+                                if item.recipe_id == option.option_id
+                            ),
                         },
                         option.option_id,
                     ):
                         approved.append(option.option_id)
                 passed = bool(approved)
-                recommended = getattr(
-                    proposal.payload, "recommended_option_id", None
-                )
+                recommended = getattr(proposal.payload, "recommended_option_id", None)
                 if recommended is not None and recommended not in approved:
                     issue(
                         "REVIEW_RECOMMENDATION_REJECTED",
@@ -144,27 +171,35 @@ class IndependentReviewer:
                     raise ValueError("缺少本轮明确原话")
                 for field in payload.changes.model_fields_set:
                     changed = getattr(payload.changes, field)
-                    if isinstance(changed, str) and changed not in request.query:
+                    if isinstance(changed, str) and not numeric_quote_contains(
+                        changed, request.query
+                    ):
                         raise ValueError("营养目标并非用户原话")
                     if isinstance(changed, list):
                         if field == "vitamin_targets":
                             raise ValueError("维生素目标来源尚未接入")
                         if any(item not in request.query for item in changed):
                             raise ValueError("画像列表并非用户明确原话")
-                        if changed == [] and not any(
-                            word in request.query
-                            for word in ("清空", "取消所有", "不再忌口", "没有忌口")
-                        ):
+                        if changed == [] and not explicit_clear(request.query):
                             raise ValueError("清空缺乏明确依据")
                 passed = semantic(
                     {
                         "query": request.query,
                         "payload": payload.model_dump(mode="json"),
-                        "explicit_profile": context.profile.model_dump(mode="json"),
+                        "explicit_profile": context.profile.explicit.model_dump(
+                            mode="json"
+                        )
+                        if context.profile.explicit
+                        else None,
                     }
                 )
             else:
                 raise ValueError("本轮仅实现③④复核")
+            if (
+                min(request.execution_not_after, reviewer.execution_not_after)
+                <= self.clock()
+            ):
+                raise ValueError("复核完成时已过期")
         except GraphBubbleUp:
             raise
         except Exception:  # noqa: BLE001 -- 外部证据读取与语义模型边界，异常均拒绝并脱敏。

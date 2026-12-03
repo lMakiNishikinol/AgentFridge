@@ -6,15 +6,17 @@ from pathlib import Path
 TERMUX_ROOT = Path(__file__).resolve().parents[1] / "deploy" / "termux"
 sys.path.insert(0, str(TERMUX_ROOT))
 
-from fridge_agents.orchestration.preferences import (  # noqa: E402
+from fridge_agents.orchestration.preferences import (
     NightEvidence,
     NightEvidenceBatch,
     PreferenceSignal,
     aggregate_preferences,
 )
-from night_local import cli as local_cli  # noqa: E402
-from night_local.core import (  # noqa: E402
+from night_local import cli as local_cli
+from night_local.core import (
     NightEvidenceBatch as LocalNightEvidenceBatch,
+)
+from night_local.core import (
     aggregate_preferences as aggregate_local_preferences,
 )
 
@@ -71,7 +73,9 @@ def _candidate_tuple(candidate):
 
 def test_night_local_aggregation_matches_cloud_implementation_exactly():
     source_batch = _batch()
-    local_batch = LocalNightEvidenceBatch.model_validate_json(source_batch.model_dump_json())
+    local_batch = LocalNightEvidenceBatch.model_validate_json(
+        source_batch.model_dump_json()
+    )
 
     cloud = aggregate_preferences(source_batch)
     local = aggregate_local_preferences(local_batch)
@@ -81,6 +85,18 @@ def test_night_local_aggregation_matches_cloud_implementation_exactly():
     assert [_candidate_tuple(item) for item in local.candidates] == [
         _candidate_tuple(item) for item in cloud.candidates
     ]
+
+
+def test_weak_only_volume_is_rejected_by_local_and_cloud():
+    batch = _batch()
+    first = batch.evidence[0]
+    batch.evidence = [
+        first.model_copy(update={"evidence_id": f"weak-{n}", "kind": "recipe_accepted"})
+        for n in range(100)
+    ]
+    local = LocalNightEvidenceBatch.model_validate_json(batch.model_dump_json())
+    assert aggregate_preferences(batch).candidates == []
+    assert aggregate_local_preferences(local).candidates == []
 
 
 def test_night_local_cli_writes_expected_json(tmp_path):
