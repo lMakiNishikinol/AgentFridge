@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T08:54:44Z",
-  "updated_at": "2026-12-03T07:45:29Z",
+  "updated_at": "2026-12-03T08:05:16Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -41,9 +41,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "8e15d5f99629812ed084ab90cb1e3c2dd495e610d451896a2e15d35560a198b7",
-      "size": 199117,
-      "normalized_sha256": "8e15d5f99629812ed084ab90cb1e3c2dd495e610d451896a2e15d35560a198b7"
+      "sha256": "bd14a06b7a5c05e2c850ca9be2ad7d623512b94e212b4206aee4a5d97da50231",
+      "size": 199799,
+      "normalized_sha256": "bd14a06b7a5c05e2c850ca9be2ad7d623512b94e212b4206aee4a5d97da50231"
     },
     "aoci.database.txt": {
       "role": "index",
@@ -4269,9 +4269,9 @@
     },
     "docs/README.md": {
       "role": "index",
-      "sha256": "e1d5eb1c182c325ca0fab39e4c3414e9ef1e5416f6f582d62e11a8eafe089bd0",
-      "size": 9585,
-      "normalized_sha256": "e1d5eb1c182c325ca0fab39e4c3414e9ef1e5416f6f582d62e11a8eafe089bd0"
+      "sha256": "f2275f8e7d275c6e7705ae36a3f60b36b07eb9ab05b18ced87394cd1a1ff1e48",
+      "size": 9828,
+      "normalized_sha256": "f2275f8e7d275c6e7705ae36a3f60b36b07eb9ab05b18ced87394cd1a1ff1e48"
     },
     "docs/协作/BC开发交接与MCP接入说明.md": {
       "role": "index",
@@ -4293,9 +4293,15 @@
     },
     "docs/协作/B交接_20261202/README.md": {
       "role": "index",
-      "sha256": "e7902737fbbd6419a5304afc8a82a5e070125e277b0a262a931564f0dcbb785c",
-      "size": 10942,
-      "normalized_sha256": "e7902737fbbd6419a5304afc8a82a5e070125e277b0a262a931564f0dcbb785c"
+      "sha256": "dbc260363a069935e4d8a989d79073851eab815d1ca1dfe294d7536f9fa074ed",
+      "size": 11304,
+      "normalized_sha256": "dbc260363a069935e4d8a989d79073851eab815d1ca1dfe294d7536f9fa074ed"
+    },
+    "docs/协作/B交接_20261202/evidence/PR70进度复跑_20261203.json": {
+      "role": "index",
+      "sha256": "53a4c5b155de067e778fa153bf7fe35d1e661f0844b953f7b8aa3b351cb9bd6d",
+      "size": 3241,
+      "normalized_sha256": "8124935f17a2847a9afa0be13f0afeb66cfdf12c0b034ac3fae283ca79ac92d2"
     },
     "docs/协作/B交接_20261202/evidence/PR73独立复验_20261203.json": {
       "role": "index",
@@ -4311,9 +4317,9 @@
     },
     "docs/协作/B交接_20261202/evidence/最终提交包文件摘要_20261203.json": {
       "role": "index",
-      "sha256": "bb811d275613e9182dcae207f540306f1e20555e47fb22a995037ece82b2eeb3",
-      "size": 6430,
-      "normalized_sha256": "2c78b174c6ba517e08d1174546f695c16d6526c68480c7b9b2f7da295ca8f64a"
+      "sha256": "4348a3cb7e531de3e77fbd77d7e425e1253c761acf45e9613c2ea835d1decd00",
+      "size": 6924,
+      "normalized_sha256": "b144d468848fa1c06aa79bd5fd0b3bdc6f10d29d66375ceb5af9bff5bfc5a095"
     },
     "docs/协作/B交接_20261202/双Agent复核与修订_20261203.md": {
       "role": "index",
@@ -4323,15 +4329,21 @@
     },
     "docs/协作/B交接_20261202/复跑与回传.md": {
       "role": "index",
-      "sha256": "7f25c339946aa95d8e224af2b8cf99d6000223607d803d2ad3f1db7f2c48f909",
-      "size": 8254,
-      "normalized_sha256": "7f25c339946aa95d8e224af2b8cf99d6000223607d803d2ad3f1db7f2c48f909"
+      "sha256": "5824929d8d0e8ed479b571b4b682f09df362c85d26bed60d7a7bb3bc2539449e",
+      "size": 8588,
+      "normalized_sha256": "5824929d8d0e8ed479b571b4b682f09df362c85d26bed60d7a7bb3bc2539449e"
+    },
+    "docs/协作/B交接_20261202/开发进度与按图交付_20261203.md": {
+      "role": "index",
+      "sha256": "933de04f96217545f2a1581e833f9548e1508cfe0786fad9888b59e060ac8e98",
+      "size": 10445,
+      "normalized_sha256": "933de04f96217545f2a1581e833f9548e1508cfe0786fad9888b59e060ac8e98"
     },
     "docs/协作/B交接_20261202/最终提交包.md": {
       "role": "index",
-      "sha256": "cb20ec1a55a694cdb7de95d296ce71f192cd5adee66f6f6ec38d71195708299a",
-      "size": 14166,
-      "normalized_sha256": "cb20ec1a55a694cdb7de95d296ce71f192cd5adee66f6f6ec38d71195708299a"
+      "sha256": "e1d2a554dd3351765573526f288c6053237a757cb6163398c0a5c20adaa66422",
+      "size": 15446,
+      "normalized_sha256": "e1d2a554dd3351765573526f288c6053237a757cb6163398c0a5c20adaa66422"
     },
     "docs/协作/B交接_20261202/测试工具需求.md": {
       "role": "index",
@@ -4601,9 +4613,9 @@
     },
     "docs/认知/AOCI试用索引.md": {
       "role": "index",
-      "sha256": "6131d454dab2757ae3ec236369e38a81e00d090c14449c4ca548a414e205ef00",
-      "size": 10970,
-      "normalized_sha256": "6131d454dab2757ae3ec236369e38a81e00d090c14449c4ca548a414e205ef00"
+      "sha256": "cac7ecd2f02d36ebeb4faef82449925455bc15d52ec841610d78e32b549e714d",
+      "size": 11508,
+      "normalized_sha256": "cac7ecd2f02d36ebeb4faef82449925455bc15d52ec841610d78e32b549e714d"
     },
     "docs/认知/README.md": {
       "role": "index",
