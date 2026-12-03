@@ -64,3 +64,30 @@ def test_multiple_food_confirmation(assemble_tools, device_input, indices, stale
     assert [item.food_name for item in inputs] == (["茄子", "苹果"] if expected == "ready" else [])
     assert len({item.request_id for item in inputs}) == len(inputs)
     assert all(item.weight_g is None and item.leftover_history is None for item in inputs)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("event_id", "another-event"), ("inference_run_id", "another-run"),
+    ("observation_ref", "another-observation"), ("observation_sha256", "0" * 64),
+])
+def test_confirmation_cannot_bind_a_different_observation(assemble_tools, device_input, field, value):
+    assemble, provider = assemble_tools
+    provider.foods = [provider.food, {**provider.food, "food_name": "苹果", "category": "水果"}]
+
+    def resolve(request, result):
+        binding, decision = trusted("confirmed_food_list", (0, 1))(request, result)
+        altered = binding.model_copy(update={field: value})
+        return (altered if field != "observation_ref" else binding,
+                decision.model_copy(update={"binding": altered}))
+
+    state = build_device_graph(assemble(), resolve_trusted_decision=resolve).compile().invoke(device_input)
+    assert state["outcome"].error.code == "INVALID_VISION_RESULT"
+    assert state["confirmed_analysis_inputs"] == () and state["analysis_result"] is None
+
+
+def test_non_food_confirmation_cannot_override_observed_food(assemble_tools, device_input):
+    assemble, _ = assemble_tools
+    state = build_device_graph(assemble(), resolve_trusted_decision=trusted("non_food")).compile().invoke(device_input)
+    assert state["outcome"].error.code == "INVALID_VISION_RESULT"
+    assert state["vision_result"].response.items[0].name == "茄子"
+    assert state["analysis_result"] is None
