@@ -106,7 +106,7 @@ def build_device_graph(
                        if resolve_trusted_decision is not None and result.response is not None else None)
             binding, decision = trusted if trusted is not None else (None, None)
             handoff_state, inputs = prepare_analysis_handoff(
-                value.vision, result, binding=binding, decision=decision,
+                value.vision.request, result, binding=binding, decision=decision,
             )
             if decision is not None:
                 confirmed_inputs = inputs

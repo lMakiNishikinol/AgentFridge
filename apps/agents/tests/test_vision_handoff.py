@@ -1,8 +1,10 @@
 import pytest
+from fridge_bridge.vision import VisionRequest
 
 from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.graph import build_device_graph
-from fridge_agents.vision.handoff import ObservationBinding, TrustedDecision, observation_sha256
+from fridge_agents.vision.handoff import ObservationBinding, TrustedDecision, observation_sha256, prepare_analysis_handoff
+from fridge_agents.vision.schemas import VisionResult
 from test_orchestration import assemble_tools, device_input
 
 
@@ -91,3 +93,25 @@ def test_non_food_confirmation_cannot_override_observed_food(assemble_tools, dev
     assert state["outcome"].error.code == "INVALID_VISION_RESULT"
     assert state["vision_result"].response.items[0].name == "茄子"
     assert state["analysis_result"] is None
+
+
+def test_confirmation_after_observation_roundtrip_without_image(assemble_tools, device_input):
+    assemble, provider = assemble_tools
+    provider.foods = [provider.food, {**provider.food, "food_name": "苹果", "category": "水果"}]
+    state = build_device_graph(assemble()).compile().invoke(device_input)
+    original = state["input"].vision
+    saved = state["vision_result"]
+    binding, decision = trusted("confirmed_food_list", (0, 1))(original, saved)
+    request = VisionRequest.model_validate_json(original.request.model_dump_json())
+    result = VisionResult.model_validate_json(saved.model_dump_json())
+    next(iter(original.local_images.values())).unlink()
+
+    outcome, inputs = prepare_analysis_handoff(request, result, binding=binding, decision=decision)
+    assert outcome == "ready"
+    assert [item.food_name for item in inputs] == ["茄子", "苹果"]
+    assert provider.calls == 1
+
+    result.foods.reverse()
+    result.response.items.reverse()
+    with pytest.raises(ValueError, match="固定观察绑定"):
+        prepare_analysis_handoff(request, result, binding=binding, decision=decision)
