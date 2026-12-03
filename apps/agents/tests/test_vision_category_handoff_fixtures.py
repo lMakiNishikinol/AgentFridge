@@ -35,6 +35,20 @@ def cases():
     return cases
 
 
+def test_report_matches_expected_output(cases):
+    expected_path = EXAMPLES / "vision_category_handoff/expected-output.json"
+    expected = json.loads(expected_path.read_text(encoding="utf-8"))
+    actual = {}
+    for name, case in cases.items():
+        response = case["vision_result"]["response"]
+        actual[name] = {
+            "r01": {field: response[field] for field in ("state", "items", "missing_fields")},
+            "device_outcome": case["device_outcome"],
+            "analysis_food_names": [request["food_name"] for request in case["analysis_requests"]],
+        }
+    assert actual == expected
+
+
 def test_empty_result_cannot_establish_non_food(cases):
     food, empty = cases["food"], cases["empty_result_counterexample"]
     known_non_food = cases["explicit_non_food"]
