@@ -133,3 +133,39 @@ def test_checkpoint_rejects_wrong_scope(pending_items, checkpoint_type, scope):
     assert current.status == "waiting_for_weight"
     recalculate.assert_not_called()
     assert agent.invoke.call_count == 2
+
+
+def test_failed_callback_leaves_reply_available_for_retry(pending_items):
+    ((current, _, initial), (sibling, _, _)), recalculate, agent = pending_items
+    answer = WeightAnswer(status="provided", weight_g="180")
+    failed = Mock(side_effect=RuntimeError("synthetic analysis failure"))
+    with pytest.raises(RuntimeError, match="synthetic analysis failure"):
+        current.submit(current.scope, "reply-1", answer, failed)
+    failed.assert_called_once()
+    assert current.status == sibling.status == "waiting_for_weight"
+    assert initial.weight_g is None
+    assert agent.invoke.call_count == 2
+    final = current.submit(current.scope, "reply-1", answer, recalculate)
+    assert final.status == "ready"
+    assert final.model_dump(mode="json")["nutrition_for_weight"]["energy_kcal"] == "180.00"
+    assert current.status == "recalculated"
+    recalculate.assert_called_once()
+
+
+def test_restoring_pre_reply_checkpoint_repeats_unrecorded_calculation(
+    pending_items, checkpoint_type,
+):
+    ((current, _, _), _), recalculate, agent = pending_items
+    answer = WeightAnswer(status="provided", weight_g="180")
+    saved_before_reply = current.checkpoint().model_dump_json()
+    final = current.submit(current.scope, "reply-1", answer, recalculate)
+    assert recalculate.call_count == 1
+
+    # Simulate interruption after analysis returned and before the worker saved its receipt.
+    restored = WeightFollowup.restore(
+        checkpoint_type.model_validate_json(saved_before_reply), current.scope
+    )
+    assert restored.status == "waiting_for_weight"
+    assert restored.submit(current.scope, "reply-1", answer, recalculate) == final
+    assert recalculate.call_count == 2  # The pending checkpoint contains no completed receipt.
+    assert agent.invoke.call_count == 4
