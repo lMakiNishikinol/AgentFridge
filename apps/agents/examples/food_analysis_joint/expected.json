@@ -340,10 +340,16 @@
         "calculation_error": null,
         "confirmation_status": null
       },
+      "initial_flow_status": "waiting_for_weight",
+      "reply_id": "joint-weight-provided-reply",
       "question": "这份食品重多少克？不知道也可以。",
       "answer": {
         "status": "provided",
         "weight_g": "180"
+      },
+      "reply_replay": {
+        "same_result": true,
+        "additional_analysis_calls": 0
       },
       "retry_input": {
         "request_id": "joint-weight-provided",
@@ -488,10 +494,13 @@
         "calculation_error": null,
         "confirmation_status": null
       },
+      "initial_flow_status": "waiting_for_weight",
+      "reply_id": "joint-weight-unknown-reply",
       "question": "这份食品重多少克？不知道也可以。",
       "answer": {
         "status": "unknown"
       },
+      "reply_replay": null,
       "retry_input": null,
       "final_result": {
         "request_id": "joint-weight-unknown",

@@ -21,20 +21,46 @@ def weight_followup(raw, tools, answer):
     assert 'weight_g' in initial['missing_fields']
     assert initial['nutrition_for_weight'] is None
 
-    # The caller simulates a single answer to the weight question.
-    retry = request | {'weight_g': answer['weight_g']} if answer['status'] == 'provided' else None
-    final = analyze.invoke({'request': retry}).model_dump(mode='json') if retry is not None else initial
+    # One-local-round fixture. The receipt lives only in this sample process.
+    reply_id = request['request_id'] + '-reply'
+    receipts = {}
+
+    def submit(key, reply):
+        if key in receipts:
+            recorded_reply, retry_input, result = receipts[key]
+            if reply != recorded_reply:
+                raise ValueError('Reply ID already used with different content')
+            return retry_input, result
+        retry_input = request | {'weight_g': reply['weight_g']} if reply['status'] == 'provided' else None
+        if retry_input is None:
+            result = initial
+        else:
+            result = analyze.invoke({'request': retry_input}).model_dump(mode='json')
+        receipts[key] = (reply.copy(), retry_input, result)
+        return retry_input, result
+
+    assert agent.invoke.call_count == 1
+    retry, final = submit(reply_id, answer)
+    replay = None
     if retry is not None:
         assert agent.invoke.call_count == 2
+        assert request['weight_g'] is None and retry == request | {'weight_g': '180'}
         assert final['status'] == 'ready'
         assert 'weight_g' not in final['missing_fields']
         assert final['nutrition_for_weight']['energy_kcal'] == '180.00'
+        calls_before_replay = agent.invoke.call_count
+        replay_input, replay_result = submit(reply_id, answer.copy())
+        assert replay_input == retry and replay_result == final
+        assert agent.invoke.call_count == calls_before_replay
+        replay = {'same_result': True, 'additional_analysis_calls': agent.invoke.call_count - calls_before_replay}
     else:
         assert agent.invoke.call_count == 1
         assert final['weight_g'] is None and final['nutrition_for_weight'] is None
         assert final['nutrition_per_100g'] == initial['nutrition_per_100g']
     return {'initial_input': request, 'initial_result': initial,
+            'initial_flow_status': 'waiting_for_weight', 'reply_id': reply_id,
             'question': '这份食品重多少克？不知道也可以。', 'answer': answer,
+            'reply_replay': replay,
             'retry_input': retry, 'final_result': final, 'analysis_calls': agent.invoke.call_count,
             'flow_status': 'recalculated' if retry is not None else 'ended_weight_unknown'}
 
