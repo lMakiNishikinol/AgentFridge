@@ -61,4 +61,14 @@ python -B -m pytest -q apps/agents/tests/test_weight_followup_acceptance.py
 不同任务、食品下标或输入版本的 checkpoint 均拒绝。已结束回合使用同一补答 ID 提交不同内容也拒绝。
 这里验证的是从已保存 JSON 顺序恢复。生产 worker 仍需核验并发认领，以及重算成功但回执尚未持久化时的恢复行为。
 
+专项 pytest 文件包含五项 checkpoint 回归，覆盖待答与完成状态的 JSON 往返、两种补答的重放和三类作用域不符。要复跑候选实现，从验收工作区运行以下命令，并将 `$source` 设为带有 `WeightCheckpoint` 的源码工作区：
+
+```powershell
+$source = 'F:\smart_yolo\AgentFridge-b-weight-followup'
+$env:PYTHONPATH="$source\apps\agents\src;$source\packages\bridge-contracts\src;$source\packages\nutrition-core\src"
+python -B -m pytest -q -rs apps/agents/tests/test_weight_followup_acceptance.py
+```
+
+候选源码实测 10 项通过。使用尚未包含 checkpoint 的基线时，5 项原有验收仍运行，5 项 checkpoint 验收明确跳过。
+
 离线替身仅在进程内用补答 ID 保存回执。生产幂等和恢复仍待 A 在测试后端验证，验收记录应关联脱敏任务 ID、补问回合状态、分析调用次数和最终结果。样例字段用于展示流程。
