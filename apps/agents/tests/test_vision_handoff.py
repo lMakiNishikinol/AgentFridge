@@ -143,3 +143,27 @@ def test_same_name_foods_keep_distinct_inputs_and_no_inferred_weight(assemble_to
     assert first.food_name == second.food_name == "茄子"
     assert (first.request_id, second.request_id) == ("vision-1-food-0", "vision-1-food-1")
     assert first.weight_g is second.weight_g is None
+
+
+def test_confirmed_saved_observation_can_drive_offline_analysis(assemble_tools, device_input):
+    assemble, provider = assemble_tools
+    provider.foods = [provider.food, {**provider.food, "food_name": "苹果", "category": "水果"}]
+    tools = assemble()
+    state = build_device_graph(tools).compile().invoke(device_input)
+    assert state["analysis_result"] is None
+    assert state["confirmed_analysis_inputs"] == ()
+
+    original = state["input"].vision
+    saved = state["vision_result"]
+    binding, decision = trusted("confirmed_food_list", (0, 1))(original, saved)
+    request = VisionRequest.model_validate_json(original.request.model_dump_json())
+    result = VisionResult.model_validate_json(saved.model_dump_json())
+    status, requests = prepare_analysis_handoff(request, result, binding=binding, decision=decision)
+    assert status == "ready"
+    analyzed = [tools.analyze.invoke({"request": item}) for item in requests]
+    assert [(item.request_id, item.food_name) for item in analyzed] == [
+        ("vision-1-food-0", "茄子"), ("vision-1-food-1", "苹果"),
+    ]
+    assert all(item.status == "needs_input" for item in analyzed)
+    assert all(item.weight_g is None and item.nutrition_for_weight is None for item in analyzed)
+    assert provider.calls == 1
