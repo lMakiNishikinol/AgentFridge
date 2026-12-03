@@ -45,4 +45,20 @@ python -B apps/agents/examples/food_analysis_joint_demo.py
 python -B -m pytest -q apps/agents/tests/test_weight_followup_acceptance.py
 ```
 
+## Checkpoint 候选实现的独立复跑
+
+本地候选 `weight_followup.py` 的 SHA-256 为
+`db1b3600f44597b08adb2d20176714e9bb54d8d25712cb438302e3c7546d47ac`。
+候选来自开发工作区的未提交改动。复跑对每条路径分别启动三个 Python 进程，
+依次执行首轮分析、读回待答 JSON 后补答、读回已结束 JSON 后重放。
+分析阶段复用现有图和合成目录，恢复阶段用计数替身核对额外调用。
+
+| 补答 | 首轮分析调用 | 恢复后补答调用 | 结束后重放调用 | 最终结果 |
+| --- | ---: | ---: | ---: | --- |
+| 180 克 | 1 | 1 | 0 | `recalculated`，`ready`，180.00 kcal |
+| 不知道 | 1 | 0 | 0 | `ended_weight_unknown`，保留首次 `needs_input` 和重量缺项 |
+
+不同任务、食品下标或输入版本的 checkpoint 均拒绝。已结束回合使用同一补答 ID 提交不同内容也拒绝。
+这里验证的是从已保存 JSON 顺序恢复。生产 worker 仍需核验并发认领，以及重算成功但回执尚未持久化时的恢复行为。
+
 离线替身仅在进程内用补答 ID 保存回执。生产幂等和恢复仍待 A 在测试后端验证，验收记录应关联脱敏任务 ID、补问回合状态、分析调用次数和最终结果。样例字段用于展示流程。
