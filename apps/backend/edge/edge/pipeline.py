@@ -218,6 +218,10 @@ class Pipeline:
         active_ids = {item.track_id for item in tracked}
         previous_ids = []
         for track_id, history in self._qualities.items():
+            if not history:
+                # A cancellation clears the record: no earlier frame is left to
+                # lend a motion origin from.
+                continue
             latest = history[-1]
             gap = (moment - latest.captured_at).total_seconds()
             if track_id in active_ids or not 0 < gap <= min(0.25, self.config.zone.max_gap_s):

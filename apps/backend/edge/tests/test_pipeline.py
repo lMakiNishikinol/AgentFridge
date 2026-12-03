@@ -334,6 +334,33 @@ def test_retreat_cannot_lend_strong_evidence_to_the_next_crossing(tmp_path, canc
     assert publisher.pending() == []
 
 
+def test_cancelled_track_without_history_does_not_break_the_next_handoff(tmp_path):
+    publisher, pipeline = build(tmp_path)
+    centers = (40, 40, 85, 90, 40, 40)
+    outcomes = []
+    for index, center_y in enumerate(centers):
+        item = detection(center_y=center_y, confidence=0.8 if index < 4 else 0.12)
+        outcomes.extend(pipeline.step(
+            frame(index, detections=(item,)),
+            motion_supported=True,
+            motion_boxes=(item.box,),
+        ))
+
+    # The rejected attempt keeps no frame, so its quality record is empty.
+    assert [item.error for item in outcomes] == ["not_published:retreat"]
+    assert pipeline._qualities["trk_1"] == []
+
+    # A second object first seen in the gate zone asks for a motion handoff.
+    arrival = detection(center_y=90, track_id="trk_2")
+    pipeline.step(
+        frame(len(centers), detections=(arrival,)),
+        motion_supported=True,
+        motion_boxes=(arrival.box,),
+    )
+    assert pipeline._qualities["trk_1"] == []
+    assert publisher.pending() == []
+
+
 def test_failed_publication_cannot_lend_strong_evidence_to_reverse(tmp_path, monkeypatch):
     publisher, pipeline = build(tmp_path)
     monkeypatch.setattr(publisher, "pending_bytes", lambda: 10**12)
