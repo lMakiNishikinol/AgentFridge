@@ -6,18 +6,21 @@ from itertools import islice
 from pathlib import Path
 
 from fridge_bridge.business import Text
-from fridge_bridge.contracts import DTO
 from pydantic import Field, ValidationError
 
 from fridge_agents.errors import AgentFailure
-from fridge_agents.planning.night.preferences import ExtractedPreference, TextEvidence
+from fridge_agents.planning.night.preferences import (
+    ExtractedPreference,
+    NightDTO,
+    TextEvidence,
+)
 
 
 class QuotedPreference(ExtractedPreference):
     quote: Text
 
 
-class TextExtraction(DTO):
+class TextExtraction(NightDTO):
     items: list[QuotedPreference] = Field(default_factory=list, max_length=3000)
 
 
@@ -38,6 +41,12 @@ class NightTextExtractor:
         evidence = tuple(islice(evidence, 101))
         if len(evidence) > 100:
             raise AgentFailure("NIGHT_MODEL_EVIDENCE_INVALID", "本批文本证据超过上限")
+        try:
+            evidence = tuple(TextEvidence.model_validate(item) for item in evidence)
+        except (TypeError, ValueError) as exc:
+            raise AgentFailure(
+                "NIGHT_MODEL_EVIDENCE_INVALID", "本批文本证据结构无效"
+            ) from exc
         texts = {item.evidence_id: item.text for item in evidence}
         if len(texts) != len(evidence):
             raise AgentFailure("NIGHT_MODEL_EVIDENCE_INVALID", "本批文本引用不唯一")

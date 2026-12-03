@@ -24,7 +24,7 @@ from typing import Literal
 from fridge_bridge.business import InferencePayload, Text, Version
 from fridge_bridge.contracts import DTO, ID, ErrorBody
 from fridge_bridge.runtime import NightRequest
-from pydantic import AwareDatetime, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, ConfigDict, Field, ValidationError, model_validator
 
 from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.tools import NightHandler, NightResult
@@ -38,7 +38,11 @@ EvidenceKind = Literal[
 ]
 
 
-class PreferenceSignal(DTO):
+class NightDTO(DTO):
+    model_config = ConfigDict(revalidate_instances="always")
+
+
+class PreferenceSignal(NightDTO):
     """一条结构化偏好候选；oppose 表示该证据反对同一候选值。"""
 
     key: PreferenceKey
@@ -46,7 +50,7 @@ class PreferenceSignal(DTO):
     stance: Literal["support", "oppose"] = "support"
 
 
-class NightEvidence(DTO):
+class NightEvidence(NightDTO):
     """可信适配层提供的单条授权证据正文。"""
 
     evidence_id: ID
@@ -61,7 +65,7 @@ class NightEvidence(DTO):
     feedback_text: Text | None = None
 
 
-class InvalidatedPreference(DTO):
+class InvalidatedPreference(NightDTO):
     """由③或业务层给出的失效推测墓碑，后续批次不得自动复活。"""
 
     inference_id: ID
@@ -70,7 +74,7 @@ class InvalidatedPreference(DTO):
     state: Literal["corrected", "withdrawn"]
 
 
-class NightEvidenceBatch(DTO):
+class NightEvidenceBatch(NightDTO):
     """与 NightRequest 绑定的本地证据正文，不属于公共传输 DTO。"""
 
     batch_id: ID
@@ -100,7 +104,7 @@ class NightEvidenceBatch(DTO):
         return self
 
 
-class TextEvidence(DTO):
+class TextEvidence(NightDTO):
     """可交给可选模型的最小自由文本视图。"""
 
     evidence_id: ID
@@ -115,7 +119,7 @@ class ExtractedPreference(PreferenceSignal):
     evidence_id: ID
 
 
-class ScoredPreference(DTO):
+class ScoredPreference(NightDTO):
     key: PreferenceKey
     value: Text
     support_evidence_ids: list[ID] = Field(min_length=1, max_length=30)
@@ -126,7 +130,7 @@ class ScoredPreference(DTO):
     oppose_count: int = Field(ge=0)
 
 
-class PreferenceAggregation(DTO):
+class PreferenceAggregation(NightDTO):
     effective_days: int = Field(ge=0)
     strong_evidence_count: int = Field(ge=0)
     weak_evidence_count: int = Field(ge=0)
@@ -261,7 +265,11 @@ def _aggregate_preferences(
             stances[(item.evidence_id, *candidate)].add(signal.stance)
     for extracted in model_preferences:
         item = active_by_id.get(extracted.evidence_id)
-        if item is None or item.feedback_text is None:
+        if (
+            item is None
+            or item.feedback_text is None
+            or extracted.value not in item.feedback_text
+        ):
             raise AgentFailure(
                 "NIGHT_MODEL_EVIDENCE_INVALID", "模型结果引用了无效或无文本的证据"
             )
@@ -347,6 +355,13 @@ def aggregate_preferences(
     """聚合偏好；数字配置或算术异常统一转成可识别失败。"""
 
     try:
+        batch = NightEvidenceBatch.model_validate(batch)
+        model_preferences = tuple(islice(model_preferences, 3001))
+        if len(model_preferences) > 3000:
+            raise AgentFailure("NIGHT_MODEL_OUTPUT_INVALID", "模型条目超过聚合上限")
+        model_preferences = tuple(
+            ExtractedPreference.model_validate(item) for item in model_preferences
+        )
         return _aggregate_preferences(
             batch, config=config, model_preferences=model_preferences
         )

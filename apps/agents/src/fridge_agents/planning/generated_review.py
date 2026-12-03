@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from fridge_bridge.business import Issue
 from fridge_bridge.contracts import digest
+from fridge_bridge.runtime import ReviewerRequest
 from langgraph.errors import GraphBubbleUp
 
 from fridge_agents.orchestration.review import ReviewVerdict, RuleVerdict, SavedDraft
@@ -201,7 +202,16 @@ class GeneratedMealReviewer:
 
 
 def review_generated(
-    value, result, *, save, validate, identity, review, record, revise=None
+    value,
+    result,
+    *,
+    save,
+    validate,
+    identity,
+    review,
+    record,
+    revise=None,
+    clock=lambda: datetime.now(UTC),
 ):
     """图内事务编排：修订至多一次；存储/T04/T05适配须由 A 显式注入。"""
     from typing import TypedDict
@@ -215,6 +225,8 @@ def review_generated(
         revisions: int
 
     def assess(state):
+        if value.request.execution_not_after <= clock():
+            raise ValueError("EXECUTION_EXPIRED")
         draft = ExtensionResult.model_validate(state["result"])
         previous = SavedDraft.model_validate(state["saved"]) if state["saved"] else None
         saved = SavedDraft.model_validate(save(draft, previous))
@@ -246,6 +258,38 @@ def review_generated(
                 },
             }
         reviewer = identity(value, saved)
+        reviewer = ReviewerRequest.model_validate(
+            reviewer.model_dump(mode="json")
+            if isinstance(reviewer, ReviewerRequest)
+            else reviewer
+        )
+        if (
+            (
+                reviewer.request_id,
+                reviewer.task_id,
+                reviewer.context_id,
+                reviewer.planner_invocation_id,
+            )
+            != (
+                value.request.request_id,
+                value.request.task_id,
+                value.request.context_id,
+                value.request.invocation_id,
+            )
+            or (
+                reviewer.result_ref,
+                reviewer.expected_proposal_version,
+                reviewer.payload_hash,
+            )
+            != (saved.result_ref, saved.expected_proposal_version, saved.payload_hash)
+            or reviewer.invocation_id == value.request.invocation_id
+        ):
+            raise ValueError("REVIEW_IDENTITY_OR_BINDING_INVALID")
+        if (
+            min(value.request.execution_not_after, reviewer.execution_not_after)
+            <= clock()
+        ):
+            raise ValueError("EXECUTION_EXPIRED")
         verdict = ReviewVerdict.model_validate(
             review(value, draft, saved, rules, reviewer)
         )
@@ -267,6 +311,11 @@ def review_generated(
             and draft.recommended_candidate_id not in verdict.approved_option_ids
         ):
             raise ValueError("RECOMMENDATION_NOT_APPROVED")
+        if (
+            min(value.request.execution_not_after, reviewer.execution_not_after)
+            <= clock()
+        ):
+            raise ValueError("EXECUTION_EXPIRED")
         record(value, draft, saved, rules, reviewer, verdict)
         return {
             "saved": saved.model_dump(mode="json"),

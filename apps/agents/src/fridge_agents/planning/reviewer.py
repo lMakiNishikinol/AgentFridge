@@ -6,7 +6,7 @@ from fridge_bridge.business import HealthPayload, Issue, Versions, proposal_hash
 from langgraph.errors import GraphBubbleUp
 
 from fridge_agents.orchestration.review import ReviewVerdict
-from fridge_agents.planning.evidence import numeric_quote_contains
+from fridge_agents.planning.evidence import explicit_clear, numeric_quote_contains
 from fridge_agents.planning.meal import MealPlanner
 from fridge_agents.planning.models import ReviewAssessment
 from fridge_agents.planning.skills import load_skill
@@ -180,10 +180,7 @@ class IndependentReviewer:
                             raise ValueError("维生素目标来源尚未接入")
                         if any(item not in request.query for item in changed):
                             raise ValueError("画像列表并非用户明确原话")
-                        if changed == [] and not any(
-                            word in request.query
-                            for word in ("清空", "取消所有", "不再忌口", "没有忌口")
-                        ):
+                        if changed == [] and not explicit_clear(request.query):
                             raise ValueError("清空缺乏明确依据")
                 passed = semantic(
                     {

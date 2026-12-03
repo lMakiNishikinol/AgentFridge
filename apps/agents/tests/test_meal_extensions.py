@@ -439,6 +439,7 @@ def test_revise_once_requires_new_version_and_hash(c_input, c_context):
     output = review_generated(
         c_input,
         first,
+        clock=lambda: NOW,
         save=save,
         validate=lambda v, r, s: RuleVerdict(
             **s.model_dump(), passed=True, eligible_option_ids=["draft"]
@@ -580,6 +581,7 @@ def test_revision_cannot_reuse_same_content(c_input, c_context):
         review_generated(
             c_input,
             output,
+            clock=lambda: NOW,
             save=lambda *args: saved,
             validate=lambda *args: rules,
             identity=lambda *args: identity,

@@ -16,7 +16,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 
 from fridge_agents.orchestration.tools import PlanningResult
-from fridge_agents.planning.evidence import numeric_quote_contains
+from fridge_agents.planning.evidence import explicit_clear, numeric_quote_contains
 from fridge_agents.planning.models import HealthExtraction, StructuredModel
 from fridge_agents.planning.skills import load_skill
 
@@ -168,10 +168,7 @@ def build_health_graph(model: StructuredModel, *, clock=lambda: datetime.now(UTC
                     raise ValueError("目标数字不在原话")
                 if isinstance(value, list) and any(item not in quote for item in value):
                     raise ValueError("列表变更不在原话")
-                if value == [] and not any(
-                    word in quote
-                    for word in ("清空", "取消所有", "不再忌口", "没有忌口")
-                ):
+                if value == [] and not explicit_clear(quote):
                     raise ValueError("清空缺少明确依据")
             source = SourceRef(
                 source_ref=request.request_id,
