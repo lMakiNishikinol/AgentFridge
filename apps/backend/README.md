@@ -62,7 +62,7 @@ PR3 C01/C02 修复继续保留。旧数据库数据已完整导入并校验；�
 
 ## 职责边界（包括后续业务实现）
 
-2026-10-28 用户要求 Agent 完全不在本轮实现，仅保留接口。当前新增 [devices／vision 预留契约](../../docs/接口规范/跨业务通信契约_v0.2.md#vision-reservation)：没有事件 HTTP 路由、YOLO／识图模型调用或后台执行器，不增加已实现的 24 路径／26 操作。方案见[后端实施基线](../../docs/开发/AgentArts高代码部署与云地联动.md#backend-boundary)和[中转／MCP 细化建议](../../docs/方案/智能冰箱技术路线与创新建议_待确认.md#relay-options)；relay、connector、AgentArts 仍未实施。
+2026-10-28 用户要求 Agent 完全不在本轮实现，仅保留接口。当前新增 [devices／vision 预留契约](../../docs/接口规范/跨业务通信契约_v0.2.md#vision-reservation)：没有事件 HTTP 路由、YOLO／识图模型调用或后台执行器，不增加当时已实现的 24 路径／26 操作（2026-10-28 当轮口径；现行基线为 27 路径／29 操作，见[文档导航](../../docs/README.md)）。方案见[后端实施基线](../../docs/开发/AgentArts高代码部署与云地联动.md#backend-boundary)和[中转／MCP 细化建议](../../docs/方案/智能冰箱技术路线与创新建议_待确认.md#relay-options)；relay、connector、AgentArts 仍未实施。
 
 - 用户、设备与云端工具鉴权；事件、补录、库存、提案、确认、健康与历史 API。
 - Pydantic 校验、Service／Repository、SQLAlchemy 模型、事务、幂等与版本约束。

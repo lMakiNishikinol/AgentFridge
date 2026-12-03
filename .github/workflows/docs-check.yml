@@ -1,0 +1,29 @@
+name: docs-check
+
+# 文档一致性检查：相对链接、docs 导航登记、绝对路径链接。
+# 仅提示，不设为必需检查；失败时审查人手工确认后再合并。
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/*.md"
+      - "scripts/check_docs.py"
+      - ".github/workflows/docs-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "**/*.md"
+      - "scripts/check_docs.py"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run docs checker
+        run: python scripts/check_docs.py --repo .

@@ -2,7 +2,7 @@
 
 面向华为 ICT 创新赛第二赛题的三人项目，记录食物进出与库存，连接剩菜利用、菜谱规划、饮食偏好和健康管理。当前为两周智能体开发阶段。[智能体功能需求](docs/方案/智能体功能需求.md)
 
-**状态（2026-10-29）：已有本地前后端工程，业务 OpenAPI 为 24 路径／26 操作；视觉为契约预留。正式路线已改为 AgentArts 高代码云端部署，MCP 中转／connector、云端发布和全链验收仍需实际证据。** 仓库：[lMakiNishikinol/AgentFridge](https://github.com/lMakiNishikinol/AgentFridge)。目录、草稿或方案存在不代表功能已经实现。
+**状态（2026-11-24）：已有本地前后端工程，业务 OpenAPI 为 27 路径／29 操作（2026-10-29 记为 24／26，属当轮口径，现行值见[文档导航](docs/README.md)）。视觉 W04—W06 已注册并有单家庭、单冰箱的真实批次证据；AgentArts 运行时因账号工作空间未授权尚未创建，公网 MCP／connector 全链、真实联调与发布仍未验收。** 仓库：[lMakiNishikinol/AgentFridge](https://github.com/lMakiNishikinol/AgentFridge)。目录、草稿或方案存在不代表功能已经实现。
 
 ## 从这里开始
 
