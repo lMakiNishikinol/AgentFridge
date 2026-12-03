@@ -7,13 +7,17 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Literal, TypedDict
 
-from fridge_bridge.business import ContextResult, HealthChanges, Text
+from fridge_bridge.business import ContextResult, HealthChanges, Text, Version
 from fridge_bridge.contracts import DTO, ID
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from pydantic import AwareDatetime, ConfigDict, Field, model_validator
 
-from fridge_agents.planning.evidence import explicit_clear, numeric_quote_contains
+from fridge_agents.planning.evidence import (
+    explicit_clear,
+    explicit_correction,
+    numeric_quote_contains,
+)
 from fridge_agents.planning.skills import load_skill
 
 
@@ -89,7 +93,7 @@ class InterviewTurn(InterviewDTO):
     message_id: ID
     invocation_id: ID
     input_version: int = Field(ge=1, strict=True)
-    profile_version: int = Field(ge=1, strict=True)
+    profile_version: Version
     execution_not_after: AwareDatetime
     text: Text
     action: Literal["message", "pause", "resume", "skip", "preview"] = "message"
@@ -145,6 +149,8 @@ def validate_ledger(facts, messages, confirmations):
             for old in fact.supersedes
         ):
             raise ValueError("LEDGER_CORRECTION_INVALID")
+        if fact.supersedes and not explicit_correction(messages[fact.message_id]):
+            raise ValueError("LEDGER_CORRECTION_NOT_EXPLICIT")
         seen[fact.fact_id] = fact
         active.difference_update(fact.supersedes)
         active.add(fact.fact_id)
@@ -178,7 +184,7 @@ def validate_ledger(facts, messages, confirmations):
 class SummaryInput(InterviewDTO):
     base_profile: HealthChanges | None = None
     facts: list[InterviewFact]
-    profile_version: int
+    profile_version: Version
     messages: dict[str, Text] = Field(default_factory=dict, max_length=100)
     scope_confirmations: list[ScopeConfirmation] = Field(
         default_factory=list, max_length=100
@@ -195,7 +201,7 @@ class SummaryOutput(InterviewDTO):
     bindings: dict[str, list[ID]]
     unknown_fields: list[str]
     self_reports: list[InterviewFact]
-    profile_version: int
+    profile_version: Version
     evidence_hash: str
     strategy_version: str = "profile-summary-v2"
     requires_user_confirmation: Literal[True] = True
@@ -209,7 +215,7 @@ class InterviewState(InterviewDTO):
     schema_version: Literal[1] = 1
     task_id: ID
     context_id: ID
-    profile_version: int = Field(ge=1)
+    profile_version: Version
     base_profile: HealthChanges | None = None
     default_reference: list[Text] = Field(default_factory=list, max_length=20)
     messages: dict[str, Text] = Field(default_factory=dict, max_length=100)
@@ -633,9 +639,7 @@ class HealthInterview:
                 raise ValueError("FAMILY_SCOPE_UNCONFIRMED")
             if set(fact.supersedes) - active_ids:
                 raise ValueError("CORRECTION_REFERENCE_INVALID")
-            if fact.supersedes and not any(
-                word in turn.text for word in ["纠正", "改为", "不是", "取消", "清空"]
-            ):
+            if fact.supersedes and not explicit_correction(turn.text):
                 raise ValueError("CORRECTION_NOT_EXPLICIT")
             if any(
                 old.field != fact.field

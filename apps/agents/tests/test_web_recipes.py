@@ -72,6 +72,64 @@ def test_search_minimizes_query_and_replay_uses_saved_receipts(c_input, c_contex
     assert repeat == result and len(port.calls) == 2
 
 
+@pytest.mark.parametrize("fault", ["content", "url", "source_id"])
+def test_cached_sources_must_match_current_extract_receipt(c_input, c_context, fault):
+    port = Port()
+    service = WebExplorer(port, persist=lambda _: None, clock=lambda: NOW)
+    _, state = service.expand(
+        c_input, c_context, ledger(c_input, c_context), trigger="explicit_innovation"
+    )
+    cached = state["expanded"]["1"]["result"]["sources"][0]
+    if fault == "content":
+        cached["content"] = "不是 Extract 回执中的正文"
+        cached["content_hash"] = digest(cached["content"])
+    elif fault == "url":
+        cached["url"] = "https://different.example/recipe"
+    else:
+        cached["source_id"] = "different-source"
+    with pytest.raises(ValueError, match="WEB_CACHED_RECEIPT_INVALID"):
+        service.expand(c_input, c_context, state, trigger="explicit_innovation")
+    assert len(port.calls) == 2
+
+
+@pytest.mark.parametrize("fault", ["missing", "pending", "other_version", "search"])
+def test_cached_sources_need_exact_done_search_and_extract_calls(
+    c_input, c_context, fault
+):
+    port = Port()
+    service = WebExplorer(port, persist=lambda _: None, clock=lambda: NOW)
+    _, state = service.expand(
+        c_input, c_context, ledger(c_input, c_context), trigger="explicit_innovation"
+    )
+    extract_id = next(
+        key for key, call in state["calls"].items() if call["kind"] == "extract"
+    )
+    if fault == "missing":
+        del state["calls"][extract_id]
+        state["extract_count"] -= 1
+    elif fault == "pending":
+        state["calls"][extract_id]["status"] = "pending"
+    elif fault == "other_version":
+        source = state["calls"][extract_id]["result"]
+        other_id = digest(
+            {
+                "task": c_input.request.task_id,
+                "version": "2",
+                "kind": "extract",
+                "payload": source["url"],
+            }
+        )
+        state["calls"][other_id] = state["calls"].pop(extract_id)
+    else:
+        search = next(
+            call for call in state["calls"].values() if call["kind"] == "search"
+        )
+        search["result"]["hits"][0]["url"] = "https://different.example/recipe"
+    with pytest.raises(ValueError, match="WEB_CACHED_RECEIPT_INVALID"):
+        service.expand(c_input, c_context, state, trigger="explicit_innovation")
+    assert len(port.calls) == 2
+
+
 @pytest.mark.parametrize(
     "trigger",
     ["local_unavailable", "missing_people", "hard_constraints", "not_requested"],
@@ -133,9 +191,9 @@ def test_partial_extract_preserves_success_and_failures(c_input, c_context):
                 raise TimeoutError("private")
             return super().extract(url, execution)
 
-    result, state = WebExplorer(
-        Partial(), persist=lambda _: None, clock=lambda: NOW
-    ).expand(
+    port = Partial()
+    service = WebExplorer(port, persist=lambda _: None, clock=lambda: NOW)
+    result, state = service.expand(
         c_input, c_context, ledger(c_input, c_context), trigger="explicit_innovation"
     )
     assert (
@@ -144,6 +202,11 @@ def test_partial_extract_preserves_success_and_failures(c_input, c_context):
         and state["extract_count"] == 2
     )
     assert "private" not in result.model_dump_json()
+    calls = deepcopy(port.calls)
+    replay, restored = service.expand(
+        c_input, c_context, state, trigger="explicit_innovation"
+    )
+    assert replay == result and restored == state and port.calls == calls
 
 
 def test_crash_after_budget_reservation_does_not_repeat_search(c_input, c_context):
@@ -167,10 +230,15 @@ def test_crash_after_budget_reservation_does_not_repeat_search(c_input, c_contex
         )
     state = persisted[-1]
     port = Port()
-    result, state = WebExplorer(port, persist=lambda _: None, clock=lambda: NOW).expand(
+    service = WebExplorer(port, persist=lambda _: None, clock=lambda: NOW)
+    result, state = service.expand(
         c_input, c_context, state, trigger="explicit_innovation"
     )
     assert result.status == "unknown" and not port.calls and state["search_count"] == 1
+    replay, restored = service.expand(
+        c_input, c_context, state, trigger="explicit_innovation"
+    )
+    assert replay == result and restored == state and not port.calls
 
 
 def test_input_version_remains_bound_even_before_expansion_completes(

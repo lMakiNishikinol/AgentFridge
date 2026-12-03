@@ -7,7 +7,13 @@ import pytest
 from fridge_agents.errors import AgentFailure
 from fridge_agents.planning.evidence import explicit_clear
 from fridge_agents.planning.generated_review import review_generated
-from fridge_agents.planning.interview import InterviewState, SummaryInput, summarize
+from fridge_agents.planning.interview import (
+    InterviewState,
+    InterviewTurn,
+    SummaryInput,
+    SummaryOutput,
+    summarize,
+)
 from fridge_agents.planning.night.preferences import (
     ExtractedPreference,
     aggregate_preferences,
@@ -20,6 +26,104 @@ from test_night_preferences import _batch, _evidence, _request
 from test_planning_interview import fact, handler, initial, turn
 
 pytest_plugins = ["test_c_planning"]
+
+
+def test_default_profile_version_zero_can_start_and_restore_interview():
+    service, model = handler({"intent": "profile", "facts": [fact()]})
+    state = initial()
+    state["profile_version"] = 0
+    value = turn().model_copy(update={"profile_version": 0})
+    first = service.advance(state, value)
+    assert first["profile_version"] == first["preview"]["profile_version"] == 0
+    assert first["preview"]["changes"] == {"preferences": ["清淡"]}
+    restored = InterviewState.model_validate_json(
+        InterviewState.model_validate(first).model_dump_json()
+    ).model_dump(mode="json")
+    assert service.advance(restored, value) == first
+    assert len(model.calls) == 1
+
+
+def test_profile_zero_to_one_refresh_retains_correction_and_replay_guards():
+    service, _ = handler(
+        {"intent": "profile", "facts": [fact()]},
+        {"intent": "correct", "facts": [fact(2, "少糖", supersedes=["f1"])]},
+    )
+    state = initial()
+    state["profile_version"] = 0
+    old_turn = turn().model_copy(update={"profile_version": 0})
+    first = service.advance(state, old_turn)
+    context = ContextResult.model_validate(
+        {
+            "context_id": "home",
+            "versions": {"profile_version": 1, "inventory_version": 0},
+            "profile": {"explicit": {"preferences": ["微辣"]}, "inferred": []},
+            "inventory": [],
+            "candidates": [],
+            "evidence": [],
+            "missing_fields": [],
+        }
+    )
+    refreshed = service.refresh(first, context)
+    assert refreshed["profile_version"] == 1
+    assert refreshed["receipts"] == first["receipts"]
+    assert refreshed["profile_conflicts"] == {"preferences": ["f1"]}
+    with pytest.raises(ValueError, match="STALE_PROFILE_VERSION"):
+        service.advance(refreshed, old_turn)
+    corrected = service.advance(
+        refreshed, turn(2, "纠正：全家偏好少糖", reply_to_question="profile-conflict")
+    )
+    assert corrected["preview"]["profile_version"] == 1
+    assert corrected["preview"]["changes"] == {"preferences": ["微辣", "少糖"]}
+
+
+@pytest.mark.parametrize("invalid_version", [True, -1])
+@pytest.mark.parametrize(
+    "schema", [InterviewState, InterviewTurn, SummaryInput, SummaryOutput]
+)
+def test_interview_profile_versions_follow_strict_public_version(
+    schema, invalid_version
+):
+    payload = {
+        InterviewState: initial(),
+        InterviewTurn: turn().model_dump(mode="json"),
+        SummaryInput: {"facts": [], "profile_version": 0},
+        SummaryOutput: {
+            "changes": {},
+            "bindings": {},
+            "unknown_fields": [],
+            "self_reports": [],
+            "profile_version": 0,
+            "evidence_hash": "fixture",
+        },
+    }[schema]
+    with pytest.raises(ValueError):
+        schema.model_validate({**payload, "profile_version": invalid_version})
+
+
+def test_recovered_replacement_requires_the_same_explicit_correction_as_live_input():
+    service, _ = handler(
+        {"intent": "profile", "facts": [fact()]},
+        {"intent": "profile", "facts": [fact(2, "微辣")]},
+    )
+    first = service.advance(initial(), turn())
+    state = service.advance(first, turn(2, "全家偏好微辣"))
+    assert state["preview"]["changes"] == {"preferences": ["清淡", "微辣"]}
+    state["preview"] = None
+    state["facts"][1]["supersedes"] = ["f1"]
+    with pytest.raises(ValueError, match="LEDGER_CORRECTION_NOT_EXPLICIT"):
+        InterviewState.model_validate(state)
+
+    service, _ = handler(
+        {"intent": "correct", "facts": [fact(2, "微辣", supersedes=["f1"])]},
+        {"intent": "correct", "facts": [fact(2, "微辣", supersedes=["f1"])]},
+    )
+    with pytest.raises(ValueError, match="CORRECTION_NOT_EXPLICIT"):
+        service.advance(first, turn(2, "全家偏好微辣"))
+    corrected = service.advance(first, turn(2, "纠正：全家偏好微辣"))
+    assert corrected["preview"]["changes"] == {"preferences": ["微辣"]}
+    assert InterviewState.model_validate(corrected).preview.changes == {
+        "preferences": ["微辣"]
+    }
 
 
 @pytest.mark.parametrize(
@@ -170,7 +274,16 @@ def test_refresh_does_not_erase_invocation_reuse_guard():
 
 @pytest.mark.parametrize(
     "quote",
-    ["不要清空全家忌口", "我没说清空全家偏好", "并非没有忌口", "别取消所有限制"],
+    [
+        "不要清空全家忌口",
+        "我没说清空全家偏好",
+        "并非没有忌口",
+        "别取消所有限制",
+        "我没有要求清空全家忌口",
+        "我没让你清空全家忌口",
+        "我并未要求清空全家忌口",
+        "我从未要求清空全家偏好",
+    ],
 )
 def test_negated_clear_cannot_become_empty_list(quote, c_context, c_request):
     assert not explicit_clear(quote)

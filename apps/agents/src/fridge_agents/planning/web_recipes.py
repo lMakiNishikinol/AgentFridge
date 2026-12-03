@@ -141,6 +141,17 @@ class WebExplorer:
             }
         )
         version = str(value.scope.input_version)
+
+        def operation_id_for(kind, payload):
+            return digest(
+                {
+                    "task": state.task_id,
+                    "version": version,
+                    "kind": kind,
+                    "payload": payload,
+                }
+            )
+
         if version in state.inputs and state.inputs[version] != signature:
             raise ValueError("WEB_INPUT_VERSION_REUSED")
         state.inputs[version] = signature
@@ -155,6 +166,30 @@ class WebExplorer:
                 for source in cached.sources
             ):
                 raise ValueError("WEB_CACHED_SOURCE_INVALID")
+            # expanded 是派生缓存；恢复时以本轮已完成的端口回执核对原文，
+            # 不能仅凭缓存自己携带的 content_hash 证明曾经 Extract 过。
+            expected_sources = []
+            search = state.calls.get(operation_id_for("search", query[:1000]))
+            if search is not None and search["status"] == "done":
+                if search["kind"] != "search":
+                    raise ValueError("WEB_CACHED_RECEIPT_INVALID")
+                found = SearchReply.model_validate(search["result"])
+                if found.status == "ok":
+                    urls = dict.fromkeys(str(hit.url) for hit in found.hits)
+                    for url in urls:
+                        if not public_recipe_url(url):
+                            continue
+                        receipt = state.calls.get(operation_id_for("extract", url))
+                        if receipt is None or receipt["status"] != "done":
+                            continue
+                        if receipt["kind"] != "extract":
+                            raise ValueError("WEB_CACHED_RECEIPT_INVALID")
+                        source = RecipeSnapshot.model_validate(receipt["result"])
+                        if str(source.url) != url or source.retrieved_at > self.clock():
+                            raise ValueError("WEB_CACHED_RECEIPT_INVALID")
+                        expected_sources.append(source)
+            if cached.sources != expected_sources:
+                raise ValueError("WEB_CACHED_RECEIPT_INVALID")
             return cached, state.model_dump(mode="json")
         failures = []
 
@@ -174,14 +209,7 @@ class WebExplorer:
             return parsed
 
         def call(kind, payload):
-            operation_id = digest(
-                {
-                    "task": state.task_id,
-                    "version": version,
-                    "kind": kind,
-                    "payload": payload,
-                }
-            )
+            operation_id = operation_id_for(kind, payload)
             if operation_id in state.calls:
                 receipt = state.calls[operation_id]
                 if receipt["status"] == "done":
