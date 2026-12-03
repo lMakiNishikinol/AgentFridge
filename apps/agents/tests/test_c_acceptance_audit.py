@@ -126,6 +126,18 @@ def test_recovered_replacement_requires_the_same_explicit_correction_as_live_inp
     }
 
 
+def test_same_message_replacement_is_rejected_live_and_on_restore():
+    text = "全家偏好清淡，纠正：全家偏好微辣"
+    facts = [fact(), fact(2, "微辣", message_id="m1", supersedes=["f1"])]
+    service, _ = handler({"intent": "correct", "facts": facts})
+    with pytest.raises(ValueError, match="CORRECTION_REFERENCE_INVALID"):
+        service.advance(initial(), turn(text=text))
+
+    state = {**initial(), "messages": {"m1": text}, "facts": facts}
+    with pytest.raises(ValueError, match="LEDGER_CORRECTION_INVALID"):
+        InterviewState.model_validate(state)
+
+
 @pytest.mark.parametrize(
     "text,family",
     [

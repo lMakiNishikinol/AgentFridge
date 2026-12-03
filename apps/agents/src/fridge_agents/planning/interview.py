@@ -145,7 +145,9 @@ def validate_ledger(facts, messages, confirmations):
         ):
             raise ValueError("LEDGER_FAMILY_SCOPE_INVALID")
         if any(
-            old not in active or seen[old].field != fact.field
+            old not in active
+            or seen[old].field != fact.field
+            or seen[old].message_id == fact.message_id
             for old in fact.supersedes
         ):
             raise ValueError("LEDGER_CORRECTION_INVALID")

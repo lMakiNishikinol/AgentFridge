@@ -54,7 +54,7 @@ edge单帧操作脚本_20261115.md[SH5T]: F:说明事件包校验与历史单帧
 食品分析数据能力接口卡_待双方确认_20261109.md[SA5L]: F:汇集②营养、保存规则和快照接口的讨论与冻结 | R:code:apps/agents/docs/食品分析消费适配交付_20261110.md | A:数据能力接口卡 | S:第十四节冻结优先；早期草案不是正式公共 Schema 或可调用端点
 食品分析消费适配交付_20261110.md[SA5S]: F:说明固定资料消费、共享算术和交接边界 | R:code:apps/agents/src/fridge_agents/analysis/handoff.py | A:②消费交付说明 | S:原始字符串输入；可信授权由受控调用层提供，本地模型通过不证明真实授权
 README.md[SQ4T]: F:按使用接线与历史验证分类索引智能体文档 | R:code:apps/agents/README.md,code:docs/README.md | A:智能体文档导航 | S:带日期的审查与验证只代表当时版本，不能作为当前部署、权限或端到端通过的证明
-目录结构规约.md[SQ6M]: F:规定 apps/agents 目录按功能模块划分并给出新增能力与禁止项判据 | R:code:apps/agents/src/fridge_agents/planning/README.md,code:apps/agents/src/fridge_agents/night/runner.py | A:目录规约 | S:禁止 agentN 或按人编号目录，一条命令可跑的能力用 python -m 或 project.scripts；可执行脚本不放 examples；第 6 节登记的未收口项不代表已完成
+目录结构规约.md[SQ6T]: F:规定智能体按功能模块归档及新增目录和对外契约的边界 | R:code:apps/agents/src/fridge_agents/planning/README.md | A:目录规约 | S:③④⑤算法统一归planning，顶层night仅保留批处理入口；禁止编号目录与重复实现；第六节未收口项不能当已完成
 菜谱RAG接入方式.md[SA5S]: F:说明 agent2 通过授权检索服务查询菜谱 | R:code:apps/RAG/recipe_rag/api.py,code:apps/RAG/recipe_rag/models.py | A:agent2 接入说明 | S:云端回环不能访问本机服务；重排成功时命中按重排分排序而 score 仍是余弦，文中分数排序说明与当前实现有差异
 营养参考库字段提案.md[SA5T]: F:说明已确认营养目录基准、来源及 Milvus 接入 | R:code:apps/agents/data/nutrition/fridge-common.catalog.json | A:营养参考接入指南 | S:每 100 克可食部；来源缺值保留空，具体商品以包装为依据；迁移后命令在 apps/RAG 下执行
 
@@ -79,6 +79,8 @@ nutrition_choice_files.py[XA5T]: F:提供工作区内 discover/select 文件操�
 run_edge_vision.py[TH6S]: F:校验事件包并可选重放历史视觉响应 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py | A:main | S:仅离线；可信绑定显式传入，输出临时目录整体发布；受理与入库标记始终为否
 setup_subagents.ps1[OV5T]: F:用工作区 Python 安装锁定依赖及 editable 子图包 | R:code:apps/agents/requirements.lock.txt | A:PowerShell 安装 | S:默认使用 apps/agents/.venv 并允许 -Python 覆盖；缓存留工作区，安装失败立即停止
 vision_contract_practice.py[TQ3T]: F:演示 R01 正常绑定与错误事件拒绝 | R:code:packages/bridge-contracts/src/fridge_bridge/vision.py | A:练习脚本 | S:只读取 fixture，不调用模型
+check_single_image_vision.py[TH5T]: F:通过正式单图入口离线复跑固定输入并核对阶段、状态及调用次数 | R:code:apps/agents/src/fridge_agents/vision/graph.py | A:main; --case; --output | S:Provider仅固定响应或注入故障；输出独占新建，故障符合预期才通过，报告不证明真实服务
+demo_auxiliary_vision.py[TH6M]: F:校验合成辅助帧并对照双图观察与单图回退 | R:code:apps/agents/src/fridge_agents/vision/edge_adapter.py,code:apps/agents/src/fridge_agents/vision/mapping.py | A:build_report; main | S:同事件轨迹和物体及连续性均须匹配，实图限长解码并核摘要；辅助失败保留单图回退，双图不输出正式R01；报告只新建
 
 ===/<repository>/apps/agents/src/fridge_agents/===
 __init__.py[LA2T]: F:声明智能体包及版本 | R:- | A:fridge_agents | S:-
@@ -120,7 +122,7 @@ meal.py[AW8M]: F:编排④互斥并行或上下文依赖检索并汇合规划 | 
 review.py[AW8M]: F:构建保存草稿、规则判定、独立复核及一次修订图 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py | A:build_review_graph | S:全程绑定提案版本哈希；复核调用身份独立且批准项不超规则合格集合；修订同提案加一版本，最多一次；ready不代表用户确认
 runtime.py[AR8M]: F:提供对话回合重放、补答恢复、复核和夜间调用层 | R:code:apps/agents/src/fridge_agents/orchestration/main.py,code:apps/agents/src/fridge_agents/orchestration/graph.py | A:AgentRuntime | S:同请求异内容拒绝；执行期限阻止新运行；夜间未知提交保留推测并对账，过期仅走只读reconcile；默认内存checkpoint及进程锁不能代替业务租约
 tools.py[IA7S]: F:将①②子图及③④⑤处理函数绑定内部工具 | R:code:apps/agents/src/fridge_agents/analysis/graph.py,code:apps/agents/src/fridge_agents/vision/graph.py | A:build_orchestration_tools | S:未注入能力显式未启用；草稿类型与节点匹配，night证据不能超授权批次；图内 DTO不赋业务写权限
-preferences.py[KA8L]: F:按夜间授权证据聚合成熟度与偏好推测并构造处理器 | R:code:packages/bridge-contracts/src/fridge_bridge/runtime.py,code:apps/agents/src/fridge_agents/orchestration/tools.py | A:aggregate_preferences; build_night_handler; night_adapter | S:证据正文须绑定请求批次、上下文、画像版本和全部引用；接受仅为弱证据，失效墓碑阻止复活；零参入口未配置 provider 时禁用，commit 和 reconcile 未接线
+preferences.py[LA5T]: F:兼容重导出迁入planning的夜间偏好模型与处理器 | R:code:apps/agents/src/fridge_agents/planning/night/preferences.py | A:既有preferences导入路径 | S:此文件不再拥有算法或第二套配置实现，旧导入与新入口共用相同对象
 
 ===/<repository>/apps/agents/src/fridge_agents/vision/===
 __init__.py[LA1T]: F:声明视觉子智能体包 | R:- | A:vision | S:-
@@ -788,7 +790,7 @@ script.py.mako[XV4T]: F:生成relay独立修订与升降级模板 | R:- | A:Alem
 README.md[SG4T]: F:规定附件来源索引及脱敏样本归属 | R:code:CONTRIBUTING.md | A:store说明 | S:不存私图签名备份真实资料，仍走分支PR
 
 ===/<repository>/docs/===
-README.md[SG5T]: F:按任务导航需求、接口、视觉交接、部署与认知索引 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:文档导航 | S:Web 统计以 27 路径 29 操作为准，旧的 24 路径 26 操作是当轮口径；文档与预留字段不证明真实链路验收
+README.md[SG5T]: F:按任务导航需求、接口、视觉、C接线联验及部署认知文档 | R:code:docs/协作/智能体/交付/C_接线联验_20261203/README.md | A:仓库文档导航 | S:27路径29操作为带日期Web基线；文档、图内实现、分支合入和真实部署分别留证，预留不代表可调用
 
 ===/<repository>/docs/协作/===
 BC开发交接与MCP接入说明.md[SG7S]: F:统一开发入口共享契约工具角色及可信交接 | R:code:packages/bridge-contracts/README.md,code:apps/agents/scripts/check_handoff.py | A:共享交接说明 | S:fixture不证云地联通，模型不接身份凭据；未知写入原操作对账，旧租约仅对账；固定视图发布由后端核，推理在事务外
@@ -796,7 +798,7 @@ GitHub操作指南_三人协作.md[SG6L]: F:指导三人以Desktop或CLI完成�
 
 ===/<repository>/docs/协作/智能体/===
 B_识图与食品分析.md[SA6T]: F:交接 B 的单帧识图、食品分析及 MVP 前后工作 | R:code:apps/agents/README.md,code:docs/协作/食品分析/字段冻结补充.md | A:B 功能交接 | S:首轮 MVP 优先现有能力，标签证据与分类扩展按测试结果后排；②两位 HALF_UP 与 T06 四位 HALF_EVEN 分别从原值计算，真实发布由 A 接可信授权事务
-C_画像菜谱与夜间学习.md[SA6T]: F:规划C画像菜谱独立复核与夜间子图交付 | R:code:docs/方案/智能体功能需求.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:C功能交接 | S:11月16尚未开工不外推今日；默认目标空，先可行再排序；night同运行时，T07归A
+C_画像菜谱与夜间学习.md[SA6T]: F:交接C画像、菜谱、独立复核和夜间学习的职责与接口依赖 | R:code:docs/方案/智能体功能需求.md,code:apps/agents/src/fridge_agents/planning/audit/README.md | A:C功能交接 | S:③④⑤归planning并共用运行时；T07与正式确认归A，默认目标留空；带日期首轮交付不能外推真实联验完成
 
 ===/<repository>/docs/协作/食品分析/交付/20261115/===
 README.md[SA5T]: F:记录十一月十五日B候选整合、证据选择及边缘适配的离线验证 | R:code:docs/协作/食品分析/交付/verify_local_pipeline.py | A:B候选交付导航 | S:历史PR与提交不等于当前合并状态；内存归档、合成Provider和目录审计不证明真实发布，food_id与营养record_id不可混用
@@ -818,6 +820,7 @@ RAG_P0-2_P0-3_方案与实验.md[SQ6M]: F:记录菜谱检索卡、两阶段重�
 RAG检索质量评估与改进方案.md[SQ6M]: F:记录菜谱检索基线评估、库外探针及分批改进建议 | R:code:apps/RAG/eval/README.md,code:docs/审查/RAG_P0-2_P0-3_方案与实验.md | A:2026-11-23 RAG 质量审查 | S:24 题由源菜谱生成且生成与判官同模型，分数不代表线上质量；适配器路径已改为 orchestration/transport/adapters.py
 夜间偏好复核与契约提案_20261122.md[SQ5T]: F:汇总结论⑤的两轮复核问题、修复分支与拟议契约字段 | R:code:docs/接口规范/跨业务通信契约_v0.2.md,code:apps/agents/src/fridge_agents/orchestration/preferences.py | A:2026-11-24 审查记录 | S:拟议字段未决策前不改契约与机器 Schema；修复在分支 feat/a-agentarts-deploy-20261121，合入前不能当主干状态
 实现完整性与多智能体架构审查_20261119.md[SQ6M]: F:记录需求条目到实现与测试的覆盖矩阵及缺口清单 | R:code:docs/方案/智能体功能需求.md | A:2026-11-19 实现审查 | S:矩阵描述的是当时版本，勾选不等于当前已实现；P 级建议与缺陷须区分，修订前先核当前源码
+C交付复审_20261203.md[SQ6T]: F:记录C交付五项确定性边界修复、独立复审和后续接线答复 | R:code:docs/协作/智能体/交付/C_接线联验_20261203/README.md | A:2026-12-03复审记录 | S:957通过3跳过绑定整合版本，失败轮不计；wheel包外是固定场景；全仓文档仍14旧错，真实模型、Tavily、PG、T07与发布未验收
 
 ===/<repository>/docs/开发/===
 AgentArts高代码部署与云地联动.md[SO7S]: F:规定高代码运行时、业务中转 connector 边界和三链路部署验证步骤 | R:code:apps/agents/README.md,code:docs/接口规范/跨业务通信契约_v0.2.md | A:高代码部署指南 | S:Agent 不直连业务库，浏览器不持云凭据；本文是步骤与边界，部署结果见上云部署记录；离线测试和虚线规划不证明云地联通；未知写入复用原标识对账
@@ -848,7 +851,7 @@ README.md[SG5T]: F:导航四分区总图和用户相机定时三个入口的源�
 智能冰箱_相机取流入口.mmd[SH6T]: F:描绘持续取流、物体归并、单图识别及业务应用的目标路径 | R:code:docs/架构/README.md | A:设备入口图源码 | S:非人体移动物体跨帧归并，每事件一次初始识图；未知走原事件人工补充，迟到结果不覆盖人工修正；OBS仍规划
 
 ===/<repository>/docs/认知/===
-AOCI试用索引.md[SG4T]: F:保存带日期和有限证据范围的人工系统地图 | R:code:docs/认知/README.md,code:apps/agents/deploy/termux/night_local/core.py | A:试用认知索引 | S:人工地图不替代正式 Whole-Index；PR 合入、合成测试、真实接线与部署验收分别判断；#57/#53/#51 后的实测只代表离线，正式状态以工具为准
+AOCI试用索引.md[SG4T]: F:维护有限范围人工系统地图及C复审和下一轮联验入口 | R:code:docs/认知/README.md,code:docs/审查/C交付复审_20261203.md | A:人工认知导航 | S:不能替代正式Whole-Index或声明实时verify通过；历史回归、合入与真实部署验收分别判断
 README.md[SG6T]: F:说明正式 AOCI 资产、维护流程及本机结构证据环境 | R:code:AGENTS.md | A:AOCI 使用导航 | S:仓库根为正式治理位置，AOCI 目录为交付副本；production 范围只逐项索引 index 角色，Doctor 不证明全量验收；本机 5434 只读结构证据不证明业务 API 连通
 
 ===/<repository>/packages/bridge-contracts/===
@@ -894,7 +897,7 @@ pyproject.toml[FV5T]: F:声明 Termux 夜间纯聚合包的构建和运行依赖
 ===/<repository>/apps/agents/deploy/termux/night_local/===
 __init__.py[LA1T]: F:声明手机端纯偏好聚合包 | R:code:apps/agents/deploy/termux/night_local/core.py | A:night_local 包 | S:不含模型和 LangGraph 运行时
 cli.py[EA5T]: F:从文件读取夜间证据批并输出本地聚合结果 | R:code:apps/agents/deploy/termux/night_local/core.py | A:python -m night_local.cli --batch 输入 --out 输出 | S:数值以十进制字符串输出；直接覆盖输出文件，不访问数据库或云端
-core.py[KA8M]: F:在手机端按有效日、证据强弱与一致性聚合结构化偏好候选 | R:code:apps/agents/src/fridge_agents/orchestration/preferences.py,code:packages/bridge-contracts/src/fridge_bridge/contracts.py | A:aggregate_preferences; NightEvidenceBatch; PreferenceConfig | S:窗口最长31天且证据必须在窗口内；接受为弱证据，默认不足7有效自然日降权，失效墓碑不得复活；不提取文本或写回，算法须与云端保持一致
+core.py[KA8M]: F:在手机端按有效日、证据强弱与一致性聚合结构化偏好候选 | R:code:apps/agents/src/fridge_agents/planning/night/preferences.py | A:aggregate_preferences; NightEvidenceBatch; PreferenceConfig | S:接受量再多也须有支持当前候选的强证据；按家庭自然日去重，不足七日降权，撤销墓碑阻止复活；仅纯聚合且须与云端一致
 
 ===/<repository>/apps/agents/src/fridge_agents/deploy/===
 __init__.py[LA1T]: F:声明 AgentArts 部署装配包 | R:- | A:fridge_agents.deploy | S:不代替识图分析及编排业务实现
@@ -999,23 +1002,91 @@ agentarts.py[EA7T]: F:将 AgentArts SDK 入口分发到运行时五类操作 | R
 serve.py[EV5T]: F:装配环境指定的工厂并启动 AgentArts 应用 | R:code:apps/agents/src/fridge_agents/orchestration/transport/agentarts.py | A:main | S:工厂必须返回 runtime 与 authorize，环境值为模块:函数；未配置时直接失败而不是默认放行
 
 ===/<repository>/apps/agents/src/fridge_agents/planning/===
-README.md[SA5S]: F:说明③④与独立复核首轮交付的运行方式、接入点与已知限制 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py,code:apps/agents/src/fridge_agents/planning/reviewer.py | A:planning 交付导航 | S:默认运行时未装配本模块，角色视图仅重放固定样例；c_planning 与 recipe_facts 是图内 DTO 不是冻结公共契约；A 须显式接线 apply_current_conditions 与独立 review 身份
+README.md[SA6S]: F:导航③访谈、④多路径规划与独立复核、⑤提取聚合的交付和接入边界 | R:code:apps/agents/src/fridge_agents/planning/audit/acceptance/README.md,code:apps/agents/src/fridge_agents/planning/interview.md | A:planning交付导航 | S:默认工厂未装配新能力；图内条件和ExtensionResult不等于公共契约；固定替身通过不证明授权工具、业务确认或部署
 VALIDATION.md[SQ4T]: F:记录③④与复核首轮的验证范围、实跑数字与未验证项 | R:code:apps/agents/src/fridge_agents/planning/README.md | A:2026-11-24 验证记录 | S:真实模型、RAG、MCP/T04/T05/W11、数据库与 AgentArts 均未执行；3 项因可选 SDK 未装跳过；合并前后的回归数字须区分
 __init__.py[LA1T]: F:声明③④与独立复核模块包 | R:- | A:fridge_agents.planning | S:-
 demo.py[TA5S]: F:以固定样例重放③④草稿与独立复核并支持 --role 单角色视图 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py,code:apps/agents/src/fridge_agents/orchestration/review.py | A:python -m fridge_agents.planning.demo --role health|meal | S:所有模型、保存、T04/T05 均为内存替身，不调用真实服务也不写库；external_requests 与 user_confirmed 是固定值而非实测计数；仅仓库内运行时才默认取 examples 样例
 entrypoints.py[EA4T]: F:构造单角色离线视图供 demo --role 复用 | R:code:apps/agents/src/fridge_agents/planning/demo.py | A:build_role_output; run_role | S:输出顶层键为 role，不再使用 agentN 命名；只做视图裁剪，不新增模型调用或写库
-health.py[DA7M]: F:提取③健康画像的当次条件与长期变更草稿 | R:code:apps/agents/src/fridge_agents/planning/models.py,code:apps/agents/src/fridge_agents/planning/skills.py | A:HealthHandler; plan | S:逐字段须有用户明确原话；当次条件与长期变更分离，长期变更绑定画像版本待确认；清空须有明确依据，数值目标不得默认生成；模型失败脱敏并返回错误
-meal.py[DA7M]: F:按可信条件过滤候选并软排序生成④建议 | R:code:apps/agents/src/fridge_agents/orchestration/meal.py,code:apps/agents/src/fridge_agents/planning/models.py | A:MealPlanner; RankingPolicy | S:禁忌、厨具、时间、份量与库存为硬条件；临期、偏好、历史、多样性与耗时只参与软排序；不以余弦覆盖 RAG 重排顺序；lot_id 必须真实，补购项单列；营养缺依据保持未知
-models.py[DA5S]: F:定义③④与复核的图内 DTO 及结构化模型适配 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py | A:HealthExtraction; PlanningResult; ReviewAssessment | S:这些是图内 DTO，不是已冻结公共字段；禁止额外字段，未接入的维生素目标直接拒绝
-reviewer.py[DA6S]: F:独立复核草稿的版本、来源、做法与逐选项语义 | R:code:apps/agents/src/fridge_agents/planning/models.py | A:IndependentReviewer | S:校验独立 invocation、任务、上下文、期限、版本与 hash；库存、来源、做法不符或模型失败一律拒绝；推荐项未通过核验即判整体未通过；不写库也不替用户确认
-skills.py[FA4T]: F:按白名单加载三份节点指令 | R:code:apps/agents/src/fridge_agents/planning/instructions/meal-draft/SKILL.md | A:load_skill | S:只允许白名单名称，路径限制在 instructions 目录内
+health.py[DA7M]: F:提取单轮明确画像变更与本次用餐条件并生成待确认草稿 | R:code:apps/agents/src/fridge_agents/planning/evidence.py,code:apps/agents/src/fridge_agents/planning/models.py | A:HealthHandler; plan | S:原话超2000字先补问不截断；数字须完整等值、清空须明确非否定；当次条件不进长期变更，推测缺引用先补问，绑定当前画像版本
+meal.py[DA7M]: F:按可信库存画像与制作条件硬筛并稳定排序生成常规菜谱草稿 | R:code:apps/agents/src/fridge_agents/planning/meal_evidence.py,code:apps/agents/src/fridge_agents/planning/models.py | A:MealPlanner; parse_amount | S:每轮建FEFO索引，常备不绕过同名库存；指定批次不可替换，旧new亦核②熟菜证据；库存组先于补购、明确偏好先于历史；不盖RAG同分顺序，营养未知
+models.py[DA6S]: F:定义图内画像提取、用餐条件、历史成熟度和结构化模型适配 | R:code:apps/agents/src/fridge_agents/planning/meal_evidence.py | A:HealthExtraction; MealConditions; RankingPolicy; LangChainStructuredModel | S:不是公共DTO；人数器具和制作事实须可信提供，补购默认禁用；有效推测须由调用层筛选，未接维生素目标拒绝
+reviewer.py[DA7M]: F:独立核对单轮画像与常规菜谱草稿的版本、证据和逐选项语义 | R:code:apps/agents/src/fridge_agents/planning/evidence.py,code:apps/agents/src/fridge_agents/planning/meal.py | A:IndependentReviewer | S:独立身份和当前版本摘要必须一致；完整数字与非否定清空单独核验，模型前后核期限；只发送相关最小证据，推荐项失败阻断整体，不代用户确认
+skills.py[FA4T]: F:按八项节点名白名单加载随包交付的规划指令 | R:code:apps/agents/src/fridge_agents/planning/instructions/meal-draft/SKILL.md | A:load_skill | S:路径锚定包内instructions，不接受外部路径或未列名节点
 turn.py[DA4T]: F:把③产生的当次条件并入④的图内输入 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/meal.py | A:apply_current_conditions | S:只合并当次条件，长期变更须待确认后才写画像；调用方须保证条件来源可信
+evidence.py[DA6T]: F:核验画像原话中的完整数字、明确清空与明确纠正依据 | R:code:apps/agents/src/fridge_agents/planning/health.py,code:apps/agents/src/fridge_agents/planning/interview.py | A:numeric_quote_contains; explicit_clear; explicit_correction | S:数值按完整token十进制等值比较；否定清空不授权清空，恢复与接收共用纠正门禁
+generated_review.py[AW8M]: F:独立核验生成候选并编排保存、规则复核及一次修订 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py,code:apps/agents/src/fridge_agents/planning/meal_evidence.py | A:GeneratedMealReviewer; review_generated | S:先核身份期限再调用复核；绑定确切快照和当前事实，通过集不得超规则集，推荐被拒即阻断；同提案至多一次新版本新摘要修订，摘要不兼容旧公共提案
+intent.py[AA6T]: F:以结构化意图回调选择咨询、画像、菜谱或混合请求路径 | R:code:apps/agents/src/fridge_agents/orchestration/main.py | A:PlanningIntentRouter; PlanningIntent | S:混合固定health后meal，澄清转health；引用须在当前query，模型前后核期限，未自动启用主图默认路由
+intent_cases.fixture.json[TA3T]: F:保存九条人工标注的身体自述、健康咨询及混合意图样例 | R:code:apps/agents/src/fridge_agents/planning/intent.py | A:意图回调测试输入 | S:人工标签与固定响应不代表真实模型识别准确率
+interview.md[SA5T]: F:说明③纯JSON多轮访谈、确定性总结与主图接入责任 | R:code:apps/agents/src/fridge_agents/planning/interview.py | A:③访谈首阶段交付 | S:多轮输出不能伪装单轮HealthPayload；已有checkpoint恢复不证明崩溃窗口恰好一次计费，真实HITL和授权重读归A
+interview.py[AW8L]: F:管理逐消息访谈账本、范围确认、画像刷新与可重建总结预览 | R:code:apps/agents/src/fridge_agents/planning/evidence.py,code:apps/agents/src/fridge_agents/planning/skills.py | A:HealthInterview.advance; refresh; InterviewState; summarize | S:版本严格接受0且拒旧回合；恢复重验原话、明确替代和预览，刷新保留回执并阻断冲突；简短确认只绑当前范围问题，当次条件逐轮清除；主图独占等待，输出不具公共提交资格
+meal_demo.py[TA5M]: F:用八组固定场景演示常规、复热、改造、搜索失败与生成复核 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py,code:apps/agents/src/fridge_agents/planning/generated_review.py | A:run_demo; main; --scenario | S:模型、②、制作检查、搜索和规则全部替身；计数仅模拟调用，未用真实模型、未确认或写库，扩展结果仍是内部DTO
+meal_evidence.py[DA8M]: F:定义生成候选、逐步骤来源、制作核验及复核快照并校验剩菜适用性 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py | A:CandidateDraft; LeftoverEvidence; PreparationCheck; ExtensionResult | S:所有剩菜模式核当前批次版本摘要与原保存史；②拒绝优先，conditional_storage不单独证明制作安全；来源摘要用共享JSON digest，新增模型步骤必须实验且不能借来源，输出不具公共提交资格
+meal_examples.fixture.json[TA3T]: F:提供④多场景演示共用的固定请求、库存条件与菜谱来源 | R:code:apps/agents/src/fridge_agents/planning/meal_demo.py | A:offline_fixture输入 | S:固定时钟及example.org来源为合成资料，不能作生产兜底
+meal_extensions.py[AW8L]: F:编排常规保留与生成扩展并对new、reheat、remix统一硬筛和排序 | R:code:apps/agents/src/fridge_agents/planning/meal_evidence.py,code:apps/agents/src/fridge_agents/planning/web_recipes.py | A:MealExtensionPlanner; MealPlanningWorkflow; candidate_issues | S:先缺项和硬失败后生成与制作端口；端口缺失不批准；复热不能藏追加材料，实验不放宽限制；同输入复用生成回执，搜索故障保留旧可行方案，未知营养为空
+web_recipes.py[IR8M]: F:提供只读搜索提取窄端口及可恢复的任务累计预算和来源账本 | R:code:apps/agents/src/fridge_agents/planning/meal_evidence.py | A:WebExplorer.expand; WebLedger; WebRecipePort | S:先存预算和稳定操作再调用，pending未知不重发；输入版绑定摘要，缓存来源须与本轮Search及Extract完成回执完全一致；默认2搜5提，缺端口禁用，DNS重定向仍由真实适配器核验
 
 ===/<repository>/apps/agents/src/fridge_agents/planning/instructions/household-profile-draft/===
 SKILL.md[FA3T]: F:约束③画像草稿节点的提取范围与输出格式 | R:code:apps/agents/src/fridge_agents/planning/health.py | A:load_skill | S:只允许引用本轮用户原话或明确画像，禁止补全缺失数值
 
 ===/<repository>/apps/agents/src/fridge_agents/planning/instructions/meal-draft/===
-SKILL.md[FA3T]: F:约束④饮食建议节点的候选筛选与输出格式 | R:code:apps/agents/src/fridge_agents/planning/meal.py | A:load_skill | S:只使用可信条件与已检索候选，不得虚构库存、营养或来源
+SKILL.md[FA4T]: F:约束常规菜谱硬筛、来源保留及可信偏好软排序 | R:code:apps/agents/src/fridge_agents/planning/meal.py | A:load_skill | S:常备声明不覆盖同名库存过期或未知量；补购分组后明确偏好优先，不改RAG同分顺序
 
 ===/<repository>/apps/agents/src/fridge_agents/planning/instructions/proposal-review/===
-SKILL.md[FA3T]: F:约束独立复核节点的逐选项核验与判据 | R:code:apps/agents/src/fridge_agents/planning/reviewer.py | A:load_skill | S:只放行核实通过的选项，不得替用户确认也不得写库
+SKILL.md[FA4T]: F:约束独立复核的逐选项核验、最小输入和拒绝判据 | R:code:apps/agents/src/fridge_agents/planning/reviewer.py | A:load_skill | S:完整数字引用且模型后重核期限；不发送无关候选历史，不代用户确认，新版本须重跑规则复核
+
+===/<repository>/apps/agents/examples/auxiliary_vision/===
+README.md[SH5T]: F:说明主图辅助图的合成对照及干净检出复跑方法 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:辅助图离线演示导航 | S:双图仅演示观察，不输出正式R01；真实识别、后端受理及库存写入均未验证
+example-conflicting_identity.json[TH3S]: F:保存同轨换件辅助图被拒后单主图回退的合成输入输出 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:conflicting_identity对照 | S:同track不证明同件；回退仍为不确定且数量未知
+example-primary_only.json[TH3S]: F:保存单主图固定不确定响应和R01映射的完整合成对照 | R:code:apps/agents/examples/auxiliary_vision/sample.json | A:primary_only对照 | S:模型受理与入库标志均为否，食品数量保持未知
+example-primary_with_auxiliary.json[TH3S]: F:保存同件双图固定识别可乐及实际引用辅助帧的合成对照 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:primary_with_auxiliary对照 | S:双图r01_test_output为空；具名仍有分类和数量缺口
+sample.json[TH4T]: F:配置合成主辅图、换件断档标注及两组固定识别响应 | R:code:apps/agents/scripts/demo_auxiliary_vision.py | A:辅助图演示输入 | S:主辅图同事件同件标注与图片摘要一并核对；响应为固定替身，数量未知
+
+===/<repository>/apps/agents/examples/auxiliary_vision/packet/===
+metadata.json[TH3T]: F:提供主图合成单裁图事件的运动与帧摘要清单 | R:code:apps/agents/examples/auxiliary_vision/packet/source.json | A:演示edge元数据 | S:synthetic版本和固定时刻不能证明真实运动受理
+source.json[TH3T]: F:绑定合成主图的原帧摘要、裁剪坐标与轨迹帧号 | R:code:apps/agents/examples/auxiliary_vision/packet/metadata.json | A:演示裁图来源 | S:extras为合成同件依据，不是生产授权或运动证明
+
+===/<repository>/apps/agents/examples/single_image_vision/===
+README.md[SH4T]: F:说明单图识别四组完整离线样例和报告核验方法 | R:code:apps/agents/scripts/check_single_image_vision.py | A:①单图联验指南 | S:预期故障出现即可通过用例；不代表真实模型、受理或入库
+cases.json[TH4S]: F:定义成功、不确定、坏图与模型超时的单图输入及Provider行为 | R:code:apps/agents/scripts/check_single_image_vision.py | A:单图fixture集合 | S:图片与请求摘要绑定；坏图应在Provider前拒绝，超时为注入故障
+expected-output.json[TH4S]: F:保存四组单图样例的R01、内部观察、错误与轨迹预期 | R:code:apps/agents/examples/single_image_vision/cases.json | A:单图结果对照 | S:西红柿保留原名并规范为番茄；不确定名称数量为空，失败无R01
+
+===/<repository>/apps/agents/src/fridge_agents/planning/audit/===
+README.md[SQ5T]: F:核对C需求覆盖、合成性能证据与A/B真实接线依赖 | R:code:apps/agents/src/fridge_agents/planning/audit/benchmark.py | A:2026-11-24核查矩阵 | S:787项与5.66倍为历史离线口径，基准未含网络；推测撤销、真实端口和发布未由该记录验收
+benchmark.py[TQ5T]: F:以相同千批库存和五十候选对照当前与指定Git版本规划性能及提案摘要 | R:code:apps/agents/src/fridge_agents/planning/meal.py | A:main; --root; --baseline | S:会执行指定Git历史源码，仅供已审核仓库；一次预热后十五轮中位数，不含外部服务且只证明该输入等价
+meal_extensions.md[SA6S]: F:交接④复热、改造、搜索探索、制作核验及新版独立复核的实现和依赖 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py,code:apps/agents/src/fridge_agents/planning/web_recipes.py | A:④扩展交付指南 | S:ExtensionResult摘要不能当旧ProposalCreate哈希；制作端口未接不放行；887项为历史离线记录，实验评价事务和真实平台未验收
+
+===/<repository>/apps/agents/src/fridge_agents/planning/audit/acceptance/===
+README.md[SQ6T]: F:按A交接逐项区分③④⑤图内实现、离线证据和未闭环依赖 | R:code:apps/agents/tests/test_c_acceptance_audit.py | A:2026-12-03验收矩阵 | S:924通过3跳过绑定C该轮，人工意图样例不是真实模型准确率；主图、正式DTO、实验事务与生产恢复仍需A/B联验
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/diet-health-interview/===
+SKILL.md[FA4T]: F:约束饮食健康访谈逐轮提问、原话证据和适用范围 | R:code:apps/agents/src/fridge_agents/planning/interview.py | A:load_skill | S:个人自述不扩为家庭病史；默认数值留空，咨询无需建档，模型不等待或写库
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/leftover-remix/===
+SKILL.md[FA4T]: F:指导以整体熟菜批次及追加材料构造剩菜改造候选 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py | A:load_skill | S:改名混合不重置保存时间；整菜不拆库存重复分配，实验标志独立于remix模式
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/meal-exploration/===
+SKILL.md[FA4T]: F:约束创新或覆盖不足时的搜索资料消费和实验候选生成 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py | A:load_skill | S:服务故障不触发覆盖兜底；网页不授工具权限，新增步骤标实验，真实好吃确认和转历史归后端
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/meal-reheat/===
+SKILL.md[FA4T]: F:约束整体熟菜的复热候选与逐步骤来源标记 | R:code:apps/agents/src/fridge_agents/planning/meal_extensions.py | A:load_skill | S:只输出reheat且不加材料或重置保存史；②与精确制作核验不足不能放行
+
+===/<repository>/apps/agents/src/fridge_agents/planning/instructions/profile-summary/===
+SKILL.md[FA4T]: F:约束跨轮画像账本整理、变更预览与证据绑定 | R:code:apps/agents/src/fridge_agents/planning/interview.py | A:load_skill | S:未提字段保留原值；个人自述不转家庭病史，摘要可重建而不成为新证据，不代复核或写库
+
+===/<repository>/apps/agents/src/fridge_agents/planning/night/===
+README.md[SA5T]: F:说明⑤独立night入口、文本提取、聚合配置及A侧写回依赖 | R:code:apps/agents/src/fridge_agents/planning/night/preferences.py,code:apps/agents/src/fridge_agents/planning/night/extraction.py | A:⑤接入导航 | S:显式注入授权证据及模型，无配置不启用；接受仅弱证据，T07与跨批墓碑、调度归A，演示不代表线上验收
+VALIDATION.md[SQ4T]: F:记录⑤文本提取和包外离线回归的历史证据与未验收范围 | R:code:apps/agents/src/fridge_agents/planning/night/README.md | A:2026-11-24验证记录 | S:768通过3跳过为该轮历史；合成模型不证明AgentArts权限、PG调度或T07，C未伪造AOCI维护收据
+__init__.py[LA2T]: F:导出⑤夜间处理器构建和环境适配入口 | R:code:apps/agents/src/fridge_agents/planning/night/preferences.py | A:build_night_handler; night_adapter | S:-
+__main__.py[EA3T]: F:提供⑤六类固定证据场景的离线模块命令 | R:code:apps/agents/src/fridge_agents/planning/night/demo.py | A:python -m fridge_agents.planning.night | S:默认使用包内fixture，不调用真实模型或数据库
+demo.py[TA4S]: F:以固定时钟与模型响应演示偏好提取、无变更、撤销冲突与同日重放 | R:code:apps/agents/src/fridge_agents/planning/night/extraction.py | A:run_fixture | S:只接受offline_fixture；replay为纯提取等价，不证明业务提交恰好一次，外部请求0是演示声明
+example.fixture.json[TA3S]: F:提供七个自然日的合成评价、授权请求绑定和逐字模型提取响应 | R:code:apps/agents/src/fridge_agents/planning/night/demo.py | A:night离线输入 | S:固定时钟与虚构证据，仅供流程复跑，不能充当当前业务事实
+extraction.py[IA7S]: F:将最小反馈文本交结构化模型并验证逐字引用和当前证据身份 | R:code:apps/agents/src/fridge_agents/planning/night/preferences.py,code:apps/agents/src/fridge_agents/planning/night/instructions/preference-evidence/SKILL.md | A:NightTextExtractor; TextExtraction | S:最多100条输入，空集不调用；只发送ID类型文本，quote属于原文且value属于quote，重复信号不增权；不创建业务状态或写回
+preferences.py[KA8L]: F:按授权夜间证据聚合有效日、强弱及一致性并构造待写回推测处理器 | R:code:packages/bridge-contracts/src/fridge_bridge/runtime.py,code:apps/agents/src/fridge_agents/orchestration/tools.py | A:aggregate_preferences; build_night_handler; night_adapter | S:批次作用域、画像版及引用全匹配，未来或失效证据拒绝；弱接受不能堆量替代当前候选强支持；固定家庭时差计日，墓碑阻复活；重验自定义模型输出并限量，commit/reconcile仍未接线
+
+===/<repository>/apps/agents/src/fridge_agents/planning/night/instructions/preference-evidence/===
+SKILL.md[FA4T]: F:约束⑤从有效反馈中逐字提取食物、餐时和烹饪偏好 | R:code:apps/agents/src/fridge_agents/planning/night/extraction.py | A:NightTextExtractor指令 | S:正文指令无权限；只输出三类偏好及引用，模糊否定留空，逐字可追溯不代表语义正确
+
+===/<repository>/docs/协作/智能体/交付/C_接线联验_20261203/===
+AI执行指令.md[SA6T]: F:给后续编码AI规定主图恢复、公共转换、真实端口及实验事务的实施顺序 | R:code:docs/协作/智能体/交付/C_接线联验_20261203/接口与验收.md | A:下一轮AI任务指令 | S:先核实际main与修复，独立分支继续；不可从原C头覆盖，fixture不得接生产，最终稳定才维护索引并交非作者审查
+README.md[SA6T]: F:交接C图内实现复审后的A/B/C接线任务、责任和证据出口 | R:code:docs/审查/C交付复审_20261203.md,code:docs/协作/智能体/交付/C_接线联验_20261203/接口与验收.md | A:C下一阶段交付包 | S:单家庭单冰箱；图中虚线均待接线，合并不证明真实链路；多轮来源和正式哈希必须保留，#51/#63/#65仍待业务验收
+接口与验收.md[SN7T]: F:列明多轮证据、范围、新候选及实验事务的字段绑定和真实验收场景 | R:code:packages/bridge-contracts/src/fridge_bridge/business.py | A:下一阶段接口冻结约束 | S:尚非启用Schema；画像0版与回合计数分开，正式payload重算哈希；缓存按done回执重建，实验明确好吃后幂等转历史，真实Trace逐场景留证
