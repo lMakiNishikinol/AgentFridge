@@ -16,6 +16,7 @@ from pydantic import AwareDatetime, Field, HttpUrl
 
 from fridge_agents.orchestration.meal import MealInput, RecipeSearchData
 from fridge_agents.orchestration.tools import PlanningResult
+from fridge_agents.planning.meal_evidence import leftover_issues
 from fridge_agents.planning.models import (
     MealConditions,
     RankingPolicy,
@@ -88,6 +89,16 @@ class MealPlanner:
             if len(lot_ids) != len(set(lot_ids)):
                 return failure("DUPLICATE_LOT", "库存快照包含重复批次")
             conditions = self.conditions(value)
+            available_ids = {
+                lot.lot_id
+                for lot in context.inventory
+                if lot.category != "unknown"
+                and (lot.expires_at is None or lot.expires_at > self.clock())
+            }
+            if set(conditions.required_lot_ids) - available_ids:
+                return failure(
+                    "REQUIRED_LOT_UNAVAILABLE", "指定批次不存在、不可用或已过期"
+                )
             if any(
                 item not in context.profile.inferred
                 for item in conditions.history.effective_inferences
@@ -250,6 +261,31 @@ class MealPlanner:
                 )
                 missing.extend(gaps)
                 if ingredients is None or gaps:
+                    continue
+                used = {
+                    ingredient.lot_id for ingredient in ingredients if ingredient.lot_id
+                }
+                if set(conditions.required_lot_ids) - used:
+                    continue
+                leftover_problems = [
+                    problem
+                    for lot in context.inventory
+                    if lot.lot_id in used and lot.category == "leftover"
+                    for problem in leftover_issues(
+                        lot,
+                        conditions.leftover_evidence.get(lot.lot_id),
+                        mode="new",
+                        value=value,
+                        context=context,
+                        now=now,
+                    )
+                ]
+                if leftover_problems:
+                    missing.extend(
+                        problem.code
+                        for problem in leftover_problems
+                        if problem.severity == "missing"
+                    )
                     continue
                 source = RecipeSource.model_validate(candidate.source)
                 reference = SourceRef(

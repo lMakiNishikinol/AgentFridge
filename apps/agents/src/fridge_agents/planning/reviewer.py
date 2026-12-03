@@ -125,8 +125,20 @@ class IndependentReviewer:
                             "conditions": self.planner.conditions(
                                 meal_input
                             ).model_dump(
-                                mode="json", exclude={"recipe_facts", "history"}
+                                mode="json",
+                                exclude={
+                                    "recipe_facts",
+                                    "history",
+                                    "leftover_evidence",
+                                },
                             ),
+                            "leftover_evidence": {
+                                lot_id: evidence.model_dump(mode="json")
+                                for lot_id, evidence in self.planner.conditions(
+                                    meal_input
+                                ).leftover_evidence.items()
+                                if lot_id in {i.lot_id for i in option.ingredients}
+                            },
                             "recipe_facts": self.planner.conditions(meal_input)
                             .recipe_facts[option.option_id]
                             .model_dump(mode="json"),

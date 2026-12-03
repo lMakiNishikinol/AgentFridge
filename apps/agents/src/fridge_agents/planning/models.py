@@ -8,6 +8,8 @@ from fridge_bridge.business import HealthChanges, InferredUpdate, Name, Text
 from fridge_bridge.contracts import DTO, ID
 from pydantic import Field, model_validator
 
+from fridge_agents.planning.meal_evidence import LeftoverEvidence
+
 
 class StructuredModel(Protocol):
     def __call__(self, schema: type[DTO], instruction: str, data: dict) -> DTO: ...
@@ -84,6 +86,10 @@ class RecipeFacts(DTO):
 
 
 class MealConditions(DTO):
+    required_lot_ids: list[ID] = Field(default_factory=list, max_length=100)
+    leftover_evidence: dict[ID, LeftoverEvidence] = Field(
+        default_factory=dict, max_length=100
+    )
     people: int | None = Field(default=None, ge=1, le=100, strict=True)
     available_equipment: list[Name] | None = Field(default=None, max_length=30)
     max_minutes: int | None = Field(default=None, ge=1, le=1440, strict=True)

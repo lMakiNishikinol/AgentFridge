@@ -1,6 +1,6 @@
 # C · ③④⑤与独立复核交付导航
 
-2026-12-02 按 A 的 #68 设计新增③访谈/内部总结的图内接口，见[第一阶段交付与边界](interview.md)。旧入口兼容，新访谈尚需 A 主图装配；④新模式/联网探索在后续阶段，不能把设计图计为实现。
+2026-12-02 新增③访谈/内部总结接口，见[第一阶段交付](interview.md)。2026-12-03 已实现④复热、剩菜改造、只读搜索探索与新版独立复核的图内工作流，见[④交付、运行及依赖](audit/meal_extensions.md)。旧入口兼容，生产主图及真实端口仍需 A/B 显式装配。
 
 Refs #51、#63、#65。③④首轮基于 main `829e46d`；本轮审计基于 `3acc11c`，说明版本 `c-planning-v2`。
 逐项覆盖、真实缺口及本轮验证见 [核查矩阵](audit/README.md)。
@@ -93,6 +93,8 @@ review = IndependentReviewer(
 | allow_shopping | 显式布尔值，缺省 false；缺料补购单列 |
 | recipe_facts | 菜谱 ID → 可信的 required_equipment/minutes/servings |
 | history | 已按家庭时区汇总的有效日期、偏好/近期菜谱 ID；effective_inferences 由可信调用层筛选，必须属于当前画像 |
+| required_lot_ids | 本轮明确指定的批次；不存在/过期不得偷偷换另一批 |
+| leftover_evidence | 可信②适配器按 lot 提供的当前适用证据；旧 new 也不可绕过剩菜门禁 |
 
 `recipe_facts`、家庭设置、有效历史目前缺少公共字段，正式接入须由 A/C 对齐。
 调用方必须核验来源、证据有效性和授权，不能直接采用模型生成的这组条件。
