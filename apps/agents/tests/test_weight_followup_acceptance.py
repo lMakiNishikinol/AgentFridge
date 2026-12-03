@@ -1,7 +1,9 @@
 """Offline acceptance of the item-scoped weight follow-up caller."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event, Lock
 from unittest.mock import Mock
 
 import pytest
@@ -9,6 +11,11 @@ import pytest
 from fridge_agents.analysis.graph import build_analysis_agent
 from fridge_agents.analysis.schemas import AnalysisInput, Catalog
 from fridge_agents.analysis.tools import build_catalog_tools
+from fridge_agents.analysis.weight_execution import (
+    WeightExecutionClaim,
+    WeightExecutionPending,
+    submit_weight_reply,
+)
 from fridge_agents.analysis.weight_followup import ItemScope, WeightAnswer, WeightFollowup
 from fridge_agents.orchestration.tools import build_orchestration_tools
 
@@ -169,3 +176,124 @@ def test_restoring_pre_reply_checkpoint_repeats_unrecorded_calculation(
     assert restored.submit(current.scope, "reply-1", answer, recalculate) == final
     assert recalculate.call_count == 2  # The pending checkpoint contains no completed receipt.
     assert agent.invoke.call_count == 4
+
+
+class JournalFixture:
+    """Atomic in-memory substitute for the caller's durable execution journal."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.records = {}
+
+    def claim(self, execution_id, request_digest):
+        with self.lock:
+            if execution_id in self.records:
+                return self.records[execution_id]
+            self.records[execution_id] = WeightExecutionClaim(request_digest, "in_progress")
+            return WeightExecutionClaim(request_digest, "claimed")
+
+    def complete(self, execution_id, request_digest, result):
+        with self.lock:
+            assert self.records[execution_id] == WeightExecutionClaim(request_digest, "in_progress")
+            self.records[execution_id] = WeightExecutionClaim(request_digest, "completed", result)
+
+
+def execution_callback(journal, recalculate):
+    def run(execution_id, scope, request):
+        assert journal.records[execution_id].state == "in_progress"
+        return recalculate(scope, request)
+
+    return run
+
+
+def test_old_pending_round_recovers_journal_result_without_recalculation(pending_items):
+    ((current, request, initial), (sibling, _, _)), recalculate, agent = pending_items
+    journal = JournalFixture()
+    execute = execution_callback(journal, recalculate)
+    answer = WeightAnswer(status="provided", weight_g="180")
+    final = submit_weight_reply(current, current.scope, "reply-1", answer, execute, journal)
+
+    restored = WeightFollowup(current.scope, request, initial)
+    assert restored.status == "waiting_for_weight"
+    assert submit_weight_reply(restored, current.scope, "reply-1", answer, execute, journal) == final
+    assert final.model_dump(mode="json")["nutrition_for_weight"]["energy_kcal"] == "180.00"
+    assert restored.status == "recalculated"
+    assert sibling.status == "waiting_for_weight"
+    recalculate.assert_called_once()
+    assert agent.invoke.call_count == 3
+
+
+@pytest.mark.parametrize("reply_id, grams", [("different-reply", "180"), ("reply-1", "200")])
+def test_execution_claim_rejects_conflicting_reply_after_restore(pending_items, reply_id, grams):
+    ((current, request, initial), _), recalculate, _ = pending_items
+    journal = JournalFixture()
+    execute = execution_callback(journal, recalculate)
+    submit_weight_reply(current, current.scope, "reply-1",
+                        WeightAnswer(status="provided", weight_g="180"), execute, journal)
+    restored = WeightFollowup(current.scope, request, initial)
+    with pytest.raises(ValueError, match="different reply or input"):
+        submit_weight_reply(restored, current.scope, reply_id,
+                            WeightAnswer(status="provided", weight_g=grams), execute, journal)
+    assert restored.status == "waiting_for_weight"
+    recalculate.assert_called_once()
+
+
+def test_concurrent_claim_invokes_the_analysis_graph_once(pending_items):
+    ((current, request, initial), _), recalculate, _ = pending_items
+    competing = WeightFollowup(current.scope, request, initial)
+    journal = JournalFixture()
+    execute = execution_callback(journal, recalculate)
+    answer = WeightAnswer(status="provided", weight_g="180")
+    started, finish = Event(), Event()
+
+    def delayed(execution_id, scope, request):
+        started.set()
+        assert finish.wait(timeout=10)
+        return execute(execution_id, scope, request)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(submit_weight_reply, current, current.scope, "reply-1", answer, delayed, journal)
+        try:
+            assert started.wait(timeout=10)
+            with pytest.raises(WeightExecutionPending):
+                submit_weight_reply(competing, competing.scope, "reply-1", answer, execute, journal)
+        finally:
+            finish.set()
+        expected = first.result(timeout=10)
+    assert submit_weight_reply(competing, competing.scope, "reply-1", answer, execute, journal) == expected
+    recalculate.assert_called_once()
+
+
+def test_result_save_failure_requires_reconciliation_before_retry(pending_items):
+    ((current, request, initial), _), recalculate, _ = pending_items
+    journal = JournalFixture()
+    execute = execution_callback(journal, recalculate)
+    answer = WeightAnswer(status="provided", weight_g="180")
+    completed = Mock(side_effect=OSError("synthetic journal write failure"))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(journal, "complete", completed)
+        with pytest.raises(OSError, match="write failure"):
+            submit_weight_reply(current, current.scope, "reply-1", answer, execute, journal)
+    restored = WeightFollowup(current.scope, request, initial)
+    with pytest.raises(WeightExecutionPending, match="pending reconciliation") as error:
+        submit_weight_reply(restored, current.scope, "reply-1", answer, execute, journal)
+    assert restored.status == "waiting_for_weight"
+    execution_id, request_digest, saved_result = completed.call_args.args
+    assert error.value.execution_id == execution_id
+
+    # Substitute for the caller recovering the already-computed result by execution ID.
+    journal.complete(execution_id, request_digest, saved_result)
+    assert submit_weight_reply(restored, current.scope, "reply-1", answer, execute, journal) == saved_result
+    assert restored.status == "recalculated"
+    recalculate.assert_called_once()
+
+
+def test_unknown_reply_does_not_claim_an_analysis_execution(pending_items):
+    ((current, _, initial), _), recalculate, _ = pending_items
+    journal = JournalFixture()
+    result = submit_weight_reply(current, current.scope, "reply-unknown",
+                                 WeightAnswer(status="unknown"), recalculate, journal)
+    assert result == initial
+    assert current.status == "ended_weight_unknown"
+    assert journal.records == {}
+    recalculate.assert_not_called()
