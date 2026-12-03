@@ -1,0 +1,106 @@
+{
+  "reviewed_sha": "2a7dc065bc60848a09e571d54d75afba935eca33",
+  "five_cases": {
+    "normal": {
+      "status": "ready",
+      "analysis_calls": 1
+    },
+    "skip": {
+      "status": null,
+      "analysis_calls": 0
+    },
+    "missing_weight": {
+      "status": "needs_input",
+      "analysis_calls": 1
+    },
+    "ambiguous": {
+      "status": "needs_input",
+      "analysis_calls": 1
+    },
+    "lookup_failure": {
+      "status": "error",
+      "analysis_calls": 1
+    }
+  },
+  "followups": {
+    "provided": {
+      "flow_status": "recalculated",
+      "result_status": "ready",
+      "analysis_calls": 2,
+      "reply_replay": {
+        "same_result": true,
+        "additional_analysis_calls": 0
+      }
+    },
+    "unknown": {
+      "flow_status": "ended_weight_unknown",
+      "result_status": "needs_input",
+      "analysis_calls": 1,
+      "reply_replay": null
+    }
+  },
+  "full_expected_json_match": true,
+  "scope": "offline fixture; process-local receipts only; no persistent worker/backend",
+  "date": "2026-12-03",
+  "pr": 70,
+  "pr_state_at_review": "open_draft",
+  "integrated_into_handoff": false,
+  "production_modules_changed": false,
+  "verification": "demo assertions plus complete parsed JSON comparison, not pytest count",
+  "source_bindings": [
+    {
+      "path": "apps/agents/examples/food_analysis_joint_demo.py",
+      "bytes": 6019,
+      "sha256": "f8497d367ffe41d274293acd44d976ddc619e1ea87dc87be04acc49dba47ae47"
+    },
+    {
+      "path": "apps/agents/examples/food_analysis_joint/README.md",
+      "bytes": 3343,
+      "sha256": "212fa49a415fff83cd34e0f8875bc9b79ca8cd5746fc039b6a62d5c0245796db"
+    },
+    {
+      "path": "apps/agents/examples/food_analysis_joint/input.json",
+      "bytes": 260,
+      "sha256": "25d31cb066240b3d48cb26f7d25456f26db52998a1ce745994ea8126e3f04ed8"
+    },
+    {
+      "path": "apps/agents/examples/food_analysis_joint/catalog.json",
+      "bytes": 1129,
+      "sha256": "6aba7605dbbc924b41f8ac5b937ca90e7f58979c86480ea84c77364e9e766835"
+    },
+    {
+      "path": "apps/agents/examples/food_analysis_joint/expected.json",
+      "bytes": 18517,
+      "sha256": "f7fde4ce34567bab6f62911c41e458f7ce6174aca8afd2c571b155e6604702d3"
+    },
+    {
+      "path": "apps/agents/src/fridge_agents/analysis/graph.py",
+      "bytes": 19529,
+      "sha256": "dca8eb4a43201c7eb78bf857f7ec9c8d8551ff92b4c857b8dfd6d2b809312f35"
+    },
+    {
+      "path": "apps/agents/src/fridge_agents/analysis/tools.py",
+      "bytes": 2700,
+      "sha256": "dcebb1312b07defca58f30d4b7a79db73749270c108550ae80bbb37ffe960714"
+    },
+    {
+      "path": "apps/agents/src/fridge_agents/analysis/schemas.py",
+      "bytes": 9218,
+      "sha256": "c3423d1be4ad22cb5f2230adccee16b58cf63e53ee1c0ed046fe2b5902b48f4a"
+    },
+    {
+      "path": "apps/agents/src/fridge_agents/orchestration/tools.py",
+      "bytes": 5592,
+      "sha256": "53c4b6a1ab81802b0b448f8147440a71284cbc42c40a3a383da29ba3b9aae36d"
+    }
+  ],
+  "not_verified": [
+    "durable_receipts",
+    "concurrent_reply_acceptance",
+    "restart_recovery",
+    "backend_http",
+    "postgresql",
+    "real_cloud_models",
+    "android_app"
+  ]
+}

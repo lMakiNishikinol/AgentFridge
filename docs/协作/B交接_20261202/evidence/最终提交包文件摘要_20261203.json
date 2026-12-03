@@ -2,7 +2,7 @@
   "format": "b-final-handoff-file-manifest/v1",
   "date": "2026-12-03",
   "branch": "handoff/b-final-package-20261202",
-  "source_base_commit": "116ac921d9d0028c7f9dcd06f49c36786c165f89",
+  "source_base_commit": "91e2d80bec834f4b4e4275ef47f3249b018c2462",
   "binding": "git_index_blob_bytes",
   "entrypoint": "docs/协作/B交接_20261202/最终提交包.md",
   "scope": "key_documents_and_existing_W05_fix_not_native_implementation",
@@ -27,13 +27,13 @@
     },
     {
       "path": "docs/README.md",
-      "bytes": 9585,
-      "sha256": "e1d5eb1c182c325ca0fab39e4c3414e9ef1e5416f6f582d62e11a8eafe089bd0"
+      "bytes": 9828,
+      "sha256": "f2275f8e7d275c6e7705ae36a3f60b36b07eb9ab05b18ced87394cd1a1ff1e48"
     },
     {
       "path": "docs/协作/B交接_20261202/最终提交包.md",
-      "bytes": 14166,
-      "sha256": "cb20ec1a55a694cdb7de95d296ce71f192cd5adee66f6f6ec38d71195708299a"
+      "bytes": 15446,
+      "sha256": "e1d2a554dd3351765573526f288c6053237a757cb6163398c0a5c20adaa66422"
     },
     {
       "path": "docs/协作/B交接_20261202/双Agent复核与修订_20261203.md",
@@ -42,8 +42,8 @@
     },
     {
       "path": "docs/协作/B交接_20261202/README.md",
-      "bytes": 10942,
-      "sha256": "e7902737fbbd6419a5304afc8a82a5e070125e277b0a262a931564f0dcbb785c"
+      "bytes": 11304,
+      "sha256": "dbc260363a069935e4d8a989d79073851eab815d1ca1dfe294d7536f9fa074ed"
     },
     {
       "path": "docs/协作/B交接_20261202/测试工具需求.md",
@@ -52,8 +52,8 @@
     },
     {
       "path": "docs/协作/B交接_20261202/复跑与回传.md",
-      "bytes": 8254,
-      "sha256": "7f25c339946aa95d8e224af2b8cf99d6000223607d803d2ad3f1db7f2c48f909"
+      "bytes": 8588,
+      "sha256": "5824929d8d0e8ed479b571b4b682f09df362c85d26bed60d7a7bb3bc2539449e"
     },
     {
       "path": "docs/协作/B交接_20261202/PR71审阅与W05问题答复_20261202.md",
@@ -164,8 +164,19 @@
       "path": "apps/agents/tests/test_vision_category_handoff_fixtures.py",
       "bytes": 4437,
       "sha256": "bcdad3ab566bfe3936dce7c83a668aea2df435e61b7a16e3940c7c4d9d19eee6"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/开发进度与按图交付_20261203.md",
+      "bytes": 10445,
+      "sha256": "933de04f96217545f2a1581e833f9548e1508cfe0786fad9888b59e060ac8e98"
+    },
+    {
+      "path": "docs/协作/B交接_20261202/evidence/PR70进度复跑_20261203.json",
+      "bytes": 3135,
+      "sha256": "8124935f17a2847a9afa0be13f0afeb66cfdf12c0b034ac3fae283ca79ac92d2"
     }
   ],
   "integrated_pr73_sha": "3cc8b69a428f0db65e91fcc851116d181aa236a4",
-  "pr73_integration_commit": "2b0fb9489d92aff71e70d5716dd8d39a8e1a00dd"
+  "pr73_integration_commit": "2b0fb9489d92aff71e70d5716dd8d39a8e1a00dd",
+  "reviewed_unmerged_pr70_sha": "2a7dc065bc60848a09e571d54d75afba935eca33"
 }
