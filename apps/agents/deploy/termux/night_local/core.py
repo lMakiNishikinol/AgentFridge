@@ -36,7 +36,9 @@ class NightEvidence(DTO):
     version: Version
     state: Literal["active", "corrected", "withdrawn", "deleted"] = "active"
     valid: bool = True
-    structured_preferences: list[PreferenceSignal] = Field(default_factory=list, max_length=30)
+    structured_preferences: list[PreferenceSignal] = Field(
+        default_factory=list, max_length=30
+    )
     feedback_text: Text | None = None
 
 
@@ -58,7 +60,9 @@ class NightEvidenceBatch(DTO):
     window_start: AwareDatetime
     window_end: AwareDatetime
     evidence: list[NightEvidence] = Field(min_length=1, max_length=100)
-    invalidated_preferences: list[InvalidatedPreference] = Field(default_factory=list, max_length=100)
+    invalidated_preferences: list[InvalidatedPreference] = Field(
+        default_factory=list, max_length=100
+    )
 
     @model_validator(mode="after")
     def validate_batch_window(self):
@@ -147,7 +151,7 @@ class PreferenceConfig:
             or self.minimum_support_count < 1
         ):
             raise ValueError("候选支持证据条数下限必须为正整数")
-        if not Decimal("0") <= self.immature_weight <= Decimal("1"):
+        if not Decimal(0) <= self.immature_weight <= Decimal(1):
             raise ValueError("未成熟权重必须位于 0 到 1")
         weights = (
             self.accepted_weight,
@@ -158,7 +162,7 @@ class PreferenceConfig:
         )
         if any(weight < 0 for weight in weights):
             raise ValueError("证据权重和最低分不能为负数")
-        if not Decimal("0") <= self.minimum_consistency <= Decimal("1"):
+        if not Decimal(0) <= self.minimum_consistency <= Decimal(1):
             raise ValueError("一致性阈值必须位于 0 到 1")
 
     def evidence_weight(self, kind: EvidenceKind) -> Decimal:
@@ -195,11 +199,13 @@ def aggregate_preferences(
         {item.occurred_at.astimezone(household_timezone).date() for item in strong}
     )
     maturity = (
-        Decimal("1")
+        Decimal(1)
         if effective_days >= config.mature_effective_days
         else config.immature_weight
     )
-    evidence_order = {item.evidence_id: index for index, item in enumerate(batch.evidence)}
+    evidence_order = {
+        item.evidence_id: index for index, item in enumerate(batch.evidence)
+    }
     active_by_id = {item.evidence_id: item for item in active}
 
     stances: dict[tuple[str, str, str], set[str]] = defaultdict(set)
@@ -212,12 +218,13 @@ def aggregate_preferences(
             stances[(item.evidence_id, *candidate)].add(signal.stance)
 
     invalidated = {
-        (item.key, _normalized_value(item.value)) for item in batch.invalidated_preferences
+        (item.key, _normalized_value(item.value))
+        for item in batch.invalidated_preferences
     }
     grouped: dict[tuple[str, str], dict[str, object]] = defaultdict(
         lambda: {
-            "support": Decimal("0"),
-            "oppose": Decimal("0"),
+            "support": Decimal(0),
+            "oppose": Decimal(0),
             "support_evidence_ids": set(),
             "oppose_evidence_ids": set(),
         }
@@ -238,8 +245,15 @@ def aggregate_preferences(
         oppose = values["oppose"]
         support_ids = values["support_evidence_ids"]
         oppose_ids = values["oppose_evidence_ids"]
+        # 弱接受记录不能仅凭数量生成推测；强证据必须支持当前候选。
+        if not any(active_by_id[eid].kind != "recipe_accepted" for eid in support_ids):
+            continue
         total = support + oppose
-        if total == 0 or support <= oppose or len(support_ids) < config.minimum_support_count:
+        if (
+            total == 0
+            or support <= oppose
+            or len(support_ids) < config.minimum_support_count
+        ):
             continue
         consistency = support / total
         score = support * consistency * maturity
@@ -252,9 +266,9 @@ def aggregate_preferences(
                 support_evidence_ids=sorted(
                     support_ids, key=evidence_order.__getitem__
                 )[:30],
-                oppose_evidence_ids=sorted(
-                    oppose_ids, key=evidence_order.__getitem__
-                )[:30],
+                oppose_evidence_ids=sorted(oppose_ids, key=evidence_order.__getitem__)[
+                    :30
+                ],
                 score=score,
                 consistency=consistency,
                 support_count=len(support_ids),
