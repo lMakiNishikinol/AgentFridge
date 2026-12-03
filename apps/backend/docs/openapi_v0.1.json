@@ -550,6 +550,46 @@
         "title": "Envelope[FoodEvent]",
         "type": "object"
       },
+      "Envelope_FoodListAccepted_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodListAccepted"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "request_id",
+          "data",
+          "error"
+        ],
+        "title": "Envelope[FoodListAccepted]",
+        "type": "object"
+      },
       "Envelope_IntakeCreatedData_": {
         "properties": {
           "data": {
@@ -862,6 +902,46 @@
           "error"
         ],
         "title": "Envelope[NoneType]",
+        "type": "object"
+      },
+      "Envelope_PendingFoodList_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingFoodList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "request_id",
+          "data",
+          "error"
+        ],
+        "title": "Envelope[PendingFoodList]",
         "type": "object"
       },
       "Envelope_ProfileData_": {
@@ -1305,6 +1385,51 @@
         "title": "EventResolution",
         "type": "object"
       },
+      "FixedObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "inference_run_id": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "title": "Inference Run Id",
+            "type": "string"
+          },
+          "observation_ref": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "title": "Observation Ref",
+            "type": "string"
+          },
+          "observation_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Observation Sha256",
+            "type": "string"
+          },
+          "observation_version": {
+            "minimum": 0.0,
+            "title": "Observation Version",
+            "type": "integer"
+          },
+          "observed_event_version": {
+            "minimum": 0.0,
+            "title": "Observed Event Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "observed_event_version",
+          "inference_run_id",
+          "observation_ref",
+          "observation_version",
+          "observation_sha256"
+        ],
+        "title": "FixedObservation",
+        "type": "object"
+      },
       "FoodEvent": {
         "additionalProperties": false,
         "properties": {
@@ -1401,6 +1526,79 @@
           "resolution_source"
         ],
         "title": "FoodEvent",
+        "type": "object"
+      },
+      "FoodListAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "FoodListAccepted",
+        "type": "object"
+      },
+      "FoodListConfirmation": {
+        "additionalProperties": false,
+        "properties": {
+          "binding": {
+            "$ref": "#/components/schemas/FixedObservation"
+          },
+          "food_indices": {
+            "items": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Food Indices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "binding",
+          "food_indices"
+        ],
+        "title": "FoodListConfirmation",
+        "type": "object"
+      },
+      "FoodListItem": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "food_index": {
+            "minimum": 0.0,
+            "title": "Food Index",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "food_index",
+          "name",
+          "alternatives"
+        ],
+        "title": "FoodListItem",
         "type": "object"
       },
       "HealthTarget": {
@@ -2603,6 +2801,27 @@
           "basis"
         ],
         "title": "NutritionInput",
+        "type": "object"
+      },
+      "PendingFoodList": {
+        "additionalProperties": false,
+        "properties": {
+          "binding": {
+            "$ref": "#/components/schemas/FixedObservation"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FoodListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "binding",
+          "items"
+        ],
+        "title": "PendingFoodList",
         "type": "object"
       },
       "PinInput": {
@@ -4141,6 +4360,378 @@
           }
         ],
         "summary": "Food Event",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/api/v1/food-events/{event_id}/food-list-confirmation": {
+      "get": {
+        "operationId": "read_food_list_confirmation_api_v1_food_events__event_id__food_list_confirmation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PendingFoodList_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          }
+        },
+        "security": [
+          {
+            "CookieSession": []
+          }
+        ],
+        "summary": "Read Food List Confirmation",
+        "tags": [
+          "devices"
+        ]
+      },
+      "post": {
+        "operationId": "submit_food_list_confirmation_api_v1_food_events__event_id__food_list_confirmation_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoodListConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FoodListAccepted_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "v0.1 error envelope"
+          }
+        },
+        "security": [
+          {
+            "CookieSession": []
+          }
+        ],
+        "summary": "Submit Food List Confirmation",
         "tags": [
           "devices"
         ]

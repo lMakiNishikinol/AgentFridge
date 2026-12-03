@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.core.config import Settings
 from app.core.security import utcnow
 from app.db.session import create_database
+from app.devices.confirmation import FoodListConfirmation, active_actor, validated_confirmation
 from app.devices.contracts import EdgeEventMetadata
 from app.devices.models import ReceivedEdgeEvent
 from app.devices.service import EDGE_JOB_KIND
@@ -34,6 +35,9 @@ class ClaimedEvent:
     lease_until: datetime
     manifest: dict
     crop: bytes
+    resume: bool = False
+    prior: dict | None = None
+    authorized: bool = False
 
 
 def claim(sessions) -> ClaimedEvent | None:
@@ -53,15 +57,22 @@ def claim(sessions) -> ClaimedEvent | None:
         ).all()
         for stale in expired:
             stale.state = "failed"
-            stale.error = {
-                "code": "INITIAL_RESULT_UNKNOWN",
-                "message": "首次识图处理已中断。请人工标注或通过原事件补拍",
-            }
+            stale.error = (
+                {
+                    "code": "FOOD_LIST_ANALYSIS_INTERRUPTED",
+                    "message": "清单分析已中断，未自动重复派发",
+                }
+                if stale.attempt == 2
+                else {
+                    "code": "INITIAL_RESULT_UNKNOWN",
+                    "message": "首次识图处理已中断。请人工标注或通过原事件补拍",
+                }
+            )
             stale.lease_until = None
         row = db.execute(
             select(Job, ReceivedEdgeEvent)
             .join(ReceivedEdgeEvent, ReceivedEdgeEvent.task_id == Job.id)
-            .where(Job.kind == EDGE_JOB_KIND, Job.state == "queued", Job.attempt == 0)
+            .where(Job.kind == EDGE_JOB_KIND, Job.state == "queued", Job.attempt.in_((0, 1)))
             .order_by(Job.created_at, Job.id)
             .limit(1)
             .with_for_update(of=Job, skip_locked=True)
@@ -69,8 +80,17 @@ def claim(sessions) -> ClaimedEvent | None:
         if row is None:
             return None
         job, event = row
+        resume = job.attempt == 1
+        prior = event.processing_result if resume else None
+        actor = (prior or {}).get("food_list_actor") or {}
+        authorized = (
+            resume
+            and event.resolution is None
+            and job.household_id == event.household_id
+            and active_actor(db, event.household_id, actor.get("user_id"), actor.get("session_id"))
+        )
         job.state = "running"
-        job.attempt = 1
+        job.attempt += 1
         job.lease_until = now + LEASE
         return ClaimedEvent(
             job.id,
@@ -80,6 +100,9 @@ def claim(sessions) -> ClaimedEvent | None:
             job.lease_until,
             event.manifest,
             event.crop,
+            resume,
+            prior,
+            authorized,
         )
 
 
@@ -132,6 +155,8 @@ class DeviceProcessor:
         from fridge_agents.orchestration.graph import build_device_graph
         from fridge_agents.orchestration.tools import build_orchestration_tools
         from fridge_agents.vision.graph import build_vision_agent
+        from fridge_agents.vision.handoff import ObservationBinding, TrustedDecision
+        from fridge_agents.vision.schemas import VisionResult
         from langchain_core.runnables import RunnableLambda
 
         self.provider.diagnostics = {}
@@ -140,17 +165,46 @@ class DeviceProcessor:
         if sha256(event.crop).hexdigest() != frame.sha256:
             raise ValueError("stored crop digest mismatch")
 
-        graph = build_vision_agent(self.provider, self.workspace)
+        graph = None
         validation_errors = []
+        resolver = None
+        saved_vision = None
+        prior = event.prior or {}
+        if event.resume:
+            if (
+                not event.authorized
+                or prior.get("vision_handoff_state") != "waiting_food_list_confirmation"
+            ):
+                raise ValueError("food list confirmation is not authorized")
+            saved_vision = VisionResult.model_validate(prior["vision_result"])
+            confirmation = FoodListConfirmation.model_validate(prior["food_list_confirmation"])
+            current = validated_confirmation(
+                event.receipt_id,
+                event.event_id,
+                saved_vision.model_dump(mode="json"),
+                confirmation,
+            )
+            binding = ObservationBinding.model_validate(current.model_dump())
+            decision = TrustedDecision(
+                binding=binding,
+                kind="confirmed_food_list",
+                food_indices=confirmation.food_indices,
+            )
+
+            def resolver(_request, _result):
+                return binding, decision
+        else:
+            graph = build_vision_agent(self.provider, self.workspace)
 
         def recognize(state):
+            if saved_vision is not None:
+                return {"result": saved_vision}
             result = graph.invoke(state)
             validation_errors.extend(result.get("model_validation_errors", []))
             return result
 
-        device = build_device_graph(
-            build_orchestration_tools(RunnableLambda(recognize), self.analysis)
-        ).compile()
+        tools = build_orchestration_tools(RunnableLambda(recognize), self.analysis)
+        device = build_device_graph(tools, resolve_trusted_decision=resolver).compile()
         media_ref = event.receipt_id
         started = perf_counter()
         with TemporaryDirectory(prefix="crop-", dir=self.stage) as temp:
@@ -180,14 +234,34 @@ class DeviceProcessor:
                     }
                 }
             )
-        result = {}
+        results = []
+        if event.resume and state["vision_handoff_state"] == "ready":
+            for index, request in enumerate(state["confirmed_analysis_inputs"]):
+                try:
+                    analysis = tools.analyze.invoke(
+                        {"request": request.model_copy(update={"storage": "fridge"})}
+                    )
+                except Exception:
+                    logger.exception(
+                        "food_list_analysis_failed task_id=%s food_index=%d", event.task_id, index
+                    )
+                    outcome = {
+                        "result": None,
+                        "error": {"code": "FOOD_ANALYSIS_FAILED", "message": "该食品分析失败"},
+                    }
+                else:
+                    outcome = {"result": analysis.model_dump(mode="json"), "error": None}
+                results.append({"food_index": index, "request_id": request.request_id, **outcome})
+        result = dict(prior)
         for key in ("vision_result", "analysis_result", "outcome"):
             model = state.get(key)
             result[key] = model.model_dump(mode="json") if model is not None else None
         return {
             **result,
-            "model_diagnostics": self.provider.diagnostics,
-            "model_validation_errors": validation_errors,
+            "vision_handoff_state": state["vision_handoff_state"],
+            "food_analysis_results": results,
+            "model_diagnostics": prior.get("model_diagnostics", self.provider.diagnostics),
+            "model_validation_errors": prior.get("model_validation_errors", validation_errors),
             "elapsed_s": perf_counter() - started,
         }
 
@@ -203,7 +277,9 @@ def run_once(sessions, processor: DeviceProcessor) -> bool:
         saved = finish(
             sessions,
             event,
-            {"model_diagnostics": processor.provider.diagnostics},
+            (event.prior or {})
+            if event.resume
+            else {"model_diagnostics": processor.provider.diagnostics},
             state="failed",
             error={"code": "DEVICE_PROCESSING_FAILED", "message": "设备事件处理未完成"},
         )
@@ -211,6 +287,36 @@ def run_once(sessions, processor: DeviceProcessor) -> bool:
         outcome = result["outcome"]
         if outcome["error"] is not None:
             saved = finish(sessions, event, result, state="failed", error=outcome["error"])
+        elif result["vision_handoff_state"] == "waiting_food_list_confirmation":
+            saved = finish(
+                sessions,
+                event,
+                result,
+                state="waiting_user",
+                task_result={
+                    "reply": "请确认本次食品清单",
+                    "domain": "device",
+                    "stage": "food_list_confirmation",
+                    "result_ref": event.receipt_id,
+                    "review_status": "need_input",
+                    "missing_fields": ["food_list_confirmation"],
+                },
+            )
+        elif event.resume and result["vision_handoff_state"] == "uncertain":
+            saved = finish(
+                sessions,
+                event,
+                result,
+                state="waiting_user",
+                task_result={
+                    "reply": "仍有食品需要补充识别信息",
+                    "domain": "device",
+                    "stage": "food_evidence_needed",
+                    "result_ref": event.receipt_id,
+                    "review_status": "need_input",
+                    "missing_fields": sorted(set(outcome["missing_fields"]) | {"food_identity"}),
+                },
+            )
         else:
             gaps = sorted(set(outcome["missing_fields"]) | {"lot_confirmation"})
             saved = finish(
