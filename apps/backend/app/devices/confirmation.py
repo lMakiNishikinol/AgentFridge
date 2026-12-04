@@ -80,6 +80,16 @@ def validated_confirmation(receipt_id, event_id, vision, confirmation):
     return binding
 
 
+def receipt_binding(receipt_id, event_id, prior):
+    current = fixed_observation(receipt_id, event_id, prior["vision_result"])
+    if (
+        "observation_binding" in prior
+        and FixedObservation.model_validate(prior["observation_binding"]) != current
+    ):
+        raise ValueError("stored fixed observation digest or binding changed")
+    return current
+
+
 def active_actor(db, household_id, user_id, session_id):
     return (
         db.scalar(
@@ -124,7 +134,7 @@ def current_food_list(sessions, household_id, event_id):
             raise AppError(409, "VERSION_CONFLICT", "当前事件没有待确认清单")
         vision = result["vision_result"]
         return PendingFoodList(
-            binding=fixed_observation(event.id, event.event_id, vision),
+            binding=receipt_binding(event.id, event.event_id, result),
             items=[
                 FoodListItem(food_index=index, name=item["name"], alternatives=food["alternatives"])
                 for index, (item, food) in enumerate(
@@ -151,6 +161,7 @@ def queue_food_list(sessions, principal, event_id, confirmation, key):
         ):
             raise AppError(409, "VERSION_CONFLICT", "当前事件没有待确认清单")
         try:
+            receipt_binding(event.id, event.event_id, result)
             validated_confirmation(event.id, event.event_id, result["vision_result"], confirmation)
         except (KeyError, TypeError, ValueError) as error:
             raise AppError(409, "VERSION_CONFLICT", "确认与当前观察或食品下标不匹配") from error
@@ -160,6 +171,7 @@ def queue_food_list(sessions, principal, event_id, confirmation, key):
             "food_list_actor": {"user_id": principal.user_id, "session_id": principal.session_id},
         }
         job.state = "queued"
+        job.result = None
         return {"task_id": job.id}
 
     return FoodListAccepted.model_validate(

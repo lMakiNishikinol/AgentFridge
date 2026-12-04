@@ -181,11 +181,10 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
         job = db.get(Job, event.task_id, with_for_update=True)
         require_version(1 if event.resolution else 0, body.expected_event_version, "food_event")
         processing = event.processing_result or {}
-        if processing.get("vision_handoff_state") == "waiting_food_list_confirmation" or (
-            processing.get("food_list_confirmation")
-            and processing.get("vision_handoff_state") == "uncertain"
-        ):
-            raise AppError(409, "VERSION_CONFLICT", "请先确认清单并补全食品识别信息")
+        if processing.get(
+            "vision_handoff_state"
+        ) == "waiting_food_list_confirmation" or processing.get("food_list_confirmation"):
+            raise AppError(409, "VERSION_CONFLICT", "多件食品须通过整份清单确认库存")
         if event.resolution or job.state not in {"waiting_user", "failed"}:
             raise AppError(409, "VERSION_CONFLICT", "设备事件尚在识别或已确认")
         before_event = event_detail(event, job).model_dump(mode="json")
