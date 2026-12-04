@@ -57,6 +57,27 @@ def offline_services(context, found, events):
                 ],
             )
         facts = []
+        if text == "清空这顿饭的忌口":
+            return schema(
+                intent="correct",
+                facts=[
+                    {
+                        "fact_id": "clear-" + mid,
+                        "message_id": mid,
+                        "field": "excluded_foods",
+                        "value": "清空",
+                        "quote": text,
+                        "scope": "current",
+                        "clear": True,
+                        "supersedes": [
+                            fact["fact_id"]
+                            for fact in data["facts"]
+                            if fact["scope"] == "current"
+                            and fact["field"] == "excluded_foods"
+                        ],
+                    }
+                ],
+            )
         if "全家少油" in text:
             facts.append(
                 {
@@ -208,7 +229,7 @@ def test_default_zero_two_answers_restart_and_exact_receipt_replay(
         )
 
 
-def test_conditions_only_current_turn_and_unconfirmed_family_diff_not_applied(
+def test_meal_keeps_task_conditions_without_applying_unconfirmed_family_diff(
     c_input, c_context, c_found
 ):
     value = main_value(c_input, "全家少油，这顿不要鸡蛋")
@@ -238,10 +259,45 @@ def test_conditions_only_current_turn_and_unconfirmed_family_diff_not_applied(
         services.planning(later, "meal", health)
     refreshed = services.planning(later, "health", health).snapshot
     branch = services.planning(later, "meal", refreshed)
-    assert branch.result.proposal is not None
-    assert events[-1]["conditions"]["c_planning"]["excluded_foods"] == []
-    assert events[-1]["conditions"]["c_planning"]["preferences"] == ["清淡"]
+    assert branch.result.proposal is None
+    effective = next(
+        event["conditions"]["c_planning"]
+        for event in reversed(events)
+        if "search" in event
+    )
+    assert effective["excluded_foods"] == ["鸡蛋"]
+    assert effective["preferences"] == ["清淡"]
     assert value.conditions == c_input.conditions
+
+    new_task = MainInput(
+        request=value.request.model_copy(
+            update={"task_id": "new-meal", "query": "清淡"}
+        ),
+        scope=value.scope.model_copy(update={"task_id": "new-meal"}),
+        conditions=deepcopy(c_input.conditions),
+        route="composite",
+    )
+    clean = runtime(services).plan(new_task)
+    assert clean.stage == "draft"
+    assert events[-1]["conditions"]["c_planning"]["excluded_foods"] == []
+
+
+def test_explicit_current_clear_does_not_clear_family(
+    c_input, c_context, c_found, tmp_path
+):
+    events = []
+    context = zero_context(c_context)
+    context.profile.explicit = HealthChanges(excluded_foods=["虾"])
+    services = offline_services(context, c_found, events)
+    value = main_value(c_input, "这顿不要鸡蛋，补问")
+    first = runtime(services, tmp_path).plan(value)
+    assert first.stage == "waiting_user"
+    answer = reply_to(value, 2, "清空这顿饭的忌口")
+    result = runtime(services, tmp_path).resume(value, answer)
+    assert result.stage == "draft"
+    searched = next(event for event in events if "search" in event)
+    assert searched["conditions"]["c_planning"]["excluded_foods"] == []
+    assert searched["profile"]["explicit"]["excluded_foods"] == ["虾"]
 
 
 def test_version_refresh_asks_new_conflict_without_consuming_old_answer(
@@ -326,11 +382,14 @@ def test_single_wait_point_rejects_foreign_and_old_reply(
     assert engine.main.get_state(engine.config(value)).next == ("wait_for_reply",)
 
 
+@pytest.mark.parametrize(
+    "initial, exclusions", [("开始", []), ("这顿不要鸡蛋，补问", ["鸡蛋"])]
+)
 def test_real_process_restart_uses_saved_full_json(
-    c_input, c_context, c_found, tmp_path
+    c_input, c_context, c_found, tmp_path, initial, exclusions
 ):
     bundle = tmp_path / "bundle.json"
-    value = main_value(c_input, "开始")
+    value = main_value(c_input, initial)
     r2 = reply_to(value, 2, "我喜欢清淡")
     v2 = value.model_copy(update={"request": r2.request, "scope": r2.scope})
     r3 = reply_to(v2, 3, "只适用于我")
@@ -359,14 +418,17 @@ def test_real_process_restart_uses_saved_full_json(
             check=True,
         )
         outputs.append(json.loads(process.stdout))
+    done = "complete" if exclusions else "draft"
     assert [o["response"]["stage"] for o in outputs] == [
         "waiting_user",
         "waiting_user",
-        "draft",
-        "draft",
+        done,
+        done,
     ]
     assert outputs[2]["snapshot"] == outputs[3]["snapshot"]
     assert outputs[3]["events"] == []
+    searched = next(e for e in outputs[2]["events"] if "search" in e)
+    assert searched["conditions"]["c_planning"]["excluded_foods"] == exclusions
     assert len(outputs[2]["snapshot"]["interview"]["messages"]) == 3
     InterviewState.model_validate(outputs[2]["snapshot"]["interview"])
 

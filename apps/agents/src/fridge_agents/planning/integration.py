@@ -21,6 +21,7 @@ from fridge_agents.planning.interview import (
     HealthInterview,
     InterviewState,
     InterviewTurn,
+    active_facts,
 )
 from fridge_agents.planning.meal import MealPlanner
 from fridge_agents.planning.meal_evidence import PlanningDTO
@@ -221,8 +222,9 @@ class PlanningIntegration:
                 or interview.next_action not in {"answered", "preview", "ready"}
             ):
                 raise ValueError("CURRENT_HEALTH_REQUIRED")
-            # 仅当次 current 事实；长期 diff / 个人自述绝不写进正式家庭设置。
+            # 当前回合绑定校验通过后，从本次用餐任务重建有效条件。
             planning = meal.conditions.setdefault("c_planning", {})
+            active = active_facts(interview.facts)
             for field in ("preferences", "excluded_foods"):
                 current = [
                     f.value
@@ -234,8 +236,15 @@ class PlanningIntegration:
                 ]
                 if current != interview.current_conditions.get(field, []):
                     raise ValueError("CURRENT_CONDITIONS_INVALID")
+                effective = [
+                    fact.value
+                    for fact in active
+                    if fact.scope == "current"
+                    and fact.field == field
+                    and not fact.clear
+                ]
                 planning[field] = list(
-                    dict.fromkeys([*planning.get(field, []), *current])
+                    dict.fromkeys([*planning.get(field, []), *effective])
                 )
         planner = MealPlanner(
             clock=self.workflow.extension.clock, policy=self.workflow.extension.policy
