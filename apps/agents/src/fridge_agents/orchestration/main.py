@@ -97,6 +97,12 @@ def select_route(value: MainInput) -> RouteDecision:
 
 
 @dataclass(frozen=True)
+class PlanningBranch:
+    result: PlanningResult
+    snapshot: dict
+
+
+@dataclass(frozen=True)
 class MainServices:
     router: Callable[[MainInput], RouteDecision] = select_route
     query_handler: Callable[[MainInput], PlanningResult] | None = None
@@ -104,6 +110,8 @@ class MainServices:
     retrieval: Callable[[MainInput], RetrievalPlan] | None = None
     # 后处理图须独立保存和复核每个草稿，其结果留在 proposal_results。
     proposal_graph: Runnable | None = None
+    # 新③④适配只返回 JSON 和决策；主图独占 interrupt / Command。
+    planning: Callable[[MainInput, Route, dict], PlanningBranch] | None = None
 
 
 class MainState(TypedDict):
@@ -117,6 +125,7 @@ class MainState(TypedDict):
     response: NotRequired[EntryResponse | None]
     last_reply: NotRequired[dict | None]
     round_receipts: NotRequired[dict[str, dict]]
+    planning_state: NotRequired[dict]
 
 
 def _record_response(state: MainState, response: EntryResponse):
@@ -151,12 +160,19 @@ def build_main_graph(
             "proposal_results": {},
             "response": None,
             "round_receipts": {},
+            "planning_state": {},
         }
 
     def run_branch(state: MainState):
         value = state["input"]
         route = state["pending_routes"][0]
         try:
+            if route in {"health", "meal"} and services.planning is not None:
+                branch = services.planning(value, route, state.get("planning_state", {}))
+                return {
+                    "result": PlanningResult.model_validate(branch.result),
+                    "planning_state": branch.snapshot,
+                }
             effective = PlannerRequest.model_validate(
                 {
                     **value.request.model_dump(),

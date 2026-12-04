@@ -1,0 +1,524 @@
+"""#74：固定模型/端口的主图集成验收，不计为真实平台调用。"""
+
+import json
+import os
+import subprocess
+import sys
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
+from fridge_agents.orchestration.main import MainInput, MainReply
+from fridge_agents.orchestration.meal import RecipeSearchData, ScopedRead
+from fridge_agents.orchestration.runtime import AgentRuntime
+from fridge_agents.orchestration.tools import build_orchestration_tools
+from fridge_agents.planning.integration import PlanningContext, build_planning_services
+from fridge_agents.planning.intent import PlanningIntent, PlanningIntentRouter
+from fridge_agents.planning.interview import InterviewExtraction, InterviewState
+from fridge_agents.planning.meal_evidence import CandidateBatch
+from fridge_agents.planning.meal_extensions import (
+    MealExtensionPlanner,
+    MealPlanningWorkflow,
+)
+from fridge_bridge.business import ContextResult, HealthChanges
+from langchain_core.runnables import RunnableLambda
+from test_c_planning import NOW
+
+pytest_plugins = ["test_c_planning"]
+
+
+def offline_services(context, found, events):
+    def model(schema, instruction, data):
+        events.append({"model": schema.__name__, "data": deepcopy(data)})
+        if schema is PlanningIntent:
+            return schema(intent="composite", quote=data["query"])
+        if schema is CandidateBatch:
+            return schema(candidates=[])
+        assert schema is InterviewExtraction
+        text, mid = data["text"], data["message_id"]
+        if text == "开始":
+            return schema(
+                intent="profile", question={"key": "taste", "text": "喜欢什么口味？"}
+            )
+        if text == "我喜欢清淡":
+            return schema(
+                intent="profile",
+                facts=[
+                    {
+                        "fact_id": "taste-fact",
+                        "message_id": mid,
+                        "field": "preferences",
+                        "value": "清淡",
+                        "quote": text,
+                        "scope": "personal",
+                    }
+                ],
+            )
+        facts = []
+        if "全家少油" in text:
+            facts.append(
+                {
+                    "fact_id": "family-" + mid,
+                    "message_id": mid,
+                    "field": "preferences",
+                    "value": "少油",
+                    "quote": "全家少油",
+                    "scope": "family",
+                }
+            )
+        if "这顿不要鸡蛋" in text:
+            facts.append(
+                {
+                    "fact_id": "current-" + mid,
+                    "message_id": mid,
+                    "field": "excluded_foods",
+                    "value": "鸡蛋",
+                    "quote": "这顿不要鸡蛋",
+                    "scope": "current",
+                }
+            )
+        if "清淡" in text:
+            facts.append(
+                {
+                    "fact_id": "current-" + mid,
+                    "message_id": mid,
+                    "field": "preferences",
+                    "value": "清淡",
+                    "quote": "清淡",
+                    "scope": "current",
+                }
+            )
+        return schema(
+            intent="profile",
+            facts=facts,
+            question={"key": "more", "text": "还需要补充什么？"}
+            if "补问" in text
+            else None,
+        )
+
+    def read(value):
+        events.append({"read": value.request.request_id})
+        return PlanningContext(
+            scope=value.scope, data=context, default_reference=["参考值不当作明确设置"]
+        )
+
+    def search(value, query):
+        events.append(
+            {
+                "search": value.request.request_id,
+                "conditions": deepcopy(value.conditions),
+                "profile": context.profile.model_dump(mode="json"),
+            }
+        )
+        return ScopedRead[RecipeSearchData](scope=value.scope, data=found)
+
+    workflow = MealPlanningWorkflow(MealExtensionPlanner(model, clock=lambda: NOW))
+    return build_planning_services(model, read, workflow, search, clock=lambda: NOW)
+
+
+def runtime(services, location=None):
+    unused = RunnableLambda(lambda value: {})
+    tools = build_orchestration_tools(unused, unused)
+    return AgentRuntime(
+        tools,
+        services,
+        clock=lambda: NOW,
+        checkpointer=FileCheckpointSaver(location) if location else None,
+    )
+
+
+def main_value(c_input, query, *, route="auto"):
+    return MainInput(
+        request=c_input.request.model_copy(update={"query": query}),
+        scope=c_input.scope.model_copy(update={"input_version": 0}),
+        conditions=deepcopy(c_input.conditions),
+        route=route,
+    )
+
+
+def reply_to(value, n, text, **extra):
+    return MainReply(
+        request=value.request.model_copy(
+            update={
+                "request_id": f"reply-{n}",
+                "invocation_id": f"invocation-{n}",
+                "reply_to_request_id": value.request.request_id,
+                "query": text,
+            }
+        ),
+        scope=value.scope.model_copy(
+            update={"input_version": value.scope.input_version + 1}
+        ),
+        **extra,
+    )
+
+
+def zero_context(context):
+    context.versions.profile_version = 0
+    return context
+
+
+def test_default_zero_two_answers_restart_and_exact_receipt_replay(
+    c_input, c_context, c_found, tmp_path
+):
+    context = zero_context(c_context)
+    value = main_value(c_input, "开始")
+    events = []
+    services = offline_services(context, c_found, events)
+    first = runtime(services, tmp_path).plan(value)
+    assert first.stage == "waiting_user"
+    r2 = reply_to(value, 2, "我喜欢清淡")
+    second = runtime(services, tmp_path).resume(value, r2)
+    assert second.stage == "waiting_user" and "全家" in second.reply
+    v2 = value.model_copy(update={"request": r2.request, "scope": r2.scope})
+    r3 = reply_to(v2, 3, "只适用于我")
+    third = runtime(services, tmp_path).resume(value, r3)
+    assert third.stage == "draft"
+    current = runtime(services, tmp_path)
+    state = current.main.get_state(current.config(value)).values
+    assert state["routes"] == ["health", "meal"]
+    snapshot = state["planning_state"]
+    assert len(snapshot["interview"]["messages"]) == 3
+    assert snapshot["interview"]["profile_version"] == 0
+    assert snapshot["interview"]["last_input_version"] == 3
+    assert snapshot["turns"][value.request.request_id]["scope"]["input_version"] == 0
+    assert snapshot["interview"]["scope_confirmations"][0]["scope"] == "personal"
+    before = len(events)
+    assert current.plan(value) == first
+    assert current.resume(value, r2) == second
+    assert current.resume(value, r3) == third
+    assert len(events) == before
+    assert [e["model"] for e in events if "model" in e] == [
+        "PlanningIntent",
+        "InterviewExtraction",
+        "InterviewExtraction",
+    ]
+    assert len([e for e in events if "read" in e]) == 4
+    assert len([e for e in events if "search" in e]) == 1
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        current.resume(
+            value,
+            r3.model_copy(
+                update={
+                    "request": r3.request.model_copy(update={"query": "同ID换内容"})
+                }
+            ),
+        )
+
+
+def test_conditions_only_current_turn_and_unconfirmed_family_diff_not_applied(
+    c_input, c_context, c_found
+):
+    value = main_value(c_input, "全家少油，这顿不要鸡蛋")
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    result = runtime(services).plan(value)
+    assert result.error is None
+    searched = next(e for e in events if "search" in e)
+    assert searched["conditions"]["c_planning"]["excluded_foods"] == ["鸡蛋"]
+    assert searched["conditions"]["c_planning"]["preferences"] == []
+    assert searched["profile"]["explicit"] is None
+    health = services.planning(value, "health", {}).snapshot
+    assert health["interview"]["preview"]["changes"]["preferences"] == ["少油"]
+    later = value.model_copy(
+        update={
+            "request": value.request.model_copy(
+                update={
+                    "request_id": "later",
+                    "invocation_id": "later-call",
+                    "query": "清淡",
+                }
+            ),
+            "scope": value.scope.model_copy(update={"input_version": 1}),
+        }
+    )
+    with pytest.raises(ValueError, match="CURRENT_HEALTH_REQUIRED"):
+        services.planning(later, "meal", health)
+    refreshed = services.planning(later, "health", health).snapshot
+    branch = services.planning(later, "meal", refreshed)
+    assert branch.result.proposal is not None
+    assert events[-1]["conditions"]["c_planning"]["excluded_foods"] == []
+    assert events[-1]["conditions"]["c_planning"]["preferences"] == ["清淡"]
+    assert value.conditions == c_input.conditions
+
+
+def test_version_refresh_asks_new_conflict_without_consuming_old_answer(
+    c_input, c_context, c_found, tmp_path
+):
+    events = []
+    context = zero_context(c_context)
+    services = offline_services(context, c_found, events)
+    value = main_value(c_input, "全家少油，补问", route="composite")
+    assert runtime(services, tmp_path).plan(value).stage == "waiting_user"
+    context.versions.profile_version = 1
+    context.profile.explicit = HealthChanges(preferences=["微辣"])
+    answer = reply_to(value, 2, "清淡")
+    second = runtime(services, tmp_path).resume(value, answer)
+    assert second.stage == "waiting_user" and "版本已变化" in second.reply
+    state = runtime(services, tmp_path)
+    saved = state.main.get_state(state.config(value)).values["planning_state"]
+    assert saved["interview"]["profile_version"] == 1
+    assert saved["interview"]["current_conditions"] == {}
+    assert answer.request.request_id not in saved["interview"]["messages"]
+    assert saved["turns"][answer.request.request_id]["request"]["query"] == "清淡"
+    assert len([e for e in events if e.get("model") == "InterviewExtraction"]) == 1
+    assert not any("search" in e for e in events)
+
+
+@pytest.mark.parametrize(
+    "fault", ["scope", "context", "version", "no_version_change", "deadline"]
+)
+def test_trusted_read_and_deadline_fail_closed(c_input, c_context, c_found, fault):
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    value = main_value(c_input, "全家少油", route="health")
+    prior = services.planning(value, "health", {}).snapshot
+    later = value.model_copy(
+        update={
+            "request": value.request.model_copy(
+                update={
+                    "request_id": "next",
+                    "invocation_id": "next-call",
+                    "query": "清淡",
+                }
+            ),
+            "scope": value.scope.model_copy(update={"input_version": 1}),
+        }
+    )
+    if fault == "scope":
+        services.planning.read_context = lambda v: PlanningContext(
+            scope=v.scope.model_copy(update={"household_id": "foreign"}), data=c_context
+        )
+    elif fault == "context":
+        c_context.context_id = "foreign"
+    elif fault == "version":
+        c_context.versions.profile_version = None
+    elif fault == "no_version_change":
+        c_context.profile.explicit = HealthChanges(preferences=["微辣"])
+    else:
+        services.planning.clock = lambda: later.request.execution_not_after
+    before = len([e for e in events if "model" in e])
+    with pytest.raises(ValueError):
+        services.planning(later, "health", prior)
+    assert len([e for e in events if "model" in e]) == before
+
+
+def test_single_wait_point_rejects_foreign_and_old_reply(
+    c_input, c_context, c_found, tmp_path
+):
+    services = offline_services(zero_context(c_context), c_found, [])
+    value = main_value(c_input, "开始")
+    engine = runtime(services, tmp_path)
+    engine.plan(value)
+    assert engine.main.get_state(engine.config(value)).next == ("wait_for_reply",)
+    reply = reply_to(value, 2, "我喜欢清淡")
+    foreign = reply.model_copy(
+        update={"scope": reply.scope.model_copy(update={"household_id": "foreign"})}
+    )
+    with pytest.raises(ValueError):
+        engine.resume(value, foreign)
+    engine.resume(value, reply)
+    old = reply_to(value, 3, "只适用于我")
+    with pytest.raises(ValueError):
+        engine.resume(value, old)
+    assert engine.main.get_state(engine.config(value)).next == ("wait_for_reply",)
+
+
+def test_real_process_restart_uses_saved_full_json(
+    c_input, c_context, c_found, tmp_path
+):
+    bundle = tmp_path / "bundle.json"
+    value = main_value(c_input, "开始")
+    r2 = reply_to(value, 2, "我喜欢清淡")
+    v2 = value.model_copy(update={"request": r2.request, "scope": r2.scope})
+    r3 = reply_to(v2, 3, "只适用于我")
+    bundle.write_text(
+        json.dumps(
+            {
+                "input": value.model_dump(mode="json"),
+                "context": zero_context(c_context).model_dump(mode="json"),
+                "found": c_found.model_dump(mode="json"),
+                "replies": [r2.model_dump(mode="json"), r3.model_dump(mode="json")],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    outputs = []
+    for step in (0, 1, 2, 2):
+        process = subprocess.run(
+            [sys.executable, __file__, "--worker", str(bundle), str(step)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            timeout=45,
+            check=True,
+        )
+        outputs.append(json.loads(process.stdout))
+    assert [o["response"]["stage"] for o in outputs] == [
+        "waiting_user",
+        "waiting_user",
+        "draft",
+        "draft",
+    ]
+    assert outputs[2]["snapshot"] == outputs[3]["snapshot"]
+    assert outputs[3]["events"] == []
+    assert len(outputs[2]["snapshot"]["interview"]["messages"]) == 3
+    InterviewState.model_validate(outputs[2]["snapshot"]["interview"])
+
+
+@pytest.mark.parametrize(
+    "intent,routes",
+    [
+        ("consult", ["health"]),
+        ("profile", ["health"]),
+        ("meal", ["meal"]),
+        ("composite", ["health", "meal"]),
+        ("query", ["query"]),
+        ("clarify", ["health"]),
+    ],
+)
+def test_structured_router_reaches_real_main_nodes(
+    c_input, c_context, c_found, intent, routes
+):
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    original = services.planning.interview.model
+
+    def model(schema, instruction, data):
+        if schema is PlanningIntent:
+            return schema(
+                intent=intent,
+                quote=data["query"],
+                question="你想做什么？" if intent == "clarify" else None,
+            )
+        if schema is InterviewExtraction and intent == "consult":
+            return schema(intent="consult", answer="这是咨询回复，不要求建档。")
+        return original(schema, instruction, data)
+
+    services.planning.interview.model = model
+    engine = runtime(
+        replace(services, router=PlanningIntentRouter(model, clock=lambda: NOW))
+    )
+    value = main_value(c_input, "测试意图")
+    response = engine.plan(value)
+    assert response.error is None
+    saved = engine.main.get_state(engine.config(value)).values
+    assert saved["routes"] == routes
+    if intent == "consult":
+        assert saved["planning_state"]["interview"]["preview"] is None
+        assert response.stage == "complete"
+
+
+@pytest.mark.parametrize("version_changed", [True, False])
+def test_context_refresh_between_health_and_meal_blocks_old_conditions(
+    c_input, c_context, c_found, version_changed
+):
+    services = offline_services(zero_context(c_context), c_found, [])
+    value = main_value(c_input, "这顿不要鸡蛋", route="composite")
+    saved = services.planning(value, "health", {}).snapshot
+    if version_changed:
+        c_context.versions.profile_version = 1
+    else:
+        c_context.profile.explicit = HealthChanges(preferences=["微辣"])
+    with pytest.raises(ValueError, match="CURRENT_HEALTH_REQUIRED"):
+        services.planning(value, "meal", saved)
+
+
+def test_recovery_revalidates_evidence_and_duplicate_identity(
+    c_input, c_context, c_found
+):
+    services = offline_services(zero_context(c_context), c_found, [])
+    value = main_value(c_input, "全家少油", route="health")
+    saved = services.planning(value, "health", {}).snapshot
+    altered = deepcopy(saved)
+    altered["interview"]["facts"][0]["quote"] = "模型编造的原话"
+    with pytest.raises(ValueError):
+        services.planning(value, "health", altered)
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        services.planning(
+            value.model_copy(
+                update={"request": value.request.model_copy(update={"query": "偷换"})}
+            ),
+            "health",
+            saved,
+        )
+    with pytest.raises(ValueError, match="TASK_INPUT_CONFLICT"):
+        services.planning(
+            value.model_copy(
+                update={
+                    "request": value.request.model_copy(update={"request_id": "new"})
+                }
+            ),
+            "health",
+            saved,
+        )
+
+
+def test_pause_resume_uses_main_wait_only(c_input, c_context, c_found, tmp_path):
+    value = main_value(c_input, "开始", route="health")
+    value.conditions["c_workflow"] = {"action": "pause"}
+    services = offline_services(zero_context(c_context), c_found, [])
+    engine = runtime(services, tmp_path)
+    assert engine.plan(value).stage == "waiting_user"
+    reply = reply_to(value, 2, "恢复", conditions={"c_workflow": {"action": "resume"}})
+    assert engine.resume(value, reply).stage == "complete"
+    saved = engine.main.get_state(engine.config(value)).values["planning_state"]
+    assert saved["interview"]["next_action"] == "ready"
+    assert saved["interview"]["base_profile"] is None
+
+
+def test_deploy_opt_in_rejects_ambiguous_or_incomplete_adapters(
+    c_input, c_context, c_found, monkeypatch
+):
+    from fridge_agents.deploy import factory
+    from fridge_agents.deploy.settings import Settings, SettingsError
+    from fridge_agents.orchestration.main import MainServices
+    from test_deploy import base_env
+
+    configured = Settings.from_env(
+        base_env(AGENTFRIDGE_PLANNING_SERVICES="trusted:create")
+    )
+    assert configured.entry_flags["meal"]
+    services = offline_services(zero_context(c_context), c_found, [])
+    monkeypatch.setattr(factory, "instantiate", lambda target: services)
+    assert factory._main_services(configured) is services
+    with pytest.raises(SettingsError, match="不能同时"):
+        factory._main_services(replace(configured, meal_services="legacy:create"))
+    monkeypatch.setattr(factory, "instantiate", lambda target: MainServices())
+    with pytest.raises(SettingsError, match="含 planning"):
+        factory._main_services(configured)
+
+
+if __name__ == "__main__" and sys.argv[1] == "--worker":
+    path, step = Path(sys.argv[2]), int(sys.argv[3])
+    data = json.loads(path.read_text(encoding="utf-8"))
+    events = []
+    services = offline_services(
+        ContextResult.model_validate(data["context"]),
+        RecipeSearchData.model_validate(data["found"]),
+        events,
+    )
+    engine = runtime(services, path.parent / "saved")
+    value = MainInput.model_validate(data["input"])
+    response = (
+        engine.plan(value)
+        if step == 0
+        else engine.resume(value, data["replies"][step - 1])
+    )
+    print(
+        json.dumps(
+            {
+                "response": response.model_dump(mode="json"),
+                "events": events,
+                "snapshot": engine.main.get_state(engine.config(value)).values[
+                    "planning_state"
+                ],
+            },
+            ensure_ascii=False,
+        )
+    )
