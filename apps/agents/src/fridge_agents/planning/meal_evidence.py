@@ -52,8 +52,6 @@ def leftover_issues(lot, evidence, *, mode, value, context, now):
     if evidence is None:
         return [issue("LEFTOVER_ASSESSMENT_REQUIRED")]
     evidence = LeftoverEvidence.model_validate(evidence)
-    if evidence.decision == "do_not_store":
-        return [issue("LEFTOVER_REJECTED", "hard")]
     if (
         evidence.lot_id != lot.lot_id
         or evidence.context_id != context.context_id
@@ -62,6 +60,8 @@ def leftover_issues(lot, evidence, *, mode, value, context, now):
         or evidence.lot_hash != digest(lot.model_dump(mode="json"))
     ):
         return [issue("LEFTOVER_BINDING_INVALID", "hard")]
+    if evidence.decision == "do_not_store":
+        return [issue("LEFTOVER_REJECTED", "hard")]
     if not evidence.assessed_at <= now < evidence.valid_until:
         return [issue("LEFTOVER_ASSESSMENT_EXPIRED", "hard")]
     if evidence.decision == "needs_input" or evidence.missing_fields:
