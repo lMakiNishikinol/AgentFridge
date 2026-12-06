@@ -1,0 +1,235 @@
+package fridge.android
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleService
+import fridge.edge.PassageTracker
+import org.json.JSONObject
+import java.io.BufferedWriter
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+class CaptureService : LifecycleService() {
+    companion object {
+        const val START = "fridge.android.START"
+        const val STOP = "fridge.android.STOP"
+        const val SAMPLE = "fridge.android.SAMPLE"
+        private const val CHANNEL = "edge_capture"
+        @Volatile var active = false
+            private set
+        @Volatile var status = "相机未启动"
+            private set
+    }
+
+    private val analysisWorker = Executors.newSingleThreadExecutor()
+    private val samplePending = AtomicBoolean()
+    private lateinit var folder: File
+    private var provider: ProcessCameraProvider? = null
+    private var recording: Recording? = null
+    private var stopping = false
+    @Volatile private var recordingLive = false
+    private var received = 0L
+    private var duringRecording = 0L
+    private var firstTimestamp = -1L
+    private var lastTimestamp = -1L
+    private var maxGap = 0L
+    private var invalidTimestamps = 0L
+    private var sampleError: String? = null
+    private var analysisLog: BufferedWriter? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        when (intent?.action) {
+            START -> if (!active) runCatching { begin() }.onFailure { fail("无法启动相机服务：${it.message}") }
+            SAMPLE -> if (active && !stopping) samplePending.set(true)
+            STOP -> if (active) stopCapture()
+        }
+        if (!active) stopSelf(startId)
+        return START_NOT_STICKY
+    }
+
+    private fun begin() {
+        val manager = requireNotNull(getSystemService(NotificationManager::class.java))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "门区相机", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        startForeground(1, Notification.Builder(this, CHANNEL)
+            .setContentTitle("AgentFridge 正在采帧与录像")
+            .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open).build())
+        active = true
+        status = "正在打开后置相机"
+        folder = File(filesDir, "sessions/${UUID.randomUUID()}")
+        if (!folder.mkdirs()) {
+            fail("无法建立会话目录")
+            return
+        }
+        val main = ContextCompat.getMainExecutor(this)
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            if (!stopping) runCatching {
+                analysisLog = File(folder, "analysis-frames.csv").bufferedWriter().apply {
+                    write("frame,camera_timestamp_ns,during_recording,width,height,rotation_degrees\n")
+                }
+                val camera = future.get()
+                provider = camera
+                val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build().also { it.setAnalyzer(analysisWorker, ::analyze) }
+                val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.SD)).build()
+                val capture = VideoCapture.withOutput(recorder)
+                camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis, capture)
+                val options = FileOutputOptions.Builder(File(folder, "camera.mp4")).build()
+                recording = recorder.prepareRecording(this, options).start(main, ::onVideoEvent)
+            }.onFailure { fail("相机或并行会话启动失败：${it.message}") }
+        }, main)
+    }
+
+    private fun analyze(image: ImageProxy) {
+        try {
+            val time = image.imageInfo.timestamp
+            received++
+            if (time <= lastTimestamp) {
+                invalidTimestamps++
+                return
+            }
+            if (firstTimestamp < 0) firstTimestamp = time
+            if (lastTimestamp >= 0) maxGap = maxOf(maxGap, time - lastTimestamp)
+            lastTimestamp = time
+            val whileRecording = recordingLive
+            analysisLog?.write("$received,$time,$whileRecording,${image.width},${image.height},${image.imageInfo.rotationDegrees}\n")
+            if (whileRecording) {
+                duringRecording++
+                if (duringRecording % 15L == 1L) status = "录像进行中，已收到分析帧 $duringRecording"
+            }
+            if (samplePending.getAndSet(false)) saveDiagnosticSample(image)
+        } catch (error: Exception) {
+            sampleError = error.message ?: error.javaClass.simpleName
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun saveDiagnosticSample(image: ImageProxy) {
+        val tracker = PassageTracker(250_000_000)
+        tracker.observe("diagnostic", PassageTracker.Zone.OUTSIDE, 0, 0)
+        tracker.observe("diagnostic", PassageTracker.Zone.GATE, 1, 100_000_000)
+        val passage = requireNotNull(tracker.observe("diagnostic", PassageTracker.Zone.INSIDE, 2, 200_000_000))
+        val id = UUID.randomUUID().toString()
+        val bitmap = image.toBitmap()
+        try {
+            val width = (bitmap.width / 2).coerceAtLeast(1)
+            val height = (bitmap.height / 2).coerceAtLeast(1)
+            val left = (bitmap.width - width) / 2
+            val top = (bitmap.height - height) / 2
+            val crop = Bitmap.createBitmap(bitmap, left, top, width, height)
+            val file = File(folder, "$id.jpg")
+            try {
+                file.outputStream().use { check(crop.compress(Bitmap.CompressFormat.JPEG, 88, it)) }
+            } finally {
+                if (crop !== bitmap) crop.recycle()
+            }
+            val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            writeJson("$id.json", JSONObject()
+                .put("event_id", id).put("source", "diagnostic_fixture")
+                .put("direction", passage.direction().name.lowercase())
+                .put("live_crossing_verified", false).put("frame_number", received)
+                .put("camera_timestamp_ns", image.imageInfo.timestamp)
+                .put("rotation_degrees", image.imageInfo.rotationDegrees)
+                .put("crop", file.name).put("crop_sha256", digest)
+                .put("crop_xyxy", org.json.JSONArray(listOf(left, top, left + width, top + height))))
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun onVideoEvent(event: VideoRecordEvent) {
+        when (event) {
+            is VideoRecordEvent.Start -> recordingLive = true
+            is VideoRecordEvent.Finalize -> {
+                if (!active || analysisWorker.isShutdown) return
+                recordingLive = false
+                stopping = true
+                recording = null
+                provider?.unbindAll()
+                analysisWorker.execute {
+                    val outcome = runCatching {
+                        closeLog()
+                        writeJson("session.json", JSONObject()
+                            .put("session_id", folder.name).put("capture", "analysis_and_recording_m0")
+                            .put("device", android.os.Build.MODEL).put("api_level", android.os.Build.VERSION.SDK_INT)
+                            .put("video", "camera.mp4").put("video_finalize_error", event.error)
+                            .put("video_duration_ns", event.recordingStats.recordedDurationNanos)
+                            .put("analysis_frames", received).put("analysis_frames_while_recording", duringRecording)
+                            .put("first_analysis_timestamp_ns", firstTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
+                            .put("last_analysis_timestamp_ns", lastTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
+                            .put("max_analysis_gap_ns", maxGap).put("invalid_timestamps", invalidTimestamps)
+                            .put("sample_error", sampleError ?: JSONObject.NULL)
+                            .put("pending_live_events", EventOutbox(this).use { it.pendingCount() })
+                            .put("camera_to_video_pts_mapping", "unavailable"))
+                    }
+                    ContextCompat.getMainExecutor(this).execute {
+                        status = outcome.fold(
+                            onSuccess = { "已封存。录像状态 ${event.error}，录像期间 $duringRecording 帧" },
+                            onFailure = { "封存失败：${it.message}" }
+                        )
+                        stopSelf()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun writeJson(name: String, value: JSONObject) {
+        val temporary = File(folder, "$name.tmp")
+        temporary.writeText(value.toString(2))
+        check(temporary.renameTo(File(folder, name))) { "无法保存 $name" }
+    }
+
+    private fun stopCapture() {
+        if (stopping) return
+        stopping = true
+        status = "正在封存录像"
+        recording?.stop() ?: stopSelf()
+    }
+
+    private fun fail(message: String) {
+        status = message
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        active = false
+        recordingLive = false
+        recording?.close()
+        provider?.unbindAll()
+        analysisWorker.execute { runCatching { closeLog() } }
+        analysisWorker.shutdown()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+    }
+
+    private fun closeLog() {
+        val log = analysisLog
+        analysisLog = null
+        log?.close()
+    }
+}
