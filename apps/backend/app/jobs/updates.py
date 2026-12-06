@@ -88,18 +88,23 @@ class UpdatesContext:
     max_seconds: float
 
 
+def stream_limit_error() -> AppError:
+    """Keep every "too many streams" reply shaped the same, including Retry-After."""
+    return AppError(429, "RATE_LIMITED", "状态连接数已达上限", headers={"Retry-After": "5"})
+
+
 async def prepare_updates(request: Request, principal: CurrentPrincipal):
     state = request.app.state
     settings = state.settings
     if state.active_streams >= settings.sse_max_connections:
-        raise AppError(429, "RATE_LIMITED", "状态连接数已达上限", headers={"Retry-After": "5"})
+        raise stream_limit_error()
     snapshot_reader = partial(read_snapshot, state.session_factory, principal)
     initial = await to_thread.run_sync(snapshot_reader)
     if initial is None:
         raise AppError(401, "UNAUTHENTICATED", "会话已失效，请重新登录")
     # All counter changes run on the API event loop; recheck after the awaited query.
     if state.active_streams >= settings.sse_max_connections:
-        raise AppError(429, "RATE_LIMITED", "状态连接数已达上限")
+        raise stream_limit_error()
     state.active_streams += 1
     try:
         yield UpdatesContext(

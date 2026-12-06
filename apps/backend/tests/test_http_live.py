@@ -128,7 +128,10 @@ def test_two_live_sse_clients_observe_database_changes_with_household_isolation(
             )
             assert alice_ready.wait(5) and bob_ready.wait(5)
             # A third connection is rejected BEFORE SSE response headers are committed.
-            assert alice.get("/api/v1/updates").status_code == 429
+            rejected = alice.get("/api/v1/updates")
+            assert rejected.status_code == 429
+            assert rejected.headers["retry-after"] == "5"
+            assert rejected.json()["error"]["code"] == "RATE_LIMITED"
             with database.begin() as db:
                 db.add(
                     Job(
