@@ -13,7 +13,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /** Associates current detector boxes and passes observed zones to the shared rules. */
-internal class LivePassages(model: File, private val outbox: EventOutbox) : AutoCloseable {
+internal class LivePassages(
+    model: File, private val outbox: EventOutbox, private val session: File,
+    private val calibration: DoorCalibration,
+) : AutoCloseable {
     private data class Track(val id: String, var detection: Detection, var time: Long)
 
     private val modelDigest = model.inputStream().use { stream ->
@@ -60,12 +63,7 @@ internal class LivePassages(model: File, private val outbox: EventOutbox) : Auto
                 if (candidates[index].isNotEmpty() || tracks.size >= 100) continue
                 Track("track-${++sequence}", detection, time).also(tracks::add)
             }
-            val position = 1f - detection.box.centerY() / image.height
-            val zone = when {
-                position < 0.23f -> PassageTracker.Zone.OUTSIDE
-                position > 0.37f -> PassageTracker.Zone.INSIDE
-                else -> PassageTracker.Zone.GATE
-            }
+            val zone = calibration.zone(detection.box.centerY() / image.height)
             val passage = passages.observe(track.id, zone, frame, time) ?: continue
             save(image, detection, passage, capturedAt)
             saved++
@@ -108,6 +106,16 @@ internal class LivePassages(model: File, private val outbox: EventOutbox) : Auto
                 .put("detector_version", "onnx-yolov8-$modelDigest").put("tracker_version", "iou-1"))
             .put("frames", JSONArray().put(frame))
         outbox.enqueue(id, metadata.toString(), jpeg, capturedAt.toEpochMilli())
+        val events = File(session, "events").apply { mkdirs() }
+        val staging = File(events, ".$id").apply { check(mkdir()) }
+        File(staging, "metadata.json").writeText(metadata.toString())
+        File(staging, "crop.jpg").writeBytes(jpeg)
+        File(staging, "capture.json").writeText(JSONObject()
+            .put("camera_frame_index", passage.endFrame())
+            .put("track_id", passage.track())
+            .put("video_frame_index", JSONObject.NULL)
+            .toString())
+        check(staging.renameTo(File(events, id))) { "无法发布会话事件证据" }
     }
 
     override fun close() {

@@ -10,6 +10,7 @@ import android.os.Looper
 import android.text.InputType
 import android.util.AtomicFile
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -69,8 +70,9 @@ class MainActivity : ComponentActivity() {
                 val message = runCatching {
                     val stream = requireNotNull(contentResolver.openOutputStream(uri, "w"))
                     ZipOutputStream(stream).use { zip ->
-                        folder.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }.forEach { file ->
-                            zip.putNextEntry(ZipEntry(file.name))
+                        folder.walkTopDown().onEnter { !it.name.startsWith(".") }
+                            .filter { it.isFile && !it.name.endsWith(".tmp") }.forEach { file ->
+                            zip.putNextEntry(ZipEntry(file.relativeTo(folder).invariantSeparatorsPath))
                             file.inputStream().use { it.copyTo(zip) }
                             zip.closeEntry()
                         }
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
         button("导入 YOLOv8 ONNX 模型") {
             if (!CaptureService.active && !modelImporting) importModel.launch(arrayOf("*/*"))
         }
+        button("设置门区") { if (!CaptureService.active) openCalibrationDialog() }
         button("开始分析与录像") {
             if (modelImporting) return@button
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -117,6 +120,38 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(layout)
+    }
+
+    private fun openCalibrationDialog() {
+        val saved = DoorCalibration.load(this)
+        fun threshold(label: String, value: Float) = EditText(this).apply {
+            hint = label
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(value.toString())
+        }
+        val top = threshold("门区起点（0–1）", saved.top)
+        val bottom = threshold("门区终点（0–1）", saved.bottom)
+        val invert = CheckBox(this).apply { text = "反向纵坐标"; isChecked = saved.invert }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 0)
+            addView(top)
+            addView(bottom)
+            addView(invert)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("门区设置")
+            .setView(fields).setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val result = runCatching {
+                    DoorCalibration(top.text.toString().toFloat(), bottom.text.toString().toFloat(),
+                        invert.isChecked).save(this)
+                }
+                if (result.isSuccess) dialog.dismiss()
+                else bottom.error = "请输入 0 < 起点 < 终点 < 1"
+            }
+        }
+        dialog.show()
     }
 
     private fun openDeliveryDialog() {
