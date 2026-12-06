@@ -60,6 +60,7 @@
       <div class="row spread"><h2>手机导入／电脑重跑</h2><button id="closeCompare" type="button">关闭对照</button></div>
       <small id="compareStatus" role="status"></small>
       <div id="compareBody" class="stack hidden">
+        <div class="row"><button id="exportComparison" type="button">导出完整对照 JSON</button></div>
         <div class="scroll"><table><thead><tr><th>运行来源</th><th>覆盖</th><th>命中</th><th>人工漏报</th><th>仅候选</th><th>重复</th><th>误报</th><th>方向错</th><th>待核对动作／包</th></tr></thead><tbody id="compareRunsTable"></tbody></table></div>
         <label class="row"><input id="changesOnly" type="checkbox" style="width:auto">只看有差异的动作</label>
         <div class="scroll"><table><thead><tr><th>动作</th><th>时间</th><th id="compareLeft">手机导入</th><th>电脑重跑</th></tr></thead><tbody id="compareActions"></tbody></table></div>
@@ -380,6 +381,15 @@ $('compareRuns').onclick=async()=>{
 };
 $('closeCompare').onclick=resetComparison;
 $('changesOnly').onchange=renderComparison;
+$('exportComparison').onclick=()=>{
+  if(!comparison)return;
+  const payload=JSON.stringify(comparison,null,2)+'\n';
+  const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download=`${comparison.clip_id}-对照-v${comparison.revision}.json`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 $('cancelRun').onclick=async()=>{
   if(!selected||selected.state!=='running'||!window.confirm('取消这次电脑回放并保留已产生的日志和文件？'))return;
   $('cancelRun').disabled=true;
