@@ -339,6 +339,11 @@ class Runs:
             folder.mkdir()
             if android_session:
                 shutil.copyfile(session_path, folder / 'session.json')
+                session = read(folder / 'session.json')
+                row['android_capture'] = {item: session[item] for item in (
+                    'device', 'api_level', 'door_calibration', 'live_inference', 'live_event_count',
+                    'analysis_frames', 'analysis_frames_while_recording', 'max_analysis_gap_ns', 'live_error',
+                ) if item in session}
             for entry in entries:
                 for path in entry.pop('evidence'):
                     dest = folder / 'data' / path.relative_to(original)
