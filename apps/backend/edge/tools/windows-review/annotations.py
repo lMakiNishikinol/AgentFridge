@@ -193,25 +193,28 @@ class Annotations:
                 return None
             return self._report(run, self._record(path, run))
 
-    def compare(self, phone, replay):
-        if (phone['mode'], replay['mode']) != ('phone', 'replay'):
-            raise ValueError('请选择一份手机导入和一份电脑重跑')
-        if any(run['state'] != 'completed' for run in (phone, replay)):
+    def compare(self, baseline, replay, *, desktop_baseline=False):
+        source = 'replay' if desktop_baseline else 'phone'
+        role = 'baseline' if desktop_baseline else 'phone'
+        if (baseline['mode'], replay['mode']) != (source, 'replay') or baseline['key'] == replay['key']:
+            raise ValueError('请按对照类型选择两次不同的运行')
+        if any(run['state'] != 'completed' for run in (baseline, replay)):
             raise ValueError('只对照已完成的运行')
-        if phone['video']['sha256'] != replay['video']['sha256']:
+        if baseline['video']['sha256'] != replay['video']['sha256']:
             raise ValueError('两次运行的录像摘要不同')
         with self.lock:
-            left, right = [self._file_for_run(run) for run in (phone, replay)]
+            left, right = [self._file_for_run(run) for run in (baseline, replay)]
             if left is None or right is None or left != right:
                 raise ValueError('请先给两次运行分别保存同一片段的标注')
-            state = self._record(left, phone)
-            old, new = [self._report(run, state) for run in (phone, replay)]
+            state = self._record(left, baseline)
+            old, new = [self._report(run, state) for run in (baseline, replay)]
         a, b = [[{key: row[key] for key in ('result', 'counts')} for row in report['evaluation']['actions']]
                 for report in (old, new)]
-        rows = [dict(**action, phone=before, replay=after, changed=before != after)
+        rows = [dict(**action, **{role: before}, replay=after, changed=before != after)
                 for action, before, after in zip(state['actions'], a, b, strict=True)]
-        runs = {report['source']: {k: report[k] for k in ('run_key', 'coverage', 'provenance')}
-                | {'summary': report['evaluation']['summary']} for report in (old, new)}
+        runs = {name: {k: report[k] for k in ('run_key', 'coverage', 'provenance')}
+                | {'summary': report['evaluation']['summary']}
+                for name, report in ((role, old), ('replay', new))}
         return dict(schema_version=1, clip_id=state['clip_id'], video_sha256=state['video_sha256'],
                     revision=state['revision'], runs=runs, actions=rows)
 
