@@ -229,7 +229,7 @@ class DeviceProcessor:
             model_validation_errors=validation_errors,
             elapsed_s=perf_counter() - started,
         )
-        if state["vision_handoff_state"] == "waiting_food_list_confirmation":
+        if state["vision_handoff_state"] in {"waiting_food_list_confirmation", "non_food_candidate"}:
             result["observation_binding"] = receipt_binding(
                 event.receipt_id, event.event_id, result
             ).model_dump()
@@ -363,6 +363,21 @@ def run_once(sessions, processor: DeviceProcessor) -> bool:
         outcome = result["outcome"]
         if outcome["error"] is not None:
             saved = finish(sessions, event, result, state="failed", error=outcome["error"])
+        elif result["vision_handoff_state"] == "non_food_candidate":
+            saved = finish(
+                sessions,
+                event,
+                result,
+                state="waiting_user",
+                task_result={
+                    "reply": "检测到疑似非食品，等待核验可见证据",
+                    "domain": "device",
+                    "stage": "non_food_review",
+                    "result_ref": event.receipt_id,
+                    "review_status": "need_input",
+                    "missing_fields": ["non_food_review"],
+                },
+            )
         elif result["vision_handoff_state"] == "waiting_food_list_confirmation":
             saved = finish(
                 sessions,
