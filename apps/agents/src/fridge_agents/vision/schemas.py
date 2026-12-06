@@ -2,7 +2,7 @@ from pathlib import Path
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_serializer, model_validator
 from fridge_bridge.vision import VisionObservation, VisionRequest
 
 from fridge_agents.errors import AgentError
@@ -47,8 +47,20 @@ class Food(StrictModel):
         return self
 
 
+class NonFoodEvidence(StrictModel):
+    object_name: Name
+    visible_reason: str = Field(min_length=1, max_length=500)
+
+
 class FoodBatch(StrictModel):
     foods: list[Food] = Field(max_length=100)
+    non_food_evidence: NonFoodEvidence | None = None
+
+    @model_validator(mode="after")
+    def separate_food_evidence(self):
+        if self.foods and self.non_food_evidence is not None:
+            raise ValueError("明确非食品证据不得与食品候选同时返回")
+        return self
 
 
 class NameNormalization(StrictModel):
@@ -132,11 +144,23 @@ class VisionResult(StrictModel):
     review_issues: list[ReviewIssue] = Field(default_factory=list)
     provenance: VisionProvenance | None = None
     error: AgentError | None = None
+    non_food_evidence: NonFoodEvidence | None = None
+
+    @model_serializer(mode="wrap")
+    def preserve_existing_observation_shape(self, serialize):
+        payload = serialize(self)
+        if self.non_food_evidence is None:
+            payload.pop("non_food_evidence", None)
+        return payload
 
     @model_validator(mode="after")
     def one_outcome(self):
         if (self.response is None) == (self.error is None):
             raise ValueError("识图结果必须且只能包含一个 response 或 error")
+        if self.non_food_evidence is not None and (
+            self.response is None or self.response.state != "no_food_evidence" or self.foods
+        ):
+            raise ValueError("非食品证据须绑定无食品项的有效观察")
         if self.error is not None and (self.foods or self.review_issues):
             raise ValueError("失败结果不能同时包含成功观察")
         if self.response is None:

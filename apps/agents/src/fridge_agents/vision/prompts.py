@@ -25,8 +25,9 @@ visible_ingredients 仅列图片清楚可见的原料，不推测隐藏油盐或
 count 仅填写清楚可见的独立物体个数；无法判断就用 null，不推算克数。
 不推断放入或拿出、烹调时间、存放历史、保质期、实际新鲜程度、安全性或营养数值。
 identified 项 alternatives 必须为空；category 与 food_form 必须一致。
-画面只有空容器、空塑料袋、手或鞋时，输出包含空 foods 数组的对象。可见可疑食物但无法辨认时输出 uncertain 项。
-根对象只有 foods 一个键。每项仅使用 Schema 中声明的键，每项都显式写出 count，未知时为 null。
+实际拍到能明确辨认的非食品目标，且没有食品或待核实目标时，令 foods 为空数组，并在 non_food_evidence 填写目标名称 object_name 和实际看到的判断依据 visible_reason。
+空画面、视野受限、不透明包装或缺少有效证据不能作为明确非食品。可见可疑食物但无法辨认时输出 uncertain 项。
+只有符合上述明确非食品条件才填写 non_food_evidence，其余情况省略或填 null。每个食品项显式写出 count，未知时为 null。
 身份不明时固定写 food_name="不确定"、category="不确定"、status="uncertain"；
 把可能的具体名字放入 alternatives，不能放入 food_name。生熟也不明时 food_form="unknown"。
 最后核对每项分支：prepared_dish 的 count=null，identified 项 alternatives=[]。
