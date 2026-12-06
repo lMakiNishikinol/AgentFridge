@@ -26,6 +26,8 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class CaptureService : LifecycleService() {
@@ -34,14 +36,23 @@ class CaptureService : LifecycleService() {
         const val STOP = "fridge.android.STOP"
         const val SAMPLE = "fridge.android.SAMPLE"
         const val RECORD_VIDEO = "record_video"
+        const val START_DELIVERY = "fridge.android.START_DELIVERY"
+        const val STOP_DELIVERY = "fridge.android.STOP_DELIVERY"
+        const val DELIVERY_ENDPOINT = "delivery_endpoint"
+        const val DELIVERY_TOKEN = "delivery_token"
         private const val CHANNEL = "edge_capture"
         @Volatile var active = false
             private set
         @Volatile var status = "相机未启动"
             private set
+        @Volatile var deliveryStatus = "自动发送未开启"
+            private set
     }
 
     private val analysisWorker = Executors.newSingleThreadExecutor()
+    private val deliveryWorker = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var deliveryCredentials: DeviceUploader.Credentials? = null
+    private var deliveryTask: ScheduledFuture<*>? = null
     private val samplePending = AtomicBoolean()
     private lateinit var folder: File
     private var provider: ProcessCameraProvider? = null
@@ -74,9 +85,47 @@ class CaptureService : LifecycleService() {
             }.onFailure { fail("无法启动相机服务：${it.message}") }
             SAMPLE -> if (active && !stopping) samplePending.set(true)
             STOP -> if (active) stopCapture()
+            START_DELIVERY -> if (active && !stopping) {
+                val endpoint = intent?.getStringExtra(DELIVERY_ENDPOINT).orEmpty()
+                val token = intent?.getStringExtra(DELIVERY_TOKEN).orEmpty()
+                runCatching { startDelivery(DeviceUploader.Credentials(endpoint, token)) }
+                    .onFailure { deliveryStatus = "请检查 HTTPS 地址与设备令牌格式" }
+            }
+            STOP_DELIVERY -> stopDelivery()
         }
         if (!active) stopSelf(startId)
         return START_NOT_STICKY
+    }
+
+    private fun startDelivery(credentials: DeviceUploader.Credentials) {
+        stopDelivery()
+        deliveryCredentials = credentials
+        deliveryStatus = "自动发送已开启"
+        var firstAttempt = true
+        deliveryTask = deliveryWorker.scheduleWithFixedDelay({
+            if (deliveryCredentials !== credentials) return@scheduleWithFixedDelay
+            val outcome = runCatching {
+                DeviceUploader.sendDue(this, credentials, resumeAuthorization = firstAttempt) {
+                    deliveryCredentials === credentials
+                }
+            }.getOrElse { DeviceUploader.Delivery("自动发送已暂停，请检查设备状态", paused = true) }
+            if (deliveryCredentials === credentials) {
+                deliveryStatus = outcome.message
+                if (!outcome.busy) firstAttempt = false
+                if (outcome.paused) {
+                    ContextCompat.getMainExecutor(this).execute {
+                        if (deliveryCredentials === credentials) stopDelivery(outcome.message)
+                    }
+                }
+            }
+        }, 0, 5, TimeUnit.SECONDS)
+    }
+
+    private fun stopDelivery(message: String = "自动发送未开启") {
+        deliveryCredentials = null
+        deliveryTask?.cancel(false)
+        deliveryTask = null
+        deliveryStatus = message
     }
 
     private fun begin() {
@@ -223,6 +272,7 @@ class CaptureService : LifecycleService() {
 
     private fun sealSession(event: VideoRecordEvent.Finalize?) {
         if (!active || analysisWorker.isShutdown) return
+        stopDelivery()
         recordingLive = false
         stopping = true
         recording = null
@@ -285,6 +335,7 @@ class CaptureService : LifecycleService() {
     private fun stopCapture() {
         if (stopping) return
         stopping = true
+        stopDelivery()
         status = "正在封存会话"
         recording?.stop() ?: sealSession(null)
     }
@@ -296,6 +347,8 @@ class CaptureService : LifecycleService() {
 
     override fun onDestroy() {
         active = false
+        stopDelivery()
+        deliveryWorker.shutdown()
         recordingLive = false
         recording?.close()
         provider?.unbindAll()

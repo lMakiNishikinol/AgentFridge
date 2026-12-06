@@ -11,46 +11,58 @@ import javax.net.ssl.HttpsURLConnection
 internal object DeviceUploader {
     private val running = AtomicBoolean()
 
-    fun sendDue(context: Context, endpoint: String, bearer: String): String {
-        val target = URL(endpoint)
-        require(target.protocol == "https" && target.host.isNotEmpty() &&
-            target.path == "/api/v1/food-events" && target.query == null &&
-            target.userInfo == null && target.ref == null) { "需要 HTTPS 的 /api/v1/food-events 地址" }
-        require(bearer.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "设备令牌格式无效" }
-        if (!running.compareAndSet(false, true)) return "正在发送"
+    class Credentials(endpoint: String, val bearer: String) {
+        val target: URL = URL(endpoint)
+
+        init {
+            require(target.protocol == "https" && target.host.isNotEmpty() &&
+                target.path == "/api/v1/food-events" && target.query == null &&
+                target.userInfo == null && target.ref == null) { "需要 HTTPS 的 /api/v1/food-events 地址" }
+            require(bearer.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "设备令牌格式无效" }
+        }
+    }
+
+    data class Delivery(val message: String, val paused: Boolean = false, val busy: Boolean = false)
+
+    fun sendDue(context: Context, credentials: Credentials, resumeAuthorization: Boolean = true,
+                keepGoing: () -> Boolean = { true }): Delivery {
+        if (!running.compareAndSet(false, true)) return Delivery("正在发送", busy = true)
         try {
             EventOutbox(context).use { queue ->
-                queue.setAuthorizationPaused(false)
+                if (!keepGoing()) return Delivery("发送已停止")
+                if (resumeAuthorization) queue.setAuthorizationPaused(false)
+                if (queue.authorizationPaused()) return Delivery("设备认证失败，队列已暂停", paused = true)
                 var sent = 0
                 repeat(128) {
+                    if (!keepGoing()) return Delivery("已停止发送，本轮确认 $sent 件")
                     val item = queue.next(System.currentTimeMillis())
-                        ?: return "已确认 $sent 件，仍待发送 ${queue.pendingCount()} 件"
+                        ?: return Delivery("已确认 $sent 件，仍待发送 ${queue.pendingCount()} 件")
                     val receipt = try {
-                        post(target, bearer, item)
+                        post(credentials.target, credentials.bearer, item)
                     } catch (error: IOException) {
                         queue.defer(item, System.currentTimeMillis())
-                        return "网络请求失败，已记录退避时间。已确认 $sent 件"
+                        return Delivery("网络请求失败，已记录退避时间。已确认 $sent 件")
                     }
                     when (receipt.code) {
                         202 -> {
                             if (receipt.eventId != item.id) {
                                 queue.defer(item, System.currentTimeMillis())
-                                return "回执与原事件不匹配，事件仍在队列中"
+                                return Delivery("回执与原事件不匹配，事件仍在队列中")
                             }
                             queue.acknowledge(item.id, requireNotNull(receipt.eventId))
                             sent++
                         }
                         401, 403 -> {
                             queue.setAuthorizationPaused(true)
-                            return "设备认证失败，队列已暂停"
+                            return Delivery("设备认证失败，队列已暂停", paused = true)
                         }
                         else -> {
                             queue.defer(item, System.currentTimeMillis())
-                            return "服务端返回 HTTP ${receipt.code}，事件仍在队列中"
+                            return Delivery("服务端返回 HTTP ${receipt.code}，事件仍在队列中")
                         }
                     }
                 }
-                return "已确认 $sent 件，仍待发送 ${queue.pendingCount()} 件"
+                return Delivery("已确认 $sent 件，仍待发送 ${queue.pendingCount()} 件")
             }
         } finally {
             running.set(false)
