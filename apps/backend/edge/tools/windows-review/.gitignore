@@ -1,0 +1,8 @@
+/.local/
+/runtime/
+/runs/
+/batches/
+/validation-runs/
+/trace-validation/
+/tmp/
+__pycache__/
