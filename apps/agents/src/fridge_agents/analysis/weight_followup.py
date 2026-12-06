@@ -52,6 +52,21 @@ class WeightCheckpoint(BaseModel):
 class WeightFollowup:
     question = "这份食品重多少克？不知道也可以。"
 
+    @classmethod
+    def open_for_result(
+        cls, scope: ItemScope, request: AnalysisInput, result: AnalysisResult,
+    ) -> "WeightFollowup | None":
+        """Offer weight only after the caller has resolved nutrition record selection."""
+        if (
+            result.status != "needs_input"
+            or result.error is not None
+            or "weight_g" not in result.missing_fields
+            or result.nutrition_per_100g is None
+            or "nutrition_record_id" in result.missing_fields
+        ):
+            return None
+        return cls(scope, request, result)
+
     def __init__(self, scope: ItemScope, request: AnalysisInput, initial: AnalysisResult):
         if (
             request.weight_g is not None
