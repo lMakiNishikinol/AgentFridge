@@ -6,10 +6,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraCharacteristics
+import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.camera.core.CameraSelector
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -23,6 +27,7 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import fridge.edge.PassageTracker
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedWriter
 import java.io.File
@@ -89,6 +94,10 @@ class CaptureService : LifecycleService() {
     private var clockOffsetNs = 0L
     private lateinit var calibration: DoorCalibration
     private var recordVideo = true
+    private val recordingClock = JSONArray()
+    private var previousClockSample = -1L
+    private var cameraTimestampSource: String? = null
+    private var startingBattery: Int? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -142,6 +151,7 @@ class CaptureService : LifecycleService() {
         deliveryStatus = message
     }
 
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     private fun begin() {
         val manager = requireNotNull(getSystemService(NotificationManager::class.java))
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "门区相机", NotificationManager.IMPORTANCE_LOW))
@@ -152,6 +162,7 @@ class CaptureService : LifecycleService() {
             .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open).build())
         active = true
         calibration = DoorCalibration.load(this)
+        startingBattery = batteryPercent()
         status = "正在打开后置相机"
         folder = File(filesDir, "sessions/${UUID.randomUUID()}")
         if (!folder.mkdirs()) {
@@ -175,7 +186,14 @@ class CaptureService : LifecycleService() {
                 }
                 val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.SD)).build()
                 val capture = VideoCapture.withOutput(recorder)
-                camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis, capture)
+                val bound = camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis, capture)
+                val timestampSource = Camera2CameraInfo.from(bound.cameraInfo)
+                    .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE)
+                cameraTimestampSource = when (timestampSource) {
+                    CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME -> "elapsed_realtime"
+                    CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_UNKNOWN -> "unknown"
+                    else -> null
+                }
                 val options = FileOutputOptions.Builder(File(folder, "camera.mp4")).build()
                 recording = recorder.prepareRecording(this, options).start(main, ::onVideoEvent)
             }.onFailure { fail("相机或并行会话启动失败：${it.message}") }
@@ -313,10 +331,32 @@ class CaptureService : LifecycleService() {
 
     private fun onVideoEvent(event: VideoRecordEvent) {
         when (event) {
-            is VideoRecordEvent.Start -> recordingLive = true
-            is VideoRecordEvent.Finalize -> sealSession(event)
+            is VideoRecordEvent.Start -> {
+                recordingLive = true
+                recordClock(event, "start")
+            }
+            is VideoRecordEvent.Status -> {
+                if (SystemClock.elapsedRealtimeNanos() - previousClockSample >= 1_000_000_000L) {
+                    recordClock(event, "status")
+                }
+            }
+            is VideoRecordEvent.Finalize -> {
+                recordClock(event, "finalize")
+                sealSession(event)
+            }
         }
     }
+
+    private fun recordClock(event: VideoRecordEvent, state: String) {
+        previousClockSample = SystemClock.elapsedRealtimeNanos()
+        recordingClock.put(JSONObject()
+            .put("state", state)
+            .put("callback_elapsed_ns", previousClockSample)
+            .put("recorded_duration_ns", event.recordingStats.recordedDurationNanos))
+    }
+
+    private fun batteryPercent(): Int? = getSystemService(BatteryManager::class.java)
+        ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
 
     private fun sealSession(event: VideoRecordEvent.Finalize?) {
         if (!active || analysisWorker.isShutdown) return
@@ -325,9 +365,15 @@ class CaptureService : LifecycleService() {
         stopping = true
         recording = null
         provider?.unbindAll()
+        val endedBattery = batteryPercent()
         analysisWorker.execute {
             val outcome = runCatching {
                 closeLog()
+                if (recordVideo) {
+                    writeJson("recording-clock.json", JSONObject()
+                        .put("camera_timestamp_source", cameraTimestampSource ?: JSONObject.NULL)
+                        .put("recording_callbacks", recordingClock))
+                }
                 writeJson("session.json", JSONObject()
                     .put("session_format", "agentfridge-android-session-1")
                     .put("session_id", folder.name)
@@ -353,6 +399,9 @@ class CaptureService : LifecycleService() {
                     .put("pending_live_events", EventOutbox(this).use { it.pendingCount() })
                     .put("live_event_count", liveEventCount)
                     .put("live_error", liveError ?: JSONObject.NULL)
+                    .put("battery_start_percent", startingBattery ?: JSONObject.NULL)
+                    .put("battery_end_percent", endedBattery ?: JSONObject.NULL)
+                    .put("camera_timestamp_source", cameraTimestampSource ?: JSONObject.NULL)
                     .put("door_calibration", JSONObject()
                         .put("top", calibration.top.toDouble()).put("bottom", calibration.bottom.toDouble())
                         .put("invert", calibration.invert))
