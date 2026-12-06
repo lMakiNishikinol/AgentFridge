@@ -1,18 +1,10 @@
-import { z } from 'zod'
 import { http } from '@/shared/api/http'
-import { readApiData } from '@/shared/api/apiResponse'
+import { readProfile, type ProfileData } from './profileProtocol'
 
-const profileSchema = z.object({
-  profile_version: z.number().int().nonnegative(),
-  explicit_preferences: z.unknown(),
-  restrictions: z.unknown(),
-  targets: z.unknown(),
-  inferred: z.unknown(),
-  sources: z.unknown(),
-})
+export type { ProfileData, HealthTargetData } from './profileProtocol'
 
 // Household identity comes exclusively from the server-side session Cookie.
-export async function getProfile(signal?: AbortSignal) {
+export async function getProfile(signal?: AbortSignal): Promise<ProfileData> {
   const response = await http.get<unknown>('/profile', { signal })
-  return readApiData(response.data, profileSchema)
+  return readProfile(response.data)
 }

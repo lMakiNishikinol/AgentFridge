@@ -75,7 +75,7 @@ export default function HistorySidebar({
         {conversations.isError && (
           <div className={styles.empty}>
             <p>记录暂不可用</p>
-            <span>会话服务接入后，将显示此家庭的记录。</span>
+            <span>暂时无法读取这个家庭的聊天记录，请稍后重试。</span>
             <Button
               variant="ghost"
               size="sm"

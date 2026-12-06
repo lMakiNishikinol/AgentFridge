@@ -90,7 +90,7 @@ export default function FoodEditDialog({
       description={
         preview
           ? '修改仅保存在本标签页的演示资料，照片不会上传。'
-          : '核对事实后提交；当前批次修正服务尚未接入。'
+          : '核对事实后提交；照片仅作为补充证据保存，不会自动识别或生成营养。'
       }
       onClose={close}
       returnFocus={returnFocus}

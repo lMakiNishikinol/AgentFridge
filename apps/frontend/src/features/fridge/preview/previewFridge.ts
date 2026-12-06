@@ -132,7 +132,16 @@ const repository = createPreviewRepository(
 )
 
 export const previewFridgeGateway: FridgeGateway = {
-  list: async () => ({ version: 1, items: repository.read(), nextCursor: null }),
+  list: async (_cursor, _signal, filters) => {
+    // Mirror the server filter semantics so the preview shows the same results.
+    const query = filters?.q?.trim().toLocaleLowerCase()
+    const items = repository.read().filter(
+      (item) =>
+        (!filters?.category || item.category === filters.category) &&
+        (!query || item.name.toLocaleLowerCase().includes(query)),
+    )
+    return { version: 1, items, nextCursor: null }
+  },
   update: async (input) => {
     const items = repository.read()
     const food = items.find((item) => item.id === input.id)

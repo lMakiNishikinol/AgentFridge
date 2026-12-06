@@ -50,8 +50,19 @@ export interface RecordIntakeInput {
 export interface RecipesGateway {
   read(signal?: AbortSignal): Promise<RecipeWorkspace>
   recordIntake(input: RecordIntakeInput): Promise<Intake>
+  /** Whole-range totals; known parts only, matching the page's nutrition contract. */
+  summary(range: { start: string; end: string }, signal?: AbortSignal): Promise<IntakeSummaryView>
+}
+export interface IntakeSummaryView {
+  count: number
+  energy: string | null
+  protein: string | null
+  fat: string | null
+  carbs: string | null
+  missingEnergy: number
 }
 
+// Matches the Web contract's DecimalString: up to 10 integer digits, 4 decimals.
 export const intakeDecimalSchema = z
   .union([z.literal(''), decimalSchema])
-  .refine((value) => value.length <= 14, '数值过长，请核对')
+  .refine((value) => value === '' || /^\d{1,10}(?:\.\d{1,4})?$/.test(value), '数值过长或小数位过多，请核对')

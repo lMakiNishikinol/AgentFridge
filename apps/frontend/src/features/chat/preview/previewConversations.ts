@@ -14,6 +14,7 @@ export function makePreviewConversations(): Conversation[] {
     pinned: index === 0,
     updatedAt: new Date(Date.now() - index * 3_600_000).toISOString(),
     backendThreadId: null,
+    version: 0,
     messages: [
       { id: `${id}-user`, role: 'user', content: title, createdAt: new Date().toISOString() },
       {
