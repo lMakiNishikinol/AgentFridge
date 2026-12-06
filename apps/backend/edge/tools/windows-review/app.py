@@ -165,6 +165,40 @@ def packets(data, video):
     return entries, issues
 
 
+def android_session_packets(folder, video):
+    session_path = inside(folder, folder / 'session.json')
+    session = read(session_path)
+    if session.get('session_format') != 'agentfridge-android-session-1':
+        raise ValueError('不支持此 Android 会话文件')
+    if session.get('video_finalize_error') != 0 or session.get('video_sha256') != video['sha256']:
+        raise ValueError('Android 录像未正常封存，或与会话记录的摘要不符')
+    entries, issues = [], []
+    for candidate in sorted((folder / 'events').glob('event-*')):
+        try:
+            event = inside(folder, candidate)
+            manifest_path = inside(event, event / 'metadata.json')
+            capture_path = inside(event, event / 'capture.json')
+            crop = inside(event, event / 'crop.jpg')
+            manifest, captured = read(manifest_path), read(capture_path)
+            frame, = manifest['frames']
+            if manifest['event_id'] != event.name or manifest['direction'] not in {'in', 'out'}:
+                raise ValueError('事件标识或方向不一致')
+            digest = sha(crop)
+            if frame['sha256'] != digest or frame['byte_size'] != crop.stat().st_size:
+                raise ValueError('Android 事件裁图摘要或字节数不一致')
+            entries.append(dict(
+                kind='events', packet=event.name, frame=None,
+                frame_id=f"相机分析帧 {captured['camera_frame_index']}",
+                direction=manifest['direction'], reason='Android · 录像帧待对齐',
+                boxes=[{'track_id': captured['track_id']}], bounds=None,
+                crop=crop.relative_to(folder).as_posix(), crop_sha256=digest,
+                declared_crop_digest=True, evidence=[manifest_path, capture_path, crop],
+            ))
+        except (OSError, KeyError, ValueError, TypeError) as error:
+            issues.append(dict(packet=candidate.name, reason=str(error)))
+    return entries, issues, session_path
+
+
 class ReplayNotActive(RuntimeError):
     pass
 
@@ -239,7 +273,10 @@ class Runs:
             raise ValueError('请选择项目目录内的 MP4 文件')
         if mode == 'phone':
             original = inside(self.root, values['packets'])
-            if not original.is_dir() or not any((original / name).is_dir() for name in ('events', 'candidates')):
+            android_session = (original / 'session.json').is_file()
+            if not original.is_dir() or not (android_session or any(
+                (original / name).is_dir() for name in ('events', 'candidates')
+            )):
                 raise ValueError('选择包含 events 或 candidates 的输出根目录')
         else:
             revision_verification = self.verify_checkout()
@@ -271,8 +308,13 @@ class Runs:
         key = f'{mode}/{identifier}'
         row = dict(key=key, mode=mode, created_at=now.isoformat(), video=video, state='preparing', events=[], issues=[])
         if mode == 'phone':
-            entries, issues = packets(original, video)
+            if android_session:
+                entries, issues, session_path = android_session_packets(original, video)
+            else:
+                entries, issues = packets(original, video)
             folder.mkdir()
+            if android_session:
+                shutil.copyfile(session_path, folder / 'session.json')
             for entry in entries:
                 for path in entry.pop('evidence'):
                     dest = folder / 'data' / path.relative_to(original)
@@ -280,7 +322,9 @@ class Runs:
                     shutil.copyfile(path, dest)
                 if sha(folder / 'data' / entry['crop']) != entry['crop_sha256']:
                     raise ValueError('导入过程中裁图已变化')
-            row.update(state='completed', events=entries, issues=issues, provenance={'declared_by_operator': True})
+            row.update(state='completed', events=entries, issues=issues, provenance={
+                'declared_by_operator': not android_session, 'android_session_verified': android_session,
+            })
             write(folder / 'run.json', row)
             return key
         config = make_replay_config(settings, model, folder / 'data')
