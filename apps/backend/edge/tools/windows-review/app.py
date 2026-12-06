@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from hashlib import file_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -245,6 +246,29 @@ class Runs:
     def record(self, folder):
         with self.lock:
             return read(folder / 'run.json')
+
+    def mark_playback(self, key, values):
+        folder = self.folder(key)
+        with self.lock:
+            path = folder / 'run.json'
+            run = read(path)
+            if not run.get('provenance', {}).get('android_session_verified'):
+                raise ValueError('仅可手动定位 Android 会话事件')
+            packet = values['packet']
+            event = next((item for item in run['events'] if item['packet'] == packet), None)
+            if event is None or event['frame'] is not None:
+                raise ValueError('找不到待对齐的手机事件')
+            seconds = values['seconds']
+            if seconds is not None:
+                video = run['video']
+                limit = video['frames'] / video['fps'] + 0.5
+                if type(seconds) not in (int, float) or not math.isfinite(seconds) or not 0 <= seconds <= limit:
+                    raise ValueError('录像位置超出可用时长')
+                event['manual_playback_seconds'] = round(seconds, 3)
+            else:
+                event.pop('manual_playback_seconds', None)
+            write(path, run)
+            return event
 
     def verify_checkout(self):
         if self.edge_checkout is None:
@@ -570,7 +594,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path.startswith('/api/cancel/'):
                 result = self.server.runs.cancel(self.path.removeprefix('/api/cancel/'))
                 return self.json(202, result)
-            if self.path.startswith(('/api/run/', '/api/review/', '/api/import-labels/')):
+            if self.path.startswith(('/api/run/', '/api/review/', '/api/import-labels/', '/api/playback/')):
                 is_review = self.path.startswith(('/api/review/', '/api/import-labels/'))
                 size = int(self.headers.get('Content-Length', '0'))
                 if not 0 < size <= (1048576 if is_review else 16384):
@@ -578,6 +602,10 @@ class Handler(BaseHTTPRequestHandler):
                 values = json.loads(self.rfile.read(size))
                 if not isinstance(values, dict):
                     raise ValueError('输入必须为 JSON 对象')
+                if self.path.startswith('/api/playback/'):
+                    return self.json(200, {'event': self.server.runs.mark_playback(
+                        self.path.removeprefix('/api/playback/'), values,
+                    )})
                 if self.path.startswith('/api/import-labels/'):
                     folder = self.server.runs.folder(self.path.removeprefix('/api/import-labels/'))
                     result = self.server.annotations.import_labels(self.server.runs.record(folder), values.get('report'),

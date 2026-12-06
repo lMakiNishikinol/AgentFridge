@@ -66,7 +66,9 @@
     <div class="card stack">
       <div class="row spread"><h2>事件与候选</h2><small id="counts"></small></div>
       <div class="scroll"><table><thead><tr><th>来源帧</th><th>类型</th><th>方向</th><th>轨迹／原因</th><th>审阅结果</th></tr></thead><tbody id="events"></tbody></table></div>
-      <div id="evidence" class="stack hidden"><h2>所选裁图</h2><img id="crop" alt="所选事件裁图"><small id="cropNote"></small></div>
+      <div id="evidence" class="stack hidden"><h2>所选裁图</h2><img id="crop" alt="所选事件裁图"><small id="cropNote"></small>
+        <div id="alignPlayback" class="row hidden"><button id="savePlayback" type="button">绑定当前录像位置</button><button id="clearPlayback" type="button">清除定位</button><small id="playbackNote" role="status"></small></div>
+      </div>
       <details id="diag"><summary>导入检查与回放日志</summary><pre id="logs"></pre></details>
     </div>
     <section class="card">
@@ -195,14 +197,40 @@ function paint(){
   renderPacketStatuses();
 }
 function showEvent(event){
+  event=selected.events.find(item=>item.packet===event.packet&&item.kind===event.kind)||event;
   overlay=event;
   $('crop').src='/media/crop/'+key+'/'+event.crop;
   $('cropNote').textContent = `${event.frame_id} · ${event.declared_crop_digest?'正式包裁图摘要已核对':'候选裁图摘要由本工具计算'} · ${event.crop_sha256}`;
   $('evidence').classList.remove('hidden');
   if(event.frame!==null){video.pause();video.currentTime=(event.frame-1)/selected.video.fps;}
+  else if(Number.isFinite(event.manual_playback_seconds)){video.pause();video.currentTime=event.manual_playback_seconds;}
+  renderPlaybackMark();
   markFrame();
   renderMatches();
 }
+function renderPlaybackMark(){
+  const manual=overlay?.frame===null && selected?.provenance?.android_session_verified;
+  $('alignPlayback').classList.toggle('hidden',!manual);
+  const seconds=overlay?.manual_playback_seconds;
+  $('clearPlayback').disabled=!Number.isFinite(seconds);
+  $('playbackNote').textContent=Number.isFinite(seconds)?`人工定位 · ${seconds.toFixed(3)} 秒`:'尚未定位';
+}
+async function markPlayback(seconds){
+  const run=key, item=overlay;
+  if(!item||!selected?.provenance?.android_session_verified)return;
+  try{
+    const response=await fetch('/api/playback/'+run,{method:'POST',
+      headers:{'X-Run-Token':token,'Content-Type':'application/json'},
+      body:JSON.stringify({packet:item.packet,seconds})});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error);
+    if(run!==key)return;
+    selected.events=selected.events.map(event=>event.packet===item.packet?data.event:event);
+    if(overlay?.packet===item.packet){overlay=data.event;renderPlaybackMark();}
+  }catch(error){if(run===key)$('playbackNote').textContent=error.message;}
+}
+$('savePlayback').onclick=()=>{if(video.readyState>0)markPlayback(video.currentTime);};
+$('clearPlayback').onclick=()=>markPlayback(null);
 function markFrame(){
   if(!selected)return;
   const fps=selected.video.fps; const n=Math.round(video.currentTime*fps)+1;
