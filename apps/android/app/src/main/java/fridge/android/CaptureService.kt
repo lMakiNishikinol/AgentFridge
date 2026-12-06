@@ -61,6 +61,7 @@ class CaptureService : LifecycleService() {
     private var liveEventCount = 0
     private var liveInitAttempted = false
     private var clockOffsetNs = 0L
+    private lateinit var calibration: DoorCalibration
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -82,6 +83,7 @@ class CaptureService : LifecycleService() {
             .setContentTitle("AgentFridge 正在采帧与录像")
             .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open).build())
         active = true
+        calibration = DoorCalibration.load(this)
         status = "正在打开后置相机"
         folder = File(filesDir, "sessions/${UUID.randomUUID()}")
         if (!folder.mkdirs()) {
@@ -146,7 +148,7 @@ class CaptureService : LifecycleService() {
             } else {
                 runCatching {
                     val queue = EventOutbox(this).also { outbox = it }
-                    livePassages = LivePassages(model, queue)
+                    livePassages = LivePassages(model, queue, folder, calibration)
                     clockOffsetNs = System.currentTimeMillis() * 1_000_000L - time
                 }.onFailure { liveError = "模型加载失败：${it.message}" }
             }
@@ -212,9 +214,12 @@ class CaptureService : LifecycleService() {
                     val outcome = runCatching {
                         closeLog()
                         writeJson("session.json", JSONObject()
+                            .put("session_format", "agentfridge-android-session-1")
                             .put("session_id", folder.name).put("capture", "analysis_and_recording_m0")
                             .put("device", android.os.Build.MODEL).put("api_level", android.os.Build.VERSION.SDK_INT)
                             .put("video", "camera.mp4").put("video_finalize_error", event.error)
+                            .put("video_sha256", File(folder, "camera.mp4").takeIf { it.isFile }?.let(::videoDigest)
+                                ?: JSONObject.NULL)
                             .put("video_duration_ns", event.recordingStats.recordedDurationNanos)
                             .put("analysis_frames", received).put("analysis_frames_while_recording", duringRecording)
                             .put("first_analysis_timestamp_ns", firstTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
@@ -224,6 +229,9 @@ class CaptureService : LifecycleService() {
                             .put("pending_live_events", EventOutbox(this).use { it.pendingCount() })
                             .put("live_event_count", liveEventCount)
                             .put("live_error", liveError ?: JSONObject.NULL)
+                            .put("door_calibration", JSONObject()
+                                .put("top", calibration.top.toDouble()).put("bottom", calibration.bottom.toDouble())
+                                .put("invert", calibration.invert))
                             .put("camera_to_video_pts_mapping", "unavailable"))
                     }
                     ContextCompat.getMainExecutor(this).execute {
@@ -236,6 +244,19 @@ class CaptureService : LifecycleService() {
                 }
             }
         }
+    }
+
+    private fun videoDigest(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private fun writeJson(name: String, value: JSONObject) {
