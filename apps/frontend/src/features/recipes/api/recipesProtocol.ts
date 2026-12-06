@@ -1,0 +1,116 @@
+import { z } from 'zod'
+import { readApiData } from '../../../shared/api/apiResponse.ts'
+import { nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
+import type { Intake, Recipe, RecordIntakeInput } from '../types/recipes.ts'
+
+const recipeItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.enum(['accepted', 'prepared', 'eaten']),
+  created_at: z.iso.datetime({ offset: true }),
+  updated_at: z.iso.datetime({ offset: true }),
+  mode: z.string(),
+  duration: z.string(),
+  photo_url: z.string().nullable().optional(),
+  description: z.string(),
+  ingredients: z.array(z.string()),
+  steps: z.array(z.string()),
+  nutrition: nutritionSchema.nullable(),
+  sources: z.array(z.string()),
+  version: z.number().int().nonnegative(),
+})
+
+const intakeItemSchema = z.object({
+  id: z.string(),
+  recipe_id: z.string().nullable(),
+  name: z.string(),
+  consumed_on: z.iso.date(),
+  portion: z.string(),
+  origin: z.enum(['recipe', 'outside']),
+  nutrition: nutritionSchema,
+  version: z.number().int().nonnegative(),
+})
+
+const recipePageSchema = z.object({
+  recipes_version: z.number().int().nonnegative(),
+  items: z.array(recipeItemSchema),
+  next_cursor: z.string().nullable(),
+})
+
+const intakePageSchema = z.object({
+  recipes_version: z.number().int().nonnegative(),
+  items: z.array(intakeItemSchema),
+  next_cursor: z.string().nullable(),
+})
+
+const recordedIntakeSchema = z.object({
+  item: intakeItemSchema,
+  recipes_version: z.number().int().nonnegative(),
+})
+
+export type RecipePageData = z.infer<typeof recipePageSchema>
+export type IntakePageData = z.infer<typeof intakePageSchema>
+
+export function toRecipe(item: RecipePageData['items'][number]): Recipe {
+  return {
+    id: item.id,
+    name: item.name,
+    createdAt: item.created_at,
+    status: item.status,
+    mode: item.mode,
+    duration: item.duration,
+    photo: item.photo_url ?? null,
+    description: item.description,
+    ingredients: item.ingredients,
+    steps: item.steps,
+    nutrition: item.nutrition,
+    sources: item.sources,
+  }
+}
+
+export function toIntake(item: IntakePageData['items'][number]): Intake {
+  return {
+    id: item.id,
+    recipeId: item.recipe_id,
+    name: item.name,
+    date: item.consumed_on,
+    portion: item.portion,
+    origin: item.origin,
+    nutrition: item.nutrition,
+  }
+}
+
+export function readRecipePage(body: unknown): RecipePageData {
+  return readApiData(body, recipePageSchema)
+}
+
+export function readRecipeDetail(body: unknown): Recipe {
+  return toRecipe(readApiData(body, recipeItemSchema))
+}
+
+export function readIntakePage(body: unknown): IntakePageData {
+  return readApiData(body, intakePageSchema)
+}
+
+export function readRecordedIntake(body: unknown): Intake {
+  return toIntake(readApiData(body, recordedIntakeSchema).item)
+}
+
+export function intakePayload(input: RecordIntakeInput): Record<string, unknown> {
+  const nutrient = (value: string) => value.trim() || null
+  return {
+    recipe_id: input.recipeId,
+    name: input.name.trim(),
+    consumed_on: input.date,
+    portion: input.portion.trim(),
+    // Source and basis kind stay server-owned; the browser only states the actual portion.
+    nutrition: {
+      basis: 'actual_portion',
+      energy: nutrient(input.energy),
+      protein: nutrient(input.protein),
+      fat: nutrient(input.fat),
+      carbs: nutrient(input.carbs),
+      sodium: nutrient(input.sodium),
+    },
+  }
+}

@@ -39,15 +39,22 @@ class AgentRuntime:
         checkpointer=None,
         reviewer: Callable[[ReviewerRequest], RuntimeResponse] | None = None,
         commit_night: Callable[[NightRequest, object], RuntimeResponse] | None = None,
-        reconcile_night: Callable[[NightRequest, object], RuntimeResponse] | None = None,
+        reconcile_night: Callable[[NightRequest, object], RuntimeResponse]
+        | None = None,
+        night_compute=None,
         clock: Callable[[], datetime] | None = None,
     ):
         self.tools = tools
-        self.checkpointer = checkpointer if checkpointer is not None else InMemorySaver()
-        self.main = build_main_graph(tools, services).compile(checkpointer=self.checkpointer)
+        self.checkpointer = (
+            checkpointer if checkpointer is not None else InMemorySaver()
+        )
+        self.main = build_main_graph(tools, services).compile(
+            checkpointer=self.checkpointer
+        )
         self.reviewer = reviewer
         self.commit_night = commit_night
         self.reconcile_night = reconcile_night
+        self.night_compute = night_compute
         night = build_night_graph(tools)
         night.add_node("commit_night", self._commit_night)
         night.add_edge("prepare_night_response", "commit_night")
@@ -59,7 +66,9 @@ class AgentRuntime:
 
     @staticmethod
     def config(value: MainInput):
-        key = digest([value.scope.household_id, value.request.thread_id, value.request.task_id])
+        key = digest(
+            [value.scope.household_id, value.request.thread_id, value.request.task_id]
+        )
         return {"configurable": {"thread_id": key}}
 
     def _expired(self, request):
@@ -105,7 +114,9 @@ class AgentRuntime:
         config = self.config(value)
         previous = self.main.get_state(config)
         if previous.values:
-            receipt = self._round_receipts(config, previous).get(value.request.request_id)
+            receipt = self._round_receipts(config, previous).get(
+                value.request.request_id
+            )
             if receipt is not None:
                 if MainInput.model_validate(receipt["input"]) != value:
                     raise ValueError("TASK_INPUT_CONFLICT")
@@ -149,7 +160,9 @@ class AgentRuntime:
         waiting = MainInput.model_validate(snapshot.values["input"])
         receipts = self._round_receipts(config, snapshot)
         anchor = receipts.get(value.request.request_id)
-        if value != waiting and (anchor is None or MainInput.model_validate(anchor["input"]) != value):
+        if value != waiting and (
+            anchor is None or MainInput.model_validate(anchor["input"]) != value
+        ):
             raise ValueError("TASK_INPUT_CONFLICT")
         receipt = receipts.get(reply.request.request_id)
         if receipt is not None:
@@ -172,7 +185,11 @@ class AgentRuntime:
         if self._expired(reply.request):
             raise ValueError("EXECUTION_EXPIRED")
         result = self.main.invoke(
-            Command(resume=reply.model_dump(mode="json"), update={"round_receipts": receipts}), config
+            Command(
+                resume=reply.model_dump(mode="json"),
+                update={"round_receipts": receipts},
+            ),
+            config,
         )
         return EntryResponse.model_validate(result["response"])
 
@@ -187,15 +204,27 @@ class AgentRuntime:
         request = ReviewerRequest.model_validate(request)
         if self._expired(request):
             return _response(
-                request, error=ErrorBody(code="EXECUTION_EXPIRED", message="复核调用已过执行期限")
+                request,
+                error=ErrorBody(
+                    code="EXECUTION_EXPIRED", message="复核调用已过执行期限"
+                ),
             )
         if self.reviewer is None:
             return _response(
-                request, error=ErrorBody(code="CONTRACT_NOT_ENABLED", message="独立复核暂未接入")
+                request,
+                error=ErrorBody(
+                    code="CONTRACT_NOT_ENABLED", message="独立复核暂未接入"
+                ),
             )
         response = RuntimeResponse.model_validate(self.reviewer(request))
         correlate_runtime(request, response)
         return response
+
+    def compute_night(self, workset):
+        if self.night_compute is None:
+            raise AgentFailure("CONTRACT_NOT_ENABLED", "夜间学习 V2 尚未装配")
+        with self._key_lock(workset.snapshot_ref):
+            return self.night_compute(workset)
 
     def night(self, request: NightRequest | dict) -> RuntimeResponse:
         request = NightRequest.model_validate(request)
@@ -239,9 +268,14 @@ class AgentRuntime:
                 return RuntimeResponse.model_validate(response)
         if self._expired(request) and not pending:
             return _response(
-                request, error=ErrorBody(code="EXECUTION_EXPIRED", message="夜间调用已过执行期限")
+                request,
+                error=ErrorBody(
+                    code="EXECUTION_EXPIRED", message="夜间调用已过执行期限"
+                ),
             )
-        result = self.night_graph.invoke(None if snapshot.values else {"request": request}, config)
+        result = self.night_graph.invoke(
+            None if snapshot.values else {"request": request}, config
+        )
         return RuntimeResponse.model_validate(result["response"])
 
     @staticmethod
@@ -252,7 +286,9 @@ class AgentRuntime:
         return response.error is not None and response.error.code == "OUTCOME_UNKNOWN"
 
     def _commit_night(self, state):
-        pending = state["result"].inference is not None and self._unknown_outcome(state["response"])
+        pending = state["result"].inference is not None and self._unknown_outcome(
+            state["response"]
+        )
         if state["response"] is not None and not pending:
             return {}
         request = state["request"]
@@ -265,7 +301,10 @@ class AgentRuntime:
         elif self._expired(request):
             return {
                 "response": _response(
-                    request, error=ErrorBody(code="EXECUTION_EXPIRED", message="夜间写回已过执行期限")
+                    request,
+                    error=ErrorBody(
+                        code="EXECUTION_EXPIRED", message="夜间写回已过执行期限"
+                    ),
                 )
             }
         if commit is None:
@@ -274,10 +313,14 @@ class AgentRuntime:
             return {
                 "response": _response(
                     request,
-                    error=ErrorBody(code="CONTRACT_NOT_ENABLED", message="夜间偏好写回暂未接入"),
+                    error=ErrorBody(
+                        code="CONTRACT_NOT_ENABLED", message="夜间偏好写回暂未接入"
+                    ),
                 )
             }
         # 提取结果已经 checkpoint；写回适配器须用稳定 operation_id 对账。
-        response = RuntimeResponse.model_validate(commit(request, state["result"].inference))
+        response = RuntimeResponse.model_validate(
+            commit(request, state["result"].inference)
+        )
         correlate_runtime(request, response)
         return {"response": response}
