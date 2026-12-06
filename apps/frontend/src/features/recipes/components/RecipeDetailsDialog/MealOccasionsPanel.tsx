@@ -24,12 +24,27 @@ export default function MealOccasionsPanel({ recipeId }: { recipeId: string }) {
   const [effort, setEffort] = useState('')
   const [reason, setReason] = useState('')
   const [consensus, setConsensus] = useState(false)
+  const [recipeVersion, setRecipeVersion] = useState<'unknown' | 'unchanged' | 'changed'>('unknown')
   const [changed, setChanged] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const lastAttempt = useRef<{ signature: string; key: string } | null>(null)
+  const submitting = useRef(false)
+
+  function resetFeedback() {
+    setFeedback(false)
+    setTasted(false)
+    setTaste('')
+    setEffort('')
+    setReason('')
+    setConsensus(false)
+    setRecipeVersion('unknown')
+    setChanged('')
+  }
 
   async function submit(signature: string, action: (key: string) => Promise<MealOccasion>) {
+    if (submitting.current) return false
+    submitting.current = true
     if (lastAttempt.current?.signature !== signature) {
       lastAttempt.current = { signature, key: newOperationKey() }
     }
@@ -53,6 +68,7 @@ export default function MealOccasionsPanel({ recipeId }: { recipeId: string }) {
       }
       return false
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -62,14 +78,17 @@ export default function MealOccasionsPanel({ recipeId }: { recipeId: string }) {
     void submit(JSON.stringify(['new', day, from]), (key) =>
       createMealOccasion(recipeId, day || null, from, key),
     )
-    setFeedback(false)
+    resetFeedback()
   }
 
   async function record(kind: 'prepared' | 'eaten' | 'evaluation') {
     if (!selection) return
     const input = kind === 'evaluation' ? {
       kind, tasted, taste: tasted ? taste || null : null, willingness: effort || null,
-      feedback: reason.trim() || null, actual_changes: changed.trim() || null,
+      feedback: reason.trim() || null,
+      recipe_unchanged: recipeVersion === 'unchanged',
+      actual_changes: recipeVersion === 'changed' ? changed.trim() || null : null,
+      modification_mentioned: recipeVersion === 'changed',
       household_consensus: consensus,
     } : { kind }
     const meal = selection
@@ -78,12 +97,7 @@ export default function MealOccasionsPanel({ recipeId }: { recipeId: string }) {
     )
     if (!saved) return
     if (kind === 'evaluation') {
-      setFeedback(false)
-      setReason('')
-      setChanged('')
-      setEffort('')
-      setTaste('')
-      setConsensus(false)
+      resetFeedback()
     } else {
       setTasted(kind === 'eaten')
       setFeedback(true)
@@ -101,7 +115,7 @@ export default function MealOccasionsPanel({ recipeId }: { recipeId: string }) {
           disabled={busy}
           onChange={(event) => {
             setSelection(history.data?.find((item) => item.id === event.target.value) ?? null)
-            setFeedback(false)
+            resetFeedback()
           }}
         >
           <option value="">选择已有的一顿</option>
@@ -144,13 +158,26 @@ export default function MealOccasionsPanel({ recipeId }: { recipeId: string }) {
             </select>
           </label>
           <label>原因（选填）<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <label>实际改法（选填）<input value={changed} onChange={(e) => setChanged(e.target.value)} /></label>
+          <label>
+            实际做法
+            <select value={recipeVersion} onChange={(event) => {
+              const value = event.target.value
+              setRecipeVersion(value === 'unchanged' || value === 'changed' ? value : 'unknown')
+            }}>
+              <option value="unknown">未确认</option>
+              <option value="unchanged">按原菜谱做</option>
+              <option value="changed">改过做法</option>
+            </select>
+          </label>
+          {recipeVersion === 'changed' && (
+            <label>实际改法（选填）<input value={changed} onChange={(e) => setChanged(e.target.value)} /></label>
+          )}
           <label><input type="checkbox" checked={consensus} onChange={(e) => setConsensus(e.target.checked)} />这是已确认的家庭共识</label>
           <Button
             disabled={busy || !(reason.trim() || effort || (tasted && taste))}
             onClick={() => void record('evaluation')}
           >保存评价</Button>
-          <Button variant="outline" onClick={() => setFeedback(false)}>跳过</Button>
+          <Button variant="outline" onClick={resetFeedback}>跳过</Button>
         </fieldset>
       )}
       {message && <p role="status">{message}</p>}
