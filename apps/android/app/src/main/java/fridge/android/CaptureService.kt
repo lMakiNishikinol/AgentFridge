@@ -55,6 +55,12 @@ class CaptureService : LifecycleService() {
     private var invalidTimestamps = 0L
     private var sampleError: String? = null
     private var analysisLog: BufferedWriter? = null
+    private var livePassages: LivePassages? = null
+    private var outbox: EventOutbox? = null
+    private var liveError: String? = null
+    private var liveEventCount = 0
+    private var liveInitAttempted = false
+    private var clockOffsetNs = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -117,14 +123,46 @@ class CaptureService : LifecycleService() {
             analysisLog?.write("$received,$time,$whileRecording,${image.width},${image.height},${image.imageInfo.rotationDegrees}\n")
             if (whileRecording) {
                 duringRecording++
-                if (duringRecording % 15L == 1L) status = "录像进行中，已收到分析帧 $duringRecording"
+                if (duringRecording % 15L == 1L) {
+                    status = "录像中 · 分析帧 $duringRecording · 实时入队 $liveEventCount" +
+                        (liveError?.let { " · $it" } ?: "")
+                }
             }
             if (samplePending.getAndSet(false)) saveDiagnosticSample(image)
+            observeLive(image, time)
         } catch (error: Exception) {
             sampleError = error.message ?: error.javaClass.simpleName
         } finally {
             image.close()
         }
+    }
+
+    private fun observeLive(image: ImageProxy, time: Long) {
+        if (!liveInitAttempted) {
+            liveInitAttempted = true
+            val model = File(filesDir, "edge-model.onnx")
+            if (!model.isFile) {
+                liveError = "请先导入 ONNX 模型"
+            } else {
+                runCatching {
+                    val queue = EventOutbox(this).also { outbox = it }
+                    livePassages = LivePassages(model, queue)
+                    clockOffsetNs = System.currentTimeMillis() * 1_000_000L - time
+                }.onFailure { liveError = "模型加载失败：${it.message}" }
+            }
+        }
+        val live = livePassages ?: return
+        if (time - live.lastFrameTimestamp < 160_000_000L && live.lastFrameTimestamp >= 0) return
+        runCatching {
+            val bitmap = image.toBitmap()
+            try {
+                val capturedAt = java.time.Instant.ofEpochMilli((time + clockOffsetNs) / 1_000_000L)
+                liveEventCount += live.sample(bitmap, received, time, capturedAt)
+            } finally {
+                bitmap.recycle()
+            }
+        }.onSuccess { liveError = null }
+            .onFailure { liveError = "实时检测或入队失败：${it.message}" }
     }
 
     private fun saveDiagnosticSample(image: ImageProxy) {
@@ -184,6 +222,8 @@ class CaptureService : LifecycleService() {
                             .put("max_analysis_gap_ns", maxGap).put("invalid_timestamps", invalidTimestamps)
                             .put("sample_error", sampleError ?: JSONObject.NULL)
                             .put("pending_live_events", EventOutbox(this).use { it.pendingCount() })
+                            .put("live_event_count", liveEventCount)
+                            .put("live_error", liveError ?: JSONObject.NULL)
                             .put("camera_to_video_pts_mapping", "unavailable"))
                     }
                     ContextCompat.getMainExecutor(this).execute {
@@ -221,7 +261,14 @@ class CaptureService : LifecycleService() {
         recordingLive = false
         recording?.close()
         provider?.unbindAll()
-        analysisWorker.execute { runCatching { closeLog() } }
+        analysisWorker.execute {
+            runCatching { closeLog() }
+            try {
+                livePassages?.close()
+            } finally {
+                outbox?.close()
+            }
+        }
         analysisWorker.shutdown()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
