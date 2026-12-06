@@ -343,6 +343,7 @@ class Runs:
                 row['android_capture'] = {item: session[item] for item in (
                     'device', 'api_level', 'door_calibration', 'live_inference', 'live_event_count',
                     'analysis_frames', 'analysis_frames_while_recording', 'max_analysis_gap_ns', 'live_error',
+                    'battery_start_percent', 'battery_end_percent', 'camera_timestamp_source',
                 ) if item in session}
             for entry in entries:
                 for path in entry.pop('evidence'):
