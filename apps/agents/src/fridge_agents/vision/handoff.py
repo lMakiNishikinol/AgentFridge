@@ -66,7 +66,7 @@ def prepare_analysis_handoff(
         if len(items) < 2 or sorted(indices) != list(range(len(items))):
             raise ValueError("清单确认必须覆盖本次全部食品，且下标唯一")
     if not items:
-        return "insufficient_evidence", ()
+        return ("non_food_candidate" if result.non_food_evidence else "insufficient_evidence"), ()
     if len(items) > 1 and decision is None:
         return "waiting_food_list_confirmation", ()
     if any(item.name is None or "leftover_confirmation" in item.information_gaps
