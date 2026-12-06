@@ -29,6 +29,26 @@ class ItemScope:
     input_version: int
 
 
+class WeightReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reply_id: str
+    answer: WeightAnswer
+    result: AnalysisResult
+
+
+class WeightCheckpoint(BaseModel):
+    """Serializable state for the caller's existing task checkpoint."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: Literal[1] = 1
+    scope: ItemScope
+    request: AnalysisInput
+    initial: AnalysisResult
+    receipt: WeightReceipt | None = None
+
+
 class WeightFollowup:
     question = "这份食品重多少克？不知道也可以。"
 
@@ -47,6 +67,29 @@ class WeightFollowup:
         self._initial = initial.model_copy(deep=True)
         self._receipt = None
         self.status = "waiting_for_weight"
+
+    def checkpoint(self) -> WeightCheckpoint:
+        receipt = None
+        if self._receipt is not None:
+            key, answer, result = self._receipt
+            receipt = WeightReceipt(reply_id=key, answer=answer, result=result)
+        return WeightCheckpoint(
+            scope=self.scope, request=self._request, initial=self._initial, receipt=receipt,
+        ).model_copy(deep=True)
+
+    @classmethod
+    def restore(cls, checkpoint: WeightCheckpoint) -> "WeightFollowup":
+        saved = WeightCheckpoint.model_validate(checkpoint.model_dump())
+        flow = cls(saved.scope, saved.request, saved.initial)
+        if saved.receipt is not None:
+            receipt = saved.receipt
+            result = flow.submit(
+                saved.scope, receipt.reply_id, receipt.answer,
+                lambda _scope, _request: receipt.result,
+            )
+            if result != receipt.result:
+                raise ValueError("Weight receipt differs from the restored result")
+        return flow
 
     def submit(
         self, scope: ItemScope, reply_id: str, answer: WeightAnswer,
