@@ -43,10 +43,17 @@ const publicErrorMessages: Record<string, string> = {
   VERSION_CONFLICT: '内容已发生变化，请刷新后重新审阅。',
   IDEMPOTENCY_CONFLICT: '这次操作的内容与先前提交不一致，请核对后重试。',
   NOT_FOUND: '暂时没有找到这项服务或记录。',
+  INVALID_STATE: '当前记录状态不允许这一步操作，请刷新后核对。',
+  INSUFFICIENT_STOCK: '可用库存不足，请核对数量后再试。',
+  REVIEW_REQUIRED: '这一步仍需独立复核，暂时不能确认。',
+  PROPOSAL_EXPIRED: '这项提案已过期，请重新生成后再确认。',
+  CONTEXT_EXPIRED: '会话上下文已失效，请重新开始这一步。',
   UPSTREAM_UNAVAILABLE: '助手服务暂时不可用，请稍后重试。',
   UPSTREAM_PROTOCOL_ERROR: '助手返回的内容暂时无法处理，请稍后重试。',
   UPSTREAM_TIMEOUT: '助手处理超时，请稍后查看任务状态。',
   RATE_LIMITED: '操作有些频繁，请稍后再试。',
+  INTERNAL_ERROR: '服务暂时无法处理这一步，请稍后重试。',
+  CONTRACT_NOT_ENABLED: '这项能力尚未开通，暂时无法使用。',
 }
 
 export function apiFailure(
@@ -100,6 +107,10 @@ export function requestErrorMessage(error: unknown): string {
         return '请检查填写内容后重新提交。'
       case 429:
         return '操作有些频繁，请稍后再试。'
+      case 502:
+      case 503:
+      case 504:
+        return '家庭服务暂时不可用，请稍后重试。'
       default:
         return '暂时无法连接家庭服务，请稍后重试。'
     }

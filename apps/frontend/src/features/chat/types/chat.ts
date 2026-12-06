@@ -15,6 +15,8 @@ export const conversationSchema = z.object({
   messages: z.array(messageSchema),
   backendThreadId: z.string().nullable().default(null),
   taskId: z.string().nullable().optional(),
+  // The history service versions pinning; a stale version must surface as 409.
+  version: z.number().int().nonnegative().default(0),
 })
 export type ChatMessage = z.infer<typeof messageSchema>
 export type Conversation = z.infer<typeof conversationSchema>
@@ -23,9 +25,14 @@ export interface SendMessageInput {
   conversationId?: string
   message: string
 }
+export interface PinState {
+  expectedVersion: number
+  pinned: boolean
+}
 export interface ChatGateway {
   list: (signal?: AbortSignal) => Promise<Conversation[]>
   get: (agent: string, id: string, signal?: AbortSignal) => Promise<Conversation | null>
   send: (input: SendMessageInput) => Promise<Conversation>
-  pin: (agent: string, id: string) => Promise<void>
+  // Pinning states the exact target; a blind toggle would overwrite another tab's change.
+  pin: (agent: string, id: string, state: PinState) => Promise<void>
 }

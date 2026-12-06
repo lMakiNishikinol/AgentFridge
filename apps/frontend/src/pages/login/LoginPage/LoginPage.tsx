@@ -9,7 +9,7 @@ import { Label } from '@/shared/components/ui/Label/Label'
 import { Field } from '@/shared/components/ui/Field/Field'
 import { FieldError } from '@/shared/components/ui/FieldError/FieldError'
 import { useAppForm } from '@/shared/forms/useAppForm'
-import { requestErrorMessage } from '@/shared/api/apiResponse'
+import { requestErrorMessage, apiFailure } from '@/shared/api/apiResponse'
 import { useSessionActions } from '@/features/session/hooks/useSessionActions'
 import { useSession } from '@/features/session/hooks/useSession'
 import { previewEnabled } from '@/features/session/stores/usePreviewSessionStore'
@@ -110,7 +110,11 @@ export default function LoginPage() {
             </Field>
             {login.isError && (
               <p role="alert" className={styles.formError}>
-                {requestErrorMessage(login.error)}
+                {/* The server uses one 401 code for bad credentials and expired
+                    sessions; on the login form it always means the credentials. */}
+                {apiFailure(login.error)?.code === 'UNAUTHENTICATED'
+                  ? '账号或密码不正确，请重试。'
+                  : requestErrorMessage(login.error)}
               </p>
             )}
             <Button type="submit" className={styles.submit} disabled={form.formState.isSubmitting}>

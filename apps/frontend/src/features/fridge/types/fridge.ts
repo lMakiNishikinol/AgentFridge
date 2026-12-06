@@ -49,9 +49,16 @@ export interface FoodPatch {
   energy: string
   basis: string
   photos: File[]
+  /** Stored batch the dialog was opened on; adapters diff it to omit unchanged facts. */
+  baseline?: Food
+}
+
+export interface InventoryFilters {
+  category?: Food['category']
+  q?: string
 }
 
 export interface FridgeGateway {
-  list(cursor: string | null, signal?: AbortSignal): Promise<InventoryPage>
+  list(cursor: string | null, signal?: AbortSignal, filters?: InventoryFilters): Promise<InventoryPage>
   update(input: FoodPatch): Promise<Food>
 }

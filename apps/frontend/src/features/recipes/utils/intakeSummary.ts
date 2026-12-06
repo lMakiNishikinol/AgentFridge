@@ -1,7 +1,12 @@
-import type { Intake } from '../types/recipes.ts'
+import type { Intake, IntakeSummaryView } from '../types/recipes.ts'
 import { sumKnownDecimals } from '../../../shared/nutrition/nutrition.ts'
 
-export function intakeSummary(intakes: Intake[], range: { start: string; end: string }) {
+// Local aggregation for the development preview only; production totals come
+// from GET /intakes/summary so records outside the loaded pages still count.
+export function intakeSummary(
+  intakes: Intake[],
+  range: { start: string; end: string },
+): IntakeSummaryView {
   const items = intakes.filter((item) => item.date >= range.start && item.date <= range.end)
   return {
     count: items.length,

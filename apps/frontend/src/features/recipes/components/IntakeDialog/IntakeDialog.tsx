@@ -56,7 +56,7 @@ export default function IntakeDialog({
       description={
         preview
           ? '开发演示：仅保存示例记录，退出后清除。'
-          : '实际摄入服务尚未接入，当前不会写入健康资料。'
+          : '记录本次实际食用份量；营养留空表示未知，不会按整份菜谱补齐。'
       }
       onClose={close}
       returnFocus={returnFocus}
