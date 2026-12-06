@@ -118,6 +118,11 @@ def evaluate(actions, run, review):
         else:
             result = 'unreviewed'
         action_rows.append(dict(**action, result=result, counts=dict(counts)))
+    manual_locations = {packet_id(item): item['manual_playback_seconds'] for item in run['events']
+                        if 'manual_playback_seconds' in item}
+    for row in packet_rows:
+        if row['packet_id'] in manual_locations:
+            row['manual_playback_seconds'] = manual_locations[row['packet_id']]
     packet_rows.sort(key=lambda row: (row['frame'] is None, row['frame'] or 0, row['packet_id']))
     summary = dict(edge_positive_actions=sum(row['kind'] != 'human' for row in actions),
                    negative_actions=sum(row['kind'] == 'human' for row in actions),
@@ -137,7 +142,7 @@ def csv_report(report):
     buffer = io.StringIO(newline='')
     fields = ('row_type', 'clip_id', 'run_key', 'video_sha256', 'action_id', 'action_kind', 'start_s', 'end_s',
               'label', 'action_direction', 'action_result', 'formal_duplicates', 'packet_id', 'packet_kind',
-              'packet_frame', 'packet_direction', 'packet_disposition')
+              'packet_frame', 'packet_direction', 'packet_disposition', 'manual_playback_seconds')
     output = csv.DictWriter(buffer, fieldnames=fields)
     output.writeheader()
     base = {key: report[key] for key in ('clip_id', 'run_key', 'video_sha256')}
@@ -151,7 +156,8 @@ def csv_report(report):
     for row in report['evaluation']['packets']:
         output.writerow(dict(**base, row_type='packet', action_id=row['action_id'], packet_id=row['packet_id'],
                              packet_kind=row['kind'], packet_frame=row['frame'], packet_direction=row['direction'],
-                             packet_disposition=row['disposition']))
+                             packet_disposition=row['disposition'],
+                             manual_playback_seconds=row.get('manual_playback_seconds')))
     return buffer.getvalue().encode('utf-8-sig')
 
 
