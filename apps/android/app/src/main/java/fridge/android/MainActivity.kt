@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private var exportSession: File? = null
+    private var recordVideo = true
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) send(CaptureService.START) else status.text = "需要相机权限"
     }
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        recordVideo = savedInstanceState?.getBoolean("recordVideo", true) ?: true
         exportSession = savedInstanceState?.getString("exportSession")?.let { File(filesDir, "sessions/$it") }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -100,12 +102,15 @@ class MainActivity : ComponentActivity() {
             if (!CaptureService.active && !modelImporting) importModel.launch(arrayOf("*/*"))
         }
         button("设置门区") { if (!CaptureService.active) openCalibrationDialog() }
-        button("开始分析与录像") {
-            if (modelImporting) return@button
+        fun startCapture(withVideo: Boolean) {
+            if (modelImporting || CaptureService.active) return
+            recordVideo = withVideo
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 send(CaptureService.START)
             } else permission.launch(Manifest.permission.CAMERA)
         }
+        button("开始分析与录像") { startCapture(true) }
+        button("开始日常分析") { startCapture(false) }
         button("记录诊断事件与单帧裁图") { if (CaptureService.active) send(CaptureService.SAMPLE) }
         button("停止并保存") { if (CaptureService.active) send(CaptureService.STOP) }
         button("发送待上传事件") { openDeliveryDialog() }
@@ -187,11 +192,15 @@ class MainActivity : ComponentActivity() {
 
     private fun send(action: String) {
         val intent = Intent(this, CaptureService::class.java).setAction(action)
-        if (action == CaptureService.START) startForegroundService(intent) else startService(intent)
+        if (action == CaptureService.START) {
+            intent.putExtra(CaptureService.RECORD_VIDEO, recordVideo)
+            startForegroundService(intent)
+        } else startService(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("exportSession", exportSession?.name)
+        outState.putBoolean("recordVideo", recordVideo)
         super.onSaveInstanceState(outState)
     }
 

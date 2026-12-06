@@ -33,6 +33,7 @@ class CaptureService : LifecycleService() {
         const val START = "fridge.android.START"
         const val STOP = "fridge.android.STOP"
         const val SAMPLE = "fridge.android.SAMPLE"
+        const val RECORD_VIDEO = "record_video"
         private const val CHANNEL = "edge_capture"
         @Volatile var active = false
             private set
@@ -62,11 +63,15 @@ class CaptureService : LifecycleService() {
     private var liveInitAttempted = false
     private var clockOffsetNs = 0L
     private lateinit var calibration: DoorCalibration
+    private var recordVideo = true
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
-            START -> if (!active) runCatching { begin() }.onFailure { fail("无法启动相机服务：${it.message}") }
+            START -> if (!active) runCatching {
+                recordVideo = intent?.getBooleanExtra(RECORD_VIDEO, true) ?: true
+                begin()
+            }.onFailure { fail("无法启动相机服务：${it.message}") }
             SAMPLE -> if (active && !stopping) samplePending.set(true)
             STOP -> if (active) stopCapture()
         }
@@ -80,7 +85,7 @@ class CaptureService : LifecycleService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         startForeground(1, Notification.Builder(this, CHANNEL)
-            .setContentTitle("AgentFridge 正在采帧与录像")
+            .setContentTitle(if (recordVideo) "AgentFridge 正在分析与录像" else "AgentFridge 正在分析")
             .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(open).build())
         active = true
         calibration = DoorCalibration.load(this)
@@ -101,6 +106,10 @@ class CaptureService : LifecycleService() {
                 provider = camera
                 val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build().also { it.setAnalyzer(analysisWorker, ::analyze) }
+                if (!recordVideo) {
+                    camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
+                    return@runCatching
+                }
                 val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.SD)).build()
                 val capture = VideoCapture.withOutput(recorder)
                 camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis, capture)
@@ -129,6 +138,10 @@ class CaptureService : LifecycleService() {
                     status = "录像中 · 分析帧 $duringRecording · 实时入队 $liveEventCount" +
                         (liveError?.let { " · $it" } ?: "")
                 }
+            }
+            if (!recordVideo && received % 15L == 1L) {
+                status = "日常分析 · 分析帧 $received · 实时入队 $liveEventCount" +
+                    (liveError?.let { " · $it" } ?: "")
             }
             if (samplePending.getAndSet(false)) saveDiagnosticSample(image)
             observeLive(image, time)
@@ -204,44 +217,48 @@ class CaptureService : LifecycleService() {
     private fun onVideoEvent(event: VideoRecordEvent) {
         when (event) {
             is VideoRecordEvent.Start -> recordingLive = true
-            is VideoRecordEvent.Finalize -> {
-                if (!active || analysisWorker.isShutdown) return
-                recordingLive = false
-                stopping = true
-                recording = null
-                provider?.unbindAll()
-                analysisWorker.execute {
-                    val outcome = runCatching {
-                        closeLog()
-                        writeJson("session.json", JSONObject()
-                            .put("session_format", "agentfridge-android-session-1")
-                            .put("session_id", folder.name).put("capture", "analysis_and_recording_m0")
-                            .put("device", android.os.Build.MODEL).put("api_level", android.os.Build.VERSION.SDK_INT)
-                            .put("video", "camera.mp4").put("video_finalize_error", event.error)
-                            .put("video_sha256", File(folder, "camera.mp4").takeIf { it.isFile }?.let(::videoDigest)
-                                ?: JSONObject.NULL)
-                            .put("video_duration_ns", event.recordingStats.recordedDurationNanos)
-                            .put("analysis_frames", received).put("analysis_frames_while_recording", duringRecording)
-                            .put("first_analysis_timestamp_ns", firstTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
-                            .put("last_analysis_timestamp_ns", lastTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
-                            .put("max_analysis_gap_ns", maxGap).put("invalid_timestamps", invalidTimestamps)
-                            .put("sample_error", sampleError ?: JSONObject.NULL)
-                            .put("pending_live_events", EventOutbox(this).use { it.pendingCount() })
-                            .put("live_event_count", liveEventCount)
-                            .put("live_error", liveError ?: JSONObject.NULL)
-                            .put("door_calibration", JSONObject()
-                                .put("top", calibration.top.toDouble()).put("bottom", calibration.bottom.toDouble())
-                                .put("invert", calibration.invert))
-                            .put("camera_to_video_pts_mapping", "unavailable"))
-                    }
-                    ContextCompat.getMainExecutor(this).execute {
-                        status = outcome.fold(
-                            onSuccess = { "已封存。录像状态 ${event.error}，录像期间 $duringRecording 帧" },
-                            onFailure = { "封存失败：${it.message}" }
-                        )
-                        stopSelf()
-                    }
-                }
+            is VideoRecordEvent.Finalize -> sealSession(event)
+        }
+    }
+
+    private fun sealSession(event: VideoRecordEvent.Finalize?) {
+        if (!active || analysisWorker.isShutdown) return
+        recordingLive = false
+        stopping = true
+        recording = null
+        provider?.unbindAll()
+        analysisWorker.execute {
+            val outcome = runCatching {
+                closeLog()
+                writeJson("session.json", JSONObject()
+                    .put("session_format", "agentfridge-android-session-1")
+                    .put("session_id", folder.name)
+                    .put("capture", if (recordVideo) "analysis_and_recording_m0" else "analysis_only")
+                    .put("device", android.os.Build.MODEL).put("api_level", android.os.Build.VERSION.SDK_INT)
+                    .put("video", if (recordVideo) "camera.mp4" else JSONObject.NULL)
+                    .put("video_finalize_error", event?.error ?: JSONObject.NULL)
+                    .put("video_sha256", File(folder, "camera.mp4").takeIf { it.isFile }?.let(::videoDigest)
+                        ?: JSONObject.NULL)
+                    .put("video_duration_ns", event?.recordingStats?.recordedDurationNanos ?: JSONObject.NULL)
+                    .put("analysis_frames", received).put("analysis_frames_while_recording", duringRecording)
+                    .put("first_analysis_timestamp_ns", firstTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
+                    .put("last_analysis_timestamp_ns", lastTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
+                    .put("max_analysis_gap_ns", maxGap).put("invalid_timestamps", invalidTimestamps)
+                    .put("sample_error", sampleError ?: JSONObject.NULL)
+                    .put("pending_live_events", EventOutbox(this).use { it.pendingCount() })
+                    .put("live_event_count", liveEventCount)
+                    .put("live_error", liveError ?: JSONObject.NULL)
+                    .put("door_calibration", JSONObject()
+                        .put("top", calibration.top.toDouble()).put("bottom", calibration.bottom.toDouble())
+                        .put("invert", calibration.invert))
+                    .put("camera_to_video_pts_mapping", "unavailable"))
+            }
+            ContextCompat.getMainExecutor(this).execute {
+                status = outcome.fold(
+                    onSuccess = { "已封存 · 分析帧 $received · 实时入队 $liveEventCount" },
+                    onFailure = { "封存失败：${it.message}" }
+                )
+                stopSelf()
             }
         }
     }
@@ -268,8 +285,8 @@ class CaptureService : LifecycleService() {
     private fun stopCapture() {
         if (stopping) return
         stopping = true
-        status = "正在封存录像"
-        recording?.stop() ?: stopSelf()
+        status = "正在封存会话"
+        recording?.stop() ?: sealSession(null)
     }
 
     private fun fail(message: String) {
