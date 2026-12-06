@@ -19,7 +19,7 @@ internal class LivePassages(
 ) : AutoCloseable {
     private data class Track(val id: String, var detection: Detection, var time: Long)
 
-    private val modelDigest = model.inputStream().use { stream ->
+    val modelDigest = model.inputStream().use { stream ->
         val hash = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(8192)
         while (true) {

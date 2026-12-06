@@ -6,6 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -71,6 +74,17 @@ class CaptureService : LifecycleService() {
     private var outbox: EventOutbox? = null
     private var liveError: String? = null
     private var liveEventCount = 0
+    private var inferenceAttempts = 0L
+    private var inferenceFailures = 0L
+    private var inferenceBudgetSkips = 0L
+    private var inferenceThermalSkips = 0L
+    private var inferenceCostNs = 0L
+    private var inferencePeakNs = 0L
+    private var lastInferenceNs = 0L
+    private var lastThermalReadNs = -1L
+    private var thermalStatus = 0
+    private var peakThermalStatus = 0
+    private var liveRate = "正常频率"
     private var liveInitAttempted = false
     private var clockOffsetNs = 0L
     private lateinit var calibration: DoorCalibration
@@ -184,12 +198,12 @@ class CaptureService : LifecycleService() {
             if (whileRecording) {
                 duringRecording++
                 if (duringRecording % 15L == 1L) {
-                    status = "录像中 · 分析帧 $duringRecording · 实时入队 $liveEventCount" +
+                    status = "录像中 · 分析帧 $duringRecording · 推理 $inferenceAttempts · 入队 $liveEventCount · $liveRate" +
                         (liveError?.let { " · $it" } ?: "")
                 }
             }
             if (!recordVideo && received % 15L == 1L) {
-                status = "日常分析 · 分析帧 $received · 实时入队 $liveEventCount" +
+                status = "日常分析 · 分析帧 $received · 推理 $inferenceAttempts · 入队 $liveEventCount · $liveRate" +
                     (liveError?.let { " · $it" } ?: "")
             }
             if (samplePending.getAndSet(false)) saveDiagnosticSample(image)
@@ -216,7 +230,35 @@ class CaptureService : LifecycleService() {
             }
         }
         val live = livePassages ?: return
-        if (time - live.lastFrameTimestamp < 160_000_000L && live.lastFrameTimestamp >= 0) return
+        if (lastThermalReadNs < 0 || time - lastThermalReadNs >= 1_000_000_000L) {
+            lastThermalReadNs = time
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                thermalStatus = getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0
+                peakThermalStatus = maxOf(peakThermalStatus, thermalStatus)
+            }
+        }
+        if (thermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL) {
+            liveRate = "高温暂停推理"
+            inferenceThermalSkips++
+            return
+        }
+        val thermalInterval = when {
+            thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 400_000_000L
+            thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> 250_000_000L
+            else -> 160_000_000L
+        }
+        val interval = maxOf(thermalInterval, lastInferenceNs + 25_000_000L)
+        liveRate = when {
+            thermalInterval > 160_000_000L -> "温控降频"
+            interval > thermalInterval -> "耗时降频"
+            else -> "正常频率"
+        }
+        if (live.lastFrameTimestamp >= 0 && time - live.lastFrameTimestamp < interval) {
+            inferenceBudgetSkips++
+            return
+        }
+        inferenceAttempts++
+        val started = SystemClock.elapsedRealtimeNanos()
         runCatching {
             val bitmap = image.toBitmap()
             try {
@@ -226,7 +268,13 @@ class CaptureService : LifecycleService() {
                 bitmap.recycle()
             }
         }.onSuccess { liveError = null }
-            .onFailure { liveError = "实时检测或入队失败：${it.message}" }
+            .onFailure {
+                inferenceFailures++
+                liveError = "实时检测或入队失败：${it.message}"
+            }
+        lastInferenceNs = SystemClock.elapsedRealtimeNanos() - started
+        inferenceCostNs += lastInferenceNs
+        inferencePeakNs = maxOf(inferencePeakNs, lastInferenceNs)
     }
 
     private fun saveDiagnosticSample(image: ImageProxy) {
@@ -291,6 +339,13 @@ class CaptureService : LifecycleService() {
                         ?: JSONObject.NULL)
                     .put("video_duration_ns", event?.recordingStats?.recordedDurationNanos ?: JSONObject.NULL)
                     .put("analysis_frames", received).put("analysis_frames_while_recording", duringRecording)
+                    .put("live_inference", JSONObject()
+                        .put("model_sha256", livePassages?.modelDigest ?: JSONObject.NULL)
+                        .put("attempts", inferenceAttempts).put("failures", inferenceFailures)
+                        .put("budget_skips", inferenceBudgetSkips).put("thermal_skips", inferenceThermalSkips)
+                        .put("average_ns", if (inferenceAttempts == 0L) JSONObject.NULL else inferenceCostNs / inferenceAttempts)
+                        .put("peak_ns", inferencePeakNs)
+                        .put("peak_thermal_status", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) peakThermalStatus else JSONObject.NULL))
                     .put("first_analysis_timestamp_ns", firstTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
                     .put("last_analysis_timestamp_ns", lastTimestamp.takeIf { it >= 0 } ?: JSONObject.NULL)
                     .put("max_analysis_gap_ns", maxGap).put("invalid_timestamps", invalidTimestamps)
