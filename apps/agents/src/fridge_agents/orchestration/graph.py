@@ -129,7 +129,8 @@ def build_device_graph(
             return "finish_device"
         observation = result.response
         if (
-            result.error is None
+            state["vision_handoff_state"] == "ready"
+            and result.error is None
             and observation is not None
             and len(observation.items) == 1
             and observation.items[0].name

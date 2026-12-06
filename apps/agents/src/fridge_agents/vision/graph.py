@@ -113,7 +113,8 @@ def build_vision_agent(provider: VisionProvider, workspace: Workspace):
         try:
             observation, issues = map_observation(state["input"], state["foods"], state["reply"], provider.mode)
             result = VisionResult(mode=provider.mode, response=observation, foods=state["foods"],
-                                  review_issues=issues, provenance=state["provenance"])
+                                  review_issues=issues, provenance=state["provenance"],
+                                  non_food_evidence=state["batch"].non_food_evidence)
             return {"result": result, "trace": [*state["trace"], "map_r01"]}
         except (ValidationError, ValueError, KeyError, TypeError):
             return failure(state, "map_r01", "INVALID_R01_MAPPING", "识图结果无法映射为有效 R01")
