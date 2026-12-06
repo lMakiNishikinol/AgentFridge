@@ -194,6 +194,8 @@ function paint(){
   $('importLabels').disabled=run.state!=='completed';
   $('counts').textContent=`正式 ${run.events.filter(e=>e.kind==='events').length} · 候选 ${run.events.filter(e=>e.kind==='candidates').length}`;
   $('logs').textContent=[...run.issues.map(i=>`${i.packet||''} ${i.reason}`),run.log_tail||''].filter(Boolean).join('\n');
+  if(run.android_capture)$('logs').textContent=[JSON.stringify(run.android_capture,null,2),$('logs').textContent]
+    .filter(Boolean).join('\n');
   const fingerprint=run.key+':'+run.state+':'+run.events.length;
   if(lastPaint===fingerprint)return;
   lastPaint=fingerprint;
