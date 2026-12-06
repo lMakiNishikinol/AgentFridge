@@ -19,6 +19,7 @@ from app.inventory.router import router as inventory_router
 from app.jobs.router import router as tasks_router
 from app.jobs.updates import router as updates_router
 from app.media.router import router as media_router
+from app.night_learning.router import router as meal_occasions_router
 from app.profile.router import router as profile_router
 from app.profile.schemas import DefaultReference
 from app.recipes.router import router as recipes_router
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
     app.include_router(media_router)
     app.include_router(profile_router)
     app.include_router(recipes_router)
+    app.include_router(meal_occasions_router)
     app.include_router(chat_router)
 
     @app.get("/healthz", tags=["operations"], response_model=Envelope[dict[str, str]])

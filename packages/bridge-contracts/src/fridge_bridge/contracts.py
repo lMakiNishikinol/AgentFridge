@@ -25,9 +25,13 @@ ToolName = Literal[
     "fridge_nutrition_estimate",
     "fridge_profile_commit",
 ]
+NIGHT_READ_TOOL = "fridge_night_learning_read"
+TransportToolName = ToolName | Literal["fridge_night_learning_read"]
 Role = Literal["planner", "reviewer", "night"]
 TOOLS = tuple(ToolName.__args__)
-WRITE_TOOLS = frozenset({"fridge_proposal_create", "fridge_review_record", "fridge_profile_commit"})
+WRITE_TOOLS = frozenset(
+    {"fridge_proposal_create", "fridge_review_record", "fridge_profile_commit"}
+)
 ROLE_TOOLS = {
     "planner": frozenset(
         {
@@ -36,6 +40,7 @@ ROLE_TOOLS = {
             "fridge_proposal_get",
             "fridge_proposal_validate",
             "fridge_nutrition_estimate",
+            NIGHT_READ_TOOL,
         }
     ),
     "reviewer": frozenset(
@@ -59,12 +64,18 @@ ROLE_TOOLS = {
 
 
 class DTO(BaseModel):
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True, allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid", hide_input_in_errors=True, allow_inf_nan=False
+    )
 
 
 def canonical(value) -> str:
     return json.dumps(
-        value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        value,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
     )
 
 
@@ -104,7 +115,7 @@ class GrantRegistration(DTO):
     invocation_id: ID
     context_id: ID
     role: Role
-    allowed_tools: list[ToolName] = Field(min_length=1, max_length=7)
+    allowed_tools: list[TransportToolName] = Field(min_length=1, max_length=8)
     allowed_kinds: list[Literal["meal", "health", "profile_inference"]] = Field(
         default_factory=list, max_length=3
     )
@@ -143,10 +154,21 @@ class ToolInput(DTO):
 def validate_tool_input(tool: str, value: ToolInput):
     from fridge_bridge.business import BUSINESS_INPUTS
 
+    if tool == NIGHT_READ_TOOL:
+        from fridge_bridge.night_transport import NightReadTool
+
+        if value.operation_id is not None:
+            raise ValueError("Reads cannot supply an operation ID")
+        value.business = NightReadTool.model_validate(value.business).model_dump(
+            mode="json"
+        )
+        return
     if tool not in BUSINESS_INPUTS:
         raise ValueError("Unknown tool")
     if (tool in WRITE_TOOLS) != (value.operation_id is not None):
-        raise ValueError("Write tools require an operation ID; reads must not supply one")
+        raise ValueError(
+            "Write tools require an operation ID; reads must not supply one"
+        )
     if tool == "fridge_context" and value.business:
         raise ValueError("Context tool has no model-supplied arguments")
     forbidden = {
@@ -163,10 +185,12 @@ def validate_tool_input(tool: str, value: ToolInput):
     }
     if forbidden.intersection(value.business):
         raise ValueError("Transport authority cannot be supplied as business arguments")
-    value.business = BUSINESS_INPUTS[tool].model_validate(value.business).model_dump(mode="json")
+    value.business = (
+        BUSINESS_INPUTS[tool].model_validate(value.business).model_dump(mode="json")
+    )
 
 
-def command_hash(grant: GrantRegistration, tool: ToolName, call: ToolInput):
+def command_hash(grant: GrantRegistration, tool: TransportToolName, call: ToolInput):
     return digest(
         {
             "protocol": "0.1",
@@ -197,7 +221,7 @@ class Delivery(DTO):
     task_id: ID
     invocation_id: ID
     context_id: ID
-    tool: ToolName
+    tool: TransportToolName
     operation_id: ID | None
     arguments: dict[str, JsonValue]
     payload_hash: Digest
@@ -225,7 +249,7 @@ class ResultSubmission(Renewal):
 
 class Heartbeat(DTO):
     consumer_id: ID
-    capabilities: list[ToolName] = Field(max_length=7)
+    capabilities: list[TransportToolName] = Field(max_length=8)
     backend_ready: bool = Field(strict=True)
     bridge_protocol: Literal["0.1"] = "0.1"
     pending_results: int = Field(default=0, ge=0, strict=True)

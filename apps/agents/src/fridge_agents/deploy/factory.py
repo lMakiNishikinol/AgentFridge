@@ -68,7 +68,9 @@ def instantiate(target: str) -> object:
     except SettingsError:
         raise
     except Exception as exc:
-        raise SettingsError(f"注入对象 {target} 构造失败：{type(exc).__name__}") from exc
+        raise SettingsError(
+            f"注入对象 {target} 构造失败：{type(exc).__name__}"
+        ) from exc
 
 
 def build_registry(settings: Settings) -> AuthorizationRegistry:
@@ -77,7 +79,9 @@ def build_registry(settings: Settings) -> AuthorizationRegistry:
         if not hasattr(registry, "lookup"):
             raise SettingsError("授权登记工厂必须返回带 lookup(identity) 的对象")
         return registry
-    log.warning("使用 AGENTFRIDGE_DEV_REGISTRY 联调登记表；正式演示前必须换成真实授权登记")
+    log.warning(
+        "使用 AGENTFRIDGE_DEV_REGISTRY 联调登记表；正式演示前必须换成真实授权登记"
+    )
     return StaticAuthorizationRegistry(parse_dev_registry(settings.dev_registry))
 
 
@@ -93,7 +97,9 @@ def mcp_client(settings: Settings) -> StreamableMCPClient:
     )
 
 
-def make_read_context(settings: Settings) -> Callable[[MealInput], ScopedRead]:
+def make_read_context(
+    settings: Settings, *, refresh=False
+) -> Callable[[MealInput], ScopedRead]:
     """T01 授权上下文读取；④的 MealServices 可直接注入本函数。"""
 
     def read_context(value: MealInput) -> ScopedRead:
@@ -103,7 +109,7 @@ def make_read_context(settings: Settings) -> Callable[[MealInput], ScopedRead]:
             value.request.context_id,
             transport=mcp_client(settings),
         )
-        return executor.read_context(value)
+        return executor.read_context(value, refresh=refresh)
 
     return read_context
 
@@ -158,20 +164,29 @@ def _main_services(settings: Settings) -> MainServices:
         raise SettingsError("PLANNING_SERVICES 与旧 MEAL_SERVICES 不能同时配置")
     services = instantiate(settings.planning_services)
     if not isinstance(services, MainServices) or services.planning is None:
-        raise SettingsError("AGENTFRIDGE_PLANNING_SERVICES 必须返回含 planning 的 MainServices")
+        raise SettingsError(
+            "AGENTFRIDGE_PLANNING_SERVICES 必须返回含 planning 的 MainServices"
+        )
     return services
 
 
 def _night_adapter(settings: Settings) -> tuple:
     if settings.night_adapter is None:
-        return None, None, None
+        return None, None, None, None
     adapter = instantiate(settings.night_adapter)
     if not isinstance(adapter, Mapping):
-        raise SettingsError("AGENTFRIDGE_NIGHT_ADAPTER 必须返回 {handler, commit, reconcile} 映射")
+        raise SettingsError(
+            "AGENTFRIDGE_NIGHT_ADAPTER 必须返回 {handler, commit, reconcile} 映射"
+        )
     handler = adapter.get("handler")
-    if not callable(handler):
-        raise SettingsError("AGENTFRIDGE_NIGHT_ADAPTER 的 handler 必须为可调用对象")
-    return handler, adapter.get("commit"), adapter.get("reconcile")
+    compute = adapter.get("compute")
+    if (
+        (handler is not None and not callable(handler))
+        or (compute is not None and not callable(compute))
+        or (handler is None and compute is None)
+    ):
+        raise SettingsError("AGENTFRIDGE_NIGHT_ADAPTER 须配置 handler 或 compute")
+    return handler, adapter.get("commit"), adapter.get("reconcile"), compute
 
 
 def _identity_factory(settings: Settings):
@@ -208,7 +223,9 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
         nutrition_rag=_nutrition_rag(settings, catalog),
     )
 
-    night_handler, commit_night, reconcile_night = _night_adapter(settings)
+    night_handler, commit_night, reconcile_night, night_compute = _night_adapter(
+        settings
+    )
     tools = build_orchestration_tools(vision, analysis, night_handler=night_handler)
     runtime = AgentRuntime(
         tools,
@@ -217,6 +234,7 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
         reviewer=_review_adapter(settings),
         commit_night=commit_night,
         reconcile_night=reconcile_night,
+        night_compute=night_compute,
     )
 
     fetcher = MediaFetcher(settings.media)
@@ -234,3 +252,12 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
         settings.entry_flags,
     )
     return runtime, authorize
+
+
+
+def build_configured():
+    """Opt-in runtime entry point for infrastructure with trusted platform identity."""
+    settings = Settings.from_env()
+    if settings.registry_factory is None or settings.identity_factory is None:
+        raise SettingsError("共享环境必须配置平台身份提取及真实授权登记")
+    return build(settings)

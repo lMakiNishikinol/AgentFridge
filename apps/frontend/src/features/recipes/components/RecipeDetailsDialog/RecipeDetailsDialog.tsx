@@ -3,6 +3,7 @@ import { displayTime } from '@/shared/utils/businessTime'
 import Modal from '@/shared/components/Modal/Modal'
 import NutritionFacts from '@/shared/components/NutritionFacts/NutritionFacts'
 import { Button } from '@/shared/components/ui/Button/Button'
+import MealOccasionsPanel from './MealOccasionsPanel'
 import styles from './RecipeDetailsDialog.module.css'
 
 export default function RecipeDetailsDialog({
@@ -56,6 +57,7 @@ export default function RecipeDetailsDialog({
         <p className={styles.note}>
           接受、制作与食用是不同记录。这里只确认本次实际食用，不修改库存或将菜谱自动记为喜欢。
         </p>
+        {!preview && <MealOccasionsPanel key={recipe.id} recipeId={recipe.id} />}
         <footer>
           <Button variant="outline" onClick={onClose}>
             关闭
