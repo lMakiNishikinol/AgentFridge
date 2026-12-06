@@ -132,6 +132,17 @@ def next_context_question(
     return None
 
 
+def active_projections(view, day, *, event=None, subject_id=None):
+    return [
+        item
+        for item in view.candidates
+        if item.state == "active"
+        and (item.subject_id is None or item.subject_id == subject_id)
+        and scope_matches(item.scope, day, event=event)
+        and (item.season_cycle is None or item.season_cycle == season_of(day)[1])
+    ]
+
+
 def rank_feasible(
     options,
     view,
@@ -156,22 +167,23 @@ def rank_feasible(
     weight = policy.immature_history_weight + progress * (
         policy.mature_history_weight - policy.immature_history_weight
     )
-    active = [
-        item
-        for item in view.candidates
-        if item.state == "active"
-        and (item.subject_id is None or item.subject_id == subject_id)
-        and scope_matches(item.scope, planned_for, event=event)
-        and (
-            item.season_cycle is None or item.season_cycle == season_of(planned_for)[1]
-        )
-    ]
+    active = active_projections(view, planned_for, event=event, subject_id=subject_id)
     ranked = []
     for option_id, targets, score in options:
         keys = {target.key for target in targets}
         matched = [item for item in active if item.target.key in keys]
         scores = {
-            axis: weight * any(item.target.axis == axis for item in matched)
+            axis: weight
+            * (
+                any(
+                    item.target.axis == axis and item.stance == "for"
+                    for item in matched
+                )
+                - any(
+                    item.target.axis == axis and item.stance == "against"
+                    for item in matched
+                )
+            )
             for axis in axes
         }
         # 未成熟历史只稍微调整已有基础分，成熟后首先考虑用户选择的维度。

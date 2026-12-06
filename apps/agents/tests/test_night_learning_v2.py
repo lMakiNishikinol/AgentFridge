@@ -159,6 +159,39 @@ def test_unknown_speaker_never_becomes_household_consensus():
     assert not state.candidates
 
 
+def test_effort_only_negative_feedback_moves_work_heavy_option_down():
+    loss = [
+        change(key, target=MEAL, stance="against")
+        for key in ("too-much-work-1", "too-much-work-2")
+    ]
+    fish = [change(key) for key in ("fish-liked-1", "fish-liked-2")]
+    learned = view(*loss, *fish)
+    options = [("three-pots", (FISH, MEAL), 0.04), ("one-pot", (FISH,), 0)]
+    assert [row[0] for row in rank_feasible(options, learned, planned_for=DAY)] == [
+        "one-pot",
+        "three-pots",
+    ]
+    assert {p.target.axis: p.stance for p in learned.candidates} == {
+        "taste": "for",
+        "effort": "against",
+    }
+
+
+def test_expired_event_rating_exits_effective_dates_but_independent_actions_stay():
+    end = date(2026, 12, 6)
+    scope = Event(
+        ref=RecordRef(record_id="dinner", revision=1), start_on=DAY, end_before=end
+    )
+    rating = change("event-rating", scope=scope)
+    old = view(rating, event=scope.ref)
+    assert old.effective_dates == (DAY,)
+    assert diff_view(old, view(rating, day=end, event=scope.ref)).effective_dates == ()
+    for kind in ("prepared", "eaten"):
+        assert view(
+            rating, change(kind, scope=scope, kind=kind), day=end
+        ).effective_dates == (DAY,)
+
+
 def test_one_pot_multiple_meals_and_modified_recipe_separate():
     made = change(
         "cooked", kind="prepared", day=date(2026, 11, 29), preparation_id="pot"
