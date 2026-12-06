@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from fridge_agents.analysis.schemas import AnalysisInput, AnalysisResult, Positive
 
+from .followup_question import next_analysis_question
+
 
 class WeightAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -57,13 +59,8 @@ class WeightFollowup:
         cls, scope: ItemScope, request: AnalysisInput, result: AnalysisResult,
     ) -> "WeightFollowup | None":
         """Offer weight only after the caller has resolved nutrition record selection."""
-        if (
-            result.status != "needs_input"
-            or result.error is not None
-            or "weight_g" not in result.missing_fields
-            or result.nutrition_per_100g is None
-            or "nutrition_record_id" in result.missing_fields
-        ):
+        question = next_analysis_question(request, result)
+        if question is None or question.field != "weight_g":
             return None
         return cls(scope, request, result)
 
