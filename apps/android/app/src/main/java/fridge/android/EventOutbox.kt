@@ -91,6 +91,12 @@ class EventOutbox(context: Context) : SQLiteOpenHelper(
         )
     }
 
+    fun authorizationPaused(): Boolean =
+        readableDatabase.rawQuery("SELECT paused FROM delivery_state WHERE id = 1", null).use {
+            check(it.moveToFirst())
+            it.getInt(0) != 0
+        }
+
     /** Call after validating that the durable W04 receipt identifies this event. */
     fun acknowledge(id: String, receiptEventId: String) {
         require(id == receiptEventId)

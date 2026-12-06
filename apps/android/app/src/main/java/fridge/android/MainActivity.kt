@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
         button("记录诊断事件与单帧裁图") { if (CaptureService.active) send(CaptureService.SAMPLE) }
         button("停止并保存") { if (CaptureService.active) send(CaptureService.STOP) }
         button("发送待上传事件") { openDeliveryDialog() }
+        button("关闭自动发送") { if (CaptureService.active) send(CaptureService.STOP_DELIVERY) }
         button("导出最近完整会话") {
             val folder = File(filesDir, "sessions").listFiles().orEmpty()
                 .filter { File(it, "session.json").isFile }.maxByOrNull { File(it, "session.json").lastModified() }
@@ -174,20 +175,34 @@ class MainActivity : ComponentActivity() {
             addView(endpoint)
             addView(credential)
         }
-        AlertDialog.Builder(this).setTitle("发送待上传事件")
-            .setView(fields).setNegativeButton("取消", null)
-            .setPositiveButton("发送") { _, _ ->
-                val address = endpoint.text.toString().trim()
-                val token = credential.text.toString().trim()
-                credential.text.clear()
+        fun submit(automatic: Boolean) {
+            val address = endpoint.text.toString().trim()
+            val token = credential.text.toString().trim()
+            credential.text.clear()
+            if (automatic) {
+                if (CaptureService.active) {
+                    startService(Intent(this, CaptureService::class.java)
+                        .setAction(CaptureService.START_DELIVERY)
+                        .putExtra(CaptureService.DELIVERY_ENDPOINT, address)
+                        .putExtra(CaptureService.DELIVERY_TOKEN, token))
+                }
+            } else {
                 thread {
-                    val note = runCatching { DeviceUploader.sendDue(applicationContext, address, token) }
+                    val note = runCatching {
+                        DeviceUploader.sendDue(applicationContext, DeviceUploader.Credentials(address, token)).message
+                    }
                         .getOrElse { "发送失败，请检查地址、令牌和设备状态" }
                     runOnUiThread {
                         android.widget.Toast.makeText(this, note, android.widget.Toast.LENGTH_LONG).show()
                     }
                 }
-            }.show()
+            }
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("发送待上传事件")
+            .setView(fields).setNegativeButton("取消", null)
+            .setPositiveButton("发送一次") { _, _ -> submit(false) }
+        if (CaptureService.active) dialog.setNeutralButton("开启自动发送") { _, _ -> submit(true) }
+        dialog.show()
     }
 
     private fun send(action: String) {
@@ -206,7 +221,7 @@ class MainActivity : ComponentActivity() {
 
     private val refresh = object : Runnable {
         override fun run() {
-            status.text = CaptureService.status
+            status.text = "${CaptureService.status}\n${CaptureService.deliveryStatus}"
             handler.postDelayed(this, 300)
         }
     }
