@@ -512,12 +512,17 @@ class Handler(BaseHTTPRequestHandler):
                                        'shared_core': getattr(self.server, 'shared_core', None) is not None})
             if path == '/api/compare':
                 query = parse_qs(request.query)
-                phone_key, replay_key = (query.get(mode, [''])[0] for mode in ('phone', 'replay'))
-                if not phone_key.startswith('phone/') or not replay_key.startswith('replay/'):
-                    raise ValueError('请选择一组手机导入和一组电脑回放')
-                phone = self.server.runs.record(self.server.runs.folder(phone_key))
+                desktop_baseline = 'baseline' in query
+                left_key = query.get('baseline' if desktop_baseline else 'phone', [''])[0]
+                replay_key = query.get('replay', [''])[0]
+                left_prefix = 'replay/' if desktop_baseline else 'phone/'
+                if not left_key.startswith(left_prefix) or not replay_key.startswith('replay/'):
+                    raise ValueError('请选择两次要对照的运行')
+                baseline = self.server.runs.record(self.server.runs.folder(left_key))
                 replay = self.server.runs.record(self.server.runs.folder(replay_key))
-                return self.json(200, self.server.annotations.compare(phone, replay))
+                compare = self.server.annotations.compare
+                return self.json(200, compare(baseline, replay, desktop_baseline=True)
+                                 if desktop_baseline else compare(baseline, replay))
             if path.startswith('/api/trace/replay/'):
                 folder = self.server.runs.folder(path.removeprefix('/api/trace/'))
                 row = self.server.runs.record(folder)

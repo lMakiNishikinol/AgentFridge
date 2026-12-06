@@ -42,6 +42,8 @@
       <h2>运行记录</h2>
       <label>手机导入<select id="phoneHistory"><option value="">选择运行</option></select></label>
       <label>电脑重跑<select id="replayHistory"><option value="">选择运行</option></select></label>
+      <label>对照方式<select id="compareMode"><option value="phone">手机与电脑</option><option value="baseline">两次电脑回放</option></select></label>
+      <label id="baselineField" class="hidden">基线回放<select id="baselineHistory"><option value="">选择运行</option></select></label>
       <small id="videoMatch"></small>
       <button id="compareRuns" type="button" disabled>逐动作对照</button>
     </section>
@@ -60,7 +62,7 @@
       <div id="compareBody" class="stack hidden">
         <div class="scroll"><table><thead><tr><th>运行来源</th><th>覆盖</th><th>命中</th><th>人工漏报</th><th>仅候选</th><th>重复</th><th>误报</th><th>方向错</th><th>待核对动作／包</th></tr></thead><tbody id="compareRunsTable"></tbody></table></div>
         <label class="row"><input id="changesOnly" type="checkbox" style="width:auto">只看有差异的动作</label>
-        <div class="scroll"><table><thead><tr><th>动作</th><th>时间</th><th>手机导入</th><th>电脑重跑</th></tr></thead><tbody id="compareActions"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>动作</th><th>时间</th><th id="compareLeft">手机导入</th><th>电脑重跑</th></tr></thead><tbody id="compareActions"></tbody></table></div>
       </div>
     </section>
     <div class="card stack">
@@ -149,9 +151,11 @@ async function refresh(){
     select.replaceChildren(...options);select.value=list.some(run=>run.key===current)?current:list.some(run=>run.key===key)?key:'';
   }
   selected=runs.find(run=>run.key===key)||null;
-  const phone=runs.find(run=>run.key===$('phoneHistory').value), replay=runs.find(run=>run.key===$('replayHistory').value);
-  $('videoMatch').textContent=phone && replay ? (phone.video.sha256===replay.video.sha256?'两个运行使用同一份录像':'两个运行的录像摘要不同') : '';
-  $('compareRuns').disabled=!(phone?.state==='completed'&&replay?.state==='completed'&&phone.video.sha256===replay.video.sha256);
+  const menu=$('baselineHistory'), baseline=menu.value;
+  const choices=runs.filter(run=>run.mode==='replay'&&run.state==='completed');
+  menu.replaceChildren(new Option('选择运行',''),...choices.map(run=>new Option(format(run),run.key)));
+  menu.value=choices.some(run=>run.key===baseline)?baseline:'';
+  updateComparisonSelection();
   paint();
   if(selected && reviewKey!==selected.key){
     reviewKey=selected.key;review=null;dirty=false;editing=null;
@@ -160,6 +164,16 @@ async function refresh(){
     loadReview().catch(error=>$('reviewStatus').textContent=error.message);
   }
 }
+function updateComparisonSelection(){
+  const role=$('compareMode').value;
+  $('baselineField').classList.toggle('hidden',role!=='baseline');
+  const left=runs.find(run=>run.key===$(role+'History').value);
+  const right=runs.find(run=>run.key===$('replayHistory').value);
+  const sameVideo=left&&right&&left.video.sha256===right.video.sha256;
+  $('videoMatch').textContent=left&&right?(left.key===right.key?'请选择不同运行':sameVideo?'两个运行使用同一份录像':'两个运行的录像摘要不同'):'';
+  $('compareRuns').disabled=!(left?.state==='completed'&&right?.state==='completed'&&sameVideo&&left.key!==right.key);
+}
+$('compareMode').onchange=$('baselineHistory').onchange=()=>{resetComparison();updateComparisonSelection();};
 function paint(){
   if(!selected)return;
   const run=selected;
@@ -335,22 +349,27 @@ function describeAction(result){
 }
 function renderComparison(){
   if(!comparison)return;
-  const rows=['phone','replay'].map(name=>{
-    const {summary:s,coverage:c}=comparison.runs[name];
+  const first=comparison.runs.baseline?'baseline':'phone';
+  $('compareLeft').textContent=first==='baseline'?'基线回放':'手机导入';
+  const rows=[first,'replay'].map(name=>{
+    const {summary:s,coverage:c,provenance}=comparison.runs[name];
     const scope=c.scope==='unknown'?'未验证覆盖':`${c.processed_frames}/${c.video_frames} 帧`;
-    return compareRow([modeLabel[name],scope,s.hits,s.missed,s.candidate_only,s.duplicates,s.false_positives,s.wrong_direction,`${s.pending_actions}／${s.unmatched_packets}`]);
+    const title=name==='baseline'?'基线回放':modeLabel[name];
+    const label=provenance.model_profile_label?[title,provenance.model_profile_label].join(' · '):title;
+    return compareRow([label,scope,s.hits,s.missed,s.candidate_only,s.duplicates,s.false_positives,s.wrong_direction,`${s.pending_actions}／${s.unmatched_packets}`]);
   });
   $('compareRunsTable').replaceChildren(...rows);
   const actions=comparison.actions.filter(row=>row.changed||!$('changesOnly').checked);
   $('compareActions').replaceChildren(...actions.map(row=>compareRow([`${row.action_id} · ${row.label}`,`${row.start_s}–${row.end_s} 秒`,
-    describeAction(row.phone),describeAction(row.replay)])));
+    describeAction(row[first]),describeAction(row.replay)])));
   $('compareBody').classList.remove('hidden');
 }
 $('compareRuns').onclick=async()=>{
   const requestId=++comparisonToken;comparison=null;$('comparePanel').classList.remove('hidden');
   $('compareBody').classList.add('hidden');$('compareStatus').textContent='正在读取两次已保存的复核结果…';
   try{
-    const params=new URLSearchParams({phone:$('phoneHistory').value,replay:$('replayHistory').value});
+    const role=$('compareMode').value;
+    const params=new URLSearchParams({[role]:$(role+'History').value,replay:$('replayHistory').value});
     const response=await fetch('/api/compare?'+params), data=await response.json();
     if(requestId!==comparisonToken)return;
     if(!response.ok)throw Error(data.error);
