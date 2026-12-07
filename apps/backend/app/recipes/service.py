@@ -6,6 +6,7 @@ from app.core.errors import AppError
 from app.core.mutations import audit, mutate, require_version
 from app.core.pagination import cursor_scope, decode_page, encode_page
 from app.core.security import new_id, utcnow
+from app.night_learning.service import project_legacy_intake
 from app.nutrition.schemas import NUTRIENTS, UNITS, Nutrition
 from app.recipes import repository
 from app.recipes.models import Intake, RecipeHistory
@@ -131,6 +132,7 @@ def record_intake(session_factory, principal, body, key):
         db.add(row)
         db.flush()
         home.recipes_version += 1
+        project_legacy_intake(db, home, row)
         after = intake_data(row).model_dump(mode="json")
         audit(db, principal, f"intake:{row.id}", None, after, "记录实际食用")
         return {"item": after, "recipes_version": home.recipes_version}
@@ -153,6 +155,7 @@ def change_intake(session_factory, principal, intake_id, body, key, delete=False
                 setattr(row, name, value)
         row.version += 1
         home.recipes_version += 1
+        project_legacy_intake(db, home, row)
         after = intake_data(row).model_dump(mode="json")
         audit(db, principal, f"intake:{row.id}", before, None if delete else after, body.reason)
         return {"item": after, "deleted": delete, "recipes_version": home.recipes_version}

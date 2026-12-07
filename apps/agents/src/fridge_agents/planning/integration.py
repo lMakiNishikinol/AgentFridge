@@ -53,12 +53,14 @@ class PlanningIntegration:
         search,
         *,
         night_learning=None,
+        refresh_read_context=None,
         clock=lambda: datetime.now(UTC),
     ):
         if workflow.web is not None:
             raise ValueError("WEB_PERSISTENCE_NOT_BOUND")
         self.interview = HealthInterview(model, clock=clock)
         self.night_learning = night_learning
+        self.refresh_read_context = refresh_read_context or read_context
         self.read_context, self.workflow, self.search, self.clock = (
             read_context,
             workflow,
@@ -135,7 +137,7 @@ class PlanningIntegration:
                     learning = projection
                     break
                 if attempt == 0:
-                    read = self._read_t01(value, meal)
+                    read = self._read_t01(value, meal, refresh=True)
                     if read.error is not None:
                         break
         if read.error is not None:
@@ -163,8 +165,9 @@ class PlanningIntegration:
         self._check_time(value)
         return PlanningBranch(result, state)
 
-    def _read_t01(self, value, meal):
-        raw = self.read_context(meal)
+    def _read_t01(self, value, meal, *, refresh=False):
+        reader = self.refresh_read_context if refresh else self.read_context
+        raw = reader(meal)
         read = PlanningContext.model_validate(
             raw.model_dump() if hasattr(raw, "model_dump") else raw
         )
@@ -425,6 +428,7 @@ def build_planning_services(
     *,
     clock=lambda: datetime.now(UTC),
     night_learning=None,
+    refresh_read_context=None,
     **services,
 ):
     """显式装配，无 fixture、默认凭据或隐式生产启用。"""
@@ -436,6 +440,7 @@ def build_planning_services(
             workflow,
             search,
             night_learning=night_learning,
+            refresh_read_context=refresh_read_context,
             clock=clock,
         ),
         **services,

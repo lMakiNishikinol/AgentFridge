@@ -4,6 +4,7 @@ from datetime import date
 from typing import NotRequired, TypedDict
 
 from fridge_bridge.contracts import ID
+from fridge_bridge.night_learning import active_projections
 from langgraph.graph import END, START, StateGraph
 
 from fridge_agents.planning.models import RankingPolicy
@@ -14,10 +15,16 @@ from fridge_agents.planning.night.learning_v2 import (
     diff_view,
     merge_revisions,
     recompute,
-    scope_matches,
-    season_of,
 )
 from fridge_agents.planning.night.signals_v2 import build_signal_graph
+
+__all__ = [
+    "active_projections",
+    "build_learning_graph",
+    "build_recompute_graph",
+    "next_context_question",
+    "rank_feasible",
+]
 
 
 class RecomputeState(TypedDict):
@@ -130,17 +137,6 @@ def next_context_question(
         if key not in asked:
             return key, "你上次改了哪一步？记不清也可以跳过。"
     return None
-
-
-def active_projections(view, day, *, event=None, subject_id=None):
-    return [
-        item
-        for item in view.candidates
-        if item.state == "active"
-        and (item.subject_id is None or item.subject_id == subject_id)
-        and scope_matches(item.scope, day, event=event)
-        and (item.season_cycle is None or item.season_cycle == season_of(day)[1])
-    ]
 
 
 def rank_feasible(

@@ -3,6 +3,7 @@ import { displayTime } from '@/shared/utils/businessTime'
 import Modal from '@/shared/components/Modal/Modal'
 import NutritionFacts from '@/shared/components/NutritionFacts/NutritionFacts'
 import { Button } from '@/shared/components/ui/Button/Button'
+import MealOccasionsPanel from './MealOccasionsPanel'
 import styles from './RecipeDetailsDialog.module.css'
 
 export default function RecipeDetailsDialog({
@@ -54,13 +55,14 @@ export default function RecipeDetailsDialog({
           ))}
         </section>
         <p className={styles.note}>
-          接受、制作与食用是不同记录。这里只确认本次实际食用，不修改库存或将菜谱自动记为喜欢。
+          在实际用餐里可补记制作、食用和评价。摄入份量由实际吃下的食物计算。
         </p>
+        {!preview && <MealOccasionsPanel key={recipe.id} recipeId={recipe.id} />}
         <footer>
           <Button variant="outline" onClick={onClose}>
             关闭
           </Button>
-          <Button onClick={() => onRecord(recipe)}>记录实际食用</Button>
+          <Button onClick={() => onRecord(recipe)}>记录摄入份量</Button>
         </footer>
       </div>
     </Modal>

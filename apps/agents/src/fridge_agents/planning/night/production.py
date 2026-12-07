@@ -1,58 +1,29 @@
-"""⑤ V2 的授权读取和内部事务边界，对应 A 的 night-learning-1 契约。"""
+"""③④ adapters for the internal night-learning-1 contract."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
 from typing import Literal
 
-from fridge_bridge.business import Version
-from fridge_bridge.contracts import ID, digest
-from pydantic import Field, model_validator
-
-from fridge_agents.orchestration.meal import MealInput
-from fridge_agents.planning.night.learning_v2 import (
-    LearningDelta,
-    LearningView,
-    MealRecord,
-    RecordRef,
+from fridge_bridge.night_learning import (
+    LearningRead,
+    LearningReadResult,
+    MealLearningScope,
+    NightLearningCommit,
+    NightLearningReceipt,
     Target,
 )
-from fridge_agents.planning.night.preferences import NightDTO
+
+from fridge_agents.orchestration.meal import MealInput
 from fridge_agents.planning.night.workflow_v2 import active_projections, rank_feasible
 
-
-class MealLearningScope(NightDTO):
-    """由授权调用层给出已确认的本餐日期、事件与评价主体。"""
-
-    planned_on: date
-    event: RecordRef | None = None
-    subject_id: ID | None = None
-    priority: Literal["effort", "taste", "timing"] = "effort"
-
-
-class LearningRead(NightDTO):
-    context_id: ID
-    expected_profile_version: Version
-    planned_on: date
-    event: RecordRef | None = None
-    subject_id: ID | None = None
-
-
-class LearningReadResult(LearningView):
-    context_id: ID
-    profile_version: Version
-    learning_version: Version
-    retired_ids: tuple[ID, ...] = ()
-    taste_conflict: bool = Field(default=False, strict=True)
-    modification: MealRecord | None = None
-    modification_matters: bool = Field(default=False, strict=True)
-
-    @model_validator(mode="after")
-    def current_candidates(self):
-        ids = [row.candidate_id for row in self.candidates]
-        if len(ids) != len(set(ids)) or set(ids).intersection(self.retired_ids):
-            raise ValueError("学习视图候选重复或已失效")
-        return self
+__all__ = [
+    "LearningRead",
+    "LearningReadResult",
+    "MealLearningScope",
+    "NightLearningCommit",
+    "NightLearningPorts",
+    "NightLearningReceipt",
+]
 
 
 @dataclass(frozen=True)
@@ -116,54 +87,3 @@ class NightLearningPorts:
                         ],
                     }
         return order, evidence
-
-
-class NightLearningCommit(NightDTO):
-    contract_version: Literal["night-learning-1"] = "night-learning-1"
-    operation_id: ID
-    batch_id: ID
-    snapshot_ref: ID
-    expected_profile_version: Version
-    expected_learning_version: Version
-    delta: LearningDelta | None
-
-    @model_validator(mode="after")
-    def nonempty_delta(self):
-        if self.delta is not None and not self.delta.changed:
-            raise ValueError("无变化应使用 delta: null")
-        return self
-
-    def request_digest(self):
-        return digest(self.model_dump(mode="json"))
-
-
-class NightLearningReceipt(NightDTO):
-    contract_version: Literal["night-learning-1"] = "night-learning-1"
-    operation_id: ID
-    batch_id: ID
-    outcome: Literal["changed", "no_change"]
-    profile_version: Version
-    learning_version: Version
-    retired_ids: tuple[ID, ...]
-    effective_dates: tuple[date, ...]
-    effective_day_count: int = Field(ge=0, strict=True)
-
-    def verify(self, command):
-        changed = command.delta is not None
-        if (
-            self.operation_id != command.operation_id
-            or self.batch_id != command.batch_id
-            or self.profile_version != command.expected_profile_version
-            or self.learning_version != command.expected_learning_version + int(changed)
-            or self.outcome != ("changed" if changed else "no_change")
-            or set(self.retired_ids) != set(command.delta.retire_ids if changed else ())
-            or len(set(self.effective_dates)) != len(self.effective_dates)
-            or self.effective_day_count != len(self.effective_dates)
-            or (
-                changed
-                and command.delta.effective_dates is not None
-                and set(self.effective_dates) != set(command.delta.effective_dates)
-            )
-        ):
-            raise ValueError("学习事务回执与原请求不匹配")
-        return self
