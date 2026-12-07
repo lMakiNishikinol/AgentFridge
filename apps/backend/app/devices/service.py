@@ -132,6 +132,18 @@ def event_detail(event, job) -> FoodEvent:
         }
         for field in gaps[:30]
     ]
+    if (job.result or {}).get("stage") == "food_evidence_needed":
+        for index, food in enumerate((model.get("vision_result") or {}).get("foods") or []):
+            if len(questions) >= 30:
+                break
+            if food.get("status") == "uncertain":
+                questions.append(
+                    {
+                        "field": f"items.{index}.name",
+                        "question": f"请补充第 {index + 1} 项的名称或重新拍摄",
+                        "choices": food.get("alternatives", []),
+                    }
+                )
     if state == "waiting_user" and not questions:
         questions = [{"field": "food_identity", "question": "请人工确认食品名称和数量"}]
     items = [
@@ -168,6 +180,11 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
         event = _find_event(db, home.id, event_id)
         job = db.get(Job, event.task_id, with_for_update=True)
         require_version(1 if event.resolution else 0, body.expected_event_version, "food_event")
+        processing = event.processing_result or {}
+        if processing.get(
+            "vision_handoff_state"
+        ) == "waiting_food_list_confirmation" or processing.get("food_list_confirmation"):
+            raise AppError(409, "VERSION_CONFLICT", "多件食品须通过整份清单确认库存")
         if event.resolution or job.state not in {"waiting_user", "failed"}:
             raise AppError(409, "VERSION_CONFLICT", "设备事件尚在识别或已确认")
         before_event = event_detail(event, job).model_dump(mode="json")

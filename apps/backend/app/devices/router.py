@@ -9,6 +9,13 @@ from app.core.dependencies import CurrentPrincipal
 from app.core.errors import AppError
 from app.core.mutations import OperationKey, WritePrincipal
 from app.core.protocol import DTO, Envelope, success
+from app.devices.confirmation import (
+    FoodListAccepted,
+    FoodListConfirmation,
+    PendingFoodList,
+    current_food_list,
+    queue_food_list,
+)
 from app.devices.contracts import (
     Digest,
     EdgeEventMetadata,
@@ -127,3 +134,27 @@ def confirm_food_event(
 ):
     event = resolve_event(request.app.state.session_factory, principal, event_id, body, key)
     return success(request.state.request_id, event)
+
+
+@router.get(
+    "/food-events/{event_id}/food-list-confirmation", response_model=Envelope[PendingFoodList]
+)
+def read_food_list_confirmation(
+    request: Request, principal: CurrentPrincipal, event_id: Identifier
+):
+    binding = current_food_list(request.app.state.session_factory, principal.household_id, event_id)
+    return success(request.state.request_id, binding)
+
+
+@router.post(
+    "/food-events/{event_id}/food-list-confirmation", response_model=Envelope[FoodListAccepted]
+)
+def submit_food_list_confirmation(
+    request: Request,
+    principal: WritePrincipal,
+    key: OperationKey,
+    event_id: Identifier,
+    body: FoodListConfirmation,
+):
+    accepted = queue_food_list(request.app.state.session_factory, principal, event_id, body, key)
+    return success(request.state.request_id, accepted)
