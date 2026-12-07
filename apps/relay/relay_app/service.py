@@ -3,8 +3,9 @@ import hmac
 import uuid
 from datetime import timedelta
 
-from fridge_bridge.business import validate_business_result, validate_result_binding
+from fridge_bridge.business import validate_result_binding
 from fridge_bridge.contracts import (
+    NIGHT_READ_TOOL,
     ClaimInput,
     Delivery,
     GrantRegistration,
@@ -18,6 +19,7 @@ from fridge_bridge.contracts import (
     token_hash,
     validate_tool_input,
 )
+from fridge_bridge.night_transport import NightReadTool, validate_transport_result
 from sqlalchemy import func, select
 
 from relay_app.db import now
@@ -218,6 +220,10 @@ class RelayService:
 
     @staticmethod
     def _scope(grant, tool, args):
+        if tool == NIGHT_READ_TOOL:
+            value = NightReadTool.model_validate(args)
+            if value.read is not None and value.read.context_id != grant.context_id:
+                raise RelayError(403, "CONTEXT_MISMATCH", "Read is outside the authorized context")
         if tool == "fridge_proposal_create" and args.get("kind") not in grant.allowed_kinds:
             raise RelayError(403, "PURPOSE_FORBIDDEN", "Proposal kind is outside the grant")
         if (
@@ -426,17 +432,25 @@ class RelayService:
             command, delivery = self._owned(db, installation_id, command_id, request)
             grant = db.get(Grant, command.grant_id)
             try:
-                validated = validate_business_result(
+                validated = validate_transport_result(
                     command.tool,
                     request.business_result.model_dump(mode="json"),
                     request_id=grant.registration["request_id"],
                 )
-                validate_result_binding(
-                    command.tool,
-                    ToolInput.model_validate(command.call),
-                    validated,
-                    context_id=grant.registration["context_id"],
-                )
+                if command.tool == NIGHT_READ_TOOL:
+                    if (
+                        validated.ok
+                        and validated.data.learning is not None
+                        and (validated.data.learning.context_id != grant.registration["context_id"])
+                    ):
+                        raise ValueError("Learning result context mismatch")
+                else:
+                    validate_result_binding(
+                        command.tool,
+                        ToolInput.model_validate(command.call),
+                        validated,
+                        context_id=grant.registration["context_id"],
+                    )
             except ValueError:
                 raise RelayError(422, "TOOL_RESULT_INVALID", "Invalid business result") from None
             if (

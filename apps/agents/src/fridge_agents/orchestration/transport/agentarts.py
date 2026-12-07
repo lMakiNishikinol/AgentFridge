@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Literal
 
 from fridge_bridge.contracts import DTO
+from fridge_bridge.night_learning import NightComputeRequest
 from pydantic import Field, JsonValue
 
 from fridge_agents.orchestration.runtime import AgentRuntime
@@ -15,7 +16,9 @@ class Invocation(DTO):
     input: dict[str, JsonValue] = Field(default_factory=dict)
 
 
-def create_agentarts_app(runtime: AgentRuntime, authorize: Callable, *, app_factory=None):
+def create_agentarts_app(
+    runtime: AgentRuntime, authorize: Callable, *, app_factory=None
+):
     """authorize 返回经平台身份核对后的 Invocation，包括可信家庭作用域。"""
     if app_factory is None:
         from agentarts.sdk import AgentArtsRuntimeApp
@@ -24,15 +27,26 @@ def create_agentarts_app(runtime: AgentRuntime, authorize: Callable, *, app_fact
     app = app_factory()
 
     def dispatch(payload, context):
-        command = Invocation.model_validate(authorize(Invocation.model_validate(payload), context))
+        command = Invocation.model_validate(
+            authorize(Invocation.model_validate(payload), context)
+        )
         if command.entry == "R01":
             response = runtime.recognize(command.input)
         elif command.entry == "R02":
             response = runtime.plan(command.input)
         elif command.entry == "review":
-            response = runtime.review(command.input)
+            response = runtime.review(command.input.get("request", command.input))
         elif command.entry == "night":
-            response = runtime.night(command.input)
+            request = command.input.get("request", command.input)
+            if (
+                isinstance(request, dict)
+                and request.get("contract_version") == "night-learning-1"
+            ):
+                response = runtime.compute_night(
+                    NightComputeRequest.model_validate(request).workset
+                )
+            else:
+                response = runtime.night(request)
         else:
             response = runtime.resume(command.input["original"], command.input["reply"])
         return response.model_dump(mode="json")

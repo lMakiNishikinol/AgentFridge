@@ -4,12 +4,14 @@ from functools import partial
 
 import anyio
 from fridge_bridge.business import (
-    WIRE_INPUTS,
-    WIRE_OUTPUTS,
-    validate_business_result,
     validate_result_binding,
 )
-from fridge_bridge.contracts import BusinessResult, ErrorBody, ToolInput
+from fridge_bridge.contracts import NIGHT_READ_TOOL, BusinessResult, ErrorBody, ToolInput
+from fridge_bridge.night_transport import (
+    TRANSPORT_INPUTS,
+    TRANSPORT_OUTPUTS,
+    validate_transport_result,
+)
 from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
@@ -34,8 +36,8 @@ def create_mcp_app(service, settings, *, json_response=True):
                         "Access an authorized phone tool. Transport IDs must be "
                         "supplied by a trusted caller wrapper."
                     ),
-                    input_schema=WIRE_INPUTS[name].model_json_schema(),
-                    output_schema=WIRE_OUTPUTS[name].model_json_schema(),
+                    input_schema=TRANSPORT_INPUTS[name].model_json_schema(),
+                    output_schema=TRANSPORT_OUTPUTS[name].model_json_schema(),
                 )
                 for name in names
             ]
@@ -48,9 +50,9 @@ def create_mcp_app(service, settings, *, json_response=True):
         call = None
         enqueued = False
         try:
-            if params.name not in WIRE_INPUTS:
+            if params.name not in TRANSPORT_INPUTS:
                 raise RelayError(404, "TOOL_NOT_FOUND", "Unknown business tool")
-            wire = WIRE_INPUTS[params.name].model_validate(params.arguments or {})
+            wire = TRANSPORT_INPUTS[params.name].model_validate(params.arguments or {})
             call = ToolInput.model_validate(wire.model_dump(mode="json"))
             await run(service.enqueue, grant_id, params.name, call)
             enqueued = True
@@ -58,10 +60,11 @@ def create_mcp_app(service, settings, *, json_response=True):
                 state = await run(service.grant_status, grant_id, call.execution_id)
                 if state["business_result"] is not None and state["mode"] == "active":
                     try:
-                        result = validate_business_result(
+                        result = validate_transport_result(
                             params.name, state["business_result"], request_id=request_id
                         )
-                        validate_result_binding(params.name, call, result)
+                        if params.name != NIGHT_READ_TOOL:
+                            validate_result_binding(params.name, call, result)
                     except ValueError:
                         raise RelayError(
                             502, "TOOL_RESULT_INVALID", "Invalid tool result"
@@ -112,7 +115,7 @@ def create_mcp_app(service, settings, *, json_response=True):
         on_list_tools=list_tools,
         on_call_tool=call_tool,
         get_tool_input_schema=lambda name: (
-            WIRE_INPUTS[name].model_json_schema() if name in WIRE_INPUTS else None
+            TRANSPORT_INPUTS[name].model_json_schema() if name in TRANSPORT_INPUTS else None
         ),
     )
     return server.streamable_http_app(

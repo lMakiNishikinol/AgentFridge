@@ -9,6 +9,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from fridge_bridge.night_learning import NightComputeRequest
+from pydantic import ValidationError
+
 from fridge_agents.deploy.media import MediaFetcher
 from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.transport.agentarts import Invocation
@@ -143,7 +146,10 @@ def _scope_of(payload, *, entry: str) -> tuple[str, str]:
         raise AgentFailure("INVOCATION_INVALID", f"{entry} 缺少 scope 或 request")
     household_id, context_id = scope.get("household_id"), request.get("context_id")
     if not isinstance(household_id, str) or not isinstance(context_id, str):
-        raise AgentFailure("INVOCATION_INVALID", f"{entry} 的 scope.household_id 与 request.context_id 必须为字符串")
+        raise AgentFailure(
+            "INVOCATION_INVALID",
+            f"{entry} 的 scope.household_id 与 request.context_id 必须为字符串",
+        )
     return household_id, context_id
 
 
@@ -153,11 +159,16 @@ def _check_scope(payload, record: Authorization, *, entry: str) -> None:
         raise AgentFailure("SCOPE_MISMATCH", "家庭作用域与本次授权不一致")
     if context_id != record.context_id:
         raise AgentFailure("CONTEXT_MISMATCH", "授权上下文与本次调用不一致")
-    if record.task_id is not None and payload.get("request", {}).get("task_id") != record.task_id:
+    if (
+        record.task_id is not None
+        and payload.get("request", {}).get("task_id") != record.task_id
+    ):
         raise AgentFailure("SCOPE_MISMATCH", "任务标识与本次授权不一致")
 
 
-def _authorize_device(invocation: Invocation, record: Authorization, fetcher: MediaFetcher) -> Invocation:
+def _authorize_device(
+    invocation: Invocation, record: Authorization, fetcher: MediaFetcher
+) -> Invocation:
     payload = dict(invocation.input)
     request = payload.get("request")
     if not isinstance(request, Mapping):
@@ -179,12 +190,37 @@ def _authorize_device(invocation: Invocation, record: Authorization, fetcher: Me
     return Invocation(entry="R01", input=payload)
 
 
-def _authorize_scope(invocation: Invocation, record: Authorization, fetcher: MediaFetcher) -> Invocation:
+def _authorize_scope(
+    invocation: Invocation, record: Authorization, fetcher: MediaFetcher
+) -> Invocation:
     _check_scope(invocation.input, record, entry=invocation.entry)
     return invocation
 
 
-def _authorize_resume(invocation: Invocation, record: Authorization, fetcher: MediaFetcher) -> Invocation:
+def _authorize_night(
+    invocation: Invocation, record: Authorization, fetcher: MediaFetcher
+) -> Invocation:
+    _check_scope(invocation.input, record, entry="night")
+    raw = invocation.input["request"]
+    if raw.get("contract_version") == "night-learning-1":
+        try:
+            request = NightComputeRequest.model_validate(raw)
+        except ValidationError:
+            raise AgentFailure(
+                "INVOCATION_INVALID", "夜间学习 V2 请求形状错误"
+            ) from None
+        if (
+            record.task_id is None
+            or request.workset.household_id != record.household_id
+            or request.workset.batch_id != request.task_id
+        ):
+            raise AgentFailure("SCOPE_MISMATCH", "证据工作集与授权批次不一致")
+    return invocation
+
+
+def _authorize_resume(
+    invocation: Invocation, record: Authorization, fetcher: MediaFetcher
+) -> Invocation:
     payload = invocation.input
     for key in ("original", "reply"):
         value = payload.get(key)
@@ -194,11 +230,13 @@ def _authorize_resume(invocation: Invocation, record: Authorization, fetcher: Me
     return invocation
 
 
-_VALIDATORS: dict[str, Callable[[Invocation, Authorization, MediaFetcher], Invocation]] = {
+_VALIDATORS: dict[
+    str, Callable[[Invocation, Authorization, MediaFetcher], Invocation]
+] = {
     "R01": _authorize_device,
     "R02": _authorize_scope,
     "review": _authorize_scope,
-    "night": _authorize_scope,
+    "night": _authorize_night,
     "resume": _authorize_resume,
 }
 
@@ -224,7 +262,9 @@ def build_authorizer(
             raise AgentFailure(AUTHORIZATION_DENIED, "调用方未登记或授权已撤销")
         validator = _VALIDATORS.get(invocation.entry)
         if validator is None or invocation.entry not in record.entries:
-            raise AgentFailure("ENTRY_NOT_ALLOWED", f"该身份无权调用入口 {invocation.entry}")
+            raise AgentFailure(
+                "ENTRY_NOT_ALLOWED", f"该身份无权调用入口 {invocation.entry}"
+            )
         return validator(invocation, record, fetcher)
 
     return authorize

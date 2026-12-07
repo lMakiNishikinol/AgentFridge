@@ -23,6 +23,14 @@ from app.devices.models import EdgeDevice, ReceivedEdgeEvent
 from app.inventory.models import FoodLot, InventoryAdjustment
 from app.jobs.models import Job
 from app.media.models import LotPhoto
+from app.night_learning.models import (
+    MealOccasion,
+    NightEvidenceRevision,
+    NightLearningBatch,
+    NightLearningOperation,
+    NightLearningState,
+    NightPlanningContext,
+)
 from app.profile.models import HouseholdProfile
 from app.recipes.models import Intake, RecipeHistory
 from app.sessions.models import Household, LoginBucket, User, UserSession
@@ -40,6 +48,12 @@ __all__ = [
     "AnalysisOperationReceipt",
     "Conversation",
     "Message",
+    "MealOccasion",
+    "NightEvidenceRevision",
+    "NightLearningBatch",
+    "NightLearningOperation",
+    "NightLearningState",
+    "NightPlanningContext",
     "InventoryAdjustment",
     "FoodLot",
     "EdgeDevice",

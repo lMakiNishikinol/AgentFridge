@@ -1,11 +1,33 @@
 """云端入口授权装配和独立夜间调度边界。"""
 
 import asyncio
+from datetime import timedelta
 
 import httpx
 import pytest
+from fridge_agents.deploy.auth import (
+    Authorization,
+    StaticAuthorizationRegistry,
+    build_authorizer,
+)
+from fridge_agents.errors import AgentFailure
+from fridge_agents.night import NightBatchRunner
+from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
+from fridge_agents.orchestration.graph import _response
+from fridge_agents.orchestration.main import MainServices
+from fridge_agents.orchestration.meal import RetrievalPlan, build_meal_graph
+from fridge_agents.orchestration.runtime import AgentRuntime
+from fridge_agents.orchestration.tools import NightResult
+from fridge_agents.orchestration.transport.adapters import ToolExecutor
+from fridge_agents.orchestration.transport.agentarts import create_agentarts_app
 from fridge_bridge.business import InferencePayload
 from fridge_bridge.contracts import ErrorBody, digest
+from fridge_bridge.night_learning import (
+    FrozenNightWorkset,
+    LearningView,
+    NightComputeRequest,
+    NightLearningComputation,
+)
 from langgraph.checkpoint.memory import InMemorySaver
 from test_main_runtime import clock as clock
 from test_main_runtime import main_input as main_input
@@ -16,16 +38,6 @@ from test_orchestration import assemble_tools as assemble_tools
 from test_orchestration import identity as identity
 from test_orchestration import night_request as night_request
 from test_orchestration import planner_request as planner_request
-
-from fridge_agents.night import NightBatchRunner
-from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
-from fridge_agents.orchestration.graph import _response
-from fridge_agents.orchestration.main import MainServices
-from fridge_agents.orchestration.meal import RetrievalPlan, build_meal_graph
-from fridge_agents.orchestration.runtime import AgentRuntime
-from fridge_agents.orchestration.tools import NightResult
-from fridge_agents.orchestration.transport.adapters import ToolExecutor
-from fridge_agents.orchestration.transport.agentarts import create_agentarts_app
 
 
 class LocalSDKApp:
@@ -72,6 +84,62 @@ def test_sdk_authorization_failure_never_dispatches(assemble_tools, clock, monke
     app = create_agentarts_app(runtime, denied, app_factory=LocalSDKApp)
     with pytest.raises(PermissionError):
         asyncio.run(app.handler({"entry": entry, "input": {}}, "untrusted"))
+
+
+def test_sdk_v2_night_passes_the_authorized_frozen_batch(assemble_tools, clock):
+    assemble, _ = assemble_tools
+    seen = []
+
+    def compute(workset):
+        seen.append(workset)
+        return NightLearningComputation(
+            snapshot_ref=workset.snapshot_ref, reviewed=(), delta=None
+        )
+
+    runtime = AgentRuntime(assemble(), clock=clock, night_compute=compute)
+    registry = StaticAuthorizationRegistry(
+        {
+            "scheduler": Authorization(
+                "scheduler", "home", "context", frozenset({"night"}), task_id="batch"
+            ),
+        }
+    )
+    authorize = build_authorizer(registry, None, "principal")
+    app = create_agentarts_app(runtime, authorize, app_factory=LocalSDKApp)
+    now = clock()
+    workset = FrozenNightWorkset(
+        batch_id="batch",
+        snapshot_ref="snapshot",
+        household_id="home",
+        cursor_from=0,
+        cursor_to=0,
+        profile_version=0,
+        learning_version=0,
+        expires_at=now + timedelta(minutes=10),
+        as_of=now.date(),
+        current=(),
+        changes=(),
+        reviewed=(),
+        previous=LearningView(),
+    )
+    request = NightComputeRequest(
+        contract_version="night-learning-1",
+        context_id="context",
+        task_id="batch",
+        workset=workset,
+    )
+    input_value = {
+        "scope": {"household_id": "home"},
+        "request": request.model_dump(mode="json"),
+    }
+    envelope = {"entry": "night", "input": input_value}
+    response = asyncio.run(app.handler(envelope, {"principal": "scheduler"}))
+    assert response == {"snapshot_ref": "snapshot", "reviewed": [], "delta": None}
+
+    input_value["request"]["workset"]["batch_id"] = "other-batch"
+    with pytest.raises(AgentFailure, match="证据工作集与授权批次不一致"):
+        asyncio.run(app.handler(envelope, {"principal": "scheduler"}))
+    assert seen == [workset]
 
 
 def test_real_agentarts_sdk_http_invocation(assemble_tools, main_input, clock):
