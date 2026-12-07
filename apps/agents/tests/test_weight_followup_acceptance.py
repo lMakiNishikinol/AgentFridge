@@ -14,6 +14,7 @@ from fridge_agents.analysis.tools import build_catalog_tools
 from fridge_agents.analysis.weight_execution import (
     WeightExecutionClaim,
     WeightExecutionPending,
+    submit_analysis_reply,
     submit_weight_reply,
 )
 from fridge_agents.analysis.weight_followup import ItemScope, WeightAnswer, WeightFollowup
@@ -204,6 +205,37 @@ def execution_callback(journal, recalculate):
         return recalculate(scope, request)
 
     return run
+
+
+@pytest.mark.parametrize("answer", ["冷藏", None], ids=["provided", "unknown"])
+def test_storage_reply_replays_without_additional_analysis(pending_items, answer):
+    ((current, request, initial), _), recalculate, _ = pending_items
+    request = request.model_copy(update={"storage": None})
+    initial = initial.model_copy(update={"missing_fields": ["storage"]})
+    journal = JournalFixture()
+    execute = execution_callback(journal, recalculate)
+
+    def submit(field, value):
+        return submit_analysis_reply(
+            current.scope, "storage-reply", request, initial, field, value, execute, journal,
+        )
+
+    with pytest.raises(ValueError, match="does not match"):
+        submit("opened", "已开封")
+    with pytest.raises(ValueError, match="outside"):
+        submit("storage", "未知地点")
+    assert not journal.records
+    first = submit("storage", answer)
+    assert submit("storage", answer) == first
+    with pytest.raises(ValueError, match="different reply or input"):
+        submit("storage", "冷冻")
+    if answer is None:
+        assert first == initial
+        recalculate.assert_not_called()
+    else:
+        recalculate.assert_called_once_with(
+            current.scope, request.model_copy(update={"storage": "fridge"}),
+        )
 
 
 def test_old_pending_round_recovers_journal_result_without_recalculation(pending_items):
