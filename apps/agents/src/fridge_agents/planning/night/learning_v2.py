@@ -137,6 +137,7 @@ class Projection(NightDTO):
     support: tuple[RecordRef, ...]
     reasons: tuple[Text, ...] = ()
     state: Literal["active", "paused"]
+    stance: Stance = "for"
     season_cycle: int | None = None
 
 
@@ -220,8 +221,12 @@ def recompute(revisions, reviewed, *, as_of: date, event=None):
         if day is None or day > as_of:
             continue
         feedback = [*record.structured, *accepted[key]]
+        active_event = not isinstance(record.scope, Event) or (
+            scope_matches(record.scope, as_of, event=event)
+            and scope_matches(record.scope, day, event=event)
+        )
         if record.kind in {"prepared", "eaten"} or (
-            record.kind == "evaluation" and feedback
+            record.kind == "evaluation" and feedback and active_event
         ):
             effective.add(day)
         if record.kind == "prepared" and record.preparation_id is not None:
@@ -249,21 +254,32 @@ def recompute(revisions, reviewed, *, as_of: date, event=None):
     candidates = []
     for candidate_id, entries in sorted(signals.items()):
         entries.sort(key=lambda pair: (pair[0].reported_at, pair[0].source.record_id))
-        pos = {}
-        opposed = {r.occasion_id for r, f in entries if f.stance == "against"}
+        by_stance = {"for": {}, "against": {}}
         for record, item in entries:
-            if item.stance != "for" or record.occasion_id in opposed:
-                continue
-            old = pos.get(record.occasion_id)
+            per_meal = by_stance[item.stance]
+            old = per_meal.get(record.occasion_id)
             if old is None or old[0].setting == "outside" or record.setting == "home":
-                pos[record.occasion_id] = (record, item)
-        direct = [r for r, _ in pos.values() if r.setting == "home"]
-        if len(pos) < 2 or not direct:
+                per_meal[record.occasion_id] = (record, item)
+        eligible = []
+        for stance, group in by_stance.items():
+            support = [
+                entry
+                for occasion, entry in group.items()
+                if occasion not in by_stance["against" if stance == "for" else "for"]
+            ]
+            direct = [r.reported_at for r, _ in support if r.setting == "home"]
+            if len(support) < 2 or not direct:
+                continue
+            opposed = [r.reported_at for r, f in entries if f.stance != stance]
+            last_direct = max(direct)
+            state = "paused" if opposed and last_direct <= max(opposed) else "active"
+            eligible.append((last_direct, state, stance, support))
+        if not eligible:
             continue
-        against = [r.reported_at for r, f in entries if f.stance == "against"]
-        last_direct = max(r.reported_at for r in direct)
-        state = "paused" if against and last_direct <= max(against) else "active"
-        record, item = next(iter(pos.values()))
+        _, state, stance, support = max(
+            eligible, key=lambda item: (item[0], item[2] == "against")
+        )
+        record, item = support[0]
         candidates.append(
             Projection(
                 candidate_id=candidate_id,
@@ -271,14 +287,13 @@ def recompute(revisions, reviewed, *, as_of: date, event=None):
                 scope=record.scope,
                 subject_id=record.subject_id,
                 state=state,
+                stance=stance,
                 season_cycle=season_of(as_of)[1]
                 if isinstance(record.scope, Seasonal)
                 else None,
-                support=tuple(r.source for r, _ in pos.values()),
+                support=tuple(r.source for r, _ in support),
                 reasons=tuple(
-                    dict.fromkeys(
-                        f.reason_quote for _, f in pos.values() if f.reason_quote
-                    )
+                    dict.fromkeys(f.reason_quote for _, f in support if f.reason_quote)
                 ),
             )
         )
