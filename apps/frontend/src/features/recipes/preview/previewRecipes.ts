@@ -5,6 +5,7 @@ import {
 } from '../types/recipes.ts'
 import { businessDate } from '../../../shared/utils/businessTime.ts'
 import { createPreviewRepository } from '../../../shared/utils/createPreviewRepository.ts'
+import { intakeSummary } from '../utils/intakeSummary.ts'
 
 const repository = createPreviewRepository(
   'agentfridge.preview.recipes.v1',
@@ -152,6 +153,7 @@ const repository = createPreviewRepository(
 
 export const previewRecipesGateway: RecipesGateway = {
   read: async () => repository.read(),
+  summary: async (range) => intakeSummary(repository.read().intakes, range),
   recordIntake: async (input) => {
     const workspace = repository.read()
     const intake = {

@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { RefreshCw, Search, ArrowUpRight, CircleAlert } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useFridge } from '@/features/fridge/hooks/useFridge'
-import { categoryLabels, foodCategories, type Food } from '@/features/fridge/types/fridge'
+import {
+  categoryLabels,
+  foodCategories,
+  type Food,
+  type InventoryFilters,
+} from '@/features/fridge/types/fridge'
 import { foodStatus, mergeInventoryPages } from '@/features/fridge/utils/foodStatus'
 import FoodCard from '@/features/fridge/components/FoodCard/FoodCard'
 import FoodEditDialog from '@/features/fridge/components/FoodEditDialog/FoodEditDialog'
@@ -11,13 +16,25 @@ import DataNotice from '@/shared/components/DataNotice/DataNotice'
 import DataState from '@/shared/components/DataState/DataState'
 import { Input } from '@/shared/components/ui/Input/Input'
 import { Button } from '@/shared/components/ui/Button/Button'
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import { cn } from '@/shared/utils/cn'
 import styles from './FridgePage.module.css'
 
 export default function FridgePage() {
-  const { inventory, update, preview } = useFridge()
   const [category, setCategory] = useState('all')
   const [search, setSearch] = useState('')
+  // The server filters the whole inventory; typing is debounced so one query
+  // runs per pause instead of per keystroke.
+  const debouncedSearch = useDebouncedValue(search, 300)
+  const filters = useMemo<InventoryFilters | undefined>(() => {
+    const q = debouncedSearch.trim()
+    if (!q && category === 'all') return undefined
+    return {
+      category: category === 'all' ? undefined : (category as Food['category']),
+      q: q || undefined,
+    }
+  }, [category, debouncedSearch])
+  const { inventory, update, preview } = useFridge(filters)
   const [selected, setSelected] = useState<{ food: Food; trigger: HTMLElement } | null>(null)
   const [notice, setNotice] = useState('')
   const [tick, setTick] = useState(0)
@@ -26,11 +43,7 @@ export default function FridgePage() {
     return () => clearInterval(timer)
   }, [])
   const merged = mergeInventoryPages(inventory.data?.pages ?? [])
-  const visible = merged.items.filter(
-    (food) =>
-      (category === 'all' || food.category === category) &&
-      food.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
-  )
+  const visible = merged.items
   const risks = merged.items.filter((food) => foodStatus(food).danger).length
   return (
     <main className={styles.page} data-time-tick={tick}>
@@ -99,7 +112,9 @@ export default function FridgePage() {
         </label>
       </div>
       <p className={styles.scope}>
-        {preview ? '演示数据 · 完整示例集合' : '搜索与分类仅作用于已加载批次；不代表冰箱全量统计。'}
+        {preview
+          ? '演示数据 · 在当前标签页内筛选'
+          : '筛选作用于整个授权库存；列表按批次加载，未加载批次不计入上方数量。'}
       </p>
       {notice && (
         <p className={styles.success} role="status">
@@ -170,9 +185,13 @@ export default function FridgePage() {
             await update.mutateAsync(input)
             setSelected(null)
             setNotice(
-              input.photos.length
-                ? '演示资料已更新；照片仅在弹窗中预览，未上传或持久保存。'
-                : '演示资料已更新，未写入真实库存。',
+              preview
+                ? input.photos.length
+                  ? '演示资料已更新；照片仅在弹窗中预览，未上传或持久保存。'
+                  : '演示资料已更新，未写入真实库存。'
+                : input.photos.length
+                  ? '资料与补充照片已提交；照片仅作为证据保存，不自动识图。'
+                  : '资料修正已提交。',
             )
           }}
         />

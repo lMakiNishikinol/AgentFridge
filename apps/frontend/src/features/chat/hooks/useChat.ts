@@ -51,7 +51,17 @@ export function usePinConversation() {
   const client = useQueryClient()
   const { gateway, scope } = useChatGateway()
   return useMutation({
-    mutationFn: ({ agent, id }: { agent: string; id: string }) => gateway.pin(agent, id),
+    mutationFn: ({
+      agent,
+      id,
+      expectedVersion,
+      pinned,
+    }: {
+      agent: string
+      id: string
+      expectedVersion: number
+      pinned: boolean
+    }) => gateway.pin(agent, id, { expectedVersion, pinned }),
     onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.conversations(scope) }),
   })
 }

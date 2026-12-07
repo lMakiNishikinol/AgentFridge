@@ -5,6 +5,7 @@ import type { RecipesGateway } from '@/features/recipes/types/recipes'
 import {
   intakePayload,
   readIntakePage,
+  readIntakeSummary,
   readRecipePage,
   readRecordedIntake,
   toIntake,
@@ -70,5 +71,10 @@ export const backendRecipesGateway: RecipesGateway = {
       headers: { 'Idempotency-Key': newOperationKey() },
     })
     return readRecordedIntake(response.data)
+  },
+  summary: async (range, signal) => {
+    // Whole-range totals come from the server; the loaded pages are not a sample.
+    const response = await http.get<unknown>('/intakes/summary', { params: range, signal })
+    return readIntakeSummary(response.data)
   },
 }

@@ -2,6 +2,7 @@ import json
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
@@ -65,6 +66,33 @@ def test_database_unavailable_is_503_without_credentials(unit_client):
     assert "unused" not in response.text
 
 
+def test_ready_probe_reports_unmigrated_database_as_unavailable(unit_client):
+    """An empty alembic_version is a not-ready state, not an unexpected 500."""
+
+    class Result:
+        def scalar_one_or_none(self):
+            return None
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def execute(self, *args, **kwargs):
+            return Result()
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+    with patch.object(unit_client.app.state, "engine", Engine()):
+        response = unit_client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"
+
+
 @pytest.mark.parametrize(
     "method,path,status",
     [
@@ -80,6 +108,74 @@ def test_framework_and_auth_failures_use_envelope(unit_client, method, path, sta
     body = response.json()
     assert body["ok"] is False and body["data"] is None
     assert body["request_id"] == response.headers["x-request-id"]
+
+
+def test_every_registered_user_route_rejects_anonymous_access_with_envelope(unit_client):
+    """A new route must not become a public JSON endpoint or skip the envelope."""
+    schema = unit_client.get("/openapi.json").json()
+    # Probes are public; logout is idempotent and succeeds without a session.
+    public = {"/healthz", "/readyz", "/api/v1/session/logout"}
+    checked = 0
+    for path, operations in schema["paths"].items():
+        if path in public:
+            continue
+        for method in operations:
+            if method not in {"get", "post"}:
+                continue
+            url = path.replace("{lot_id}", "lot_x").replace("{recipe_id}", "rec_x")
+            url = url.replace("{event_id}", "edge_x").replace("{intake_id}", "intake_x")
+            url = url.replace("{task_id}", "task_x").replace("{photo_id}", "photo_x")
+            url = url.replace("{agent}", "main").replace("{route_id}", "1234abcd")
+            response = unit_client.request(
+                method.upper(), url, headers={"Origin": ORIGIN, "Content-Type": "application/json"}
+            )
+            body = response.json()
+            assert response.status_code >= 400, (method, path, response.status_code)
+            assert body["ok"] is False and body["data"] is None and body["error"], (method, path)
+            checked += 1
+    assert checked == 26, f"expected 26 guarded operations of 29, checked {checked}"
+
+
+def test_success_responses_keep_the_json_envelope(unit_client):
+    """Only media bytes and SSE may skip the Envelope; every other 2xx keeps it."""
+    schema = unit_client.get("/openapi.json").json()
+    raw_success = {"/api/v1/media/{photo_id}", "/api/v1/updates"}
+    checked = 0
+    for path, operations in schema["paths"].items():
+        for method, operation in operations.items():
+            if method not in {"get", "post"}:
+                continue
+            for code, response in operation["responses"].items():
+                if not code.startswith("2"):
+                    continue
+                content = response.get("content", {})
+                json_schema = content.get("application/json", {}).get("schema", {})
+                if path in raw_success:
+                    assert not json_schema, (path, method, code)
+                    continue
+                reference = json_schema.get("$ref", "")
+                assert reference.startswith("#/components/schemas/Envelope"), (
+                    path,
+                    method,
+                    code,
+                    reference,
+                    sorted(content),
+                )
+                checked += 1
+    assert checked == 27, f"expected 27 enveloped 2xx responses, checked {checked}"
+
+
+def test_security_headers_cover_success_and_error_envelopes(unit_client):
+    """Trace id, nosniff, no-referrer and no-store stay on both response paths."""
+    success = unit_client.get("/healthz")
+    assert success.headers["referrer-policy"] == "no-referrer"
+    assert success.headers["x-content-type-options"] == "nosniff"
+    assert success.headers["x-request-id"] == success.json()["request_id"]
+    failure = unit_client.get("/api/v1/inventory")
+    assert failure.status_code == 401
+    assert failure.headers["cache-control"] == "no-store"
+    assert failure.headers["referrer-policy"] == "no-referrer"
+    assert failure.headers["x-request-id"] == failure.json()["request_id"]
 
 
 def test_untrusted_host_rejected(unit_client):
@@ -197,3 +293,37 @@ def test_openapi_only_claims_implemented_routes(unit_client):
     assert "/api/v1/food-events" in paths and "/tools/proposals" not in paths
     quantity = schema["components"]["schemas"]["LotCorrection"]["properties"]["quantity"]
     assert {item["type"] for item in quantity["anyOf"]} == {"string", "null"}
+
+
+def test_success_status_codes_match_the_specification(unit_client):
+    """规范只给 POST /session 201、POST /food-events 202，其余 2xx 一律 200。"""
+    schema = unit_client.get("/openapi.json").json()
+    codes = {
+        (method.upper(), path): sorted(code for code in operation["responses"] if code[0] == "2")
+        for path, operations in schema["paths"].items()
+        for method, operation in operations.items()
+        if method in {"get", "post"}
+    }
+    assert codes[("POST", "/api/v1/session")] == ["201"]
+    assert codes[("POST", "/api/v1/food-events")] == ["202"]
+    exceptions = {key for key, value in codes.items() if key[0] == "POST" and value != ["200"]}
+    assert exceptions == {("POST", "/api/v1/session"), ("POST", "/api/v1/food-events")}, exceptions
+    assert {code for value in codes.values() for code in value} == {"200", "201", "202"}
+
+
+def test_unmatched_paths_and_methods_still_return_the_envelope(unit_client):
+    """未注册路径、不支持的方法、错误 Content-Type 都不能退化成 FastAPI 默认 `detail`。"""
+    cases = [
+        ("get", "/api/v1/does-not-exist", {"Origin": ORIGIN}),
+        ("delete", "/api/v1/inventory", {"Origin": ORIGIN}),
+        ("get", "/api/v1/inventory", {"Origin": ORIGIN}),
+        ("post", "/api/v1/session", {"Origin": ORIGIN, "Content-Type": "text/plain"}),
+    ]
+    for method, url, request_headers in cases:
+        response = unit_client.request(method.upper(), url, headers=request_headers, content=b"x")
+        body = response.json()
+        assert response.status_code >= 400, (method, url, response.status_code)
+        assert set(body) == {"ok", "request_id", "data", "error"}, (method, url, body)
+        assert body["ok"] is False and body["data"] is None and body["error"]["code"]
+        assert response.headers["x-request-id"] == body["request_id"]
+        assert response.headers["content-type"].startswith("application/json")

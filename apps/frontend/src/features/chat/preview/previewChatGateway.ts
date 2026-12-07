@@ -65,6 +65,7 @@ export const previewChatGateway: ChatGateway = {
         pinned: false,
         messages: [],
         backendThreadId: null,
+        version: 0,
       }
       conversations.unshift(conversation)
     }
@@ -85,11 +86,14 @@ export const previewChatGateway: ChatGateway = {
     save(conversations)
     return conversation
   },
-  pin: async (agent, id) => {
+  pin: async (agent, id, state) => {
     const conversations = read()
     const conversation = conversations.find((entry) => entry.id === id && entry.agent === agent)
-    if (conversation) {
-      conversation.pinned = !conversation.pinned
+    if (!conversation) return
+    if (conversation.version !== state.expectedVersion) throw new Error('PREVIEW_VERSION_CONFLICT')
+    if (conversation.pinned !== state.pinned) {
+      conversation.pinned = state.pinned
+      conversation.version += 1
       save(conversations)
     }
   },

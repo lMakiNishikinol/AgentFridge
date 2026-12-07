@@ -131,6 +131,21 @@ test('food forms require evidence and units, validate dates and reject inappropr
     photoValidation(Array.from({ length: 4 }, () => ({ size: 10, type: 'image/png' }))),
     /3/,
   )
+  // Web contract: 14 integer digits and 4 decimals for lots.
+  assert.equal(
+    foodEditSchema.safeParse({ ...base, name: '苹果', quantity: '1234567890.1234', unit: 'g' })
+      .success,
+    true,
+  )
+  assert.equal(
+    foodEditSchema.safeParse({ ...base, name: '苹果', quantity: '1.12345', unit: 'g' }).success,
+    false,
+  )
+  assert.equal(
+    foodEditSchema.safeParse({ ...base, name: '苹果', quantity: '123456789012345', unit: 'g' })
+      .success,
+    false,
+  )
 })
 
 test('recording intake requires an actual portion but never fills missing nutrient numbers', () => {
@@ -152,6 +167,19 @@ test('recording intake requires an actual portion but never fills missing nutrie
   )
   assert.equal(
     intakeFormSchema.safeParse({ ...values, portion: '半份', energy: '-1' }).success,
+    false,
+  )
+  // Web contract: 10 integer digits and 4 decimals for actual-portion nutrients.
+  assert.equal(
+    intakeFormSchema.safeParse({ ...values, portion: '半份', energy: '1234567890.1234' }).success,
+    true,
+  )
+  assert.equal(
+    intakeFormSchema.safeParse({ ...values, portion: '半份', energy: '12345678901' }).success,
+    false,
+  )
+  assert.equal(
+    intakeFormSchema.safeParse({ ...values, portion: '半份', energy: '1.12345' }).success,
     false,
   )
 })
@@ -232,30 +260,103 @@ test('preview writes are isolated, do not count accepted recipes, preserve facts
   )
 })
 
+test('preview inventory filters mirror the server contract', async () => {
+  const storage = new Map()
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  })
+  clearPreviewWorkspace()
+  const all = await previewFridgeGateway.list(null)
+  const fresh = await previewFridgeGateway.list(null, undefined, { category: 'fresh' })
+  assert.ok(fresh.items.length > 0 && fresh.items.length < all.items.length)
+  assert.equal(
+    fresh.items.every((item) => item.category === 'fresh'),
+    true,
+  )
+  const named = await previewFridgeGateway.list(null, undefined, { q: '番茄' })
+  assert.deepEqual(
+    named.items.map((item) => item.name),
+    ['番茄'],
+  )
+  assert.equal((await previewFridgeGateway.list(null, undefined, { q: '不存在的食物' })).items.length, 0)
+})
+
 test('real empty health data is not a default profile; synthetic references and inference stay separate', () => {
-  const view = adaptHealthProfile({
-    targets: {},
+  const reference = {
+    config_version: 'test-reference',
+    applicable_to: '尚未建立个性化资料的家庭',
+    source: '世界卫生组织《健康膳食》',
+    targets: [],
+    needs: [
+      {
+        title: '食物多样，搭配均衡',
+        description: '结合可用食材搭配蔬菜水果与全谷物。',
+        source: '世界卫生组织《健康膳食》',
+        state: 'reference',
+      },
+    ],
+  }
+  const empty = adaptHealthProfile({
+    profile_version: 0,
+    scope: 'household',
+    mode: 'default',
+    label: '默认，未个性化',
     explicit_preferences: [],
     restrictions: [],
+    targets: [],
     inferred: [],
     sources: [],
-    profile_version: 0,
+    default_reference: reference,
+    missing_fields: ['personalized_profile'],
   })
-  assert.equal(view.mode, 'unknown')
-  assert.equal(
-    view.targets.every((target) => target.value === null),
-    true,
-  )
-  const reference = makePreviewProfile('default')
-  assert.equal(reference.mode, 'default')
-  assert.equal(
-    reference.targets.every((target) => target.value === null),
-    true,
-  )
-  const personalized = makePreviewProfile('personalized')
-  assert.equal(personalized.mode, 'personalized')
-  assert.equal(
-    personalized.needs.some((need) => need.state === 'pending'),
-    true,
-  )
+  assert.equal(empty.mode, 'default')
+  assert.equal(empty.targets.every((target) => target.value === null), true)
+  assert.equal(empty.needs.some((need) => need.state === 'reference'), true)
+  assert.equal(empty.needs.some((need) => need.description === '尚未建立个性化资料'), true)
+  assert.equal(empty.sources.some((source) => source.includes('test-reference')), true)
+
+  const personalized = adaptHealthProfile({
+    profile_version: 4,
+    scope: 'household',
+    mode: 'personalized',
+    label: '已保存的家庭健康资料',
+    explicit_preferences: ['少盐'],
+    restrictions: ['花生过敏'],
+    targets: [
+      {
+        label: '每日能量',
+        value: '1800',
+        unit: 'kcal',
+        source: 'user_explicit',
+        confirmed_at: '2026-11-01T00:00:00Z',
+      },
+    ],
+    inferred: [
+      {
+        title: '偏好清淡',
+        description: '近七天多次选择少油做法。',
+        source: 'night',
+        evidence_refs: ['evidence-1', 'evidence-2'],
+        updated_at: '2026-11-02T00:00:00Z',
+        state: 'pending_confirmation',
+      },
+    ],
+    sources: ['user_explicit'],
+    default_reference: reference,
+    missing_fields: [],
+  })
+  assert.equal(personalized.targets[0].value, '1800')
+  assert.match(personalized.targets[0].note, /已确认/)
+  assert.equal(personalized.needs.some((need) => need.state === 'pending'), true)
+  const previewDefault = makePreviewProfile('default')
+  assert.equal(previewDefault.mode, 'default')
+  assert.equal(previewDefault.targets.every((target) => target.value === null), true)
+  const previewPersonalized = makePreviewProfile('personalized')
+  assert.equal(previewPersonalized.mode, 'personalized')
+  assert.equal(previewPersonalized.needs.some((need) => need.state === 'pending'), true)
 })

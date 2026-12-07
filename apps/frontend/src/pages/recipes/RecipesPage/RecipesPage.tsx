@@ -21,8 +21,6 @@ import { cn } from '@/shared/utils/cn'
 import styles from './RecipesPage.module.css'
 
 export default function RecipesPage() {
-  const { records, recordIntake, preview } = useRecipes()
-  const resetDraft = useChatDraftStore((state) => state.reset)
   const [days, setDays] = useState<1 | 7>(1)
   const [status, setStatus] = useState('all')
   const [search, setSearch] = useState('')
@@ -30,7 +28,11 @@ export default function RecipesPage() {
   const [intake, setIntake] = useState<{ recipe: Recipe | null; trigger: HTMLElement } | null>(null)
   const [notice, setNotice] = useState('')
   const range = dateRange(days)
-  const summary = intakeSummary(records.data?.intakes ?? [], range)
+  const { records, summary: summaryQuery, recordIntake, preview } = useRecipes(range)
+  const resetDraft = useChatDraftStore((state) => state.reset)
+  // Server totals cover the whole range; the loaded pages are only a fallback
+  // while the summary request is pending or unavailable.
+  const summary = summaryQuery.data ?? intakeSummary(records.data?.intakes ?? [], range)
   const recipes = (records.data?.recipes ?? []).filter((recipe) => {
     const date = businessDate(recipe.createdAt)
     return (
@@ -72,7 +74,7 @@ export default function RecipesPage() {
       <DataNotice preview={preview}>
         {preview
           ? '菜谱、摄入和偏好均为示例；不会修改真实库存或健康资料。'
-          : '摄入仅代表已记录部分；历史与摄入服务未接入时保留明确状态。'}
+          : '摄入仅代表已记录部分；营养汇总只含已知份量，不代表完整饮食。'}
       </DataNotice>
       <div className={styles.period}>
         <div>
@@ -239,7 +241,11 @@ export default function RecipesPage() {
           onSave={async (input) => {
             await recordIntake.mutateAsync(input)
             setIntake(null)
-            setNotice('演示摄入已记录；未写入真实饮食资料。')
+            setNotice(
+              preview
+                ? '演示摄入已记录；未写入真实饮食资料。'
+                : '实际摄入已记录，可在本页核对。',
+            )
           }}
         />
       )}
