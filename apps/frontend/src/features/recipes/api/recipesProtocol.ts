@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { readApiData } from '../../../shared/api/apiResponse.ts'
-import { nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
-import type { Intake, Recipe, RecordIntakeInput } from '../types/recipes.ts'
+import { decimalSchema, nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
+import type { Intake, IntakeSummaryView, Recipe, RecordIntakeInput } from '../types/recipes.ts'
 
 const recipeItemSchema = z.object({
   id: z.string(),
@@ -46,6 +46,31 @@ const intakePageSchema = z.object({
 const recordedIntakeSchema = z.object({
   item: intakeItemSchema,
   recipes_version: z.number().int().nonnegative(),
+})
+
+const nutrientTotalSchema = z.object({
+  value: decimalSchema.nullable(),
+  unit: z.string().min(1),
+  known_records: z.number().int().nonnegative(),
+  unknown_records: z.number().int().nonnegative(),
+})
+
+const intakeSummarySchema = z.object({
+  recipes_version: z.number().int().nonnegative(),
+  scope: z.literal('household'),
+  timezone: z.literal('Asia/Shanghai'),
+  start: z.iso.date(),
+  end: z.iso.date(),
+  record_count: z.number().int().nonnegative(),
+  outside_count: z.number().int().nonnegative(),
+  totals: z.object({
+    energy: nutrientTotalSchema,
+    protein: nutrientTotalSchema,
+    fat: nutrientTotalSchema,
+    carbs: nutrientTotalSchema,
+    sodium: nutrientTotalSchema,
+  }),
+  coverage: z.string(),
 })
 
 export type RecipePageData = z.infer<typeof recipePageSchema>
@@ -94,6 +119,19 @@ export function readIntakePage(body: unknown): IntakePageData {
 
 export function readRecordedIntake(body: unknown): Intake {
   return toIntake(readApiData(body, recordedIntakeSchema).item)
+}
+
+export function readIntakeSummary(body: unknown): IntakeSummaryView {
+  const data = readApiData(body, intakeSummarySchema)
+  // Missing counts stay separate: a partial sum is never presented as a total.
+  return {
+    count: data.record_count,
+    energy: data.totals.energy.value,
+    protein: data.totals.protein.value,
+    fat: data.totals.fat.value,
+    carbs: data.totals.carbs.value,
+    missingEnergy: data.totals.energy.unknown_records,
+  }
 }
 
 export function intakePayload(input: RecordIntakeInput): Record<string, unknown> {

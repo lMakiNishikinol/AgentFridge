@@ -94,7 +94,7 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
             # A fresh DB without migrations is not ready to accept authenticated requests.
             current_revision = connection.execute(
                 text("SELECT version_num FROM alembic_version LIMIT 1")
-            ).scalar_one()
+            ).scalar_one_or_none()
             if current_revision != schema_head:
                 raise AppError(503, "UPSTREAM_UNAVAILABLE", "数据库结构尚未升级到当前版本")
         return success(request.state.request_id, {"status": "ready", "database": "ok"})

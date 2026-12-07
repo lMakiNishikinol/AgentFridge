@@ -40,7 +40,14 @@ export default function HistoryGroup({
               }
               aria-pressed={conversation.pinned}
               disabled={pin.isPending}
-              onClick={() => pin.mutate({ agent: conversation.agent, id: conversation.id })}
+              onClick={() =>
+                pin.mutate({
+                  agent: conversation.agent,
+                  id: conversation.id,
+                  expectedVersion: conversation.version,
+                  pinned: !conversation.pinned,
+                })
+              }
             >
               <Pin size={13} strokeWidth={1.5} />
             </button>

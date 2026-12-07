@@ -108,8 +108,17 @@ test('preview chat preserves main follow-ups and discards obsolete health record
   assert.equal(next.messages.length, 4)
   assert.equal(conversation.messages.length, 2)
   assert.match(next.messages[3].content, /界面预览/)
-  await previewChatGateway.pin('main', conversation.id)
+  await previewChatGateway.pin('main', conversation.id, { expectedVersion: 0, pinned: true })
+  const pinned = await previewChatGateway.get('main', conversation.id)
+  assert.equal(pinned.pinned, true)
+  assert.equal(pinned.version, 1)
+  // The gateway states the target instead of toggling, so a repeat is a no-op.
+  await previewChatGateway.pin('main', conversation.id, { expectedVersion: 1, pinned: true })
   assert.equal((await previewChatGateway.get('main', conversation.id)).pinned, true)
+  await assert.rejects(
+    previewChatGateway.pin('main', conversation.id, { expectedVersion: 0, pinned: false }),
+    /PREVIEW_VERSION_CONFLICT/,
+  )
   await assert.rejects(
     previewChatGateway.send({
       agent: 'health',

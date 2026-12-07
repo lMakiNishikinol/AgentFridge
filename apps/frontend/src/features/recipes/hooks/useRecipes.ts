@@ -4,7 +4,7 @@ import { backendRecipesGateway } from '@/features/recipes/api/recipesApi'
 import type { RecordIntakeInput } from '@/features/recipes/types/recipes'
 import { queryKeys } from '@/shared/query/queryKeys'
 
-export function useRecipes() {
+export function useRecipes(range: { start: string; end: string }) {
   const { session } = useSession()
   const preview = import.meta.env.DEV && session.mode === 'preview'
   const scope = preview ? 'preview' : 'household'
@@ -19,10 +19,17 @@ export function useRecipes() {
     enabled: session.authenticated,
     retry: false,
   })
+  const summary = useQuery({
+    // Nested under the recipes prefix so recipes.updated invalidates it too.
+    queryKey: [...queryKeys.recipes(scope), 'summary', range.start, range.end],
+    queryFn: async ({ signal }) => (await gateway()).summary(range, signal),
+    enabled: session.authenticated,
+    retry: false,
+  })
   const recordIntake = useMutation({
     gcTime: 0,
     mutationFn: async (input: RecordIntakeInput) => (await gateway()).recordIntake(input),
     onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.recipes(scope) }),
   })
-  return { records, recordIntake, preview }
+  return { records, summary, recordIntake, preview }
 }

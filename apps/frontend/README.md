@@ -146,15 +146,15 @@ W02 读取家庭摘要和 CSRF，不依赖 user_id；W01 登录成功进入聊�
 
 SessionRuntime 安装统一 Axios 会话拦截器：登录与只读请求不附加 CSRF，其他写请求默认使用当前会话 token，显式提供的请求头不被重写；不做 ASCII 过滤或枚举大小写转换弥补后端问题。受保护 API 返回401时清除认证和业务缓存，由现有路由保护进入登录页；403保留拒绝语义，不强制退出，也不自动重放写入。W01/W02 的401由其自身会话流程处理，避免递归检查。
 
-画像只读 W12 `GET /api/v1/profile`，不附 user_id、不提供用户选择器或任意 household_id。真实接口不可用时显示失败和重试，不使用演示或默认参考填充失败。后端已提供细化字段；当前前端适配器仍保守保留已返回目标和来源，个性化状态与默认参考的细分接线尚未完成，不猜测确认状态或生成精确指标。家庭记录不能自动作为某个人的完整摄入。
+画像只读 W12 `GET /api/v1/profile`，不附 user_id、不提供用户选择器或任意 household_id。真实接口不可用时显示失败和重试，不使用演示或默认参考填充失败。适配器按已冻结字段严格校验 `scope`、`mode`、`label`、`targets`、`inferred`、`default_reference`、`missing_fields`：默认模式不生成数值目标，推测一律标为待确认，资料缺项单独列出。家庭记录不能自动作为某个人的完整摄入。
 
-W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Decimal 字符串。合并页面必须具有同一 inventory_version；不同版本不拼接，提示刷新。分类、搜索与数量提示只覆盖已加载批次，不按名称合并批次，不冒充全量统计。
+W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Decimal 字符串。合并页面必须具有同一 inventory_version；不同版本不拼接，提示刷新。分类与搜索已改为服务端筛选（`category`／`q` 进入 Query key，换筛选从第一页开始，输入 300ms 防抖）；预览模式在本地按同一语义筛选。上方数量仍只统计已加载批次，不能当作冰箱全量统计。
 
 2026-10-29 修复读取映射：保留后端明确提供的到期时间、长期存放标记、照片引用、营养、购买／制作／开封日期和备注；精确时刻优先于仅日期，未知仍为 null。已有风险提示独立保留，不被未来到期时间掩盖，也不从风险字符串虚构到期时刻。
 
-`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。真实库存编辑、菜谱历史及摄入方法当前仍抛 PendingContractError，不发请求、不回假成功。后端已有[页面接口增量](../../docs/接口规范/接口规范_v0.1.md#web-pages)，未接线方法按该契约在对应 feature 的 API adapter 中继续实现，仍统一使用 Axios。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口；本次 W07 读取修复不等于上述写入方法已接线。
+`FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。已接线：批次修正（`POST /inventory/{lot_id}/corrections`，有照片时走 `corrections/photos` 的 multipart）、库存服务端筛选、菜谱与摄入逐页读取、`POST /intakes`、`GET /intakes/summary`。实现按契约只提交改动字段：未改动的日期不下发，避免把精确时刻降成日期；数量或单位清空写 null；营养提供即整组替换并在界面说明缺失项；每次提交生成一个幂等 Key。摄入概览优先使用服务端全范围汇总，加载或失败时退回已加载记录。仍未接线：菜谱纠错／删除／导出入口，对应界面保留"暂不可用"。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口。
 
-前端的 W08 请求和受理解析只接受 `agent=main`。真实发送及历史 Gateway 仍处于接口预留状态，开发预览提供本地演示。八位 route_id 和服务端 thread_id 分开保存。Web 共享契约和后端续聊映射留待后续对接。
+前端的 W08 请求和受理解析只接受 `agent=main`。历史读取与置顶已接 `GET /chat/conversations`、`GET /chat/conversations/{agent}/{route_id}` 与 `POST .../pin`（携带 `expected_version` 与明确目标）；发送仍为接口预留，`ChatGateway.send` 抛 PendingContractError，开发预览提供本地演示。八位 route_id 和服务端 thread_id 分开保存，历史列表按 `agent=main` 读取，不把旧 health 记录并入主入口。
 
 SSE 沿用 W13 `/api/v1/updates` 同源 EventSource。SessionRuntime 在真实会话有效后建立唯一订阅，未登录、预览或退出不连接。原生 EventSource 负责重连，应用不另开并行连接。
 
@@ -252,7 +252,7 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 
 不修改全局README。交付前检查类型、Lint、测试、构建以及登录入口、默认助手、八位ID、刷新恢复、横竖屏、全屏历史、画像数据边界和退出。真实接口、浏览器模拟和本地预览分开记录，不能互相替代。
 
-当前 45 项测试覆盖单一 main 入口、旧分支预览缓存清理、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、表单、库存和摄入。[检查与修复记录](../../docs/开发/开发与联调记录.md#backend-validation)保留此前的真实登录及双标签同步记录。
+当前 58 项测试覆盖单一 main 入口、旧分支预览缓存清理、ID 碰撞、预览续聊、错误收窄、SSE 与缓存隔离、表单、库存与摄入，以及本轮新增的接口适配用例（批次修正掩码、摄入映射与汇总、历史分页与置顶版本、W12 校验、公开错误码映射）。`scripts/apiContractSmoke.mjs` 用适配器自身的协议模块对真实 FastAPI 做联调冒烟，默认跳过无库存批次时的修正分支；运行方式见文件头。[检查与修复记录](../../docs/开发/开发与联调记录.md#backend-validation)保留此前的真实登录及双标签同步记录，本轮接口复核见[前端接口接线与后端接口复核](../../docs/审查/前端接口接线与后端接口复核_20261206.md)。
 
 官方参考：[Navigate](https://reactrouter.com/7.18.4/api/components/Navigate)、[Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)、[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)、[shadcn Vite](https://ui.shadcn.com/docs/installation/vite)、[RHF resolver](https://github.com/react-hook-form/resolvers#typescript)。
 

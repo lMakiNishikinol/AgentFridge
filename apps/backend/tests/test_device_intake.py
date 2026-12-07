@@ -83,6 +83,25 @@ def post(client, event_id, direction="in", *, token=TOKEN, key=None, extra_crop=
     )
 
 
+def test_device_upload_rejects_unsupported_and_oversized_media(postgres_client, device):
+    """413/415 must be interface errors here, not after the manifest is trusted."""
+    client = postgres_client
+    manifest, source, crop = event_parts("event_media")
+    frame_id = manifest["frames"][0]["frame_id"]
+
+    def upload(media_type, payload, key):
+        return client.post(
+            "/api/v1/food-events",
+            headers={"Authorization": f"Bearer {TOKEN}", "Idempotency-Key": key},
+            data={"metadata": dumps(manifest), "source": dumps(source)},
+            files=[("files", (frame_id, payload, media_type))],
+        )
+
+    assert upload("image/bmp", crop, "media_bmp").status_code == 415
+    assert upload("image/jpeg", crop, "media_mismatch").status_code == 415
+    assert upload(PTYPE, crop + b"\0" * (5 * 1024 * 1024), "media_big").status_code == 413
+
+
 def test_intake_concurrent_retry_single_crop_and_one_claim(postgres_client, database, device):
     client = postgres_client
     assert post(client, "bad", extra_crop=True).status_code == 422

@@ -11,11 +11,15 @@ import pytest
 from PIL import Image
 from sqlalchemy import func, select
 
+from app.chat.models import Conversation
+from app.core.errors import AppError
 from app.core.security import utcnow
 from app.db.operations import AuditEntry, Operation
 from app.inventory.models import FoodLot, InventoryAdjustment
+from app.jobs.models import Job
 from app.jobs.updates import changed_events
 from app.media.models import LotPhoto
+from app.media.service import Photo, persist_photos, read_photo
 from app.nutrition.schemas import business_today
 from app.profile.models import HouseholdProfile
 from app.recipes.models import Intake, RecipeHistory
@@ -267,6 +271,41 @@ def test_photo_limits(logged_in, foods, body, media_type, status):
     assert response.status_code == status, response.text
 
 
+def test_production_media_refuses_local_storage(
+    logged_in, foods, database, identities, postgres_settings
+):
+    """Production must report 503 for local media, matching the documented OBS boundary."""
+    with database.begin() as db:
+        db.add(
+            LotPhoto(
+                id="photo_prod",
+                household_id=identities["first"],
+                lot_id="lot_a",
+                media_type="image/png",
+                digest="a" * 64,
+            )
+        )
+    production = postgres_settings.model_copy(
+        update={
+            "env": "production",
+            "cookie_secure": True,
+            "allowed_origins": ["https://app.example"],
+        }
+    )
+    with pytest.raises(AppError) as reading:
+        read_photo(database, production, identities["first"], "photo_prod")
+    assert (reading.value.status, reading.value.code) == (503, "UPSTREAM_UNAVAILABLE")
+    with database.begin() as db, pytest.raises(AppError) as saving:
+        persist_photos(
+            db,
+            production,
+            identities["first"],
+            "lot_a",
+            [Photo(b"\x89PNG", "image/png", "b" * 64)],
+        )
+    assert (saving.value.status, saving.value.code) == (503, "UPSTREAM_UNAVAILABLE")
+
+
 def test_recipes_real_empty_detail_filter_and_export(logged_in, recipes):
     client, _ = logged_in
     first = client.get("/api/v1/recipes?limit=1").json()["data"]
@@ -315,6 +354,268 @@ def test_record_intake_exact_totals_all_records_and_unknowns(logged_in, recipes)
     }
     assert summary["totals"]["protein"]["value"] is None
     assert summary["scope"] == "household" and summary["timezone"] == "Asia/Shanghai"
+
+
+def test_intake_window_keeps_the_frontend_ninety_three_day_read_valid(logged_in):
+    client, _ = logged_in
+    today = business_today()
+    allowed = client.get(
+        "/api/v1/intakes",
+        params={"start": (today - timedelta(days=92)).isoformat(), "end": today.isoformat()},
+    )
+    assert allowed.status_code == 200, allowed.text
+    rejected = client.get(
+        "/api/v1/intakes",
+        params={"start": (today - timedelta(days=93)).isoformat(), "end": today.isoformat()},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+USER_WRITE_ROUTES = [
+    ("post", "/api/v1/inventory/lot_x/corrections"),
+    ("post", "/api/v1/inventory/lot_x/corrections/photos"),
+    ("post", "/api/v1/recipes/recipe_x/corrections"),
+    ("post", "/api/v1/recipes/recipe_x/feedback"),
+    ("post", "/api/v1/recipes/recipe_x/deletion"),
+    ("post", "/api/v1/intakes"),
+    ("post", "/api/v1/intakes/intake_x/corrections"),
+    ("post", "/api/v1/intakes/intake_x/deletion"),
+    ("post", "/api/v1/chat/conversations/main/1234abcd/pin"),
+    ("post", "/api/v1/food-events/edge_x/resolve"),
+]
+
+
+def test_every_user_write_requires_csrf_then_idempotency(logged_in):
+    """New writes must not skip the CSRF check or the idempotency contract."""
+    client, session = logged_in
+    body = {"expected_version": 0, "reason": "检查接口顺序"}
+    for method, path in USER_WRITE_ROUTES:
+        missing_csrf = client.request(method, path, json=body, headers={"Origin": ORIGIN})
+        assert missing_csrf.status_code == 403, (path, missing_csrf.text)
+        assert missing_csrf.json()["error"]["code"] == "FORBIDDEN", path
+        missing_key = client.request(
+            method,
+            path,
+            json=body,
+            headers={"Origin": ORIGIN, "X-CSRF-Token": session["csrf_token"]},
+        )
+        assert missing_key.status_code == 400, (path, missing_key.text)
+        assert missing_key.json()["error"]["code"] == "VALIDATION_ERROR", path
+    assert len(USER_WRITE_ROUTES) == 10
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/api/v1/inventory", "/api/v1/recipes", "/api/v1/intakes", "/api/v1/chat/conversations"],
+)
+def test_list_pages_keep_the_documented_limit_bounds(logged_in, path):
+    client, _ = logged_in
+    for limit in (0, 101):
+        response = client.get(path, params={"limit": limit})
+        assert response.status_code == 422, (path, limit, response.text)
+    assert client.get(path, params={"limit": 1}).status_code == 200, path
+
+
+def test_inventory_cursor_is_bound_to_its_filters(logged_in, foods):
+    client, _ = logged_in
+    page = client.get("/api/v1/inventory", params={"limit": 1}).json()["data"]
+    assert page["next_cursor"]
+    same = client.get("/api/v1/inventory", params={"limit": 1, "cursor": page["next_cursor"]})
+    assert same.status_code == 200, same.text
+    changed = client.get(
+        "/api/v1/inventory",
+        params={"limit": 1, "category": "fresh", "cursor": page["next_cursor"]},
+    )
+    assert changed.status_code == 422, changed.text
+    assert changed.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [None, "", "k" * 129, "key with space", "key/slash", "key:ok_.-"],
+)
+def test_idempotency_key_format_is_validated_before_any_write(logged_in, foods, key):
+    """规范要求 1—128 位 ASCII 字母、数字或 `_.:-`；非法头必须 400 且不落写。"""
+    client, session = logged_in
+    sent = {"Origin": ORIGIN, "X-CSRF-Token": session["csrf_token"]}
+    if key is not None:
+        sent["Idempotency-Key"] = key
+
+    def lot_version():
+        items = client.get("/api/v1/inventory?limit=100").json()["data"]["items"]
+        return next(item["version"] for item in items if item["lot_id"] == "lot_a")
+
+    before = lot_version()
+    response = client.post(
+        "/api/v1/inventory/lot_a/corrections",
+        json={"expected_version": 0, "reason": "键格式检查", "storage_note": "保留包装"},
+        headers=sent,
+    )
+    if key == "key:ok_.-":
+        assert response.status_code == 200, response.text
+        assert lot_version() == before + 1
+    else:
+        assert response.status_code == 400, (key, response.text)
+        assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert lot_version() == before
+
+
+def test_over_long_fields_are_422_instead_of_database_errors(logged_in, foods, recipes):
+    """Pydantic limits must stay at or below the column sizes for every writable field."""
+    client, session = logged_in
+    lot_path = "/api/v1/inventory/lot_a/corrections"
+    note = client.post(
+        lot_path,
+        json={"expected_version": 0, "reason": "边界检查", "storage_note": "字" * 1001},
+        headers=headers(session, "len_note"),
+    )
+    assert note.status_code == 422, note.text
+    assert note.json()["error"]["code"] == "VALIDATION_ERROR"
+    unit = client.post(
+        lot_path,
+        json={"expected_version": 0, "reason": "边界检查", "unit": "g" * 33},
+        headers=headers(session, "len_unit"),
+    )
+    assert unit.status_code == 422, unit.text
+    portion = client.post(
+        "/api/v1/intakes",
+        json=intake_body(portion="半" * 81),
+        headers=headers(session, "len_portion"),
+    )
+    assert portion.status_code == 422, portion.text
+    name = client.post(
+        "/api/v1/intakes",
+        json=intake_body(name="食" * 101),
+        headers=headers(session, "len_name"),
+    )
+    assert name.status_code == 422, name.text
+    recipe_path = "/api/v1/recipes/recipe_a/corrections"
+    recipe_body = {"expected_version": 0, "reason": "边界检查", "name": "菜", "description": "说明"}
+    over_name = client.post(
+        recipe_path,
+        json={**recipe_body, "name": "菜" * 101},
+        headers=headers(session, "len_recipe_name"),
+    )
+    assert over_name.status_code == 422, over_name.text
+    over_reason = client.post(
+        recipe_path,
+        json={**recipe_body, "reason": "由" * 1001},
+        headers=headers(session, "len_recipe_reason"),
+    )
+    assert over_reason.status_code == 422, over_reason.text
+    over_description = client.post(
+        recipe_path,
+        json={**recipe_body, "description": "说" * 2001},
+        headers=headers(session, "len_recipe_description"),
+    )
+    assert over_description.status_code == 422, over_description.text
+    # Exactly at the column limits the write is accepted, proving no off-by-one.
+    boundary = client.post(
+        lot_path,
+        json={"expected_version": 0, "reason": "边界检查", "storage_note": "字" * 1000},
+        headers=headers(session, "len_ok"),
+    )
+    assert boundary.status_code == 200, boundary.text
+    recipe_boundary = client.post(
+        recipe_path,
+        json={**recipe_body, "name": "菜" * 100, "description": "说" * 2000},
+        headers=headers(session, "len_recipe_ok"),
+    )
+    assert recipe_boundary.status_code == 200, recipe_boundary.text
+    item = recipe_boundary.json()["data"]["item"]
+    assert (len(item["name"]), len(item["description"])) == (100, 2000)
+
+
+def test_other_household_objects_are_invisible(logged_in, foods, recipes, database, identities):
+    """Every object route must hide the other family behind 404, never 403 or data."""
+    client, session = logged_in
+    with database.begin() as db:
+        db.add_all(
+            [
+                Intake(
+                    id="intake_other",
+                    household_id=identities["second"],
+                    recorded_by=identities["bob"],
+                    name="他人摄入",
+                    consumed_on=business_today(),
+                    portion="1 份",
+                    origin="outside",
+                    nutrition={
+                        "energy": None,
+                        "protein": None,
+                        "fat": None,
+                        "carbs": None,
+                        "sodium": None,
+                        "basis": "本次实际食用：1 份",
+                        "source": "user_explicit",
+                        "basis_kind": "actual_portion",
+                    },
+                ),
+                Job(
+                    id="task_other",
+                    household_id=identities["second"],
+                    request_id="req_other",
+                    kind="chat",
+                    dedupe_key="chat:conv_other",
+                    state="succeeded",
+                ),
+                Conversation(
+                    id="conv_other",
+                    household_id=identities["second"],
+                    route_id="abcdef01",
+                    agent="main",
+                    title="他人会话",
+                ),
+                LotPhoto(
+                    id="photo_other",
+                    household_id=identities["second"],
+                    lot_id="lot_other",
+                    media_type="image/png",
+                    digest="a" * 64,
+                ),
+            ]
+        )
+
+    def assert_hidden(response, path):
+        assert response.status_code == 404, (path, response.text)
+        assert response.json()["error"]["code"] == "NOT_FOUND", path
+
+    assert_hidden(client.get("/api/v1/recipes/recipe_other"), "recipe detail")
+    assert_hidden(client.get("/api/v1/media/photo_other"), "media")
+    assert_hidden(client.get("/api/v1/tasks/task_other"), "task")
+    assert_hidden(client.get("/api/v1/chat/conversations/main/abcdef01"), "conversation")
+    assert all(
+        item["lot_id"] != "lot_other"
+        for item in client.get("/api/v1/inventory?limit=100").json()["data"]["items"]
+    )
+    today = business_today().isoformat()
+    intakes = client.get("/api/v1/intakes", params={"start": today, "end": today}).json()["data"]
+    assert all(item["id"] != "intake_other" for item in intakes["items"])
+    guarded = [
+        (
+            "/api/v1/recipes/recipe_other/feedback",
+            {"expected_version": 0, "reason": "跨家庭检查", "status": "eaten"},
+            "scope_1",
+        ),
+        (
+            "/api/v1/inventory/lot_other/corrections",
+            {"expected_version": 0, "reason": "跨家庭检查", "storage_note": "x"},
+            "scope_2",
+        ),
+        (
+            "/api/v1/intakes/intake_other/deletion",
+            {"expected_version": 0, "reason": "跨家庭检查"},
+            "scope_3",
+        ),
+        (
+            "/api/v1/chat/conversations/main/abcdef01/pin",
+            {"expected_version": 0, "pinned": True},
+            "scope_4",
+        ),
+    ]
+    for path, body, key in guarded:
+        assert_hidden(client.post(path, json=body, headers=headers(session, key)), path)
 
 
 def test_intake_idempotency_correction_deletion_and_zero(logged_in):

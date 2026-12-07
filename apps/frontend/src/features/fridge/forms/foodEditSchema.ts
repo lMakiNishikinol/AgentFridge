@@ -2,11 +2,12 @@ import { z } from 'zod'
 import { foodCategories } from '../types/fridge.ts'
 import { businessDate } from '../../../shared/utils/businessTime.ts'
 
+// Backend lots accept at most 14 integer digits and 4 decimal places.
 const optionalDecimal = z
   .string()
   .refine(
-    (value) => value === '' || /^\d+(?:\.\d{1,4})?$/.test(value),
-    '请输入非负数，最多四位小数',
+    (value) => value === '' || /^\d{1,14}(?:\.\d{1,4})?$/.test(value),
+    '请输入非负数，最多 14 位整数、4 位小数',
   )
 const optionalDate = z
   .union([z.literal(''), z.iso.date('请选择有效日期')])
