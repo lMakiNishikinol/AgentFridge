@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AgentFridge 门区复验</title>
+  <style>
+    :root{color-scheme:dark;--base:#101519;--panel:#192126;--line:#36434a;--ink:#edf5f5;--muted:#a7b7bb;--accent:#82e4c3}
+    *{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+    header{padding:24px 36px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+    h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:.03em}h2{font-size:17px}small,.muted{color:var(--muted)}
+    main{padding:24px 36px;display:grid;gap:18px;grid-template-columns:minmax(240px,310px) minmax(0,1fr);max-width:1550px;margin:auto}
+    section,details{display:grid;gap:12px}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+    label{display:grid;gap:5px;margin:0 0 10px}input,button,select{font:inherit;border:1px solid var(--line);border-radius:6px;background:#11181c;color:var(--ink);padding:8px 10px;min-width:0}
+    button,summary,select{cursor:pointer}button:hover{border-color:var(--accent)}button[disabled]{cursor:wait;opacity:.55}.active{color:var(--accent);border-color:var(--accent)}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.spread{justify-content:space-between}.stack{display:grid;gap:14px;align-content:start}.hidden{display:none!important}
+    .tab{flex:1}input{width:100%}select{max-width:100%}video{width:100%;max-height:58vh;display:block;background:#080b0c;border-radius:6px}#error{color:#ffb7aa}
+    #scene{position:relative;overflow:hidden}#outline{position:absolute;border:2px solid var(--accent);pointer-events:none}
+    #traceBoxes{position:absolute;inset:0;pointer-events:none}.track-box{position:absolute;border:1px solid #ffd380;color:#ffd380;font:12px/1.2 monospace;text-shadow:1px 1px #000;background:transparent}
+    table{width:100%;border-collapse:collapse;text-align:left}th,td{border-bottom:1px solid var(--line);padding:8px 6px}tbody tr:hover{background:#232e33}.clickable{cursor:pointer}.scroll{overflow:auto;max-height:310px}
+    #crop{max-width:100%;max-height:240px;border-radius:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);max-height:190px;overflow:auto;margin:6px 0 0}#evidence{overflow-wrap:anywhere}
+    .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}.formgrid label{margin-bottom:0}.formgrid label.wide{grid-column:span 2}.formgrid select{width:100%}a{color:var(--accent)}
+    @media(max-width:820px){main{grid-template-columns:1fr;padding:16px}header{padding:16px}}
+  </style>
+</head>
+<body>
+<header><h1>门区录像复验</h1><small>AgentFridge · 本地离线</small></header>
+<main>
+  <aside class="stack">
+    <section class="card">
+      <h2>新建运行</h2>
+      <div class="row"><button class="tab active" id="phone" type="button">手机导入</button><button class="tab" id="replay" type="button">电脑重跑</button></div>
+      <form id="start">
+        <label>MP4 录像路径<input name="video" placeholder="项目内的绝对路径" required></label>
+        <div id="phoneFields"><label>手机结果根目录<input name="packets" placeholder="包含 events 或 candidates"></label></div>
+        <div id="replayFields" class="hidden"><label>边缘模型<select id="modelProfile"><option value="">手动填写路径</option></select></label><label>TOML 配置<input name="config"></label><label>ONNX 模型<input name="model"></label><label>最多处理帧数<input name="max_frames" type="number" min="1" placeholder="留空跑完整段"></label><label class="row"><input name="trace" type="checkbox" style="width:auto">记录逐帧跟踪</label></div>
+        <button id="submit" type="submit">导入结果</button>
+      </form>
+      <small id="error" role="status"></small>
+    </section>
+    <section class="card">
+      <h2>运行记录</h2>
+      <label>手机导入<select id="phoneHistory"><option value="">选择运行</option></select></label>
+      <label>电脑重跑<select id="replayHistory"><option value="">选择运行</option></select></label>
+      <label>对照方式<select id="compareMode"><option value="phone">手机与电脑</option><option value="baseline">两次电脑回放</option></select></label>
+      <label id="baselineField" class="hidden">基线回放<select id="baselineHistory"><option value="">选择运行</option></select></label>
+      <small id="videoMatch"></small>
+      <button id="compareRuns" type="button" disabled>逐动作对照</button>
+    </section>
+  </aside>
+  <section class="stack">
+    <div class="card stack">
+      <div class="row spread"><h2>录像</h2><div class="row"><small id="status">选择或新建一次运行</small><button id="cancelRun" class="hidden" type="button">取消回放</button></div></div>
+      <div id="scene"><video id="video" controls preload="metadata"></video><div id="outline" class="hidden"></div><div id="traceBoxes"></div></div>
+      <div class="row"><button id="previous" type="button" disabled>前一帧</button><button id="next" type="button" disabled>后一帧</button><small id="position"></small></div>
+      <details id="tracePanel" class="hidden"><summary>当前帧跟踪详情</summary><small id="traceStatus" role="status"></small><pre id="traceDetails"></pre></details>
+      <div id="sharedPanel" class="hidden"><button id="checkShared" type="button">用共享核心复核进出</button><pre id="sharedResult" role="status"></pre></div>
+    </div>
+    <section id="comparePanel" class="card hidden">
+      <div class="row spread"><h2>手机导入／电脑重跑</h2><button id="closeCompare" type="button">关闭对照</button></div>
+      <small id="compareStatus" role="status"></small>
+      <div id="compareBody" class="stack hidden">
+        <div class="row"><button id="exportComparison" type="button">导出完整对照 JSON</button></div>
+        <div class="scroll"><table><thead><tr><th>运行来源</th><th>覆盖</th><th>命中</th><th>人工漏报</th><th>仅候选</th><th>重复</th><th>误报</th><th>方向错</th><th>待核对动作／包</th></tr></thead><tbody id="compareRunsTable"></tbody></table></div>
+        <label class="row"><input id="changesOnly" type="checkbox" style="width:auto">只看有差异的动作</label>
+        <div class="scroll"><table><thead><tr><th>动作</th><th>时间</th><th id="compareLeft">手机导入</th><th>电脑重跑</th></tr></thead><tbody id="compareActions"></tbody></table></div>
+      </div>
+    </section>
+    <div class="card stack">
+      <div class="row spread"><h2>事件与候选</h2><small id="counts"></small></div>
+      <div class="scroll"><table><thead><tr><th>来源帧</th><th>类型</th><th>方向</th><th>轨迹／原因</th><th>审阅结果</th></tr></thead><tbody id="events"></tbody></table></div>
+      <div id="evidence" class="stack hidden"><h2>所选裁图</h2><img id="crop" alt="所选事件裁图"><small id="cropNote"></small>
+        <div id="alignPlayback" class="row hidden"><button id="savePlayback" type="button">绑定当前录像位置</button><button id="clearPlayback" type="button">清除定位</button><small id="playbackNote" role="status"></small></div>
+      </div>
+      <details id="diag"><summary>导入检查与回放日志</summary><pre id="logs"></pre></details>
+    </div>
+    <section class="card">
+      <div class="row spread"><h2>动作标注</h2><small id="reviewStatus" role="status">选择一条已完成的运行</small></div>
+      <form id="clipForm" class="row">
+        <label>片段标识<input id="clipId" placeholder="例如 s05-a" pattern="[A-Za-z0-9_-]{1,120}" required></label>
+        <button type="submit" id="loadClip" disabled>载入标注</button>
+      </form>
+      <label>从其他电脑导入标注 JSON<input id="importLabels" type="file" accept=".json,application/json" disabled></label>
+      <small>复用同一录像的动作标注。原运行的包配对和漏报记录留在导出文件里。</small>
+      <div id="reviewBody" class="stack hidden">
+        <form id="actionForm" class="stack">
+          <div class="formgrid">
+            <label>动作 ID<input id="actionId" pattern="[A-Za-z0-9_-]{1,120}" required></label>
+            <label class="wide">目标或干扰<input id="label" maxlength="240" placeholder="例如 空塑料袋" required></label>
+            <label>类型<select id="kind"><option value="food">食品</option><option value="nonfood">非食品物体</option><option value="human">人体干扰</option></select></label>
+            <label>方向<select id="direction"><option value="in">放入</option><option value="out">拿出</option></select></label>
+            <label>开始（秒）<input id="startTime" type="number" min="0" step="0.001" required></label>
+            <label>结束（秒）<input id="endTime" type="number" min="0" step="0.001" required></label>
+          </div>
+          <div class="row"><button type="button" id="startNow">开始取当前播放位置</button><button type="button" id="endNow">结束取当前位置</button><button type="submit" id="applyAction">添加动作</button><button type="button" id="stopEdit" class="hidden">退出编辑</button></div>
+        </form>
+        <div class="scroll"><table><thead><tr><th>动作</th><th>时间</th><th>类型</th><th>方向</th><th>审阅结果</th><th>本次运行漏报</th><th>操作</th></tr></thead><tbody id="actions"></tbody></table></div>
+        <label>所选事件包的人工配对<select id="match" disabled></select></label>
+        <small>点选上方事件包再配对。重叠的时间窗不会自动建立匹配。</small>
+        <div id="reviewSummary" class="muted"></div>
+        <div class="row"><button id="saveReview" type="button">保存标注与本次匹配</button><a id="jsonExport" class="hidden">导出 JSON</a><a id="csvExport" class="hidden">导出 CSV</a></div>
+      </div>
+    </section>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const modeLabel = {phone:'手机导入',replay:'电脑重跑'};
+const states = {completed:'完成', running:'回放进行中', cancelling:'正在取消', cancelled:'已取消', failed:'回放失败', interrupted:'上次回放未完成'};
+const statuses={hit:'命中',duplicate:'重复包',false_positive:'误报',wrong_direction:'方向错',candidate:'候选',rejected_candidate:'无效候选',
+  candidate_only:'仅候选',missed:'人工漏报',negative:'负例',unreviewed:'待核对'};
+let mode='phone', token, runs=[], key=new URLSearchParams(location.search).get('run')||'', shown='', selected=null, overlay=null, lastPaint='';
+let review=null, dirty=false, reviewKey='', editing=null, loadingReview=false;
+let comparison=null, comparisonToken=0;
+let traceFrame=null, traceRequest=0;
+let sharedCore=false;
+const video=$('video');
+function updateModelFields(){
+  for(const name of ['config','model']){
+    const field=$('start').elements[name];
+    field.disabled=mode!=='replay'||Boolean($('modelProfile').value);
+    field.required=!field.disabled;
+    field.parentElement.classList.toggle('hidden',Boolean($('modelProfile').value));
+  }
+}
+$('modelProfile').onchange=updateModelFields;
+function setMode(value){
+  mode=value;
+  for(const name of ['phone','replay']){
+    $(name).classList.toggle('active',name===value);
+    $(name+'Fields').classList.toggle('hidden',name!==value);
+    for(const el of $(name+'Fields').querySelectorAll('input')){
+      el.disabled=name!==value; el.required=name===value && !['max_frames','trace'].includes(el.name);
+    }
+  }
+  $('submit').textContent=value==='phone'?'导入结果':'启动离线回放';
+  updateModelFields();
+}
+function format(run){return [new Date(run.created_at).toLocaleString(),run.provenance?.model_profile_label,
+  states[run.state]||run.state].filter(Boolean).join(' · ');}
+async function refresh(){
+  const response=await fetch('/api/runs'); if(!response.ok) throw Error('无法读取运行列表');
+  const data=await response.json();token=data.token;runs=data.runs;sharedCore=data.shared_core;
+  const profile=$('modelProfile'), currentProfile=profile.value, profiles=data.model_profiles||[];
+  profile.replaceChildren(new Option('手动填写路径',''),...profiles.map(row=>new Option(row.label,row.id)));
+  profile.value=profiles.some(row=>row.id===currentProfile)?currentProfile:'';
+  updateModelFields();
+  for(const source of ['phone','replay']){
+    const select=$(source+'History'); const current=select.value;
+    const list=runs.filter(run=>run.mode===source);
+    const options=[new Option('选择运行',''), ...list.map(run=>new Option(format(run),run.key))];
+    select.replaceChildren(...options);select.value=list.some(run=>run.key===current)?current:list.some(run=>run.key===key)?key:'';
+  }
+  selected=runs.find(run=>run.key===key)||null;
+  const menu=$('baselineHistory'), baseline=menu.value;
+  const choices=runs.filter(run=>run.mode==='replay'&&run.state==='completed');
+  menu.replaceChildren(new Option('选择运行',''),...choices.map(run=>new Option(format(run),run.key)));
+  menu.value=choices.some(run=>run.key===baseline)?baseline:'';
+  updateComparisonSelection();
+  paint();
+  if(selected && reviewKey!==selected.key){
+    reviewKey=selected.key;review=null;dirty=false;editing=null;
+    $('reviewBody').classList.add('hidden');$('clipId').value='';
+    $('reviewStatus').textContent='载入已保存的标注…';
+    loadReview().catch(error=>$('reviewStatus').textContent=error.message);
+  }
+}
+function updateComparisonSelection(){
+  const role=$('compareMode').value;
+  $('baselineField').classList.toggle('hidden',role!=='baseline');
+  const left=runs.find(run=>run.key===$(role+'History').value);
+  const right=runs.find(run=>run.key===$('replayHistory').value);
+  const sameVideo=left&&right&&left.video.sha256===right.video.sha256;
+  $('videoMatch').textContent=left&&right?(left.key===right.key?'请选择不同运行':sameVideo?'两个运行使用同一份录像':'两个运行的录像摘要不同'):'';
+  $('compareRuns').disabled=!(left?.state==='completed'&&right?.state==='completed'&&sameVideo&&left.key!==right.key);
+}
+$('compareMode').onchange=$('baselineHistory').onchange=()=>{resetComparison();updateComparisonSelection();};
+function paint(){
+  if(!selected)return;
+  const run=selected;
+  if(shown!==run.key){
+    video.src='/media/video/'+run.key; shown=run.key; overlay=null; $('outline').classList.add('hidden'); $('evidence').classList.add('hidden');
+    traceFrame=null;traceRequest++;drawTrace();
+    $('sharedResult').textContent='';
+  }
+  $('tracePanel').classList.toggle('hidden',!run.trace||run.state!=='completed');
+  $('sharedPanel').classList.toggle('hidden',run.mode!=='replay'||!run.trace||run.state!=='completed');
+  $('checkShared').disabled=!sharedCore;
+  if(!sharedCore)$('sharedResult').textContent='本机尚未配置共享事件核心';
+  $('status').textContent=`${modeLabel[run.mode]} · ${states[run.state]||run.state} · ${run.video.fps.toFixed(2)} fps`;
+  $('cancelRun').classList.toggle('hidden',run.mode!=='replay'||run.state!=='running');
+  $('previous').disabled=$('next').disabled=false;
+  $('loadClip').disabled=run.state!=='completed';
+  $('importLabels').disabled=run.state!=='completed';
+  $('counts').textContent=`正式 ${run.events.filter(e=>e.kind==='events').length} · 候选 ${run.events.filter(e=>e.kind==='candidates').length}`;
+  $('logs').textContent=[...run.issues.map(i=>`${i.packet||''} ${i.reason}`),run.log_tail||''].filter(Boolean).join('\n');
+  if(run.android_capture)$('logs').textContent=[JSON.stringify(run.android_capture,null,2),$('logs').textContent]
+    .filter(Boolean).join('\n');
+  const fingerprint=run.key+':'+run.state+':'+run.events.length;
+  if(lastPaint===fingerprint)return;
+  lastPaint=fingerprint;
+  const rows=run.events.map(event=>{
+    const tr=document.createElement('tr');tr.className='clickable';tr.tabIndex=0;
+    tr.dataset.packet=event.kind+'/'+event.packet;
+    const reason=event.reason||event.boxes[0]?.track_id||'未记录';
+    for(const value of [event.frame??event.frame_id,event.kind==='events'?'正式':'候选',event.direction==='in'?'放入':'拿出',reason]){
+      const cell=tr.insertCell();cell.textContent=value;
+    }
+    tr.insertCell().className='packet-state';
+    tr.onclick=()=>showEvent(event);tr.onkeydown=e=>{if(e.key==='Enter')showEvent(event);};return tr;
+  });
+  if(!rows.length){const tr=document.createElement('tr');const td=tr.insertCell();td.colSpan=5;td.textContent='此运行还没有可展示的事件包';rows.push(tr);}
+  $('events').replaceChildren(...rows);
+  renderPacketStatuses();
+}
+function showEvent(event){
+  event=selected.events.find(item=>item.packet===event.packet&&item.kind===event.kind)||event;
+  overlay=event;
+  $('crop').src='/media/crop/'+key+'/'+event.crop;
+  $('cropNote').textContent = `${event.frame_id} · ${event.declared_crop_digest?'正式包裁图摘要已核对':'候选裁图摘要由本工具计算'} · ${event.crop_sha256}`;
+  $('evidence').classList.remove('hidden');
+  if(event.frame!==null){video.pause();video.currentTime=(event.frame-1)/selected.video.fps;}
+  else if(Number.isFinite(event.manual_playback_seconds)){video.pause();video.currentTime=event.manual_playback_seconds;}
+  renderPlaybackMark();
+  markFrame();
+  renderMatches();
+}
+function renderPlaybackMark(){
+  const manual=overlay?.frame===null && selected?.provenance?.android_session_verified;
+  $('alignPlayback').classList.toggle('hidden',!manual);
+  const seconds=overlay?.manual_playback_seconds;
+  $('clearPlayback').disabled=!Number.isFinite(seconds);
+  $('playbackNote').textContent=Number.isFinite(seconds)?`人工定位 · ${seconds.toFixed(3)} 秒`:'尚未定位';
+}
+async function markPlayback(seconds){
+  const run=key, item=overlay;
+  if(!item||!selected?.provenance?.android_session_verified)return;
+  try{
+    const response=await fetch('/api/playback/'+run,{method:'POST',
+      headers:{'X-Run-Token':token,'Content-Type':'application/json'},
+      body:JSON.stringify({packet:item.packet,seconds})});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error);
+    if(run!==key)return;
+    selected.events=selected.events.map(event=>event.packet===item.packet?data.event:event);
+    if(overlay?.packet===item.packet){overlay=data.event;renderPlaybackMark();}
+  }catch(error){if(run===key)$('playbackNote').textContent=error.message;}
+}
+$('savePlayback').onclick=()=>{if(video.readyState>0)markPlayback(video.currentTime);};
+$('clearPlayback').onclick=()=>markPlayback(null);
+function markFrame(){
+  if(!selected)return;
+  const fps=selected.video.fps; const n=Math.round(video.currentTime*fps)+1;
+  $('position').textContent=`约第 ${n} / ${selected.video.frames} 帧`;
+  drawTrace();
+  const rect=$('outline');
+  rect.classList.toggle('hidden',!overlay||overlay.frame!==n||!video.videoWidth);
+  if(rect.classList.contains('hidden'))return;
+  const {width,height}=selected.video;
+  const s=Math.min(video.clientWidth/width,video.clientHeight/height), [x1,y1,x2,y2]=overlay.bounds;
+  Object.assign(rect.style,{left:(video.clientWidth-width*s)/2+x1*s+'px',top:(video.clientHeight-height*s)/2+y1*s+'px',width:(x2-x1)*s+'px',height:(y2-y1)*s+'px'});
+}
+video.addEventListener('timeupdate',markFrame);video.addEventListener('seeked',markFrame);window.addEventListener('resize',markFrame);
+function drawTrace(){
+  const boxes=$('traceBoxes');
+  boxes.replaceChildren();
+  if(!traceFrame||!selected||!video.paused||!video.videoWidth||!$('tracePanel').open||
+      traceFrame.frame!==Math.round(video.currentTime*selected.video.fps)+1)return;
+  const {width,height}=traceFrame;
+  const scale=Math.min(video.clientWidth/width,video.clientHeight/height);
+  if(!(scale>0))return;
+  for(const {box,track_id} of traceFrame.tracks||[]){
+    if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))continue;
+    const [x1,y1,x2,y2]=box, node=document.createElement('span');
+    node.className='track-box';node.textContent=track_id??'';
+    Object.assign(node.style,{left:(video.clientWidth-width*scale)/2+x1*scale+'px',top:(video.clientHeight-height*scale)/2+y1*scale+'px',
+      width:(x2-x1)*scale+'px',height:(y2-y1)*scale+'px'});
+    boxes.append(node);
+  }
+}
+async function loadTrace(){
+  const requestId=++traceRequest;
+  traceFrame=null;drawTrace();$('traceDetails').textContent='';
+  if(!selected?.trace||selected.state!=='completed'||!$('tracePanel').open||!video.paused||!video.videoWidth)return;
+  const frame=Math.min(selected.video.frames,Math.round(video.currentTime*selected.video.fps)+1);
+  $('traceStatus').textContent=`读取第 ${frame} 帧…`;
+  try{
+    const response=await fetch('/api/trace/'+selected.key+'?frame='+frame), data=await response.json();
+    if(requestId!==traceRequest)return;
+    if(!response.ok)throw Error(data.error);
+    traceFrame=data;drawTrace();
+    $('traceStatus').textContent=`第 ${data.frame} 帧 · ${data.frame_id} · ${data.media_time_s.toFixed(3)} 秒`;
+    $('traceDetails').textContent=JSON.stringify({detections:data.detections,motion_boxes:data.motion_boxes,
+      flow:data.flow,tracks:data.tracks,zones:data.zones,decisions:data.decisions,errors:data.errors},null,2);
+  }catch(error){if(requestId===traceRequest)$('traceStatus').textContent=error.message;}
+}
+$('tracePanel').addEventListener('toggle',loadTrace);
+$('checkShared').onclick=async()=>{
+  const runKey=key, button=$('checkShared'), result=$('sharedResult');
+  button.disabled=true;result.textContent='正在复核…';
+  try{
+    const response=await fetch('/api/shared-passages/'+runKey,{method:'POST',headers:{'X-Run-Token':token}});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error);
+    if(runKey===key)result.textContent=data.crossings.map(row=>
+      `${row.track_id} · ${row.direction==='in'?'放入':'拿出'} · 第 ${row.start_frame}–${row.end_frame} 帧`
+    ).join('\n')||'共享核心未判定有效穿越';
+  }catch(error){if(runKey===key)result.textContent=error.message;}
+  finally{button.disabled=!sharedCore;}
+};
+for(const event of ['seeked','pause','loadeddata'])video.addEventListener(event,loadTrace);
+video.addEventListener('play',()=>{traceRequest++;traceFrame=null;drawTrace();$('traceStatus').textContent='暂停后查看当前帧';$('traceDetails').textContent='';});
+for(const [id,delta] of [['previous',-1],['next',1]]) $(id).onclick=()=>{video.pause();video.currentTime=Math.max(0,video.currentTime+delta/selected.video.fps);};
+function activate(next){
+  if(next===key)return true;
+  if(dirty&&!window.confirm('有未保存的标注，放弃修改并切换运行？'))return false;
+  key=next;
+  const url=new URL(location);url.searchParams.set('run',key);history.replaceState(null,'',url);
+  return true;
+}
+function resetComparison(){
+  comparisonToken++;comparison=null;$('comparePanel').classList.add('hidden');
+}
+for(const name of ['phone','replay']){
+  $(name).onclick=()=>setMode(name);
+  $(name+'History').onchange=event=>{
+    if(event.target.value&&activate(event.target.value)){resetComparison();refresh().catch(e=>$('error').textContent=e.message);}
+    else event.target.value=runs.find(run=>run.key===key&&run.mode===name)?.key||'';
+  };
+}
+$('start').onsubmit=async event=>{
+  event.preventDefault();if(dirty){$('error').textContent='请先保存当前标注';return;}
+  $('submit').disabled=true;$('error').textContent='正在读取录像和材料…';
+  try{
+    const body=Object.fromEntries(new FormData(event.target)); if(body.max_frames)body.max_frames=Number(body.max_frames);else delete body.max_frames;
+    if(mode==='replay')body.trace=event.target.elements.trace.checked;
+    if(mode==='replay'&&$('modelProfile').value)body.model_profile=$('modelProfile').value;
+    const type=mode;const response=await fetch('/api/run/'+type,{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':token},body:JSON.stringify(body)});
+    const data=await response.json(); if(!response.ok)throw Error(data.error);
+    activate(data.key);resetComparison();await refresh();$(type+'History').value=key;await refresh(); $('error').textContent='';
+  }catch(error){$('error').textContent=error.message;}finally{$('submit').disabled=false;}
+};
+
+function compareRow(items){
+  const row=document.createElement('tr');for(const value of items)row.insertCell().textContent=value;return row;
+}
+function describeAction(result){
+  const counts=result.counts;
+  const extras=[counts.duplicate?`重复 ${counts.duplicate}`:'',counts.wrong_direction?`方向错 ${counts.wrong_direction}`:'',
+    counts.false_positive?`误报 ${counts.false_positive}`:'', result.result!=='candidate_only'&&counts.candidate?`候选 ${counts.candidate}`:''];
+  return [statuses[result.result],...extras].filter(Boolean).join(' · ');
+}
+function renderComparison(){
+  if(!comparison)return;
+  const first=comparison.runs.baseline?'baseline':'phone';
+  $('compareLeft').textContent=first==='baseline'?'基线回放':'手机导入';
+  const rows=[first,'replay'].map(name=>{
+    const {summary:s,coverage:c,provenance}=comparison.runs[name];
+    const scope=c.scope==='unknown'?'未验证覆盖':`${c.processed_frames}/${c.video_frames} 帧`;
+    const title=name==='baseline'?'基线回放':modeLabel[name];
+    const label=provenance.model_profile_label?[title,provenance.model_profile_label].join(' · '):title;
+    return compareRow([label,scope,s.hits,s.missed,s.candidate_only,s.duplicates,s.false_positives,s.wrong_direction,`${s.pending_actions}／${s.unmatched_packets}`]);
+  });
+  $('compareRunsTable').replaceChildren(...rows);
+  const actions=comparison.actions.filter(row=>row.changed||!$('changesOnly').checked);
+  $('compareActions').replaceChildren(...actions.map(row=>compareRow([`${row.action_id} · ${row.label}`,`${row.start_s}–${row.end_s} 秒`,
+    describeAction(row[first]),describeAction(row.replay)])));
+  $('compareBody').classList.remove('hidden');
+}
+$('compareRuns').onclick=async()=>{
+  const requestId=++comparisonToken;comparison=null;$('comparePanel').classList.remove('hidden');
+  $('compareBody').classList.add('hidden');$('compareStatus').textContent='正在读取两次已保存的复核结果…';
+  try{
+    const role=$('compareMode').value;
+    const params=new URLSearchParams({[role]:$(role+'History').value,replay:$('replayHistory').value});
+    const response=await fetch('/api/compare?'+params), data=await response.json();
+    if(requestId!==comparisonToken)return;
+    if(!response.ok)throw Error(data.error);
+    comparison=data;
+    $('compareStatus').textContent=`${data.clip_id} · 标注版本 ${data.revision} · ${data.actions.filter(a=>a.changed).length} 个动作结果不同`;
+    renderComparison();
+  }catch(error){if(requestId===comparisonToken)$('compareStatus').textContent=error.message;}
+};
+$('closeCompare').onclick=resetComparison;
+$('changesOnly').onchange=renderComparison;
+$('exportComparison').onclick=()=>{
+  if(!comparison)return;
+  const payload=JSON.stringify(comparison,null,2)+'\n';
+  const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download=`${comparison.clip_id}-对照-v${comparison.revision}.json`;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('cancelRun').onclick=async()=>{
+  if(!selected||selected.state!=='running'||!window.confirm('取消这次电脑回放并保留已产生的日志和文件？'))return;
+  $('cancelRun').disabled=true;
+  try{
+    await reviewRequest('/api/cancel/'+key,{});await refresh();
+  }catch(error){$('error').textContent=error.message;}finally{$('cancelRun').disabled=false;}
+};
+
+async function reviewRequest(path, body){
+  const options=body?{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':token},body:JSON.stringify(body)}:{};
+  const response=await fetch(path,options), data=await response.json();
+  if(!response.ok)throw Error(data.error);return data.review;
+}
+async function loadReview(clip=''){
+  const runKey=key;
+  const result=await reviewRequest('/api/review/'+runKey+(clip?'?clip='+encodeURIComponent(clip):''));
+  if(key!==runKey)return;
+  review=result;dirty=false;resetEdit();
+  $('clipId').value=result?.clip_id||'';
+  $('reviewStatus').textContent=result?(result.revision?`已载入版本 ${result.revision}`:'新片段 · 尚未保存'):'填写片段标识，开始或载入已有标注';
+  $('reviewBody').classList.toggle('hidden',!result);
+  renderReview();
+}
+function changed(){dirty=true;$('reviewStatus').textContent='有未保存的修改';renderReview();}
+function resetEdit(){
+  editing=null;$('actionForm').reset();$('actionId').readOnly=false;
+  $('applyAction').textContent='添加动作';$('stopEdit').classList.add('hidden');
+}
+function renderMatches(){
+  const menu=$('match'); menu.disabled=!review||!overlay;
+  const choices=[new Option('未配对',''),new Option('确认为误检或无效候选','!false_positive')];
+  if(review){for(const row of review.actions){choices.push(new Option(`${row.action_id} · ${row.label}`,row.action_id));}}
+  menu.replaceChildren(...choices);
+  if(review&&overlay)menu.value=review.review.matches[overlay.kind+'/'+overlay.packet]||'';
+}
+function renderPacketStatuses(){
+  const saved=review?.run_key===key?review.evaluation.packets:[];
+  const outcomes=new Map(saved.map(row=>[row.packet_id,row.disposition]));
+  for(const row of $('events').querySelectorAll('tr[data-packet]')){
+    row.querySelector('.packet-state').textContent=dirty?'待保存':statuses[outcomes.get(row.dataset.packet)]||'待核对';
+  }
+}
+function renderReview(){
+  renderMatches();renderPacketStatuses();if(!review)return;
+  for(const format of ['json','csv']){
+    $(format+'Export').classList.toggle('hidden',dirty||!review.revision||!review.saved_for_run);
+    $(format+'Export').href='/api/export/'+key+'.'+format;
+  }
+  const outcomes=new Map(review.evaluation.actions.map(row=>[row.action_id,row.result]));
+  const rows=review.actions.map(action=>{
+    const tr=document.createElement('tr');
+    for(const item of [action.action_id+' · '+action.label,`${action.start_s}–${action.end_s} 秒`,{food:'食品',nonfood:'非食品物体',human:'人体干扰'}[action.kind],action.direction==='in'?'放入':'拿出',dirty?'待保存':statuses[outcomes.get(action.action_id)]||'待核对']){
+      tr.insertCell().textContent=item;
+    }
+    const missed=document.createElement('input');missed.type='checkbox';missed.disabled=action.kind==='human';
+    missed.setAttribute('aria-label',action.action_id+' 记为漏报'); missed.checked=review.review.missed.includes(action.action_id);
+    missed.onchange=()=>{
+      review.review.missed=review.review.missed.filter(id=>id!==action.action_id);
+      if(missed.checked)review.review.missed.push(action.action_id);
+      changed();
+    };
+    tr.insertCell().append(missed);
+    const options=tr.insertCell();
+    const edit=document.createElement('button');edit.type='button';edit.textContent='编辑';edit.onclick=()=>{
+      editing=action.action_id;$('actionId').value=action.action_id;$('actionId').readOnly=true;
+      $('label').value=action.label;$('kind').value=action.kind;$('direction').value=action.direction;
+      $('startTime').value=action.start_s;$('endTime').value=action.end_s;$('applyAction').textContent='更新动作';$('stopEdit').classList.remove('hidden');$('label').focus();
+    };
+    const remove=document.createElement('button');remove.type='button';remove.textContent='删除';remove.onclick=()=>{
+      if(!window.confirm('删除此标注及本次运行的相关匹配？'))return;
+      review.actions=review.actions.filter(row=>row.action_id!==action.action_id);
+      review.review.missed=review.review.missed.filter(id=>id!==action.action_id);
+      for(const id of Object.keys(review.review.matches))if(review.review.matches[id]===action.action_id)delete review.review.matches[id];
+      if(editing===action.action_id)resetEdit();changed();
+    };
+    options.append(edit,remove);return tr;
+  });
+  $('actions').replaceChildren(...rows);
+  const s=review.evaluation.summary;
+  $('reviewSummary').textContent=dirty?'保存后更新统计':`边缘真值 ${s.edge_positive_actions} · 命中 ${s.hits} · 人工漏报 ${s.missed} · 仅候选 ${s.candidate_only} · 重复 ${s.duplicates} · 误报 ${s.false_positives} · 方向错 ${s.wrong_direction} · 待核对动作 ${s.pending_actions} · 待核对包 ${s.unmatched_packets}`;
+}
+$('clipForm').onsubmit=async event=>{
+  event.preventDefault();if(loadingReview||(dirty&&!window.confirm('有未保存的标注，放弃并重新载入？')))return;
+  loadingReview=true;
+  try{await loadReview($('clipId').value.trim());}catch(error){$('reviewStatus').textContent=error.message;}finally{loadingReview=false;}
+};
+$('importLabels').onchange=async event=>{
+  const file=event.target.files[0];event.target.value='';if(!file)return;
+  if(dirty||loadingReview){$('reviewStatus').textContent='请先保存本地修改或等待当前操作完成';return;}
+  if(file.size>1000000){$('reviewStatus').textContent='请选用小于 1 MB 的标注报告';return;}
+  const runKey=key; loadingReview=true;
+  try{
+    const report=JSON.parse(await file.text());
+    if(typeof report?.clip_id!=='string'||!report.clip_id)throw Error('文件缺少片段标识');
+    const path='/api/review/'+runKey+'?clip='+encodeURIComponent(report.clip_id);
+    const current=await reviewRequest(path);
+    const imported=await reviewRequest('/api/import-labels/'+runKey,{report,revision:current.revision});
+    if(key!==runKey)return;
+    review=imported;dirty=false;resetEdit();resetComparison();$('clipId').value=review.clip_id;
+    $('reviewBody').classList.remove('hidden');$('reviewStatus').textContent=`已导入 ${review.actions.length} 条动作标注`;
+    renderReview();
+  }catch(error){if(key===runKey)$('reviewStatus').textContent=error.message;}finally{loadingReview=false;}
+};
+$('actionForm').onsubmit=event=>{
+  event.preventDefault();if(!review)return;
+  const row={action_id:$('actionId').value.trim(),label:$('label').value.trim(),kind:$('kind').value,
+    direction:$('direction').value,start_s:Number($('startTime').value),end_s:Number($('endTime').value)};
+  if(row.start_s>=row.end_s||(!editing&&review.actions.some(a=>a.action_id===row.action_id))){$('reviewStatus').textContent='请检查动作 ID 是否重复，以及起止时间';return;}
+  if(editing){review.actions=review.actions.map(item=>item.action_id===editing?row:item);}
+  else review.actions.push(row);
+  resetEdit();changed();
+};
+$('stopEdit').onclick=resetEdit;
+for(const pair of [['startNow','startTime'],['endNow','endTime']]) $(pair[0]).onclick=()=>{$(pair[1]).value=video.currentTime.toFixed(3);};
+$('match').onchange=event=>{
+  if(!review||!overlay)return;
+  const id=overlay.kind+'/'+overlay.packet;
+  if(event.target.value)review.review.matches[id]=event.target.value;
+  else delete review.review.matches[id];
+  changed();
+};
+$('saveReview').onclick=async()=>{
+  if(!review)return;
+  const runKey=key, button=$('saveReview');button.disabled=true;
+  try{
+    const data=await reviewRequest('/api/review/'+runKey,{clip_id:review.clip_id,revision:review.revision,actions:review.actions,
+      matches:review.review.matches,missed:review.review.missed});
+    if(key===runKey){review=data;dirty=false;resetComparison();$('reviewStatus').textContent=`已保存版本 ${review.revision}`;renderReview();}
+  }catch(error){$('reviewStatus').textContent=error.message;}finally{button.disabled=false;}
+};
+window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+setMode('phone');refresh().catch(e=>$('error').textContent=e.message);
+setInterval(()=>{if(runs.some(run=>['running','cancelling'].includes(run.state)))refresh().catch(e=>$('error').textContent=e.message);},1800);
+</script>
+</body>
+</html>
