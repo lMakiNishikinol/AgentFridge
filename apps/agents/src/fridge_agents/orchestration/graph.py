@@ -1,5 +1,6 @@
 """设备、主对话及夜间入口的 LangGraph 构建器。"""
 
+from collections.abc import Callable
 from typing import Literal, NotRequired, TypedDict
 
 from fridge_bridge.business import ContextResult
@@ -17,6 +18,7 @@ from pydantic import Field, ValidationError
 
 from fridge_agents.analysis.schemas import AnalysisInput, AnalysisResult
 from fridge_agents.orchestration.tools import NightResult, OrchestrationTools, PlanningResult
+from fridge_agents.vision.handoff import ObservationBinding, TrustedDecision, prepare_analysis_handoff
 from fridge_agents.vision.schemas import VisionInput, VisionResult
 
 
@@ -38,6 +40,8 @@ class DeviceState(TypedDict):
     vision_result: NotRequired[VisionResult | None]
     analysis_result: NotRequired[AnalysisResult | None]
     outcome: NotRequired[DeviceOutcome | None]
+    vision_handoff_state: NotRequired[str]
+    confirmed_analysis_inputs: NotRequired[tuple[AnalysisInput, ...]]
 
 
 class ChatInput(DTO):
@@ -83,14 +87,29 @@ def _response(
     )
 
 
-def build_device_graph(tools: OrchestrationTools) -> StateGraph[DeviceState]:
+def build_device_graph(
+    tools: OrchestrationTools,
+    *,
+    resolve_trusted_decision: Callable[
+        [VisionInput, VisionResult], tuple[ObservationBinding, TrustedDecision] | None
+    ] | None = None,
+) -> StateGraph[DeviceState]:
     """单一食品身份明确时分析已有信息，保留观察及独立失败。"""
 
     def recognize(state: DeviceState):
         value = DeviceInput.model_validate(state["input"])
         result, outcome = None, None
+        handoff_state, confirmed_inputs = "failed", ()
         try:
             result = tools.recognize.invoke({"request": value.vision})
+            trusted = (resolve_trusted_decision(value.vision, result)
+                       if resolve_trusted_decision is not None and result.response is not None else None)
+            binding, decision = trusted if trusted is not None else (None, None)
+            handoff_state, inputs = prepare_analysis_handoff(
+                value.vision.request, result, binding=binding, decision=decision,
+            )
+            if decision is not None:
+                confirmed_inputs = inputs
         except GraphBubbleUp:
             raise
         except ValueError:
@@ -101,15 +120,17 @@ def build_device_graph(tools: OrchestrationTools) -> StateGraph[DeviceState]:
             outcome = DeviceOutcome(state="failed", error=ErrorBody(
                 code="VISION_CALL_FAILED", message="识图调用失败",
             ))
-        return {"input": value, "vision_result": result, "analysis_result": None, "outcome": outcome}
+        return {"input": value, "vision_result": result, "analysis_result": None, "outcome": outcome,
+                "vision_handoff_state": handoff_state, "confirmed_analysis_inputs": confirmed_inputs}
 
     def after_recognition(state: DeviceState):
         result = state["vision_result"]
-        if result is None:
+        if result is None or state["outcome"] is not None:
             return "finish_device"
         observation = result.response
         if (
-            result.error is None
+            state["vision_handoff_state"] == "ready"
+            and result.error is None
             and observation is not None
             and len(observation.items) == 1
             and observation.items[0].name
@@ -151,6 +172,8 @@ def build_device_graph(tools: OrchestrationTools) -> StateGraph[DeviceState]:
     def finish_device(state: DeviceState):
         if state["outcome"] is not None:
             return {}
+        if state["vision_handoff_state"] == "explicit_non_food":
+            return {"outcome": DeviceOutcome(state="succeeded")}
         vision = state["vision_result"]
         assert vision is not None
         if vision.error is not None:
