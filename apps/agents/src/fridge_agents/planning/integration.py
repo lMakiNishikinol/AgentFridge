@@ -4,10 +4,11 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Literal
 
-from fridge_bridge.business import ContextResult, Text
+from fridge_bridge.business import ContextResult, MealPayload, Text
 from fridge_bridge.contracts import digest
 from pydantic import Field
 
+from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.main import MainServices, PlanningBranch
 from fridge_agents.orchestration.meal import (
     MealInput,
@@ -25,6 +26,12 @@ from fridge_agents.planning.interview import (
 )
 from fridge_agents.planning.meal import MealPlanner
 from fridge_agents.planning.meal_evidence import PlanningDTO
+from fridge_agents.planning.night.production import (
+    LearningRead,
+    LearningReadResult,
+    MealLearningScope,
+)
+from fridge_agents.planning.night.workflow_v2 import next_context_question
 
 
 class PlanningContext(ScopedRead[ContextResult]):
@@ -39,11 +46,19 @@ class PlanningControl(PlanningDTO):
 
 class PlanningIntegration:
     def __init__(
-        self, model, read_context, workflow, search, *, clock=lambda: datetime.now(UTC)
+        self,
+        model,
+        read_context,
+        workflow,
+        search,
+        *,
+        night_learning=None,
+        clock=lambda: datetime.now(UTC),
     ):
         if workflow.web is not None:
             raise ValueError("WEB_PERSISTENCE_NOT_BOUND")
         self.interview = HealthInterview(model, clock=clock)
+        self.night_learning = night_learning
         self.read_context, self.workflow, self.search, self.clock = (
             read_context,
             workflow,
@@ -88,22 +103,44 @@ class PlanningIntegration:
             user_turns=[t["request"]["query"] for t in turns.values()],
             retrieval=RetrievalPlan(mode="dependent"),
         )
-        # 不信任 MainInput.context。每一轮/分支都走当前授权 T01 窄端口。
-        raw = self.read_context(meal)
-        read = PlanningContext.model_validate(
-            raw.model_dump() if hasattr(raw, "model_dump") else raw
-        )
-        self._check_time(value)
-        if read.scope != value.scope:
-            raise ValueError("CONTEXT_SCOPE_MISMATCH")
+        read = self._read_t01(value, meal)
+        learning = scope = None
+        if self.night_learning is not None and read.data is not None:
+            state.pop("night_consumption", None)
+            if route == "health":
+                state.pop("night_health", None)
+            for attempt in range(2):
+                context = read.data
+                try:
+                    scope = MealLearningScope.model_validate(
+                        self.night_learning.resolve_meal(meal)
+                    )
+                    request = LearningRead(
+                        context_id=context.context_id,
+                        expected_profile_version=context.versions.profile_version,
+                        planned_on=scope.planned_on,
+                        event=scope.event,
+                        subject_id=scope.subject_id,
+                    )
+                    projection = LearningReadResult.model_validate(
+                        self.night_learning.read_night_learning(meal, route, request)
+                    )
+                except (AgentFailure, OSError, ValueError, TypeError):
+                    break
+                self._check_time(value)
+                if (
+                    projection.context_id == request.context_id
+                    and projection.profile_version == request.expected_profile_version
+                ):
+                    learning = projection
+                    break
+                if attempt == 0:
+                    read = self._read_t01(value, meal)
+                    if read.error is not None:
+                        break
         if read.error is not None:
             return PlanningBranch(PlanningResult(error=read.error), state)
         context = read.data
-        if (
-            context.context_id != value.request.context_id
-            or context.versions.profile_version is None
-        ):
-            raise ValueError("FRESH_CONTEXT_REQUIRED")
         state.setdefault("reads", {}).setdefault(request_id, {})[route] = {
             "scope": value.scope.model_dump(mode="json"),
             "context_id": context.context_id,
@@ -113,12 +150,57 @@ class PlanningIntegration:
         }
         if route == "health":
             result = self._health(value, state, read, control)
+            if (
+                learning is not None
+                and not result.missing_fields
+                and control.action == "message"
+            ):
+                result = self._learning_question(state, learning, scope) or result
         elif route == "meal":
-            result = self._meal(value, meal, state, context, control)
+            result = self._meal(value, meal, state, context, control, learning, scope)
         else:
             raise ValueError("PLANNING_ROUTE_INVALID")
         self._check_time(value)
         return PlanningBranch(result, state)
+
+    def _read_t01(self, value, meal):
+        raw = self.read_context(meal)
+        read = PlanningContext.model_validate(
+            raw.model_dump() if hasattr(raw, "model_dump") else raw
+        )
+        self._check_time(value)
+        if read.scope != value.scope:
+            raise ValueError("CONTEXT_SCOPE_MISMATCH")
+        if read.data is not None and (
+            read.data.context_id != value.request.context_id
+            or read.data.versions.profile_version is None
+        ):
+            raise ValueError("FRESH_CONTEXT_REQUIRED")
+        return read
+
+    @staticmethod
+    def _learning_question(state, view, scope):
+        state["night_health"] = {
+            "learning_version": view.learning_version,
+            "candidates": [
+                candidate.model_dump(mode="json") for candidate in view.candidates
+            ],
+            "retired_ids": list(view.retired_ids),
+        }
+        asked = state.setdefault("night_questions_asked", [])
+        question = next_context_question(
+            taste_conflict=view.taste_conflict,
+            selected_subject=scope.subject_id,
+            record=view.modification,
+            modification_matters=view.modification_matters,
+            asked=asked,
+        )
+        if question is None:
+            return None
+        key, reply = question
+        if key not in asked:
+            asked.append(key)
+        return PlanningResult(reply=reply, missing_fields=["night_learning_context"])
 
     def _health(self, value, state, read, control):
         context = read.data
@@ -199,7 +281,7 @@ class PlanningIntegration:
             )
         )
 
-    def _meal(self, value, meal, state, context, control):
+    def _meal(self, value, meal, state, context, control, learning=None, scope=None):
         binding = state.get("health_binding")
         if "interview" in state:
             expected = {
@@ -263,6 +345,8 @@ class PlanningIntegration:
         output = self.workflow.run(
             meal, context, found.data, mode=control.mode, innovation=control.innovation
         )
+        if learning is not None:
+            self._apply_night_rank(meal, state, output, learning, scope, planner.policy)
         state["meal"] = output
         if output["extension"] is not None:
             from fridge_agents.planning.meal_evidence import ExtensionResult
@@ -291,6 +375,47 @@ class PlanningIntegration:
             return PlanningResult.model_validate(output["conventional"])
         return PlanningResult(reply="当前没有可确认菜谱，请补充食材或制作条件。")
 
+    def _apply_night_rank(self, meal, state, output, learning, scope, policy):
+        if output["extension"] is not None:
+            domain = output["extension"]
+            from fridge_agents.planning.meal_evidence import ExtensionResult
+
+            options = ExtensionResult.model_validate(domain).candidates
+            key = "candidates"
+            recommendation = "recommended_candidate_id"
+        elif output["conventional"] is not None:
+            proposal = PlanningResult.model_validate(output["conventional"]).proposal
+            if proposal is None or not isinstance(proposal.payload, MealPayload):
+                return
+            domain = output["conventional"]["proposal"]["payload"]
+            options = proposal.payload.options
+            key = "options"
+            recommendation = "recommended_option_id"
+        else:
+            return
+        if not options or (key == "candidates" and not domain["evidence"]):
+            return
+        try:
+            ordered, evidence = self.night_learning.rank(
+                meal, options, learning, scope, policy
+            )
+        except (AgentFailure, OSError, ValueError, TypeError):
+            return
+        if not evidence:
+            return
+        domain[key] = [option.model_dump(mode="json") for option in ordered]
+        if key == "candidates":
+            domain["evidence"]["candidates"] = domain[key]
+        domain[recommendation] = (
+            ordered[0].option_id if key == "options" else ordered[0].candidate_id
+        )
+        state["night_consumption"] = {
+            "context_id": learning.context_id,
+            "profile_version": learning.profile_version,
+            "learning_version": learning.learning_version,
+            "options": evidence,
+        }
+
 
 def build_planning_services(
     model,
@@ -299,13 +424,19 @@ def build_planning_services(
     search,
     *,
     clock=lambda: datetime.now(UTC),
+    night_learning=None,
     **services,
 ):
     """显式装配，无 fixture、默认凭据或隐式生产启用。"""
     return MainServices(
         router=PlanningIntentRouter(model, clock=clock),
         planning=PlanningIntegration(
-            model, read_context, workflow, search, clock=clock
+            model,
+            read_context,
+            workflow,
+            search,
+            night_learning=night_learning,
+            clock=clock,
         ),
         **services,
     )

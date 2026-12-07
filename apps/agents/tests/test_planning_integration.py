@@ -6,6 +6,7 @@ import subprocess
 import sys
 from copy import deepcopy
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -22,11 +23,157 @@ from fridge_agents.planning.meal_extensions import (
     MealExtensionPlanner,
     MealPlanningWorkflow,
 )
+from fridge_agents.planning.night.learning_v2 import (
+    Everyday,
+    LearningDelta,
+    Projection,
+    RecordRef,
+    Target,
+)
+from fridge_agents.planning.night.production import (
+    LearningReadResult,
+    MealLearningScope,
+    NightLearningCommit,
+    NightLearningPorts,
+    NightLearningReceipt,
+)
 from fridge_bridge.business import ContextResult, HealthChanges
 from langchain_core.runnables import RunnableLambda
 from test_c_planning import NOW
 
 pytest_plugins = ["test_c_planning"]
+
+
+@pytest.mark.parametrize("result_kind", ["compatible", "retry", "stale", "unavailable"])
+def test_production_meal_reads_t01_and_learning_before_soft_rank(
+    c_input, c_context, c_found, result_kind
+):
+    events = []
+    c_found.items.append(c_found.items[0].model_copy(update={"recipe_id": "easier"}))
+    value = main_value(c_input, "安排晚饭", route="meal")
+    value.conditions["c_planning"]["recipe_facts"]["easier"] = deepcopy(
+        value.conditions["c_planning"]["recipe_facts"]["recipe-egg"]
+    )
+    subject = Target(object_id="recipe-egg", label="三口锅", axis="effort")
+    calls = []
+
+    def read(meal, role, request):
+        events.append({"learning": role})
+        assert meal.scope == value.scope and request.context_id == c_context.context_id
+        calls.append(request)
+        if result_kind == "unavailable":
+            raise TimeoutError("read timed out")
+        stale = result_kind == "stale" or (result_kind == "retry" and len(calls) == 1)
+        return LearningReadResult(
+            context_id=request.context_id,
+            profile_version=request.expected_profile_version + int(stale),
+            learning_version=8,
+            effective_dates=(date(2026, 11, 21), date(2026, 11, 22)),
+            candidates=(
+                Projection(
+                    candidate_id="effort",
+                    target=subject,
+                    scope=Everyday(),
+                    subject_id=None,
+                    state="active",
+                    stance="against",
+                    support=(RecordRef(record_id="feedback", revision=1),),
+                ),
+            ),
+        )
+
+    services = offline_services(c_context, c_found, events)
+    engine = runtime(services)
+    services.planning.night_learning = NightLearningPorts(
+        lambda meal: MealLearningScope(planned_on=date(2026, 11, 24)),
+        read,
+        lambda meal, option: (subject,) if option.option_id == "recipe-egg" else (),
+    )
+    engine.plan(value)
+    saved = engine.main.get_state(engine.config(value)).values["planning_state"]
+    payload = saved["meal"]["conventional"]["proposal"]["payload"]
+    learned = result_kind in {"compatible", "retry"}
+    assert payload["recommended_option_id"] == ("easier" if learned else "recipe-egg")
+    assert {item["option_id"] for item in payload["options"]} == {
+        "easier",
+        "recipe-egg",
+    }
+    assert [item for item in events if "read" in item or "learning" in item] == [
+        {"read": value.request.request_id},
+        {"learning": "meal"},
+    ] * (2 if result_kind in {"retry", "stale"} else 1)
+    if learned:
+        assert saved["night_consumption"]["learning_version"] == 8
+        assert saved["night_consumption"]["options"]["recipe-egg"]["candidate_ids"] == [
+            "effort"
+        ]
+    else:
+        assert "night_consumption" not in saved
+
+
+def test_health_question_resumes_on_same_main_task(
+    c_input, c_context, c_found, tmp_path
+):
+    events = []
+    value = main_value(c_input, "安排晚饭", route="composite")
+    services = offline_services(c_context, c_found, events)
+
+    def read(meal, role, request):
+        events.append({"learning": role, "subject_id": request.subject_id})
+        return LearningReadResult(
+            context_id=request.context_id,
+            profile_version=request.expected_profile_version,
+            learning_version=8,
+            taste_conflict=True,
+        )
+
+    services.planning.night_learning = NightLearningPorts(
+        lambda meal: MealLearningScope(
+            planned_on=date(2026, 11, 24),
+            subject_id="person-a" if meal.request.query == "按甲的口味" else None,
+        ),
+        read,
+        lambda meal, option: (),
+    )
+    first = runtime(services, tmp_path).plan(value)
+    assert first.stage == "waiting_user" and "按谁" in first.reply
+    resumed = runtime(services, tmp_path).resume(
+        value, reply_to(value, 2, "按甲的口味")
+    )
+    assert resumed.stage == "draft"
+    assert {"learning": "meal", "subject_id": "person-a"} in events
+
+
+def test_t07_retire_last_support_and_original_receipt_binding():
+    command = NightLearningCommit(
+        operation_id="op-night-retire-fish",
+        batch_id="night-20261206-01",
+        snapshot_ref="workset-20261206-01",
+        expected_profile_version=12,
+        expected_learning_version=7,
+        delta=LearningDelta(retire_ids=("pref-fish",), effective_dates=()),
+    )
+    receipt = NightLearningReceipt(
+        operation_id=command.operation_id,
+        batch_id=command.batch_id,
+        outcome="changed",
+        profile_version=12,
+        learning_version=8,
+        retired_ids=("pref-fish",),
+        effective_dates=(),
+        effective_day_count=0,
+    )
+    assert command.model_dump(mode="json")["delta"]["effective_dates"] == []
+    # 模拟提交成功、响应丢失。读回执使用原操作及请求摘要。
+    recorded = {(command.operation_id, command.request_digest()): receipt}
+    assert (
+        recorded[(command.operation_id, command.request_digest())].verify(command)
+        == receipt
+    )
+    no_change = command.model_copy(update={"delta": None})
+    assert (no_change.operation_id, no_change.request_digest()) not in recorded
+    with pytest.raises(ValueError):
+        receipt.verify(no_change)
 
 
 def offline_services(context, found, events):
