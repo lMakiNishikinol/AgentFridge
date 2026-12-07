@@ -103,6 +103,6 @@ python -B -m pytest -q -rs apps/agents/tests/test_weight_followup_acceptance.py
 离线替身仅在进程内用补答 ID 保存回执。生产幂等和恢复仍待 A 在测试后端验证，验收记录应关联脱敏任务 ID、补问回合状态、分析调用次数和最终结果。样例字段用于展示流程。
 ### 后端补答接线
 
-将当前任务 ID、原观察下标和分析输入版本组成 `ItemScope`。克重使用 `submit_weight_reply` 和 `WeightFollowup.checkpoint()/restore()`，其他已支持的字段使用 `submit_analysis_reply`。后者接收当前输入及已有结果。回答为 `None` 时保存原结果并结束本轮，分析图调用为零。
+将当前任务 ID、原观察下标和分析输入版本组成 `ItemScope`。克重使用 `submit_weight_reply`，恢复时调用 `WeightFollowup.restore(checkpoint, scope)`，其中 `scope` 由调用方从当前任务取得。其他已支持的字段使用 `submit_analysis_reply`。后者接收当前输入及已有结果。回答为 `None` 时保存原结果并结束本轮，分析图调用为零。
 
 两个入口使用同一份调用方提供的 `WeightExecutionJournal`。后端需要基于执行 ID 原子认领，保存结果和用户回执。若抛出 `WeightExecutionPending`，使用异常中的执行 ID 查询原结果，补记回执。新一轮问题由后端分配新输入版本。

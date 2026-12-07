@@ -90,9 +90,11 @@ class WeightFollowup:
         ).model_copy(deep=True)
 
     @classmethod
-    def restore(cls, checkpoint: WeightCheckpoint) -> "WeightFollowup":
+    def restore(cls, checkpoint: WeightCheckpoint, scope: ItemScope) -> "WeightFollowup":
         saved = WeightCheckpoint.model_validate(checkpoint.model_dump())
-        flow = cls(saved.scope, saved.request, saved.initial)
+        if saved.scope != scope:
+            raise ValueError("Checkpoint does not match the current item scope")
+        flow = cls(scope, saved.request, saved.initial)
         if saved.receipt is not None:
             receipt = saved.receipt
             result = flow.submit(
