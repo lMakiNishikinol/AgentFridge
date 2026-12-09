@@ -370,6 +370,11 @@ def register_planning_context(
 ):
     """Call from the trusted task coordinator after validating the confirmed user choice."""
 
+    # 可信入口必须交出已认证主体。缺少 principal 时按未授权拒绝，不写匿名登记：
+    # 否则 principal_id 会以空值进入非空列，只能由数据库抛错退化成 500。
+    if not principal_id or not str(principal_id).strip():
+        raise forbidden()
+
     def write(db):
         lock_household(db, household_id)
         row = db.get(NightPlanningContext, context_id)
