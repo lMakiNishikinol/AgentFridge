@@ -7,8 +7,9 @@ from unittest.mock import Mock
 from langchain.tools import tool
 
 from fridge_agents.analysis.graph import build_analysis_agent
-from fridge_agents.analysis.schemas import Catalog
+from fridge_agents.analysis.schemas import AnalysisInput, AnalysisResult, Catalog
 from fridge_agents.analysis.tools import AnalysisTools, build_catalog_tools
+from fridge_agents.analysis.weight_followup import ItemScope, WeightAnswer, WeightFollowup
 from fridge_agents.orchestration.tools import build_orchestration_tools
 
 
@@ -21,23 +22,29 @@ def weight_followup(raw, tools, answer):
     assert 'weight_g' in initial['missing_fields']
     assert initial['nutrition_for_weight'] is None
 
-    # One-local-round fixture. The receipt lives only in this sample process.
+    scope = ItemScope(request["request_id"], 0, 1)
+    flow = WeightFollowup(scope, AnalysisInput.model_validate(request),
+                          AnalysisResult.model_validate(initial))
     reply_id = request['request_id'] + '-reply'
-    receipts = {}
+    retry_inputs = []
+
+    def recalculate(item, retry):
+        assert item == scope
+        assert item.food_index == 0  # The other food item must never be sent for recalculation.
+        retry_inputs.append(request | {'weight_g': str(retry.weight_g)})
+        return analyze.invoke({'request': retry.model_dump(mode='json')})
 
     def submit(key, reply):
-        if key in receipts:
-            recorded_reply, retry_input, result = receipts[key]
-            if reply != recorded_reply:
-                raise ValueError('Reply ID already used with different content')
-            return retry_input, result
-        retry_input = request | {'weight_g': reply['weight_g']} if reply['status'] == 'provided' else None
-        if retry_input is None:
-            result = initial
+        result = flow.submit(scope, key, WeightAnswer.model_validate(reply), recalculate)
+        return retry_inputs[-1] if retry_inputs else None, result.model_dump(mode='json')
+
+    for wrong_scope in (ItemScope(scope.task_id, 1, 1), ItemScope(scope.task_id, 0, 2)):
+        try:
+            flow.submit(wrong_scope, reply_id, WeightAnswer.model_validate(answer), recalculate)
+        except ValueError:
+            pass
         else:
-            result = analyze.invoke({'request': retry_input}).model_dump(mode='json')
-        receipts[key] = (reply.copy(), retry_input, result)
-        return retry_input, result
+            raise AssertionError("A different item or input version accepted the reply")
 
     assert agent.invoke.call_count == 1
     retry, final = submit(reply_id, answer)
@@ -59,10 +66,10 @@ def weight_followup(raw, tools, answer):
         assert final['nutrition_per_100g'] == initial['nutrition_per_100g']
     return {'initial_input': request, 'initial_result': initial,
             'initial_flow_status': 'waiting_for_weight', 'reply_id': reply_id,
-            'question': '这份食品重多少克？不知道也可以。', 'answer': answer,
+            'question': flow.question, 'answer': answer,
             'reply_replay': replay,
             'retry_input': retry, 'final_result': final, 'analysis_calls': agent.invoke.call_count,
-            'flow_status': 'recalculated' if retry is not None else 'ended_weight_unknown'}
+            'flow_status': flow.status}
 
 
 def run():
