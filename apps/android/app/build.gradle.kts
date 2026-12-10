@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.1.20"
 }
 
+// 预填的服务端地址与设备令牌由构建参数注入，源码默认空值，避免把个人部署信息带进仓库：
+//   gradle -PafDefaultEndpoint=http://<SERVER_HOST>/api/v1/food-events -PafDefaultToken=<TOKEN> :app:assembleDebug
+val defaultEndpoint = (project.findProperty("afDefaultEndpoint") as String?) ?: ""
+val defaultToken = (project.findProperty("afDefaultToken") as String?) ?: ""
+
 android {
     namespace = "fridge.android"
     compileSdk = 35
@@ -12,13 +17,15 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1-m0"
+        buildConfigField("String", "DEFAULT_ENDPOINT", "\"$defaultEndpoint\"")
+        buildConfigField("String", "DEFAULT_TOKEN", "\"$defaultToken\"")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    // 调试构建用 BuildConfig.DEBUG 区分：测试后端只开 80 时允许明文 HTTP。
+    // 首次启动要把随包的 ONNX 模型捞出来，构建需要 BuildConfig。
     buildFeatures { buildConfig = true }
 }
 

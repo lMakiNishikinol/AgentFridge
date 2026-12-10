@@ -13,21 +13,18 @@ internal object DeviceUploader {
     private val running = AtomicBoolean()
 
     /**
-     * 调试构建允许明文 HTTP，用于对着只开了 80 端口的测试后端联调；
-     * 正式构建仍只接受 HTTPS。
+     * 单家庭 demo 部署允许直接走明文 HTTP（自建服务器常常只有 80 端口、没有公网证书）；
+     * 需要 TLS 的部署把地址写成 https:// 即可，两条都支持。
      */
-    private val allowPlainHttp: Boolean = BuildConfig.DEBUG
-
     class Credentials(endpoint: String, val bearer: String) {
         val target: URL = URL(endpoint)
 
         init {
-            val secure = target.protocol == "https"
-            val plainDebug = allowPlainHttp && target.protocol == "http"
-            require((secure || plainDebug) && target.host.isNotEmpty() &&
+            val scheme = target.protocol
+            require((scheme == "https" || scheme == "http") && target.host.isNotEmpty() &&
                 target.path == "/api/v1/food-events" && target.query == null &&
                 target.userInfo == null && target.ref == null) {
-                "需要 HTTPS 的 /api/v1/food-events 地址（调试构建允许 HTTP）"
+                "需要 /api/v1/food-events 地址（http 或 https）"
             }
             require(bearer.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "设备令牌格式无效" }
         }

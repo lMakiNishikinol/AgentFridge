@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  单家庭 demo 部署：允许明文 HTTP（自建服务器常常只开 80 端口），并让调试构建额外信任
+  用户安装的 CA（联调用的测试后端是私有 CA 签发）。需要 TLS 时把地址写成 https:// 即可；
+  对公网发布时可把 cleartextTrafficPermitted 改回 false。
+  注意：只要声明了 networkSecurityConfig，manifest 的 usesCleartextTraffic 就不再生效，
+  明文开关必须在 base-config 上写。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
