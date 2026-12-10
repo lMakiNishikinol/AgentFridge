@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 
 from app.core.security import token_digest
 from app.devices.models import EdgeDevice, ReceivedEdgeEvent
-from app.devices.worker import claim, finish
+from app.devices.worker import claim, finish, recover
 from app.inventory.models import FoodLot, InventoryAdjustment
-from app.jobs.models import Job
+from app.jobs.models import Job, JobInvocation
 
 pytestmark = pytest.mark.postgres
 TOKEN = "test_device_credential_123456789123456"
@@ -203,3 +203,44 @@ def test_manual_put_back_reuses_explicit_lot_and_preserves_facts(logged_in, data
         assert row.stored_at == NOW and row.expires_at == NOW + timedelta(days=7)
         assert row.nutrition == {"source": "known"}
         assert db.scalar(select(func.count()).select_from(InventoryAdjustment)) == 4
+
+
+def test_lease_generation_and_restart_recovery(logged_in, database, device):
+    """租约代次持久认领：重启恢复复用原 invocation/checkpoint，旧代次回执被拒绝。"""
+    client, _ = logged_in
+    assert post(client, "recover_a").status_code == 202
+    first = claim(database)
+    assert first.lease_generation == 1
+    with database() as db:
+        invocation = db.scalar(select(JobInvocation).where(JobInvocation.task_id == first.task_id))
+        invocation_id = invocation.id
+        checkpoint_id = invocation.checkpoint_id
+        assert invocation.state == "claimed"
+
+    with database.begin() as db:
+        db.get(Job, first.task_id).lease_until = NOW - timedelta(days=1)
+    assert recover(database) == 1
+    with database() as db:
+        assert db.get(Job, first.task_id).state == "queued"
+        recovered = db.get(JobInvocation, invocation_id)
+        assert recovered.state == "outcome_unknown"
+
+    second = claim(database)
+    assert (second.invocation_id, second.lease_generation) == (invocation_id, 2)
+    with database() as db:
+        assert db.get(JobInvocation, invocation_id).checkpoint_id == checkpoint_id
+        assert db.get(Job, first.task_id).lease_generation == 2
+
+    # 旧代次的结果不再采纳；当前代次可以写入。
+    assert not finish(database, first, {}, state="waiting_user")
+    assert finish(
+        database,
+        second,
+        {"outcome": {"state": "failed"}},
+        state="failed",
+        error={"code": "MODEL_UNCERTAIN", "message": "请人工核对"},
+    )
+    with database() as db:
+        job = db.get(Job, first.task_id)
+        assert (job.state, job.attempt) == ("failed", 2)
+        assert db.get(JobInvocation, invocation_id).state == "applied"

@@ -21,14 +21,15 @@ class NutritionSuggestions(Model):
 
 
 class NutritionRagClient:
-    def __init__(self, base_url: str, token: str, catalog: Catalog):
+    def __init__(self, base_url: str, token: str, catalog: Catalog, *, allow_http: bool = False):
         try:
             url = httpx.URL(base_url)
         except httpx.InvalidURL as exc:
             raise ValueError("营养 RAG URL 格式无效") from exc
         local_http = url.scheme == "http" and url.host in {"127.0.0.1", "localhost", "::1"}
-        if ((url.scheme != "https" and not local_http) or not url.host or url.userinfo
-                or url.query or url.fragment):
+        plain_http_allowed = allow_http or local_http
+        if ((url.scheme != "https" and not (url.scheme == "http" and plain_http_allowed))
+                or not url.host or url.userinfo or url.query or url.fragment):
             raise ValueError("营养 RAG URL 须为 HTTPS 或本机 HTTP，且不带凭据、查询参数、片段")
         if len(token) < 32:
             raise ValueError("请在运行环境设置 RAG_API_TOKEN")

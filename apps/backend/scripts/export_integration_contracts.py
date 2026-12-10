@@ -20,6 +20,7 @@ def contract_document():
             "metadata": "EdgeEventMetadata JSON",
             "files": "one cropped object image matched by frame_id",
             "source": "optional crop provenance JSON",
+            "observed_event_version": "optional integer, default 0; initial ingest must be 0",
         },
         "schemas": {
             model.__name__: model.model_json_schema()
@@ -34,9 +35,7 @@ def contract_document():
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Export device and vision integration contracts"
-    )
+    parser = argparse.ArgumentParser(description="Export device and vision integration contracts")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     content = json.dumps(contract_document(), ensure_ascii=False, sort_keys=True, indent=2) + "\n"

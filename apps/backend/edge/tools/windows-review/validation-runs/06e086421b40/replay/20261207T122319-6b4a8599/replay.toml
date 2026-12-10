@@ -1,0 +1,7 @@
+
+
+[detector]
+model_path = "E:/workingland/huawei_ICT/AgentFridge/apps/backend/edge/tools/windows-review/validation-runs/06e086421b40/assets/model.onnx"
+
+[publish]
+data_dir = "E:/workingland/huawei_ICT/AgentFridge/apps/backend/edge/tools/windows-review/validation-runs/06e086421b40/replay/20261207T122319-6b4a8599/data"

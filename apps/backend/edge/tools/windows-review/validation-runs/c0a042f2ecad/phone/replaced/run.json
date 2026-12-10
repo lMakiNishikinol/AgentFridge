@@ -1,0 +1,17 @@
+{
+  "key": "phone/replaced",
+  "mode": "phone",
+  "created_at": "2026-12-03T10:00:00+00:00",
+  "state": "completed",
+  "video": {
+    "sha256": "4f8c319a0ff19f74c780fba74f578fdf534f02d036a2e3b473cd573a479311ce",
+    "fps": 12,
+    "frames": 360,
+    "path": "E:\\workingland\\huawei_ICT\\AgentFridge\\apps\\backend\\edge\\tools\\windows-review\\validation-runs\\c0a042f2ecad\\original.mp4"
+  },
+  "events": [],
+  "stats": {
+    "frames": null
+  },
+  "trace": false
+}

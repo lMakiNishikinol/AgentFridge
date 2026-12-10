@@ -226,6 +226,7 @@ def test_json_state_roundtrip_in_new_process(tmp_path):
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=30,
         env={**os.environ, "PYTHONUTF8": "1"},
     )
@@ -296,6 +297,7 @@ print(json.dumps(result))
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=30,
         env={**os.environ, "PYTHONUTF8": "1"},
     )

@@ -12,12 +12,31 @@
 | 文档 / 查询编码 | document / query 分开；查询指令保存在索引元数据中 |
 | 索引 | 工作区内 JSON 文件，标准库余弦相似度；适合当前小规模资料 |
 | 过滤 | 中文标准食品名、明确别名、生熟、保存方式、开封、温度、可选 SKU |
-| 回答模型 | qwen3.8-flash，经 LangChain 提示词链调用 |
+| 回答模型 | DeepSeek `deepseek-flash`（OpenAI 兼容 `/chat/completions`），经 LangChain 提示词链调用；由 `RAG_ANSWER_PROVIDER` 显式切换 |
 | 引用验证 | 模型只能选择召回片段中的完整原文段落；不匹配则整体报错 |
 | Reranker | 未启用 |
 | 营养及具体日期 | 继续由原结构化资料与规则计算，文档回答不改写这些字段 |
 
 这是已经真实调用过的首版，不是仅使用模拟向量的代码示例；自动化测试仍使用显式 fixture，不调用收费接口。
+
+### 回答模型切换（DeepSeek / 百炼）
+
+嵌入与回答是两条独立链路：向量化仍由百炼负责（`BailianEmbeddings` 与现有索引文件不变，
+不重建索引），只有“问答生成”默认换成 DeepSeek。配置项：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `RAG_ANSWER_PROVIDER` | `deepseek` | 只接受 `deepseek` 或 `bailian`；`bailian` 为显式回退 |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` | 拼成 `POST {base}/chat/completions` |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | 请求使用的模型名 |
+| `DEEPSEEK_API_KEY` | 无 | 必填；缺失时构造阶段即失败（`RAG_ANSWER_KEY_MISSING`），不会悄悄回退百炼 |
+| `DEEPSEEK_TIMEOUT` | `120` | 秒，必须大于 0 |
+
+DeepSeek 会把请求别名映射成别的 `model` 值（实测 `deepseek-chat` 返回 `deepseek-flash`），
+因此回答端只校验 `model` 是非空字符串，不做“返回模型 == 请求模型”的严格相等校验。
+错误码：401/402/403 → `AUTH_FAILED`/`QUOTA_EXCEEDED`/`ACCESS_DENIED`，404 →
+`MODEL_NOT_AVAILABLE`，429 → `RATE_LIMITED`，5xx → `MODEL_UPSTREAM_ERROR`，超时单独为
+`MODEL_TIMEOUT`；失败不回传提供方正文。
 
 ## 2. 文件和处理顺序
 

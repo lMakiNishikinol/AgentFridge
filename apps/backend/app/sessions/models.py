@@ -15,12 +15,15 @@ class Household(Base):
         CheckConstraint("inventory_version >= 0", name="inventory_version_nonnegative"),
         CheckConstraint("profile_version >= 0", name="profile_version_nonnegative"),
         CheckConstraint("recipes_version >= 0", name="recipes_version_nonnegative"),
+        CheckConstraint("input_version >= 0", name="input_version_nonnegative"),
     )
     id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
     name: Mapped[str] = mapped_column(String(128))
     inventory_version: Mapped[int] = mapped_column(Integer, default=0)
     profile_version: Mapped[int] = mapped_column(Integer, default=0)
     recipes_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # 规划输入版本：家庭写事务统一 +1（见 core.mutations），chat 不再派生。
+    input_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 

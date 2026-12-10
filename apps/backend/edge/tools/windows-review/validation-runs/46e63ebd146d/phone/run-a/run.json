@@ -1,0 +1,41 @@
+{
+  "key": "phone/run-a",
+  "mode": "phone",
+  "created_at": "2026-12-03T10:00:00+00:00",
+  "state": "completed",
+  "video": {
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fps": 12,
+    "frames": 360
+  },
+  "events": [
+    {
+      "kind": "events",
+      "packet": "bag-main",
+      "frame": 84,
+      "direction": "in"
+    },
+    {
+      "kind": "events",
+      "packet": "bag-duplicate",
+      "frame": 86,
+      "direction": "in"
+    },
+    {
+      "kind": "events",
+      "packet": "human-only",
+      "frame": 85,
+      "direction": "in"
+    },
+    {
+      "kind": "candidates",
+      "packet": "bag-candidate",
+      "frame": 88,
+      "direction": "in"
+    }
+  ],
+  "stats": {
+    "frames": null
+  },
+  "trace": false
+}

@@ -1,0 +1,7 @@
+{
+  "baseline": {
+    "label": "Replay baseline",
+    "model": "E:\\workingland\\huawei_ICT\\AgentFridge\\apps\\backend\\edge\\tools",
+    "config": "E:\\workingland\\huawei_ICT\\AgentFridge\\apps\\backend\\edge\\tools\\windows-review\\validation-runs\\06e086421b40\\assets\\edge.toml"
+  }
+}

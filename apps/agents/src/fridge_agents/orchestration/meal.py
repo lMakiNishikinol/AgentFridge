@@ -105,6 +105,9 @@ class MealServices:
     meal_handler: Callable[[MealInput, ContextResult, RecipeSearchData], PlanningResult]
     # C 可在此判断哪些上下文缺项需要用户补充，可选历史缺失可继续规划。
     check_requirements: Callable[[MealInput, ContextResult], PlanningResult | None] | None = None
+    # 经 MCP 中转读取时，T01 回执的 context_id 由 relay 按 grant 绑定下发，与本轮
+    # invocation 不同源；此时不再比对 context_id（家庭、任务、输入版本仍逐项核对）。
+    context_from_grant: bool = False
 
 
 class MealState(TypedDict):
@@ -170,7 +173,9 @@ def build_meal_graph(services: MealServices) -> StateGraph[MealState]:
         read = state["context_read"]
         if read.error is not None or read.scope != state["input"].scope:
             return "join_reads"
-        if read.data.context_id != state["input"].request.context_id:
+        if not services.context_from_grant and (
+            read.data.context_id != state["input"].request.context_id
+        ):
             return "join_reads"
         return "check_context_requirements"
 
@@ -207,7 +212,9 @@ def build_meal_graph(services: MealServices) -> StateGraph[MealState]:
                 return {"result": PlanningResult(error=read.error)}
         if context_read is None or search_read is None:
             return {"result": _failure("REQUIRED_RESULT_MISSING", "缺少本轮必需的读取结果")}
-        if context_read.data.context_id != value.request.context_id:
+        if not services.context_from_grant and (
+            context_read.data.context_id != value.request.context_id
+        ):
             return {"result": _failure("CONTEXT_SCOPE_MISMATCH", "上下文授权引用不匹配")}
         return {}
 
