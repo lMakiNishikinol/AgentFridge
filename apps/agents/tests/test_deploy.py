@@ -35,10 +35,13 @@ DIGEST = hashlib.sha256(IMAGE).hexdigest()
 MEDIA_URL = f"https://obs.cn-north-4.myhuaweicloud.com/signed/{DIGEST}.jpg"
 
 
-def test_runtime_factory_fails_closed_without_explicit_offline_settings(monkeypatch):
-    for key, value in base_env().items():
+def test_runtime_factory_requires_an_authorization_registry(monkeypatch):
+    """两条登记表入口都要显式配置；都不给时工厂必须失败关闭。"""
+    env = base_env()
+    env.pop("AGENTFRIDGE_DEV_REGISTRY", None)
+    for key, value in env.items():
         monkeypatch.setenv(key, value)
-    with pytest.raises(SettingsError, match="部署入口尚未验收"):
+    with pytest.raises(SettingsError, match="AGENTFRIDGE_DEV_REGISTRY"):
         build()
 
 
@@ -50,6 +53,8 @@ def base_env(**overrides) -> dict[str, str]:
         "AGENTFRIDGE_MODEL_BASE_URL": MODEL_URL,
         "AGENTFRIDGE_MODEL_API_KEY": "sk-unit-test",
         "AGENTFRIDGE_IDENTITY_FIELD": "x-agentarts-app-key",
+        # 工厂用例只验证其他入口；普通查询默认装配需要模型与 MCP，这里显式关掉。
+        "AGENTFRIDGE_QUERY_ENABLED": "0",
         "AGENTFRIDGE_DEV_REGISTRY": json.dumps(
             {
                 "app-1": {
@@ -225,6 +230,41 @@ def test_authorizer_resume_checks_both_rounds():
 
 
 # --- 媒体 -------------------------------------------------------------------
+
+
+def test_authorizer_accepts_platform_context_when_registry_omits_it():
+    # 真实业务每轮新建 context；登记只有家庭时，上下文由平台验证后的调用自带。
+    registry = StaticAuthorizationRegistry(
+        {"app-1": {"household_id": "hh-1", "entries": ["R02"]}}
+    )
+    authorize = build_authorizer(registry, fetcher(), "x-agentarts-app-key")
+    payload = {"scope": {"household_id": "hh-1", "task_id": "task-9", "input_version": 3},
+               "request": {"context_id": "ctx-9", "task_id": "task-9"}}
+    assert authorize(Invocation(entry="R02", input=payload),
+                     {"headers": {"x-agentarts-app-key": "app-1"}}).input == payload
+
+
+def test_authorizer_device_uses_dynamic_grant():
+    registry = StaticAuthorizationRegistry({"app-1": auth_record(media={})})
+
+    def grants(ref):
+        return MediaGrant(url=MEDIA_URL, sha256=DIGEST) if ref == "m-1" else None
+
+    authorize = build_authorizer(registry, fetcher(), "x-agentarts-app-key", grants=grants)
+    result = authorize(Invocation(entry="R01", input=device_payload()),
+                       {"headers": {"x-agentarts-app-key": "app-1"}})
+    assert hashlib.sha256(Path(result.input["local_images"]["m-1"]).read_bytes()).hexdigest() == DIGEST
+
+
+def test_authorizer_device_rejects_unknown_media_from_grant_source():
+    registry = StaticAuthorizationRegistry({"app-1": auth_record(media={})})
+    authorize = build_authorizer(
+        registry, fetcher(), "x-agentarts-app-key", grants=lambda ref: None
+    )
+    with pytest.raises(AgentFailure) as excinfo:
+        authorize(Invocation(entry="R01", input=device_payload()),
+                  {"headers": {"x-agentarts-app-key": "app-1"}})
+    assert excinfo.value.detail.code == "MEDIA_NOT_AUTHORIZED"
 
 
 def test_media_host_allowlist():

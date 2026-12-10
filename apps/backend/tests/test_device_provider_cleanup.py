@@ -7,9 +7,11 @@ def test_provider_without_close_is_supported():
 
 def test_provider_close_is_called_once():
     calls = []
+
     class Provider:
         def close(self):
             calls.append("closed")
+
     close_provider(Provider())
     assert calls == ["closed"]
 
@@ -18,6 +20,7 @@ def test_cleanup_preserves_original_error_and_sanitizes_logs(caplog):
     class Provider:
         def close(self):
             raise RuntimeError("private-provider-detail")
+
     try:
         try:
             raise ValueError("original-work-failure")

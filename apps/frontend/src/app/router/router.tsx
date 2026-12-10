@@ -123,6 +123,13 @@ export const router = createBrowserRouter([
                   ),
               },
               {
+                path: 'settings/models',
+                lazy: () =>
+                  import('@/pages/settings/ModelSettingsPage/ModelSettingsPage').then(
+                    ({ default: Component }) => ({ Component }),
+                  ),
+              },
+              {
                 path: 'about',
                 lazy: () =>
                   import('@/pages/about/AboutPage/AboutPage').then(({ default: Component }) => ({

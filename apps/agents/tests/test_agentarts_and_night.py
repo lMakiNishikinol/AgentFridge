@@ -142,6 +142,35 @@ def test_sdk_v2_night_passes_the_authorized_frozen_batch(assemble_tools, clock):
     assert seen == [workset]
 
 
+@pytest.mark.parametrize("entry", ["night", "review"])
+def test_sdk_scope_entries_hand_over_the_request_envelope(assemble_tools, clock, monkeypatch, entry):
+    """平台信封是 {scope, request}；运行时只接受扁平的请求 DTO。"""
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(assemble(), clock=clock)
+    request = {"request_id": "request-1", "task_id": "task-1"}
+    seen = []
+
+    class Stub:
+        def model_dump(self, mode):
+            return {"seen": seen[-1]}
+
+    def capture(value):
+        seen.append(value)
+        return Stub()
+
+    monkeypatch.setattr(runtime, entry, capture)
+    app = create_agentarts_app(runtime, lambda command, context: command, app_factory=LocalSDKApp)
+    response = asyncio.run(
+        app.handler(
+            {"entry": entry, "input": {"scope": {"household_id": "house-1"}, "request": request}},
+            "trusted-context",
+        )
+    )
+
+    assert seen == [request]
+    assert response == {"seen": request}
+
+
 def test_real_agentarts_sdk_http_invocation(assemble_tools, main_input, clock):
     pytest.importorskip("agentarts.sdk")
     assemble, _ = assemble_tools

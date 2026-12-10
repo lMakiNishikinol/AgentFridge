@@ -60,6 +60,7 @@ def test_cli_runs_outside_repository(tmp_path):
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=30,
         env={**os.environ, "PYTHONUTF8": "1"},
     )

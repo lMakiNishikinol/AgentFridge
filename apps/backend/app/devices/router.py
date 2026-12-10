@@ -25,7 +25,7 @@ from app.devices.contracts import (
     Identifier,
 )
 from app.devices.ports import FrameUpload, validate_frame_uploads
-from app.devices.service import get_event, receive_edge_event, resolve_event
+from app.devices.service import authenticate_device, get_event, resolve_event
 from app.media.service import MAX_PHOTO_BYTES, MEDIA_TYPES, verify_photo
 
 router = APIRouter(prefix="/api/v1", tags=["devices"])
@@ -81,6 +81,7 @@ async def accept_food_event(
     metadata: Annotated[str, Form(max_length=65536)],
     files: Annotated[list[UploadFile], File()],
     source: Annotated[str | None, Form(max_length=8192)] = None,
+    observed_event_version: Annotated[int, Form(ge=0, le=1000)] = 0,
     authorization: Annotated[str | None, Header()] = None,
 ):
     match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{32,128})", authorization or "", re.I)
@@ -104,15 +105,21 @@ async def accept_food_event(
     finally:
         await file.close()
 
+    # 凭据在这里换成可信绑定；真正的校验、幂等、版本守卫与落库由接收端端口负责。
+    binding = await to_thread.run_sync(
+        authenticate_device, request.app.state.session_factory, match[1]
+    )
+    receiver = request.app.state.edge_events
+
     def persist():
-        return receive_edge_event(
-            request.app.state.session_factory,
-            token=match[1],
-            key=key,
-            request_id=request.state.request_id,
+        return receiver.receive(
+            binding=binding,
             metadata=manifest,
+            files=[FrameUpload(manifest.frames[0].frame_id, crop, file.content_type)],
+            idempotency_key=key,
+            observed_event_version=observed_event_version,
+            request_id=request.state.request_id,
             source=provenance.model_dump(mode="json") if provenance is not None else None,
-            crop=crop,
         )
 
     return success(request.state.request_id, await to_thread.run_sync(persist))
@@ -133,6 +140,8 @@ def confirm_food_event(
     body: EventResolution,
 ):
     event = resolve_event(request.app.state.session_factory, principal, event_id, body, key)
+    # 事务已提交：唤醒 /api/v1/updates 的 SSE 连接，而不是只等下一次轮询。
+    request.app.state.updates_notifier.notify()
     return success(request.state.request_id, event)
 
 

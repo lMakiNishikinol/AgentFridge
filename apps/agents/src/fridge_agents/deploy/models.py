@@ -26,6 +26,14 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_TEXTS = 20
 MAX_TEXT_CHARS = 8000
 
+# 媒体链路按文件头判断真实格式：边缘端可能给 PNG/WebP，文件名不可信。
+IMAGE_SIGNATURES = (
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"GIF87a", "image/gif"),
+    (b"GIF89a", "image/gif"),
+)
+
 STATUS_ERRORS = {
     400: ("INVALID_MODEL_REQUEST", "模型参数不受支持或请求无效"),
     401: ("AUTH_FAILED", "模型认证无效或已过期"),
@@ -33,6 +41,16 @@ STATUS_ERRORS = {
     404: ("MODEL_NOT_AVAILABLE", "当前业务空间或地域没有该模型接口"),
     429: ("RATE_LIMITED", "调用限流或账号配额不足"),
 }
+
+
+def image_mime(data: bytes) -> str:
+    """按文件头返回识图 data URL 使用的 MIME，不用文件名推断。"""
+    for signature, mime in IMAGE_SIGNATURES:
+        if data.startswith(signature):
+            return mime
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    raise AgentFailure("IMAGE_FORMAT_UNSUPPORTED", "识图输入不是受支持的 JPEG/PNG/WebP/GIF 图片")
 
 
 def service_origin(base_url: str) -> str:
@@ -95,24 +113,12 @@ class HttpVisionProvider:
     def describe(self, image: Path, prompt: ChatPromptValue) -> ProviderReply:
         image = Path(image)
         try:
-            size = image.stat().st_size
+            raw = image.read_bytes()
         except OSError as exc:
             raise AgentFailure("MEDIA_READ_FAILED", "识图输入图片不可读") from exc
-        if size > MAX_IMAGE_BYTES:
+        if len(raw) > MAX_IMAGE_BYTES:
             raise AgentFailure("IMAGE_TOO_LARGE", "识图输入图片超过 5 MiB")
-        try:
-            image_bytes = image.read_bytes()
-        except OSError as exc:
-            raise AgentFailure("MEDIA_READ_FAILED", "识图输入图片不可读") from exc
-        if image_bytes.startswith(b"\xff\xd8\xff"):
-            mime_type = "image/jpeg"
-        elif image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-            mime_type = "image/png"
-        elif image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP":
-            mime_type = "image/webp"
-        else:
-            raise AgentFailure("IMAGE_FORMAT_UNSUPPORTED", "仅支持 JPEG、PNG 或 WebP 图片")
-        data_url = f"data:{mime_type};base64," + base64.b64encode(image_bytes).decode("ascii")
+        data_url = f"data:{image_mime(raw)};base64," + base64.b64encode(raw).decode()
         body = {
             "model": self.model,
             "messages": [

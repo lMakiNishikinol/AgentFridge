@@ -1,0 +1,29 @@
+{
+  "clip_id": "s05-a",
+  "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": 1,
+  "actions": [
+    {
+      "action_id": "action-001",
+      "kind": "nonfood",
+      "direction": "in",
+      "start_s": 1,
+      "end_s": 3,
+      "label": "空杯"
+    },
+    {
+      "action_id": "action-002",
+      "kind": "human",
+      "direction": "in",
+      "start_s": 1,
+      "end_s": 3,
+      "label": "手"
+    }
+  ],
+  "runs": {
+    "replay/target": {
+      "matches": {},
+      "missed": []
+    }
+  }
+}

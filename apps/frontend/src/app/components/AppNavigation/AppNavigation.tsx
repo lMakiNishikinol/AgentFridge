@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { BookOpen, HeartPulse, Info, LogOut, MessageSquare, Refrigerator } from 'lucide-react'
+import { BookOpen, HeartPulse, Info, LogOut, MessageSquare, Refrigerator, Settings2 } from 'lucide-react'
 import BrandMark from '@/shared/components/BrandMark/BrandMark'
 import ThemeToggle from '@/shared/components/ThemeToggle/ThemeToggle'
 import { useSessionActions } from '@/features/session/hooks/useSessionActions'
@@ -50,6 +50,13 @@ export default function AppNavigation() {
         >
           <HeartPulse size={21} />
           <span>个人健康</span>
+        </NavLink>
+        <NavLink
+          to="/settings/models"
+          className={({ isActive }) => cn(styles.navLink, isActive && styles.active)}
+        >
+          <Settings2 size={21} />
+          <span>模型设置</span>
         </NavLink>
         <NavLink
           to="/about"

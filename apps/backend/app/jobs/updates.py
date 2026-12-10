@@ -1,5 +1,7 @@
 import asyncio
+import contextlib
 import logging
+import threading
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from functools import partial
@@ -20,6 +22,57 @@ from app.sessions.models import Household, User, UserSession
 
 logger = logging.getLogger("agentfridge.updates")
 router = APIRouter(prefix="/api/v1", tags=["updates"])
+
+
+class UpdateNotifier:
+    """提交后唤醒已连接的 SSE 流；轮询间隔只作为遗漏通知的兜底。
+
+    写事务完成（已提交）之后由工作线程调用 ``notify``，因此唤醒必须线程安全。
+    没有已连接的流时无事可做；有流却无法唤醒时报错，让调用方明确失败而不是假装成功。
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._waiters: set[asyncio.Event] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def bind(self, loop: asyncio.AbstractEventLoop):
+        with self._lock:
+            self._loop = loop
+
+    def subscribe(self) -> asyncio.Event:
+        waiter = asyncio.Event()
+        with self._lock:
+            self._waiters.add(waiter)
+        return waiter
+
+    def unsubscribe(self, waiter: asyncio.Event):
+        with self._lock:
+            self._waiters.discard(waiter)
+
+    def notify(self):
+        with self._lock:
+            loop = self._loop
+            waiters = list(self._waiters)
+        if not waiters:
+            return
+        if loop is None or loop.is_closed():
+            raise RuntimeError("SSE 通道不可用，无法推送已提交的变更")
+
+        def wake():
+            for waiter in waiters:
+                waiter.set()
+
+        loop.call_soon_threadsafe(wake)
+
+
+async def _wait_for_change(waiter: asyncio.Event | None, seconds: float):
+    if waiter is None:
+        await asyncio.sleep(seconds)
+        return
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(waiter.wait(), timeout=seconds)
+    waiter.clear()
 
 
 def read_snapshot(session_factory, principal):
@@ -116,9 +169,12 @@ async def prepare_updates(request: Request, principal: CurrentPrincipal):
 
 @router.get("/updates", response_class=EventSourceResponse)
 async def updates(
+    request: Request,
     context: Annotated[UpdatesContext, Depends(prepare_updates, scope="request")],
 ) -> AsyncIterator[ServerSentEvent]:
     # Native FastAPI SSE routes yield events. Preconditions above run before stream headers.
+    notifier: UpdateNotifier = request.app.state.updates_notifier
+    waiter = notifier.subscribe()
     previous = None
     current = context.initial
     started = monotonic()
@@ -129,7 +185,10 @@ async def updates(
             previous = current
             if monotonic() - started >= context.max_seconds:
                 break
-            await asyncio.sleep(context.poll_seconds)
+            # 写请求提交后会唤醒这里；没有通知时退回轮询间隔读快照。
+            await _wait_for_change(waiter, context.poll_seconds)
             current = await to_thread.run_sync(context.snapshot_reader)
     except SQLAlchemyError as error:
         logger.warning("sse_database_unavailable", extra={"exception_type": type(error).__name__})
+    finally:
+        notifier.unsubscribe(waiter)

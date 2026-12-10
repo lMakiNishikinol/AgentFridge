@@ -23,3 +23,5 @@ class TaskData(DTO):
     error: ErrorBody | None
     attempt: int
     updated_at: datetime
+    # W09：当前等待回合的 request_id，页面据此定位要补答的回合；没有则为空。
+    pending_reply_to_request_id: str | None = None

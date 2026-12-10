@@ -33,7 +33,17 @@ def recorded_revision():
 
 def test_revision_has_one_business_head_and_expected_parent():
     graph, revision, _, _ = recorded_revision()
-    assert graph.get_heads() == ["20261119_pg_0003"]
+    # 20261206 夜间学习与 20261207–20261210 工具/回合两条链在 20261211_pg_0008 收口成单头。
+    assert graph.get_heads() == ["20261211_pg_0008"]
+    assert graph.get_revision("20261211_pg_0008").down_revision == (
+        "20261206_pg_0004",
+        "20261210_pg_0007",
+    )
+    assert graph.get_revision("20261210_pg_0007").down_revision == "20261209_pg_0006"
+    assert graph.get_revision("20261209_pg_0006").down_revision == "20261208_pg_0005"
+    assert graph.get_revision("20261208_pg_0005").down_revision == "20261207_pg_0004"
+    assert graph.get_revision("20261207_pg_0004").down_revision == "20261119_pg_0003"
+    assert graph.get_revision("20261206_pg_0004").down_revision == "20261119_pg_0003"
     assert graph.get_revision("20261119_pg_0003").down_revision == "20261110_pg_0002"
     assert revision.down_revision == "20261109_pg_0001"
     assert len([r for r in graph.walk_revisions() if r.revision == revision.revision]) == 1
