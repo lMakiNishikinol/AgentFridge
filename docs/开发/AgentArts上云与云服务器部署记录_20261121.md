@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | SWR 组织与镜像推送 | 已部署 | `swr.cn-southwest-2.myhuaweicloud.com/agentarts-cnso2-dbe4693f-org/agentfridge:v1`，digest `sha256:30fc7e20f0b77667f2b775becd6dd9eef9558d0e02f4fffe1ffa4d7f3bf9fc78` |
 | AgentArts 运行时创建 | **失败** | `AgentArts.00000144 Current user is unassigned, access denied`（HTTP 403） |
-| 腾讯云业务系统（CVM） | 已部署 | 四容器 + 宿主 nginx，`http://111.231.89.95/` 返回 200，页面标题 `AgentFridge` |
+| 腾讯云业务系统（CVM） | 已部署 | 四容器 + 宿主 nginx，`http://<SERVER_HOST>/` 返回 200，页面标题 `AgentFridge` |
 | MCP 中转 relay | 已部署 | 容器内 8010，`/ready` 200；`/mcp` 未对公网暴露 |
 | RAG 检索 API | 已验证 | 8092；`/v1/recipes/search` 返回真实菜谱，`/v1/nutrition/search` 命中 `china_cdc_fct_405` score 0.64 |
 | PostgreSQL 迁移 | 已验证 | 26 张业务表；中转库 8 张表；dump 上传前后 SHA-256 一致 |
@@ -25,7 +25,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 公网地址 | `111.231.89.95`（腾讯云 CVM，内网 `10.0.0.11`） |
+| 公网地址 | `<SERVER_HOST>`（腾讯云 CVM，内网 `<SERVER_PRIVATE_IP>`） |
 | 系统与资源 | Ubuntu 26.04 LTS，kernel 7.0，x86_64；2 vCPU / 1.9 GiB 内存 / 39 GB 磁盘（29 GB 可用）/ 2 GB swap |
 | 登录 | 用户 `ubuntu`，免密 sudo 可用；密钥 ACL 收紧为仅当前用户可读 |
 | 对外端口 | 22、80 通；**443 未开放** |
@@ -96,7 +96,7 @@
 
 ## 8. 与提交材料的口径
 
-- 可以写：业务系统与检索、中转已在公网 `111.231.89.95` 运行（HTTP）。
+- 可以写：业务系统与检索、中转已在公网 `<SERVER_HOST>` 运行（HTTP）。
 - 不可以写：作品已在 AgentArts 部署运行。镜像已推送，运行时因账号授权未创建。
 - 不可以写：云地全链路已打通。跨云调用、设备上报、HTTPS 均未验证。
 

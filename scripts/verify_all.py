@@ -29,7 +29,7 @@ PYTHON = os.environ.get("AGENTARTS_PY", sys.executable)
 def run_e2e() -> tuple[dict, str | None]:
     env = dict(os.environ)
     env.setdefault("AF_E2E_BASE", "http://127.0.0.1:8000")
-    env.setdefault("AF_E2E_ORIGIN", "http://111.231.89.95")
+    env.setdefault("AF_E2E_ORIGIN", "http://<SERVER_HOST>")
     env.setdefault("AF_E2E_TIMEOUT", "240")
     result = subprocess.run(
         [PYTHON, str(HERE / "e2e_android_client.py")],

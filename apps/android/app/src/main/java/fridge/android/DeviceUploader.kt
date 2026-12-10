@@ -3,6 +3,7 @@ package fridge.android
 import android.content.Context
 import org.json.JSONObject
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -11,13 +12,20 @@ import javax.net.ssl.HttpsURLConnection
 internal object DeviceUploader {
     private val running = AtomicBoolean()
 
+    /**
+     * 单家庭 demo 部署允许直接走明文 HTTP（自建服务器常常只有 80 端口、没有公网证书）；
+     * 需要 TLS 的部署把地址写成 https:// 即可，两条都支持。
+     */
     class Credentials(endpoint: String, val bearer: String) {
         val target: URL = URL(endpoint)
 
         init {
-            require(target.protocol == "https" && target.host.isNotEmpty() &&
+            val scheme = target.protocol
+            require((scheme == "https" || scheme == "http") && target.host.isNotEmpty() &&
                 target.path == "/api/v1/food-events" && target.query == null &&
-                target.userInfo == null && target.ref == null) { "需要 HTTPS 的 /api/v1/food-events 地址" }
+                target.userInfo == null && target.ref == null) {
+                "需要 /api/v1/food-events 地址（http 或 https）"
+            }
             require(bearer.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "设备令牌格式无效" }
         }
     }
@@ -83,7 +91,7 @@ internal object DeviceUploader {
                 "Content-Type: image/jpeg\r\n\r\n"
         ).toByteArray()
         val end = "\r\n--$boundary--\r\n".toByteArray()
-        val connection = target.openConnection() as HttpsURLConnection
+        val connection = target.openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 7_000
