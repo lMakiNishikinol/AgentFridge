@@ -9,6 +9,8 @@ from app.chat.schemas import (
     ConversationData,
     ConversationPage,
     ConversationSummary,
+    MessageInput,
+    MessageSendData,
     PinInput,
     RouteId,
 )
@@ -16,6 +18,7 @@ from app.core.dependencies import CurrentPrincipal
 from app.core.mutations import OperationKey, WritePrincipal
 from app.core.pagination import PageQuery
 from app.core.protocol import Envelope, success
+from app.jobs.dependencies import CloudRuntime
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat-history"])
 
@@ -61,5 +64,32 @@ def pin(
         request.state.request_id,
         service.pin_conversation(
             request.app.state.session_factory, principal, agent, route_id, body, key
+        ),
+    )
+
+
+@router.post("/conversations/{agent}/{route_id}/messages", response_model=Envelope[MessageSendData])
+async def send_message(
+    request: Request,
+    principal: WritePrincipal,
+    key: OperationKey,
+    agent: Agent,
+    route_id: RouteId,
+    body: MessageInput,
+    runtime: CloudRuntime,
+):
+    return success(
+        request.state.request_id,
+        await service.send_message(
+            request.app.state.session_factory,
+            principal,
+            agent,
+            route_id,
+            body,
+            key,
+            runtime,
+            request.app.state.settings.agentarts_timeout,
+            # W13：回合提交/回写后唤醒状态流，页面重新读取 W09。
+            request.app.state.updates_notifier,
         ),
     )

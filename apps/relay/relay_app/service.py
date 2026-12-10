@@ -104,9 +104,11 @@ class RelayService:
                     "revoked": existing.revoked_at is not None,
                 }
             remaining = (registration.expires_at - now()).total_seconds()
-            if not 0 < remaining <= 300:
+            if not 0 < remaining <= self.settings.grant_ttl_max_seconds:
                 raise RelayError(
-                    422, "GRANT_TTL_INVALID", "New grants must expire within five minutes"
+                    422,
+                    "GRANT_TTL_INVALID",
+                    f"New grants must expire within {self.settings.grant_ttl_max_seconds} seconds",
                 )
             if db.scalar(select(Grant.id).where(Grant.token_hash == registration.token_sha256)):
                 raise RelayError(

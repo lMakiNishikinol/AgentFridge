@@ -133,13 +133,23 @@ def test_every_registered_user_route_rejects_anonymous_access_with_envelope(unit
             assert response.status_code >= 400, (method, path, response.status_code)
             assert body["ok"] is False and body["data"] is None and body["error"], (method, path)
             checked += 1
-    assert checked == 26, f"expected 26 guarded operations of 29, checked {checked}"
+    assert checked == 38, f"expected 38 guarded operations of 41, checked {checked}"
 
 
 def test_success_responses_keep_the_json_envelope(unit_client):
-    """Only media bytes and SSE may skip the Envelope; every other 2xx keeps it."""
+    """Only media bytes, SSE and the connector channel may skip the Web Envelope."""
     schema = unit_client.get("/openapi.json").json()
     raw_success = {"/api/v1/media/{photo_id}", "/api/v1/updates"}
+    # 下行通道与运行时回传按 connector 契约回 {ok, data, error}，没有 request_id；
+    # 服务通道的媒体授权按 media_ref 回裸 JSON，由服务令牌鉴权、不属于 Web 会话。
+    bridge_success = {
+        "/v1/tools/{tool}",
+        "/v1/operations/{operation_id}",
+        "/v1/runtime/results",
+        "/v1/runtime/invocations/{invocation_id}",
+        "/api/v1/service/media/{media_ref}",
+        "/api/v1/service/media/{media_ref}/bytes",
+    }
     checked = 0
     for path, operations in schema["paths"].items():
         for method, operation in operations.items():
@@ -147,6 +157,8 @@ def test_success_responses_keep_the_json_envelope(unit_client):
                 continue
             for code, response in operation["responses"].items():
                 if not code.startswith("2"):
+                    continue
+                if path in bridge_success:
                     continue
                 content = response.get("content", {})
                 json_schema = content.get("application/json", {}).get("schema", {})
@@ -162,7 +174,7 @@ def test_success_responses_keep_the_json_envelope(unit_client):
                     sorted(content),
                 )
                 checked += 1
-    assert checked == 27, f"expected 27 enveloped 2xx responses, checked {checked}"
+    assert checked == 33, f"expected 33 enveloped 2xx responses, checked {checked}"
 
 
 def test_security_headers_cover_success_and_error_envelopes(unit_client):

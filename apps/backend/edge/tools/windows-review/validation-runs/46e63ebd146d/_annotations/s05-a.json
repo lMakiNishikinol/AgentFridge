@@ -1,0 +1,50 @@
+{
+  "clip_id": "s05-a",
+  "video_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": 3,
+  "actions": [
+    {
+      "action_id": "action-001",
+      "kind": "food",
+      "direction": "in",
+      "start_s": 2,
+      "end_s": 5,
+      "label": "番茄"
+    },
+    {
+      "action_id": "action-003",
+      "kind": "human",
+      "direction": "in",
+      "start_s": 5,
+      "end_s": 10,
+      "label": "手臂"
+    },
+    {
+      "action_id": "action-002",
+      "kind": "nonfood",
+      "direction": "in",
+      "start_s": 6,
+      "end_s": 9,
+      "label": "空塑料袋"
+    }
+  ],
+  "runs": {
+    "phone/run-a": {
+      "matches": {
+        "events/bag-main": "action-002",
+        "events/bag-duplicate": "action-002",
+        "events/human-only": "action-003",
+        "candidates/bag-candidate": "action-002"
+      },
+      "missed": [
+        "action-001"
+      ]
+    },
+    "replay/run-b": {
+      "matches": {},
+      "missed": [
+        "action-002"
+      ]
+    }
+  }
+}

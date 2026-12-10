@@ -1,6 +1,9 @@
 """AgentArts SDK 入口装配，平台授权及媒体解析由应用工厂注入。"""
 
 import asyncio
+import json
+import os
+import traceback
 from collections.abc import Callable
 from typing import Literal
 
@@ -8,6 +11,9 @@ from fridge_bridge.contracts import DTO
 from pydantic import Field, JsonValue
 
 from fridge_agents.orchestration.runtime import AgentRuntime
+
+# 平台只回 "ERROR: None"，异常正文在平台侧看不到；落盘后可用 runtime exec-command 读回。
+ERROR_LOG = os.environ.get("AGENTFRIDGE_ERROR_LOG", "/tmp/invoke-errors.log")
 
 
 class Invocation(DTO):
@@ -30,16 +36,27 @@ def create_agentarts_app(runtime: AgentRuntime, authorize: Callable, *, app_fact
         elif command.entry == "R02":
             response = runtime.plan(command.input)
         elif command.entry == "review":
-            response = runtime.review(command.input)
+            # 平台授权信封是 {scope, request}，运行时只接受扁平的请求 DTO。
+            response = runtime.review(command.input["request"])
         elif command.entry == "night":
-            response = runtime.night(command.input)
+            response = runtime.night(command.input["request"])
         else:
             response = runtime.resume(command.input["original"], command.input["reply"])
         return response.model_dump(mode="json")
 
     @app.entrypoint
     async def handle(payload, context=None):
-        return await asyncio.to_thread(dispatch, payload, context)
+        try:
+            return await asyncio.to_thread(dispatch, payload, context)
+        except Exception:
+            try:
+                with open(ERROR_LOG, "a", encoding="utf-8") as log:
+                    log.write(json.dumps(payload, ensure_ascii=False)[:4000] + "\n")
+                    traceback.print_exc(file=log)
+                    log.write("\n")
+            except OSError:
+                pass
+            raise
 
     @app.ping
     def ping():

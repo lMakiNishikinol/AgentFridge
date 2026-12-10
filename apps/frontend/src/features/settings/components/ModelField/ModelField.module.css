@@ -1,0 +1,45 @@
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.badge {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.defaultLine {
+  font-size: 11px;
+  word-break: break-all;
+}
+.purpose {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--destructive);
+  border-radius: 8px;
+  background: var(--destructive-surface);
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.warning svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--destructive);
+}

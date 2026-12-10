@@ -95,14 +95,15 @@ def run_analysis(args, workspace):
 
 
 def make_rag_service(args, workspace):
-    from fridge_agents.analysis.rag.chain import BailianAnswerProvider, FoodRagService
+    from fridge_agents.analysis.rag.chain import FoodRagService, answer_provider
     from fridge_agents.analysis.rag.embeddings import BailianEmbeddings
     from fridge_agents.analysis.rag.retriever import FoodRetriever
     from fridge_agents.analysis.rag.transport import BailianConnection
     connection = BailianConnection(workspace)
     embeddings = BailianEmbeddings(connection)
     retriever = FoodRetriever.load(workspace, args.rag_index, embeddings, allow_fixture=args.allow_fixture)
-    return FoodRagService(retriever, BailianAnswerProvider(connection))
+    # 回答模型由 RAG_ANSWER_PROVIDER 显式决定（默认 deepseek）；百炼连接只用于向量化。
+    return FoodRagService(retriever, answer_provider(connection=connection))
 
 
 def run_index(args, workspace):

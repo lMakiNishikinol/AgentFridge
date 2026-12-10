@@ -1,11 +1,21 @@
 """AgentArts 运行时装配。
 
 入口：`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build`
-（见 orchestration/transport/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
+（见 orchestration/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
 
-未实现的子智能体不注入假 handler：③④⑤保持 `CONTRACT_NOT_ENABLED`，由
-`AGENTFRIDGE_MEAL_SERVICES` / `AGENTFRIDGE_REVIEW_ADAPTER` / `AGENTFRIDGE_NIGHT_ADAPTER`
-按模块:函数接入。
+③④⑤ 已实现，但只有显式打开的开关才会接线，缺配置一律保持现状：
+
+- ③ `AGENTFRIDGE_HEALTH_ENABLED=1` → `health_handler`；否则 `health` 工具仍返回
+  `CONTRACT_NOT_ENABLED`。
+- 普通查询默认装配 `MainServices.query_handler`（T01 上下文 + DeepSeek 回答），
+  `AGENTFRIDGE_QUERY_ENABLED=0` 时保持 None，仍返回固定澄清句。
+- ④ `AGENTFRIDGE_MEAL_SERVICES=模块:函数`（例如
+  `fridge_agents.orchestration.meal_local:build_meal_services`）→ `MainServices.meal_graph`。
+- ⑤ `AGENTFRIDGE_NIGHT_ENABLED=1` → `build_night_handler(证据provider, 模型提取器)`；
+  `commit_night`/`reconcile_night` 只在 `AGENTFRIDGE_NIGHT_COMMIT_TARGET` 齐备时装配，
+  否则保持 None 并记 WARNING。
+- `AGENTFRIDGE_NIGHT_ADAPTER` 是 ⑤ 的旧整体适配器入口，与
+  `AGENTFRIDGE_NIGHT_ENABLED` 互斥（Settings 层校验）。
 """
 
 import importlib
@@ -14,6 +24,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from pydantic import SecretStr
+
+from fridge_bridge.business import ContextResult
 
 from fridge_agents.analysis.graph import build_analysis_agent
 from fridge_agents.analysis.tools import build_catalog_tools, load_catalog
@@ -27,15 +39,23 @@ from fridge_agents.deploy.auth import (
 from fridge_agents.deploy.media import MediaFetcher
 from fridge_agents.deploy.models import BailianHttpConnection, HttpVisionProvider
 from fridge_agents.deploy.settings import Settings, SettingsError
-from fridge_agents.orchestration.transport.adapters import (
-    StreamableMCPClient,
-    ToolExecutor,
-)
+from fridge_agents.errors import AgentFailure
+from fridge_agents.orchestration.transport.adapters import StreamableMCPClient, ToolExecutor
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
-from fridge_agents.orchestration.main import MainServices
-from fridge_agents.orchestration.meal import MealInput, MealServices, ScopedRead, build_meal_graph
+from fridge_agents.orchestration.main import MainInput, MainServices
+from fridge_agents.orchestration.meal import (
+    MealInput,
+    MealServices,
+    RetrievalPlan,
+    ScopedRead,
+    build_meal_graph,
+)
 from fridge_agents.orchestration.runtime import AgentRuntime
-from fridge_agents.orchestration.tools import build_orchestration_tools
+from fridge_agents.orchestration.tools import (
+    PlanningHandler,
+    PlanningResult,
+    build_orchestration_tools,
+)
 from fridge_agents.vision.graph import build_vision_agent
 
 log = logging.getLogger("fridge_agents.deploy")
@@ -97,17 +117,56 @@ def make_read_context(settings: Settings) -> Callable[[MealInput], ScopedRead]:
             value.request.request_id,
             value.request.context_id,
             transport=mcp_client(settings),
+            request_id_from_grant=True,
         )
         return executor.read_context(value)
 
     return read_context
 
 
+def _main_context_reader(settings: Settings) -> Callable[[MainInput], ContextResult | None]:
+    """③ 用：把主图输入适配成 T01 读取，读到就返回画像快照，失败返回 None。
+
+    主图不直接读 T01（那是装配端的事），但③没有画像快照就只能回 CONTEXT_REQUIRED。
+    """
+    reader = make_read_context(settings)
+
+    def read(value: MainInput) -> ContextResult | None:
+        meal_input = MealInput(
+            request=value.request,
+            scope=value.scope,
+            retrieval=RetrievalPlan(mode="dependent"),
+            conditions=value.conditions,
+            user_turns=[],
+        )
+        result = reader(meal_input)
+        if result.data is None:
+            return None
+        # relay 会按 grant 改写 T01 回执里的 context_id；本轮真实 context 由运行时自己持有，
+        # 归一后再交给③/查询节点，避免下游把 grant 绑定当成上下文不一致。
+        if result.data.context_id != value.request.context_id:
+            return result.data.model_copy(update={"context_id": value.request.context_id})
+        return result.data
+
+    return read
+
+
+def _read_context_service(settings: Settings):
+    """③ 需要画像快照：没有 MCP 通道时保持 None，主图会按原样返回 CONTEXT_REQUIRED。"""
+    if settings.mcp is None:
+        return None
+    return _main_context_reader(settings)
+
+
 def _rag_service(settings: Settings, workspace: Workspace):
-    """进程内知识检索（B 的 food RAG）；仅在配置索引文件时启用。"""
+    """进程内知识检索（B 的 food RAG）；仅在配置索引文件时启用。
+
+    回答模型由 `RAG_ANSWER_PROVIDER` 显式决定（默认 deepseek，可回退 bailian）；
+    百炼连接只用于向量化，索引与 `RAG_EMBEDDING_*` 不动。
+    """
     if settings.rag is None or settings.rag.index_path is None:
         return None
-    from fridge_agents.analysis.rag.chain import BailianAnswerProvider, FoodRagService
+    from fridge_agents.analysis.rag.chain import FoodRagService, answer_provider
     from fridge_agents.analysis.rag.embeddings import BailianEmbeddings
     from fridge_agents.analysis.rag.retriever import FoodRetriever
 
@@ -116,7 +175,7 @@ def _rag_service(settings: Settings, workspace: Workspace):
     )
     embeddings = BailianEmbeddings(connection)
     retriever = FoodRetriever.load(workspace, settings.rag.index_path, embeddings)
-    return FoodRagService(retriever, BailianAnswerProvider(connection))
+    return FoodRagService(retriever, answer_provider(connection=connection))
 
 
 def _nutrition_rag(settings: Settings, catalog):
@@ -125,16 +184,72 @@ def _nutrition_rag(settings: Settings, catalog):
         return None
     from fridge_agents.analysis.nutrition_rag import NutritionRagClient
 
-    return NutritionRagClient(settings.rag.base_url, settings.rag.api_token, catalog)
+    return NutritionRagClient(
+        settings.rag.base_url,
+        settings.rag.api_token,
+        catalog,
+        allow_http=settings.rag_allow_http,
+    )
 
 
 def _meal_graph(settings: Settings):
+    """④ 饮食建议：`AGENTFRIDGE_MEAL_SERVICES` 指向零参可调用的 MealServices 工厂。
+
+    本地实现即 `fridge_agents.orchestration.meal_local:build_meal_services`。
+    """
     if settings.meal_services is None:
         return None
     services = instantiate(settings.meal_services)
     if not isinstance(services, MealServices):
         raise SettingsError("AGENTFRIDGE_MEAL_SERVICES 必须返回 MealServices")
     return build_meal_graph(services).compile()
+
+
+def _meal_retrieval(settings: Settings):
+    """④ 检索依赖判定：开着 ④ 就必须给出判定，否则主图会拒绝编排 meal 路由。
+
+    缺省取 `MealPlanner.retrieval`（依赖式：先取 T01 上下文，再用本轮结果构造
+    检索查询），与 `planning/meal.py` 的既定缺省一致，不由模型猜库存。
+    """
+    if settings.meal_services is None:
+        return None
+    from fridge_agents.planning.meal import MealPlanner
+
+    return MealPlanner.retrieval
+
+
+def _health_handler(settings: Settings) -> PlanningHandler | None:
+    """③ 家庭健康画像：只有 `AGENTFRIDGE_HEALTH_ENABLED=1` 才装配真实模型处理器。
+
+    未开启时返回 None，`health` 工具继续返回 `CONTRACT_NOT_ENABLED`；
+    开启但缺少 `DEEPSEEK_API_KEY` 等配置时在启动阶段失败，不留到首轮空指针。
+    """
+    if not settings.health_enabled:
+        return None
+    from fridge_agents.orchestration.health import build_health_handler
+
+    try:
+        return build_health_handler()
+    except AgentFailure as exc:
+        raise SettingsError(f"③健康画像处理器构造失败：{exc.detail.code}") from exc
+
+
+def _query_handler(settings: Settings) -> Callable[[MainInput], PlanningResult] | None:
+    """普通查询：默认装配；显式写 `AGENTFRIDGE_QUERY_ENABLED=0` 时保持 None。
+
+    模型密钥与 MCP 端点都在启动阶段校验，不留到首轮调用。
+    """
+    if not settings.query_enabled:
+        return None
+    if settings.mcp is None:
+        raise SettingsError("普通查询处理器需要 AGENTFRIDGE_MCP_ENDPOINT（T01 上下文读取）")
+    from fridge_agents.deploy.query import build_query_handler
+    from fridge_agents.orchestration.health import build_chat
+
+    try:
+        return build_query_handler(make_read_context(settings), chat=build_chat())
+    except AgentFailure as exc:
+        raise SettingsError(f"普通查询处理器构造失败：{exc.detail.code}") from exc
 
 
 def _review_adapter(settings: Settings):
@@ -158,6 +273,115 @@ def _night_adapter(settings: Settings) -> tuple:
     return handler, adapter.get("commit"), adapter.get("reconcile")
 
 
+def _night_evidence_provider(settings: Settings):
+    """⑤ 证据批读取入口：本地调度按 `模块:函数` 注入，缺省保持 CONTRACT_NOT_ENABLED。
+
+    证据正文来自 A 的本地调度（PostgreSQL 增量 → NightEvidenceBatch），运行时
+    不自造证据；未注入时如实拒绝，不把未接入写成已接入。
+    """
+    if settings.night_evidence_provider is None:
+
+        def not_configured(_request):
+            raise AgentFailure(
+                "CONTRACT_NOT_ENABLED",
+                "夜间证据批适配器尚未接入（AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER）",
+            )
+
+        return not_configured
+    # 注入的是零参工厂，返回 `(request) -> NightEvidenceBatch` 的可调用对象；
+    # 与 meal_services / review_adapter 的注入口径一致。
+    return instantiate(settings.night_evidence_provider)
+
+
+def _night_model_handler(settings: Settings):
+    """⑤ `AGENTFRIDGE_NIGHT_ENABLED=1`：真实模型提取器接到证据批处理器。"""
+    from fridge_agents.orchestration import night_model
+    from fridge_agents.orchestration.preferences import build_night_handler
+
+    if settings.night_evidence_provider is None:
+        log.warning(
+            "AGENTFRIDGE_NIGHT_ENABLED=1 但未配置 AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER："
+            "证据批读取仍返回 CONTRACT_NOT_ENABLED"
+        )
+    try:
+        extractor = night_model.build_model_extractor(night_model.build_chat())
+    except AgentFailure as exc:
+        raise SettingsError(f"⑤夜间偏好模型构造失败：{exc.detail.code}") from exc
+    return build_night_handler(_night_evidence_provider(settings), model_extractor=extractor)
+
+
+def _night_writeback(settings: Settings) -> tuple:
+    """⑤ T07 写回：只在提案绑定与 MCP 端点齐备时装配，否则保持 None 并告警。"""
+    if not settings.night_enabled:
+        return None, None
+    if not settings.night_commit_ready:
+        log.warning(
+            "AGENTFRIDGE_NIGHT_ENABLED=1 但 AGENTFRIDGE_NIGHT_COMMIT_TARGET 未齐备："
+            "commit_night/reconcile_night 保持 None（夜间只提取，不写回）"
+        )
+        return None, None
+
+    from fridge_agents.orchestration.night_writeback import (
+        NightCommitTarget,
+        build_commit_night,
+        build_reconcile_night,
+    )
+
+    target = NightCommitTarget(
+        result_ref=settings.night_commit_result_ref,
+        expected_proposal_version=settings.night_commit_expected_proposal_version,
+        payload_hash=settings.night_commit_payload_hash,
+    )
+
+    def executor_for(request) -> ToolExecutor:
+        """每批新建执行器：请求号与上下文属于单批，不能跨批复用。"""
+        return ToolExecutor(
+            settings.tool_state_dir,
+            request.request_id,
+            request.context_id,
+            transport=StreamableMCPClient(
+                settings.night_commit_mcp_endpoint,
+                SecretStr(settings.night_commit_mcp_token),
+                protocol_version=settings.night_commit_mcp_protocol_version,
+                timeout=settings.night_commit_mcp_timeout,
+            ),
+            request_id_from_grant=True,
+        )
+
+    commit = build_commit_night(executor_for, target)
+    reconcile = build_reconcile_night(executor_for, target)
+    return commit, reconcile
+
+
+def _night_wiring(settings: Settings) -> tuple:
+    """⑤ 的统一装配：旧整体适配器优先，其次才是显式开关（两者互斥）。"""
+    handler, commit, reconcile = _night_adapter(settings)
+    if handler is not None:
+        return handler, commit, reconcile
+    if not settings.night_enabled:
+        return None, None, None
+    commit, reconcile = _night_writeback(settings)
+    return _night_model_handler(settings), commit, reconcile
+
+
+def _night_dry_run_commit(request, inference):
+    """dry-run：把已提取的推测条数回执出去，不调用 T07。"""
+    from fridge_bridge.runtime import RuntimeResponse
+
+    items = getattr(inference, "suggestions", None) or []
+    return RuntimeResponse(
+        request_id=request.request_id,
+        task_id=request.task_id,
+        invocation_id=request.invocation_id,
+        state="succeeded",
+        reply=f"已提取 {len(items)} 条偏好推测（dry-run：未写回画像）",
+        result_ref=None,
+        review_status="not_required",
+        missing_fields=[],
+        error=None,
+    )
+
+
 def _identity_factory(settings: Settings):
     if settings.identity_factory is None:
         return None
@@ -168,10 +392,7 @@ def _identity_factory(settings: Settings):
 
 
 def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
-    if settings is None:
-        raise SettingsError(
-            "部署入口尚未验收：须先核实平台身份、TLS 和持久化；当前仅支持离线装配测试"
-        )
+    settings = settings or Settings.from_env()
     workspace = Workspace(settings.workspace)
     # 必须在导入 LangChain / Pillow 之后、首次使用之前调用，缓存才会落在工作区。
     workspace.configure_process()
@@ -192,11 +413,26 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
         nutrition_rag=_nutrition_rag(settings, catalog),
     )
 
-    night_handler, commit_night, reconcile_night = _night_adapter(settings)
-    tools = build_orchestration_tools(vision, analysis, night_handler=night_handler)
+    night_handler, commit_night, reconcile_night = _night_wiring(settings)
+    if settings.night_commit_dryrun and commit_night is None:
+        # T07 提案绑定未就绪时只回执提取结果，绝不伪造写回成功。
+        commit_night = _night_dry_run_commit
+    tools = build_orchestration_tools(
+        vision,
+        analysis,
+        health_handler=_health_handler(settings),
+        night_handler=night_handler,
+        # 走 MCP 中转时 T01 的 context_id 由 grant 绑定，不做等值比对。
+        context_from_grant=settings.mcp is not None,
+    )
     runtime = AgentRuntime(
         tools,
-        MainServices(meal_graph=_meal_graph(settings)),
+        MainServices(
+            meal_graph=_meal_graph(settings),
+            retrieval=_meal_retrieval(settings),
+            query_handler=_query_handler(settings),
+            read_context=_read_context_service(settings),
+        ),
         checkpointer=FileCheckpointSaver(Path(settings.checkpoint_dir)),
         reviewer=_review_adapter(settings),
         commit_night=commit_night,
@@ -204,11 +440,19 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
     )
 
     fetcher = MediaFetcher(settings.media)
+    grants = None
+    if settings.media_grant_url is not None:
+        # 逐事件媒体授权由后端签发；未配置时只认静态登记表里的 media。
+        from fridge_agents.deploy.media_grants import BackendMediaGrants
+
+        grants = BackendMediaGrants(settings.media_grant_url, settings.media_service_token)
     authorize = build_authorizer(
         build_registry(settings),
         fetcher,
         settings.identity_field,
         identity_factory=_identity_factory(settings),
+        default_identity=settings.default_identity,
+        grants=grants,
     )
     log.info(
         "AgentArts 运行时已装配：workspace=%s model=%s enabled=%s 工具=%s",

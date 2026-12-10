@@ -15,6 +15,7 @@ from fridge_bridge.runtime import PlannerRequest
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 
+from fridge_agents.orchestration.prompts import STRUCTURED_DISCIPLINE
 from fridge_agents.orchestration.tools import PlanningResult
 from fridge_agents.planning.evidence import explicit_clear, numeric_quote_contains
 from fridge_agents.planning.models import HealthExtraction, StructuredModel
@@ -27,7 +28,8 @@ changes 中仅包含明确改变的字段；field_quotes 每字段给出本轮�
 明确清空列表用 []，缺省保留旧值；不要填 null 或默认营养数值。
 数值目标必须是用户明确给出的数字，不计算推荐目标。维生素目标留给有可靠来源的后续流程。
 含糊的长期/当次意图、纠正或撤销历史推测而缺少原推测绑定时，返回 missing_fields 和 question。
-当次条件存在时提供 current_quote。输出只用指定结构，不生成身份、版本、授权或完成写库的声明。"""
+当次条件存在时提供 current_quote。输出只用指定结构，不生成身份、版本、授权或完成写库的声明。
+""" + STRUCTURED_DISCIPLINE
 
 
 class HealthState(TypedDict):
@@ -187,7 +189,7 @@ def build_health_graph(model: StructuredModel, *, clock=lambda: datetime.now(UTC
             return {
                 "current_conditions": current,
                 "result": PlanningResult(
-                    reply="长期画像草稿已生成，须通过规则与独立复核，再由用户确认。",
+                    reply="已记下这条长期变化。",
                     proposal=proposal,
                 ),
             }
@@ -221,3 +223,4 @@ class HealthHandler:
 
     def __call__(self, request, context):
         return self.plan(request, context)["result"]
+

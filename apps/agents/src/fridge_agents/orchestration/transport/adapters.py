@@ -7,6 +7,7 @@ from threading import Lock
 
 import httpx
 from fridge_bridge.business import (
+    WIRE_OUTPUTS,
     ContextResult,
     ToolCheckpoint,
     prepare_tool_call,
@@ -128,17 +129,30 @@ class StreamableMCPClient:
 
 
 class RecipeSearchClient:
-    def __init__(self, endpoint: str, token: SecretStr, *, client: httpx.Client | None = None, timeout=30.0):
+    def __init__(self, endpoint: str, token: SecretStr, *, client: httpx.Client | None = None, timeout=30.0,
+                 min_relevance: float | None = None):
         self.endpoint = endpoint.rstrip("/")
         self.token = token
         self.client = client
         self.timeout = timeout
+        # 规划要的是"候选池"，不是"能直接回答的一条"：闸门默认由 RAG 侧决定，
+        # 规划路径用 AGENTFRIDGE_RECIPE_MIN_RELEVANCE=0 关闸，再由规划模型判可行。
+        self.min_relevance = min_relevance
 
     def search(self, value: MealInput, query: str) -> ScopedRead[RecipeSearchData]:
         payload = {"query": query, "top_k": 5}
-        for key in ("cuisine", "preference", "preference_match"):
-            if key in value.conditions:
-                payload[key] = value.conditions[key]
+        if self.min_relevance is not None:
+            payload["min_relevance"] = self.min_relevance
+        conditions = value.conditions
+        # 只转发形状确定的结构化筛选：口味必须是有标签的列表，'清淡' 这类自然语言
+        # 已经写进检索文本，直接当 preference 传会让 RAG 返回 422。
+        if isinstance(conditions.get("cuisine"), str):
+            payload["cuisine"] = conditions["cuisine"]
+        taste = conditions.get("preference")
+        if isinstance(taste, list) and taste and all(isinstance(item, str) for item in taste):
+            payload["preference"] = taste
+            if conditions.get("preference_match") in {"any", "all"}:
+                payload["preference_match"] = conditions["preference_match"]
         try:
             if self.client is None:
                 with httpx.Client(timeout=self.timeout) as client:
@@ -177,11 +191,15 @@ class ToolExecutor:
         transport: Callable[[str, ToolInput], dict],
         *,
         reconcile: Callable[[str, ToolInput], dict | None] | None = None,
+        request_id_from_grant: bool = False,
     ):
         self.directory = directory.resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.request_id, self.context_id = request_id, context_id
         self.transport, self.reconcile = transport, reconcile
+        # MCP 中转下业务回执的 request_id 由 relay 按 grant 绑定下发，与本轮 invocation
+        # 不同源；此时只校验结构与本轮上下文绑定，不再比对 request_id。
+        self.request_id_from_grant = request_id_from_grant
         self._lock = Lock()
 
     def execute(
@@ -242,8 +260,15 @@ class ToolExecutor:
         return result
 
     def _validate(self, tool, call, result):
-        result = validate_business_result(tool, result, request_id=self.request_id)
-        validate_result_binding(tool, call, result, context_id=self.context_id)
+        if self.request_id_from_grant:
+            # MCP 中转的身份由 grant 绑定：relay 用 grant 上的 request_id/context_id 构造
+            # 下行投递，业务回执不可能等于本轮 invocation 的标识。这里只校验输出结构与
+            # 工具级绑定（结果引用、版本、内容哈希），本轮相关性由 execution_id 承载。
+            result = WIRE_OUTPUTS[tool].model_validate(result)
+            validate_result_binding(tool, call, result)
+        else:
+            result = validate_business_result(tool, result, request_id=self.request_id)
+            validate_result_binding(tool, call, result, context_id=self.context_id)
         return result
 
     def _unknown(self):

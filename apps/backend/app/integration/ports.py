@@ -20,7 +20,13 @@ from app.core.errors import AppError
 
 
 class CloudRuntimePort(Protocol):
-    async def plan(self, request: PlannerRequest) -> EntryResponse: ...
+    async def plan(
+        self,
+        request: PlannerRequest,
+        *,
+        household_id: str | None = None,
+        input_version: int | None = None,
+    ) -> EntryResponse: ...
     async def review(self, request: ReviewerRequest) -> RuntimeResponse: ...
     async def night(self, request: NightRequest) -> RuntimeResponse: ...
 
@@ -60,7 +66,13 @@ def unavailable():
 
 
 class DisabledCloudRuntime:
-    async def plan(self, request: PlannerRequest) -> EntryResponse:
+    async def plan(
+        self,
+        request: PlannerRequest,
+        *,
+        household_id: str | None = None,
+        input_version: int | None = None,
+    ) -> EntryResponse:
         raise unavailable()
 
     async def review(self, request: ReviewerRequest) -> RuntimeResponse:

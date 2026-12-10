@@ -5,6 +5,7 @@
     "files": "one cropped object image matched by frame_id",
     "metadata": "EdgeEventMetadata JSON",
     "method": "POST",
+    "observed_event_version": "optional integer, default 0; initial ingest must be 0",
     "path": "/api/v1/food-events",
     "source": "optional crop provenance JSON"
   },
