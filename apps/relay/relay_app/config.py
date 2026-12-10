@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     execution_seconds: int = Field(default=20, ge=2, le=120)
     reply_seconds: int = Field(default=25, ge=3, le=180)
     offline_seconds: int = Field(default=45, ge=1, le=300)
+    # 新注册 grant 的最长有效期；默认 5 分钟，部署可放宽到 7 天。
+    grant_ttl_max_seconds: int = Field(default=300, ge=60, le=604800)
     reconcile_seconds: int = Field(default=86400, ge=60, le=604800)
     queue_limit: int = Field(default=20, ge=1, le=100)
     poll_seconds: float = Field(default=0.25, ge=0.01, le=1)

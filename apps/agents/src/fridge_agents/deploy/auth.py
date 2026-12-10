@@ -1,7 +1,7 @@
 """平台身份与业务授权：只校验、不放行；拒绝必须显式失败。
 
 `authorize(Invocation, RequestContext) -> Invocation` 是 SDK 入口的必填回调
-（见 orchestration/transport/agentarts.py）。本模块不实现"测试放行"分支。
+（见 orchestration/agentarts.py）。本模块不实现"测试放行"分支。
 """
 
 import json
@@ -29,11 +29,15 @@ class MediaGrant:
 
 @dataclass(frozen=True)
 class Authorization:
-    """一条登记：调用方可用的入口、作用域与图片授权。"""
+    """一条登记：调用方可用的入口、作用域与图片授权。
+
+    `context_id` 为 None 表示"平台已验证身份、上下文由本次调用自带"：真实业务每轮
+    都新建 context，静态登记的固定 context 只适用于手工联调。
+    """
 
     identity: str
     household_id: str
-    context_id: str
+    context_id: str | None
     entries: frozenset[str]
     task_id: str | None = None
     media: Mapping[str, MediaGrant] = field(default_factory=dict)
@@ -41,6 +45,12 @@ class Authorization:
 
 class AuthorizationRegistry(Protocol):
     def lookup(self, identity: str) -> Authorization | None: ...
+
+
+class MediaGrantSource(Protocol):
+    """按 `media_ref` 返回逐事件媒体授权；未登记时返回 None。"""
+
+    def __call__(self, media_ref: str) -> MediaGrant | None: ...
 
 
 class StaticAuthorizationRegistry:
@@ -72,7 +82,7 @@ def _record(identity: str, raw: Mapping) -> Authorization:
     return Authorization(
         identity=identity,
         household_id=str(raw["household_id"]),
-        context_id=str(raw["context_id"]),
+        context_id=str(raw["context_id"]) if raw.get("context_id") else None,
         entries=entries,
         task_id=str(raw["task_id"]) if raw.get("task_id") else None,
         media=media,
@@ -89,8 +99,12 @@ def parse_dev_registry(text: str) -> Mapping[str, Mapping]:
     return data
 
 
-def extract_identity(context, field: str) -> str:
-    """只读提取平台身份。字段名为配置项：写死字段会在平台改名时静默放行匿名调用。"""
+def extract_identity(context, field: str, default: str | None = None) -> str:
+    """只读提取平台身份；没有任何可识别身份时才失败。
+
+    `default` 用于"平台已完成 IAM 认证、但未附带终端用户头"的调用：
+    单家庭 MVP 下归到固定身份，比拒绝服务更符合当前约定。
+    """
     for source in _candidates(context):
         try:
             value = source[field]
@@ -101,9 +115,11 @@ def extract_identity(context, field: str) -> str:
     direct = getattr(context, field, None)
     if isinstance(direct, str) and direct.strip():
         return direct.strip()
+    if default and default.strip():
+        return default.strip()
     raise AgentFailure(
         "PLATFORM_IDENTITY_MISSING",
-        f"平台上下文缺少身份字段 {field}；未核对 SDK 字段前不得上线",
+        f"平台上下文缺少身份字段 {field}，且未配置 AGENTFRIDGE_DEFAULT_IDENTITY",
     )
 
 
@@ -157,7 +173,7 @@ def _check_scope(payload, record: Authorization, *, entry: str) -> None:
     household_id, context_id = _scope_of(payload, entry=entry)
     if household_id != record.household_id:
         raise AgentFailure("SCOPE_MISMATCH", "家庭作用域与本次授权不一致")
-    if context_id != record.context_id:
+    if record.context_id is not None and context_id != record.context_id:
         raise AgentFailure("CONTEXT_MISMATCH", "授权上下文与本次调用不一致")
     if (
         record.task_id is not None
@@ -167,7 +183,10 @@ def _check_scope(payload, record: Authorization, *, entry: str) -> None:
 
 
 def _authorize_device(
-    invocation: Invocation, record: Authorization, fetcher: MediaFetcher
+    invocation: Invocation,
+    record: Authorization,
+    fetcher: MediaFetcher,
+    grants: "MediaGrantSource | None" = None,
 ) -> Invocation:
     payload = dict(invocation.input)
     request = payload.get("request")
@@ -180,7 +199,10 @@ def _authorize_device(
     if not isinstance(frame, Mapping):
         raise AgentFailure("INVOCATION_INVALID", "R01 的 images[0] 必须是对象")
     media_ref, digest = frame.get("media_ref"), frame.get("sha256")
+    # 静态登记优先；逐事件媒体由 grants 向后端取授权，两者都不命中即拒绝。
     grant = record.media.get(str(media_ref))
+    if grant is None and grants is not None:
+        grant = grants(str(media_ref))
     if grant is None:
         raise AgentFailure("MEDIA_NOT_AUTHORIZED", "该图片不在本次授权范围内")
     if grant.sha256 != str(digest).lower():
@@ -230,9 +252,7 @@ def _authorize_resume(
     return invocation
 
 
-_VALIDATORS: dict[
-    str, Callable[[Invocation, Authorization, MediaFetcher], Invocation]
-] = {
+_VALIDATORS: dict[str, Callable[..., Invocation]] = {
     "R01": _authorize_device,
     "R02": _authorize_scope,
     "review": _authorize_scope,
@@ -247,6 +267,8 @@ def build_authorizer(
     identity_field: str,
     *,
     identity_factory: Callable[[object], str] | None = None,
+    default_identity: str | None = None,
+    grants: "MediaGrantSource | None" = None,
 ) -> Callable[[Invocation, object], Invocation]:
     """返回 SDK 入口用的 authorize；任何未登记或越权调用都抛 AgentFailure。"""
 
@@ -255,16 +277,16 @@ def build_authorizer(
         identity = (
             identity_factory(context)
             if identity_factory is not None
-            else extract_identity(context, identity_field)
+            else extract_identity(context, identity_field, default_identity)
         )
         record = registry.lookup(identity)
         if record is None:
             raise AgentFailure(AUTHORIZATION_DENIED, "调用方未登记或授权已撤销")
         validator = _VALIDATORS.get(invocation.entry)
         if validator is None or invocation.entry not in record.entries:
-            raise AgentFailure(
-                "ENTRY_NOT_ALLOWED", f"该身份无权调用入口 {invocation.entry}"
-            )
+            raise AgentFailure("ENTRY_NOT_ALLOWED", f"该身份无权调用入口 {invocation.entry}")
+        if invocation.entry == "R01":
+            return validator(invocation, record, fetcher, grants)
         return validator(invocation, record, fetcher)
 
     return authorize

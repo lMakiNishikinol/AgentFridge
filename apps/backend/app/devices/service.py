@@ -1,107 +1,42 @@
-"""Authenticate the device and commit the source, crop, receipt and job together."""
+"""设备凭据认证、设备事件读取与人工补录。"""
 
-import json
 from decimal import Decimal
-from hashlib import sha256
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 
 from app.core.errors import AppError
 from app.core.mutations import audit, mutate, require_version
 from app.core.security import new_id, token_digest, utcnow
-from app.devices.contracts import EdgeEventMetadata, EventAccepted, EventResolution, FoodEvent
+from app.devices.contracts import (
+    DeviceBinding,
+    EventResolution,
+    FoodEvent,
+)
 from app.devices.models import EdgeDevice, ReceivedEdgeEvent
 from app.inventory.models import FoodLot, InventoryAdjustment
 from app.jobs.models import Job
-from app.sessions.models import Household
+from app.media.models import EdgeEventMedia
 
 EDGE_JOB_KIND = "edge_initial"
 MAX_LOT_QUANTITY = Decimal("99999999999999.9999")
 
 
-def receive_edge_event(
-    sessions,
-    *,
-    token: str,
-    key: str,
-    request_id: str,
-    metadata: EdgeEventMetadata,
-    source: dict | None,
-    crop: bytes,
-) -> EventAccepted:
-    manifest = metadata.model_dump(mode="json")
-    canonical = json.dumps([manifest, source], sort_keys=True, separators=(",", ":"))
-    # The manifest's digest already binds the validated crop bytes.
-    digest = sha256(canonical.encode()).hexdigest()
-    credential = token_digest(token)
-    with sessions.begin() as db:
-        db.connection(execution_options={"isolation_level": "READ COMMITTED"})
-        household_id = db.scalar(
-            select(EdgeDevice.household_id).where(EdgeDevice.token_digest == credential)
-        )
-        if household_id is None:
-            raise AppError(403, "FORBIDDEN", "设备凭据无效或已撤销")
-        db.get(Household, household_id, with_for_update=True)
-        device = db.scalar(
-            select(EdgeDevice)
-            .where(EdgeDevice.token_digest == credential, EdgeDevice.household_id == household_id)
-            .with_for_update()
-        )
-        if device is None:
-            raise AppError(403, "FORBIDDEN", "设备凭据无效或已撤销")
-        previous = db.scalars(
-            select(ReceivedEdgeEvent).where(
-                ReceivedEdgeEvent.household_id == household_id,
-                or_(
-                    ReceivedEdgeEvent.event_id == metadata.event_id,
-                    (ReceivedEdgeEvent.device_id == device.id)
-                    & (ReceivedEdgeEvent.idempotency_key == key),
-                ),
+def authenticate_device(sessions, token: str) -> DeviceBinding:
+    """把设备 Bearer 凭据换成可信绑定；设备事件 JSON 永远不能自带身份。"""
+    with sessions() as db:
+        row = db.execute(
+            select(EdgeDevice.id, EdgeDevice.household_id).where(
+                EdgeDevice.token_digest == token_digest(token)
             )
-        ).all()
-        if previous:
-            row = previous[0]
-            if (
-                len(previous) != 1
-                or row.device_id != device.id
-                or row.idempotency_key != key
-                or row.payload_hash != digest
-            ):
-                raise AppError(409, "IDEMPOTENCY_CONFLICT", "设备事件或幂等键对应了不同内容")
-            return EventAccepted(
-                event_id=row.event_id, event_version=0, task_id=row.task_id, state="queued"
-            )
-        event_id = new_id("edge")
-        task_id = new_id("task")
-        db.add(
-            Job(
-                id=task_id,
-                household_id=device.household_id,
-                request_id=request_id,
-                kind=EDGE_JOB_KIND,
-                dedupe_key=f"{EDGE_JOB_KIND}:{event_id}",
-                state="queued",
-                payload_ref=event_id,
-            )
-        )
-        db.flush()
-        db.add(
-            ReceivedEdgeEvent(
-                id=event_id,
-                task_id=task_id,
-                device_id=device.id,
-                household_id=device.household_id,
-                event_id=metadata.event_id,
-                idempotency_key=key,
-                payload_hash=digest,
-                manifest=manifest,
-                source=source,
-                crop=crop,
-            )
-        )
-        return EventAccepted(
-            event_id=metadata.event_id, event_version=0, task_id=task_id, state="queued"
-        )
+        ).one_or_none()
+    if row is None:
+        raise AppError(403, "FORBIDDEN", "设备凭据无效或已撤销")
+    return DeviceBinding(device_id=row.id, household_id=row.household_id)
+
+
+def edge_media_ref(db, receipt_id: str) -> str | None:
+    """已签发的媒体记录 id；历史回执没有媒体记录时由调用方退回回执 id。"""
+    return db.scalar(select(EdgeEventMedia.id).where(EdgeEventMedia.receipt_id == receipt_id))
 
 
 def _find_event(db, household_id: str, event_id: str) -> ReceivedEdgeEvent:
@@ -116,11 +51,17 @@ def _find_event(db, household_id: str, event_id: str) -> ReceivedEdgeEvent:
     return event
 
 
-def event_detail(event, job) -> FoodEvent:
+def event_detail(event, job, media_ref: str | None = None) -> FoodEvent:
     frame = event.manifest["frames"][0]
-    image = {"frame_id": frame["frame_id"], "media_ref": event.id, "sha256": frame["sha256"]}
+    image = {
+        "frame_id": frame["frame_id"],
+        "media_ref": media_ref or event.id,
+        "sha256": frame["sha256"],
+    }
     if event.resolution is not None:
-        return FoodEvent(**event.resolution, images=[image])
+        return FoodEvent(
+            **{**event.resolution, "event_version": event.event_version}, images=[image]
+        )
     state = {"queued": "queued", "running": "recognizing"}.get(job.state, "waiting_user")
     model = event.processing_result or {}
     observation = (model.get("vision_result") or {}).get("response") or {}
@@ -153,7 +94,7 @@ def event_detail(event, job) -> FoodEvent:
     ]
     return FoodEvent(
         event_id=event.event_id,
-        event_version=0,
+        event_version=event.event_version,
         state=state,
         direction=event.manifest["direction"],
         items=items,
@@ -167,7 +108,7 @@ def event_detail(event, job) -> FoodEvent:
 def get_event(sessions, household_id: str, event_id: str) -> FoodEvent:
     with sessions() as db:
         event = _find_event(db, household_id, event_id)
-        return event_detail(event, db.get(Job, event.task_id))
+        return event_detail(event, db.get(Job, event.task_id), edge_media_ref(db, event.id))
 
 
 def resolve_event(sessions, principal, event_id: str, body: EventResolution, key: str):
@@ -187,7 +128,8 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
             raise AppError(409, "VERSION_CONFLICT", "多件食品须通过整份清单确认库存")
         if event.resolution or job.state not in {"waiting_user", "failed"}:
             raise AppError(409, "VERSION_CONFLICT", "设备事件尚在识别或已确认")
-        before_event = event_detail(event, job).model_dump(mode="json")
+        media_ref = edge_media_ref(db, event.id)
+        before_event = event_detail(event, job, media_ref).model_dump(mode="json")
         before_error = job.error
         if item.lot_id is None:
             if body.direction == "out":
@@ -237,9 +179,11 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
                 created_at=utcnow(),
             )
         )
+        # 版本写回：人工补录把事件推进到下一版本，迟到的识图结果因此对不上版本。
+        event.event_version += 1
         event.resolution = {
             "event_id": event.event_id,
-            "event_version": 1,
+            "event_version": event.event_version,
             "state": "resolved",
             "direction": body.direction,
             "items": [{**item.model_dump(mode="json"), "lot_id": lot.id}],
@@ -257,7 +201,7 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
             "review_status": "not_required",
             "missing_fields": [],
         }
-        result = event_detail(event, job).model_dump(mode="json")
+        result = event_detail(event, job, media_ref).model_dump(mode="json")
         audit(
             db,
             principal,

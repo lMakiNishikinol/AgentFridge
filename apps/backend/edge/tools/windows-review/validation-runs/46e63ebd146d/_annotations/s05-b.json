@@ -1,0 +1,21 @@
+{
+  "clip_id": "s05-b",
+  "video_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "revision": 1,
+  "actions": [
+    {
+      "action_id": "action-001",
+      "kind": "nonfood",
+      "direction": "in",
+      "start_s": 2,
+      "end_s": 5,
+      "label": "空杯"
+    }
+  ],
+  "runs": {
+    "phone/other-video": {
+      "matches": {},
+      "missed": []
+    }
+  }
+}

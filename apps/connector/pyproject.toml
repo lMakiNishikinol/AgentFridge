@@ -1,0 +1,32 @@
+[project]
+name = "agentfridge-connector"
+version = "0.1.0"
+description = "本地 connector：主动向公网 relay 领取命令，按固定分派表执行本地 T 工具并回传回执"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "agentfridge-bridge-contracts",
+  "httpx>=0.28,<1",
+  "pydantic>=2.11,<3",
+  "pydantic-settings>=2.8,<3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10", "ruff>=0.11,<1"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+agentfridge-bridge-contracts = { path = "../../packages/bridge-contracts", editable = true }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.core.errors import AppError
 from app.core.security import new_id
 from app.devices.models import ReceivedEdgeEvent
-from app.media.models import LotPhoto
+from app.media.models import EdgeEventMedia, LotPhoto
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MEDIA_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
@@ -42,6 +42,7 @@ def verify_photo(body, claimed_type):
     except (
         OSError,
         ValueError,
+        SyntaxError,
         UnidentifiedImageError,
         Image.DecompressionBombWarning,
         Image.DecompressionBombError,
@@ -89,10 +90,24 @@ def photo_urls(db, household_id, lot_ids):
 
 def read_photo(session_factory, settings, household_id, photo_id):
     with session_factory() as db:
+        media = db.scalar(
+            select(EdgeEventMedia).where(
+                EdgeEventMedia.id == photo_id, EdgeEventMedia.household_id == household_id
+            )
+        )
+        if media is not None:
+            # 媒体记录只存引用与摘要，字节唯一副本在设备事件回执里。
+            event = db.get(ReceivedEdgeEvent, media.receipt_id)
+            if event is None or event.household_id != household_id:
+                raise AppError(404, "NOT_FOUND", "资源不存在")
+            return event.crop, media.media_type
         if photo_id.startswith("edge_"):
-            event = db.scalar(select(ReceivedEdgeEvent).where(
-                ReceivedEdgeEvent.id == photo_id, ReceivedEdgeEvent.household_id == household_id,
-            ))
+            event = db.scalar(
+                select(ReceivedEdgeEvent).where(
+                    ReceivedEdgeEvent.id == photo_id,
+                    ReceivedEdgeEvent.household_id == household_id,
+                )
+            )
             if event is not None:
                 return event.crop, event.manifest["frames"][0]["media_type"]
             raise AppError(404, "NOT_FOUND", "资源不存在")

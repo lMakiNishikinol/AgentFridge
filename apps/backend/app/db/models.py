@@ -1,6 +1,8 @@
 """Explicit metadata registry used by Alembic; never calls create_all on startup."""
 
-# Bridge storage is a draft without approved migrations; keep it out of this registry.
+# 桥接下行通道已建表的四张表由 revision 20261209_pg_0006 承载；授权注册、回执与 outbox
+# （bridge_contexts／bridge_grant_bindings／tool_execution_receipts 等）仍是未批准草案，
+# 继续留在本注册表之外，避免 Alembic 与真实库结构漂移。
 
 from sqlalchemy import MetaData
 
@@ -16,13 +18,20 @@ from app.analysis_data.models import (
     AnalysisResult,
     AnalysisSourceVersion,
 )
-from app.chat.models import Conversation, Message
+from app.bridge.models import (
+    BridgeProfileCommit,
+    BridgeProposal,
+    BridgeProposalReview,
+    ToolOperation,
+)
+from app.chat.models import ChatRound, Conversation, Message
 from app.db.base import Base
 from app.db.operations import AuditEntry, Operation
-from app.devices.models import EdgeDevice, ReceivedEdgeEvent
+from app.devices.models import EdgeDevice, ReceivedEdgeEvent, ReceivedEdgeFrame
 from app.inventory.models import FoodLot, InventoryAdjustment
-from app.jobs.models import Job
-from app.media.models import LotPhoto
+from app.jobs.models import Job, JobInvocation
+from app.media.models import EdgeEventMedia, LotPhoto
+from app.model_settings.models import ModelSettings
 from app.night_learning.models import (
     MealOccasion,
     NightEvidenceRevision,
@@ -54,21 +63,30 @@ __all__ = [
     "NightLearningOperation",
     "NightLearningState",
     "NightPlanningContext",
+    "ChatRound",
     "InventoryAdjustment",
     "FoodLot",
     "EdgeDevice",
     "ReceivedEdgeEvent",
+    "ReceivedEdgeFrame",
+    "EdgeEventMedia",
     "Household",
     "Job",
+    "JobInvocation",
     "LoginBucket",
     "User",
     "UserSession",
     "AuditEntry",
     "Operation",
     "LotPhoto",
+    "ModelSettings",
     "HouseholdProfile",
     "Intake",
     "RecipeHistory",
+    "ToolOperation",
+    "BridgeProposal",
+    "BridgeProposalReview",
+    "BridgeProfileCommit",
 ]
 
 

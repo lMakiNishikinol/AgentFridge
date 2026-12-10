@@ -18,16 +18,21 @@ class MediaPolicy:
     allowed_hosts: tuple[str, ...]
     max_bytes: int = 5 * 1024 * 1024
     timeout: float = 30.0
+    # 云上运行时要取本机 nginx 暴露的裁剪图，demo 部署没有 TLS；摘要仍逐字节校验。
+    allow_http: bool = False
+    # 下载时附带的固定请求头（例如服务令牌），不进入日志。
+    headers: tuple[tuple[str, str], ...] = ()
 
 
-def checked_host(url: str, allowed: tuple[str, ...]) -> str:
-    """拒绝非 https、含凭据或不在白名单的地址，避免把签名 URL 送到任意主机。"""
+def checked_host(url: str, allowed: tuple[str, ...], *, allow_http: bool = False) -> str:
+    """拒绝不允许的协议、含凭据或不在白名单的地址，避免把签名 URL 送到任意主机。"""
     try:
         parsed = httpx.URL(url)
     except (httpx.InvalidURL, TypeError) as exc:
         raise AgentFailure("MEDIA_REF_INVALID", "媒体地址无效") from exc
-    if parsed.scheme != "https" or not parsed.host or parsed.userinfo:
-        raise AgentFailure("MEDIA_REF_INVALID", "媒体地址必须是 https 且不含凭据")
+    allowed_schemes = ("https", "http") if allow_http else ("https",)
+    if parsed.scheme not in allowed_schemes or not parsed.host or parsed.userinfo:
+        raise AgentFailure("MEDIA_REF_INVALID", "媒体地址协议或凭据不受支持")
     host = parsed.host.lower()
     if not any(host == item or host.endswith("." + item) for item in allowed if item):
         raise AgentFailure("MEDIA_HOST_DENIED", "媒体域名不在白名单内")
@@ -49,7 +54,7 @@ class MediaFetcher:
         target = self.policy.directory / f"{digest}.jpg"
         if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == digest:
             return target
-        checked_host(url, self.policy.allowed_hosts)
+        checked_host(url, self.policy.allowed_hosts, allow_http=self.policy.allow_http)
         data = self._download(url)
         if hashlib.sha256(data).hexdigest() != digest:
             raise AgentFailure("MEDIA_DIGEST_MISMATCH", f"媒体 {media_ref} 内容与声明摘要不符")
@@ -69,7 +74,9 @@ class MediaFetcher:
     def _download(self, url: str) -> bytes:
         client = self._client or httpx.Client(follow_redirects=False)
         try:
-            with client.stream("GET", url, timeout=self.policy.timeout) as response:
+            with client.stream(
+                "GET", url, timeout=self.policy.timeout, headers=dict(self.policy.headers)
+            ) as response:
                 if response.status_code >= 400:
                     raise AgentFailure(
                         "MEDIA_FETCH_FAILED", f"媒体下载返回 HTTP {response.status_code}"

@@ -56,12 +56,21 @@ class EdgeEventReceiver(Protocol):
         metadata: EdgeEventMetadata,
         files: Sequence[FrameUpload],
         idempotency_key: str,
+        observed_event_version: int = 0,
+        request_id: str = "",
+        source: dict | None = None,
     ) -> EventAccepted:
-        """Future atomic event/media-reference/job persistence; ACK only after commit."""
+        """Atomically persist event, frame reference, media record and job; ACK after commit.
+
+        真实实现在 ``app.integration.edge_events.PostgresEdgeEventReceiver``，由
+        ``create_app`` 装配到 ``app.state.edge_events``。
+        """
         ...
 
 
 class DisabledEdgeEventReceiver:
+    """未接线环境的显式占位；应用装配不使用它，只用于断言“未接线即失败”。"""
+
     def receive(
         self,
         *,
@@ -69,5 +78,8 @@ class DisabledEdgeEventReceiver:
         metadata: EdgeEventMetadata,
         files: Sequence[FrameUpload],
         idempotency_key: str,
+        observed_event_version: int = 0,
+        request_id: str = "",
+        source: dict | None = None,
     ) -> EventAccepted:
-        raise AppError(503, "UPSTREAM_UNAVAILABLE", "设备事件接收仅预留接口，尚未启用")
+        raise AppError(503, "UPSTREAM_UNAVAILABLE", "设备事件接收未接线，拒绝假装已受理")

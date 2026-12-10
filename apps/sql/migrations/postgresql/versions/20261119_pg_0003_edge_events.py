@@ -37,8 +37,9 @@ def upgrade():
         sa.Column("resolution", sa.JSON()),
         sa.Column("received_at", timestamp, nullable=False),
         sa.UniqueConstraint("household_id", "event_id"),
-        sa.UniqueConstraint("device_id", "idempotency_key",
-                            name="uq_received_edge_events_device_key"),
+        sa.UniqueConstraint(
+            "device_id", "idempotency_key", name="uq_received_edge_events_device_key"
+        ),
     )
     op.create_index(
         "ix_received_edge_events_household_id", "received_edge_events", ["household_id"]

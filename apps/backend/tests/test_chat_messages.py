@@ -1,0 +1,316 @@
+"""用户发消息 → 云端 R02 编排 → 落库并回包。
+
+全部用假 CloudRuntimePort 注入，禁止任何真实网络：云端调用次数、入参与终态都由
+替身给出，落库结果直接查库断言。未启用分支刻意不覆盖依赖，用于验证真实装配的
+``DisabledCloudRuntime`` 会按既有口径返回 503 而不是伪造成功回复。
+"""
+
+import pytest
+from fridge_bridge.runtime import EntryResponse, PlannerRequest
+from sqlalchemy import select
+
+from app.chat.models import Conversation, Message
+from app.core.errors import AppError
+from app.integration.ports import DisabledCloudRuntime
+from app.jobs.dependencies import get_cloud_runtime
+from app.sessions.models import Household
+from tests.test_food_workspace import headers
+
+pytestmark = pytest.mark.postgres
+
+URL = "/api/v1/chat/conversations/main/a3f18c02/messages"
+
+
+class FakeRuntime:
+    """云端替身：记录入参，按预设终态回答，或抛出指定 AppError。"""
+
+    def __init__(
+        self,
+        *,
+        state="succeeded",
+        reply="今晚吃番茄炒蛋",
+        missing=(),
+        result_ref=None,
+        error=None,
+    ):
+        self.state = state
+        self.reply = reply
+        self.missing = list(missing)
+        self.result_ref = result_ref
+        self.error = error
+        self.calls: list[tuple[PlannerRequest, str | None, int | None]] = []
+
+    async def plan(
+        self,
+        request: PlannerRequest,
+        *,
+        household_id: str | None = None,
+        input_version: int | None = None,
+    ) -> EntryResponse:
+        self.calls.append((request, household_id, input_version))
+        if self.error is not None:
+            raise self.error
+        return EntryResponse(
+            request_id=request.request_id,
+            task_id=request.task_id,
+            invocation_id=request.invocation_id,
+            state=self.state,
+            reply=self.reply,
+            result_ref=self.result_ref,
+            review_status="not_required",
+            missing_fields=self.missing,
+            error=None,
+            domain="main",
+            stage="planned",
+        )
+
+
+def use_runtime(client, runtime):
+    client.app.dependency_overrides[get_cloud_runtime] = lambda: runtime
+
+
+@pytest.fixture
+def conversations(database, identities):
+    with database.begin() as db:
+        db.add_all(
+            [
+                Conversation(
+                    id="thread_a",
+                    household_id=identities["first"],
+                    agent="main",
+                    route_id="a3f18c02",
+                    title="晚餐规划",
+                ),
+                Conversation(
+                    id="thread_other",
+                    household_id=identities["second"],
+                    agent="main",
+                    route_id="a3f18c02",
+                    title="其他家庭隐私",
+                ),
+            ]
+        )
+        db.flush()
+        db.add_all(
+            [
+                Message(
+                    id="msg_z",
+                    conversation_id="thread_a",
+                    sequence=0,
+                    role="user",
+                    content="第一条",
+                ),
+                Message(
+                    id="msg_a",
+                    conversation_id="thread_a",
+                    sequence=1,
+                    role="assistant",
+                    content="第二条",
+                ),
+            ]
+        )
+
+
+def stored(database):
+    with database() as db:
+        return [
+            (row.sequence, row.role, row.content, row.task_id)
+            for row in db.scalars(
+                select(Message)
+                .where(Message.conversation_id == "thread_a")
+                .order_by(Message.sequence)
+            )
+        ]
+
+
+def conversation_state(database):
+    with database() as db:
+        row = db.get(Conversation, "thread_a")
+        return row.version, row.last_task_id, row.updated_at
+
+
+def household_input_version(database, household_id):
+    with database() as db:
+        return db.scalar(select(Household.input_version).where(Household.id == household_id))
+
+
+def test_first_message_creates_the_conversation(logged_in, database, identities):
+    """新路由的第一条消息建会话：前端不需要先调一个不存在的建会话接口。"""
+    client, session = logged_in
+    use_runtime(client, FakeRuntime())
+
+    response = client.post(
+        "/api/v1/chat/conversations/main/bb12cd34/messages",
+        json={"text": "冰箱里有什么"},
+        headers=headers(session, "msg_new"),
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["reply"] == "今晚吃番茄炒蛋"
+    with database() as db:
+        row = db.scalar(
+            select(Conversation).where(
+                Conversation.household_id == identities["first"],
+                Conversation.route_id == "bb12cd34",
+            )
+        )
+        assert row is not None
+        assert row.title == "冰箱里有什么"
+
+
+def test_succeeded_round_persists_reply_and_advances_conversation(
+    logged_in, conversations, database, identities
+):
+    client, session = logged_in
+    before = conversation_state(database)
+    runtime = FakeRuntime(result_ref="prop_1")
+    use_runtime(client, runtime)
+
+    response = client.post(URL, json={"text": "  今晚吃什么  "}, headers=headers(session, "msg_ok"))
+
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["state"] == "succeeded"
+    assert data["reply"] == "今晚吃番茄炒蛋"
+    assert data["missing_fields"] == []
+    # 提案载体原样透传云端结果对象，不做字段改写
+    assert data["proposal"]["result_ref"] == "prop_1"
+    assert [item["role"] for item in data["messages"]] == ["user", "assistant"]
+    assert data["messages"][0]["content"] == "今晚吃什么"
+    assert data["messages"][1]["content"] == "今晚吃番茄炒蛋"
+    # 本轮输入版本取家庭真实列（新家庭为 0），提交后由家庭写事务推进到 1
+    assert data["input_version"] == 0
+    assert household_input_version(database, identities["first"]) == 1
+    assert data["thread_id"] == "thread_a"
+
+    # 云端只调用一次，入参绑定当前会话与当前家庭，作用域由适配器包装
+    assert len(runtime.calls) == 1
+    request, scope_household, scope_version = runtime.calls[0]
+    assert (request.agent, request.route_id, request.thread_id) == (
+        "main",
+        "a3f18c02",
+        "thread_a",
+    )
+    assert request.query == "今晚吃什么"
+    assert request.task_id == data["task_id"]
+    assert request.execution_not_after < request.reply_deadline_at
+    assert scope_household == identities["first"]
+    assert scope_version == data["input_version"]
+
+    rows = stored(database)
+    assert rows == [
+        (0, "user", "第一条", None),
+        (1, "assistant", "第二条", None),
+        (2, "user", "今晚吃什么", data["task_id"]),
+        (3, "assistant", "今晚吃番茄炒蛋", data["task_id"]),
+    ]
+    version, last_task_id, updated_at = conversation_state(database)
+    assert (version, last_task_id) == (before[0] + 1, data["task_id"])
+    assert updated_at > before[2]
+
+
+def test_needs_input_reports_missing_fields_without_proposal(logged_in, conversations, database):
+    client, session = logged_in
+    runtime = FakeRuntime(
+        state="needs_input", reply="几个人吃？", missing=["servings"], result_ref="prop_ignored"
+    )
+    use_runtime(client, runtime)
+
+    response = client.post(URL, json={"text": "做个晚饭"}, headers=headers(session, "msg_ask"))
+
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["state"] == "needs_input"
+    assert data["missing_fields"] == ["servings"]
+    assert data["proposal"] is None
+    assert data["messages"][1]["content"] == "几个人吃？"
+    assert len(stored(database)) == 4
+
+
+def test_disabled_runtime_returns_contract_not_enabled_and_writes_nothing(
+    logged_in, conversations, database
+):
+    client, session = logged_in
+    # 不覆盖依赖：走 lifespan 真实装配的 DisabledCloudRuntime
+    assert isinstance(client.app.state.cloud_runtime, DisabledCloudRuntime)
+
+    response = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "msg_off"))
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "CONTRACT_NOT_ENABLED"
+    assert len(stored(database)) == 2
+    assert conversation_state(database)[1] is None
+
+
+def test_same_idempotency_key_replays_without_second_cloud_call(logged_in, conversations, database):
+    client, session = logged_in
+    runtime = FakeRuntime()
+    use_runtime(client, runtime)
+
+    first = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "msg_same"))
+    second = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "msg_same"))
+
+    assert first.status_code == second.status_code == 200
+    assert first.json()["data"] == second.json()["data"]
+    assert len(runtime.calls) == 1
+    assert len(stored(database)) == 4
+
+    changed = client.post(URL, json={"text": "换个说法"}, headers=headers(session, "msg_same"))
+    assert changed.status_code == 409
+    assert changed.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    assert len(runtime.calls) == 1
+
+
+@pytest.mark.parametrize("text", ["", "   ", "长" * 4001])
+def test_blank_or_oversized_text_is_rejected_before_any_cloud_call(
+    logged_in, conversations, database, text
+):
+    client, session = logged_in
+    runtime = FakeRuntime()
+    use_runtime(client, runtime)
+
+    response = client.post(
+        URL, json={"text": text}, headers=headers(session, f"msg_bad_{len(text)}")
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert runtime.calls == []
+    assert len(stored(database)) == 2
+
+
+def test_cloud_app_error_propagates_and_writes_nothing(logged_in, conversations, database):
+    client, session = logged_in
+    before = conversation_state(database)
+    runtime = FakeRuntime(
+        error=AppError(503, "UPSTREAM_TIMEOUT", "云端运行时响应超时", details={"entry": "R02"})
+    )
+    use_runtime(client, runtime)
+
+    response = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "msg_err"))
+
+    assert response.status_code == 503
+    error = response.json()["error"]
+    assert error["code"] == "UPSTREAM_TIMEOUT"
+    assert error["details"] == {"entry": "R02"}
+    assert len(runtime.calls) == 1
+    assert len(stored(database)) == 2
+    assert conversation_state(database) == before
+
+
+def test_new_route_starts_a_conversation_and_calls_the_cloud_once(logged_in):
+    client, session = logged_in
+    runtime = FakeRuntime()
+    use_runtime(client, runtime)
+
+    response = client.post(
+        "/api/v1/chat/conversations/main/deadbeef/messages",
+        json={"text": "今晚吃什么"},
+        headers=headers(session, "msg_new_route"),
+    )
+
+    assert response.status_code == 200, response.text
+    assert len(runtime.calls) == 1
+    # 补答只在指定等待回合时使用；新路由的首轮没有 reply_to_request_id
+    assert runtime.calls[0][0].reply_to_request_id is None

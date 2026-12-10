@@ -13,6 +13,7 @@ def load_skill(name):
         "meal-exploration",
         "leftover-remix",
         "meal-reheat",
+        "reply-discipline",
     }:
         raise ValueError("Unknown planning skill")
     return (Path(__file__).parent / "instructions" / name / "SKILL.md").read_text(

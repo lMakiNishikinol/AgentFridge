@@ -74,8 +74,11 @@ def _plan(
     *,
     kind: str,
     capability: str,
+    strict_context: bool = True,
 ) -> PlanningResult:
-    if context is not None and context.context_id != request.context_id:
+    # 经 MCP 中转读取时，T01 回执的 context_id 由 relay 按 grant 下发，与本轮 invocation
+    # 不同源；此时不比对该字段（家庭与任务仍由上游授权校验）。
+    if strict_context and context is not None and context.context_id != request.context_id:
         raise ValueError("授权上下文与规划请求不匹配")
     if handler is None:
         return PlanningResult(error=_not_enabled(capability))
@@ -92,6 +95,7 @@ def build_orchestration_tools(
     health_handler: PlanningHandler | None = None,
     meal_handler: PlanningHandler | None = None,
     night_handler: NightHandler | None = None,
+    context_from_grant: bool = False,
 ) -> OrchestrationTools:
     """复用 B 的已编译子图，③④⑤通过关键字参数接入处理函数。"""
 
@@ -111,12 +115,26 @@ def build_orchestration_tools(
     @tool
     def health(request: PlannerRequest, context: ContextResult | None = None) -> PlanningResult:
         """使用授权画像和用户原话准备画像草稿或补问。"""
-        return _plan(request, context, health_handler, kind="health", capability="健康画像")
+        return _plan(
+            request,
+            context,
+            health_handler,
+            kind="health",
+            capability="健康画像",
+            strict_context=not context_from_grant,
+        )
 
     @tool
     def meal(request: PlannerRequest, context: ContextResult | None = None) -> PlanningResult:
         """处理用餐请求并生成菜谱草稿、补问或说明。"""
-        return _plan(request, context, meal_handler, kind="meal", capability="饮食建议")
+        return _plan(
+            request,
+            context,
+            meal_handler,
+            kind="meal",
+            capability="饮食建议",
+            strict_context=not context_from_grant,
+        )
 
     @tool
     def night(request: NightRequest) -> NightResult:

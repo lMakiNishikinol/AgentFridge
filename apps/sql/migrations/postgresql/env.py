@@ -14,7 +14,11 @@ def render_item(type_, obj, autogen_context):
 
 
 settings = Settings()
-options = {"target_metadata": migration_metadata(), "compare_type": True, "render_item": render_item}
+options = {
+    "target_metadata": migration_metadata(),
+    "compare_type": True,
+    "render_item": render_item,
+}
 if context.is_offline_mode():
     context.configure(
         url=settings.database_url.get_secret_value(),

@@ -385,6 +385,6 @@ class MealPlanner:
             expected_versions=context.versions,
         )
         return PlanningResult(
-            reply="菜谱草稿已生成，做法保留原资料；补购项单列，营养未估算，等待规则、独立复核和用户确认。",
+            reply="已按本轮条件选出方案，做法保留原资料；补购项单列，营养未估算。",
             proposal=proposal,
         )

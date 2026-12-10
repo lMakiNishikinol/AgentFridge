@@ -48,7 +48,10 @@ def check_handoff(
     ):
         raise ValueError("A reservation was incorrectly marked enabled")
 
-    tools = ROLE_TOOLS["planner"] if role == "B" else set(BUSINESS_INPUTS)
+    # 交付包只覆盖对外的 business-0.2 工具；夜间读是私有 connector 能力（见
+    # fridge_bridge.night_transport），不在 packets 的 tool_inputs 里，也就不在这里核对。
+    role_tools = ROLE_TOOLS["planner"] if role == "B" else set(BUSINESS_INPUTS)
+    tools = {tool for tool in role_tools if tool in BUSINESS_INPUTS}
     checked = []
     for tool in sorted(tools):
         call = prepare_tool_call(

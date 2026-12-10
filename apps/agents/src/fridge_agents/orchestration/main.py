@@ -108,6 +108,8 @@ class MainServices:
     query_handler: Callable[[MainInput], PlanningResult] | None = None
     meal_graph: Runnable | None = None
     retrieval: Callable[[MainInput], RetrievalPlan] | None = None
+    # ③ 需要授权画像：主图自己不去读 T01，由装配端注入读取器；读到就替调用方补上 context。
+    read_context: Callable[[MainInput], ContextResult | None] | None = None
     # 后处理图须独立保存和复核每个草稿，其结果留在 proposal_results。
     proposal_graph: Runnable | None = None
     # 新③④适配只返回 JSON 和决策；主图独占 interrupt / Command。
@@ -126,6 +128,22 @@ class MainState(TypedDict):
     last_reply: NotRequired[dict | None]
     round_receipts: NotRequired[dict[str, dict]]
     planning_state: NotRequired[dict]
+
+
+def _log_branch_failure(route: str, query: str, exc: Exception) -> None:
+    """把分支异常与原始异常写进调试文件（默认 /tmp/branch-errors.log）。"""
+    import os
+    import traceback
+
+    path = os.environ.get("AGENTFRIDGE_BRANCH_DEBUG_LOG", "/tmp/branch-errors.log")
+    try:
+        with open(path, "a", encoding="utf-8") as log:
+            log.write(f"route={route} query={query[:200]!r}\n")
+            log.write(f"{type(exc).__name__}: {exc}\n")
+            traceback.print_exc(file=log)
+            log.write("\n")
+    except OSError:
+        pass
 
 
 def _record_response(state: MainState, response: EntryResponse):
@@ -199,11 +217,19 @@ def build_main_graph(
                 else:
                     result = services.query_handler(value.model_copy(update={"request": effective}))
             else:
-                result = getattr(tools, route).invoke({"request": effective, "context": value.context})
+                # ③ 需要授权画像快照：调用方没带 context 时由装配端注入的读取器现取一次。
+                context = value.context
+                if context is None and services.read_context is not None:
+                    context = services.read_context(value)
+                result = getattr(tools, route).invoke(
+                    {"request": effective, "context": context}
+                )
             result = PlanningResult.model_validate(result)
         except GraphBubbleUp:
             raise
-        except Exception:
+        except Exception as exc:
+            # 分支异常原本只剩一个 BRANCH_FAILED，平台侧看不到原因；落盘便于定位。
+            _log_branch_failure(route, value.request.query, exc)
             result = PlanningResult(
                 error=ErrorBody(code="BRANCH_FAILED", message="当前分支调用或结果校验失败")
             )
@@ -300,8 +326,6 @@ def build_main_graph(
             response = _response(value.request, error=failures[0])
         else:
             replies = [result.reply for result in state["results"].values() if result.reply]
-            if any(result.proposal is not None for result in state["results"].values()):
-                replies.append("草稿已生成，所选方案须经业务校验、独立复核和用户确认。")
             response = _response(value.request, reply="\n".join(replies) or "本轮处理完成。")
         output = EntryResponse(
             **response.model_dump(), domain="main", stage="failed" if failures else "complete"
