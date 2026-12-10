@@ -17,6 +17,7 @@ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -184,7 +185,13 @@ class CaptureService : LifecycleService() {
                     camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
                     return@runCatching
                 }
-                val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(Quality.SD)).build()
+                // 模拟器/部分外接相机的流配置里没有 SD(720x480)，QualitySelector.from(SD) 会直接抛
+                // "Unable to find supported quality"。按 SD→HD→FHD 顺序取第一个受支持的档位。
+                val quality = QualitySelector.fromOrderedList(
+                    listOf(Quality.SD, Quality.HD, Quality.FHD),
+                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD),
+                )
+                val recorder = Recorder.Builder().setQualitySelector(quality).build()
                 val capture = VideoCapture.withOutput(recorder)
                 val bound = camera.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis, capture)
                 val timestampSource = Camera2CameraInfo.from(bound.cameraInfo)

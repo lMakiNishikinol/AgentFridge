@@ -3,6 +3,7 @@ package fridge.android
 import android.content.Context
 import org.json.JSONObject
 import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -11,13 +12,23 @@ import javax.net.ssl.HttpsURLConnection
 internal object DeviceUploader {
     private val running = AtomicBoolean()
 
+    /**
+     * 调试构建允许明文 HTTP，用于对着只开了 80 端口的测试后端联调；
+     * 正式构建仍只接受 HTTPS。
+     */
+    private val allowPlainHttp: Boolean = BuildConfig.DEBUG
+
     class Credentials(endpoint: String, val bearer: String) {
         val target: URL = URL(endpoint)
 
         init {
-            require(target.protocol == "https" && target.host.isNotEmpty() &&
+            val secure = target.protocol == "https"
+            val plainDebug = allowPlainHttp && target.protocol == "http"
+            require((secure || plainDebug) && target.host.isNotEmpty() &&
                 target.path == "/api/v1/food-events" && target.query == null &&
-                target.userInfo == null && target.ref == null) { "需要 HTTPS 的 /api/v1/food-events 地址" }
+                target.userInfo == null && target.ref == null) {
+                "需要 HTTPS 的 /api/v1/food-events 地址（调试构建允许 HTTP）"
+            }
             require(bearer.matches(Regex("[A-Za-z0-9_-]{32,128}"))) { "设备令牌格式无效" }
         }
     }
@@ -83,7 +94,7 @@ internal object DeviceUploader {
                 "Content-Type: image/jpeg\r\n\r\n"
         ).toByteArray()
         val end = "\r\n--$boundary--\r\n".toByteArray()
-        val connection = target.openConnection() as HttpsURLConnection
+        val connection = target.openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 7_000

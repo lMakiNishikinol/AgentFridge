@@ -18,6 +18,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // 调试构建用 BuildConfig.DEBUG 区分：测试后端只开 80 时允许明文 HTTP。
+    buildFeatures { buildConfig = true }
 }
 
 dependencies {
