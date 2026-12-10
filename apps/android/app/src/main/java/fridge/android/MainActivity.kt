@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installBundledModel()
         recordVideo = savedInstanceState?.getBoolean("recordVideo", true) ?: true
         exportSession = savedInstanceState?.getString("exportSession")?.let { File(filesDir, "sessions/$it") }
         val layout = LinearLayout(this).apply {
@@ -160,14 +161,35 @@ class MainActivity : ComponentActivity() {
         dialog.show()
     }
 
+    /**
+     * 首次启动把随包分发的 YOLOv8 ONNX 拷进私有目录；已有模型（含手动导入的）不覆盖。
+     */
+    private fun installBundledModel() {
+        val destination = File(filesDir, "edge-model.onnx")
+        if (destination.isFile && destination.length() > 0) return
+        runCatching {
+            val atomic = AtomicFile(destination)
+            val output = atomic.startWrite()
+            try {
+                assets.open("yolov8n.onnx").use { input -> input.copyTo(output) }
+                atomic.finishWrite(output)
+            } catch (error: Throwable) {
+                atomic.failWrite(output)
+                throw error
+            }
+        }
+    }
+
     private fun openDeliveryDialog() {
         val endpoint = EditText(this).apply {
-            hint = "https://设备后端/api/v1/food-events"
+            hint = "https://设备后端/api/v1/food-events（也接受 http://）"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            if (BuildConfig.DEFAULT_ENDPOINT.isNotBlank()) setText(BuildConfig.DEFAULT_ENDPOINT)
         }
         val credential = EditText(this).apply {
             hint = "设备 Bearer 令牌"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            if (BuildConfig.DEFAULT_TOKEN.isNotBlank()) setText(BuildConfig.DEFAULT_TOKEN)
         }
         val fields = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

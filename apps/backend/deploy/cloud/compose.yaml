@@ -52,6 +52,21 @@ services:
       - "127.0.0.1:8010:8010"
     restart: unless-stopped
 
+  # W04 门区事件识别进程：认领 jobs(kind=edge_initial)，调云端视觉模型出结果。
+  # 与 backend 共用数据库与镜像里的业务代码，只是入口换成 app.devices.worker。
+  edge-worker:
+    build:
+      context: ./repo
+      dockerfile: apps/backend/Dockerfile.edge-worker
+    image: agentfridge-edge-worker:local
+    env_file: ./env/edge-worker.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - backend_data:/data
+    restart: unless-stopped
+
   rag:
     build:
       context: ./repo

@@ -1,0 +1,42 @@
+# 门区视觉 worker 镜像：业务后端依赖 + 子智能体包（fridge_agents）。
+# 构建上下文为仓库根：
+#   docker build -f apps/backend/Dockerfile.edge-worker -t agentfridge-edge-worker .
+#
+# 业务后端的 `app.devices.worker` 需要 `fridge_agents`（视觉图、分析图、编排工具），
+# 而业务镜像本身不装它；这里把两套依赖装进同一镜像，只用一条 worker 命令启动。
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
+
+# 业务后端依赖（与 apps/backend/Dockerfile 同一份锁定清单）。
+COPY apps/backend/deploy/cloud/requirements/backend.txt /tmp/backend.txt
+RUN pip install -r /tmp/backend.txt
+
+# 本地共享包：lock 里也钉了它们的版本，但制品只在仓库里，先本地装好。
+COPY packages/bridge-contracts /build/bridge-contracts
+COPY packages/nutrition-core /build/nutrition-core
+RUN pip install --no-deps /build/bridge-contracts /build/nutrition-core
+
+# 子智能体依赖（与运行时镜像同一份锁定清单，去掉两个本地包，不含 agentarts SDK）。
+COPY apps/agents/requirements.lock.txt /tmp/agents.txt
+RUN grep -v '^agentfridge-' /tmp/agents.txt > /tmp/agents-pypi.txt \
+    && pip install -r /tmp/agents-pypi.txt
+
+COPY apps/agents /build/agents
+RUN pip install --no-deps /build/agents
+
+COPY apps/backend /app
+COPY apps/sql/migrations/postgresql /sql/migrations/postgresql
+
+# worker 需要 --workspace 与 --catalog：workspace 用 /data（可写、挂卷）；
+# catalog 必须是工作区内的相对路径，启动时把子智能体包里的默认清单拷进去。
+ENV AF_EDGE_WORKSPACE=/data/workspace \
+    AF_EDGE_CATALOG_SRC=/build/agents/data/nutrition/fridge-common.catalog.json \
+    AF_EDGE_CATALOG=data/nutrition/fridge-common.catalog.json
+
+WORKDIR /app
+CMD ["sh", "-c", "mkdir -p \"$AF_EDGE_WORKSPACE/data/nutrition\" && cp \"$AF_EDGE_CATALOG_SRC\" \"$AF_EDGE_WORKSPACE/$AF_EDGE_CATALOG\" && exec python -m app.devices.worker --workspace \"$AF_EDGE_WORKSPACE\" --catalog \"$AF_EDGE_CATALOG\""]

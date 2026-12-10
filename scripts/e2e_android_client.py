@@ -7,7 +7,7 @@ MCP 取 T01 上下文与 RAG 检索）→ 同一 Idempotency-Key 重放 → 会�
 
 用法：
 
-    AF_E2E_BASE=http://127.0.0.1:8000 AF_E2E_ORIGIN=http://111.231.89.95 \
+    AF_E2E_BASE=http://127.0.0.1:8000 AF_E2E_ORIGIN=http://<SERVER_HOST> \
     AF_E2E_ACCOUNT=demo AF_E2E_PASSWORD=... python scripts/e2e_android_client.py
 
 直连回环时 ORIGIN 必须单独给：写请求的 Origin 要命中后端 allowlist。

@@ -609,6 +609,11 @@ def close_provider(provider):
 
 
 def main():
+    # 独立进程只导入 worker 需要的模块时，ORM 注册表不完整（job_invocations 指向
+    # chat_conversations 的表没被导入），SQLAlchemy 会在配置映射时报
+    # NoReferencedTableError。先导入聚合模块把全部表注册进来。
+    from app.db import models as _models  # noqa: F401 - 只为注册 ORM 表
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--catalog", type=Path, required=True)
