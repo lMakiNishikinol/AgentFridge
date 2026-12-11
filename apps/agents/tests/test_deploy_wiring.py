@@ -29,7 +29,7 @@ SWITCHES = (
     "AGENTFRIDGE_NIGHT_COMMIT_TARGET",
     "AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER",
     "AGENTFRIDGE_MEAL_SERVICES",
-    "AGENTFRIDGE_REVIEW_ADAPTER",
+    "AGENTFRIDGE_NIGHT_ADAPTER",
     "AGENTFRIDGE_QUERY_ENABLED",
     "AGENTFRIDGE_REGISTRY_FACTORY",
     "AGENTFRIDGE_MCP_ENDPOINT",
@@ -281,18 +281,22 @@ def test_night_enabled_without_commit_target_keeps_writeback_off(monkeypatch):
     assert result.error is None or result.error.code != "CONTRACT_NOT_ENABLED"
 
 
-def test_night_commit_target_wires_writeback(monkeypatch):
-    """① commit target 齐备时才装配 commit/reconcile。"""
+def test_night_writeback_needs_night_and_reviewer_grants(monkeypatch):
+    """⑤ 写回按批走 T02→T04→T05→T07：night 与 reviewer 两套 grant 齐备才装配。"""
     set_env(
         monkeypatch,
         AGENTFRIDGE_NIGHT_ENABLED="1",
-        AGENTFRIDGE_NIGHT_COMMIT_TARGET=json.dumps(NIGHT_TARGET),
+        AGENTFRIDGE_NIGHT_MCP_TOKEN="night-unit-test-token",
+        AGENTFRIDGE_REVIEW_MCP_TOKEN="review-unit-test-token",
+        AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER="tests:stub_provider",
         DEEPSEEK_API_KEY="sk-deepseek-test",
+    )
+    monkeypatch.setattr(
+        factory, "instantiate", lambda _target: (lambda _request: evidence_batch())
     )
     settings = Settings.from_env()
     runtime, _ = factory.build(settings)
 
-    assert settings.night_commit_ready is True
     assert settings.entry_flags["night_writeback"] is True
     assert callable(runtime.commit_night) and callable(runtime.reconcile_night)
 

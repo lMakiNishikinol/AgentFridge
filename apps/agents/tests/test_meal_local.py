@@ -154,15 +154,20 @@ def test_parallel_path_joins_t01_context_and_recipe_search(meal_input, meal_cont
     assert proposal.expected_versions == meal_context.versions
     assert [option.option_id for option in proposal.payload.options] == ["recipe-1"]
     assert proposal.payload.recommended_option_id == "recipe-1"
-    # 缺料单列，且只来自本次候选。
+    # 缺料单列，且只来自本轮库存与候选配方的真实差异；模型自报的缺料不采信。
     option = proposal.payload.options[0]
-    assert [item.name for item in option.additional_ingredients] == ["小葱"]
+    assert [item.name for item in option.additional_ingredients] == []
     assert ("番茄", "2", "个") == (
         option.ingredients[0].name,
         option.ingredients[0].quantity,
         option.ingredients[0].unit,
     )
-    assert "小葱" in result.reply
+    assert ("鸡蛋", "3", "个") == (
+        option.ingredients[1].name,
+        option.ingredients[1].quantity,
+        option.ingredients[1].unit,
+    )
+    assert "小葱" not in result.reply
     assert len(prompts) == 1 and "recipe-1" in prompts[0] and "recipe-2" in prompts[0]
 
 
@@ -206,7 +211,8 @@ def test_missing_conditions_ask_before_planning(meal_input, meal_context, candid
     services = build_meal_services(read_context=read, search=search, chat=unexpected)
     result = build_meal_graph(services).compile().invoke({"input": value})["result"]
 
-    assert result.missing_fields == ["servings", "meal_time", "excluded_foods"]
+    # 画像为空时不再拿 excluded_foods 反复补问；只问真正影响可行性的两项。
+    assert result.missing_fields == ["servings", "meal_time"]
     assert result.proposal is None and result.reply
 
 
@@ -241,8 +247,8 @@ def test_build_query_keeps_retrieval_phrase_short(meal_input, meal_context):
     assert len(query) <= 2000
 
 
-def test_missing_materials_ignore_seasonings(meal_context):
-    """调味料和清水不进冰箱、也不该算缺料；黄油奶油这类要冷藏的脂肪仍算材料。"""
+def test_missing_materials_are_all_non_stock(meal_context):
+    """`ingredients` 只能引用库存批次，其余主辅料（含调味料）都要进补购；清水除外。"""
     item = RecipeCandidate.model_validate(
         {
             "recipe_id": "recipe-3",
@@ -267,7 +273,17 @@ def test_missing_materials_ignore_seasonings(meal_context):
         }
     )
 
-    assert _missing_materials(meal_context, item) == ["土豆", "黄油", "奶油"]
+    assert _missing_materials(meal_context, item) == [
+        "土豆",
+        "食用油",
+        "白砂糖",
+        "淀粉",
+        "熟芝麻",
+        "生抽",
+        "花椒粉",
+        "黄油",
+        "奶油",
+    ]
 
 
 def test_complete_conditions_need_no_clarification(meal_input, meal_context):

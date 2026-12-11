@@ -49,6 +49,7 @@ from fridge_bridge.business import (
 from fridge_bridge.contracts import DTO
 from pydantic import Field, SecretStr, ValidationError, model_validator
 
+from fridge_agents import observability
 from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.transport.adapters import RecipeSearchClient, StreamableMCPClient, ToolExecutor
 from fridge_agents.orchestration.meal import MealInput, MealServices, RecipeSearchData, ScopedRead
@@ -197,7 +198,9 @@ def _excluded(conditions: Mapping[str, object], context: ContextResult) -> list[
     explicit = context.profile.explicit
     if explicit is not None and explicit.excluded_foods is not None:
         return list(explicit.excluded_foods)
-    return None
+    # 画像里没有登记忌口时按"无明确忌口"处理：补答轮通常只回人数和餐次，
+    # 为一个不存在的画像字段反复追问会让人没法点菜；回复里会写明画像为空。
+    return []
 
 
 def check_requirements(value: MealInput, context: ContextResult) -> PlanningResult | None:
@@ -336,7 +339,8 @@ def _is_staple(name: str) -> bool:
 
 
 def _missing_materials(context: ContextResult, item) -> list[str]:
-    """候选里家里没有的主辅料；调味料和清水不算缺料，按名称粗匹配，够用即可。"""
+    """候选里家里没有的主辅料。`ingredients` 只能引用库存批次，因此其余材料
+    （含调味料，清水除外）都要进补购清单，与业务规则 T04 保持一致。"""
     stock = {lot.name.strip() for lot in context.inventory if lot.name}
     materials = item.recipe.get("materials")
     if not isinstance(materials, list):
@@ -347,9 +351,9 @@ def _missing_materials(context: ContextResult, item) -> list[str]:
         if not isinstance(name, str) or not name.strip():
             continue
         name = name.strip()
-        if _is_staple(name):
+        if name in WATER:
             continue
-        if name in stock or any(name in held or held in name for held in stock):
+        if name in stock:
             continue
         missing.append(name)
     return missing
@@ -360,6 +364,7 @@ def _candidate_payload(item, context: ContextResult) -> dict:
     recipe = item.recipe
     materials = recipe.get("materials")
     steps = recipe.get("step")
+    missing = _missing_materials(context, item)
     return {
         "recipe_id": item.recipe_id,
         "name": recipe.get("name"),
@@ -367,7 +372,9 @@ def _candidate_payload(item, context: ContextResult) -> dict:
         "preference": recipe.get("preference"),
         "materials": materials[:MAX_CANDIDATE_MATERIALS] if isinstance(materials, list) else materials,
         "steps": steps[:MAX_CANDIDATE_STEPS] if isinstance(steps, list) else steps,
-        "missing": _missing_materials(context, item),
+        "missing": missing,
+        # 主料缺口才决定「做不做得了」；油盐糖等常备调味料只影响是否要补购。
+        "missing_main": [name for name in missing if not _is_staple(name)],
         "score": item.score,
     }
 
@@ -379,8 +386,9 @@ def build_prompt(value: MealInput, context: ContextResult, candidates: RecipeSea
             "硬规则：",
             "1. 只能选择下面候选列表里的 recipe_id，禁止编造候选之外的菜谱或 recipe_id。",
             "2. 先按现有库存、忌口、人数、餐次和可用时间判断可行性，再给出排序。",
-            "3. 每个候选都带了 missing（家里没有的主辅料，已排除盐糖油酱醋等调味料和清水）。"
-            "缺料越少越优先；缺料超过 3 项的候选不要推荐，即使它分数更高。",
+            "3. 每个候选都带了 missing（家里没有的全部主辅料，清水除外）与 missing_main"
+            "（其中真正的主料缺口）。是否做得了只看 missing_main：超过 3 项不要推荐；"
+            "油盐糖等常备调味料只影响补购清单，不要把只缺调味料的菜判成做不了。",
             "4. 推荐里的 missing_ingredients 必须与候选的 missing 一致，不能自己加家里没有的食材，"
             "也不要把调味料或清水列进去。",
             "5. 所有候选缺料都超过 3 项时，options 留空数组，在 gap 里直接说要补哪几样。",
@@ -442,6 +450,67 @@ def _measure(amount: str | None) -> tuple[str | None, str | None]:
 def _ingredient(item: ModelIngredient) -> Ingredient:
     quantity, unit = _measure(item.amount)
     return Ingredient(name=item.name, quantity=quantity, unit=unit)
+
+
+# 同一物理量的单位换算（只做确定换算，不能换算就保留未知）。
+_UNIT_GROUPS = {
+    "g": ("g", "克"),
+    "kg": ("kg", "千克"),
+    "ml": ("ml", "毫升"),
+    "l": ("l", "升"),
+}
+
+
+def _in_lot_unit(amount: str | None, lot_unit: str | None) -> tuple[str | None, str | None]:
+    """把配方用量换算成库存批次的单位；换算不了就返回未知，不猜。"""
+    quantity, unit = _measure(amount)
+    if quantity is None or unit is None or not lot_unit:
+        return None, None
+    if unit == lot_unit:
+        return quantity, lot_unit
+    group_of = {alias: base for base, aliases in _UNIT_GROUPS.items() for alias in aliases}
+    base, target = group_of.get(unit), group_of.get(lot_unit)
+    if base is None or target is None or base == target:
+        return None, None
+    try:
+        value = Decimal(quantity)
+    except InvalidOperation:
+        return None, None
+    scale = {("g", "kg"): Decimal(1000), ("kg", "g"): Decimal("0.001"),
+             ("ml", "l"): Decimal(1000), ("l", "ml"): Decimal("0.001")}.get((base, target))
+    if scale is None:
+        return None, None
+    return format(value / scale, "f"), lot_unit
+
+
+def _stock_split(candidate, context: ContextResult) -> tuple[list[Ingredient], list[Ingredient]]:
+    """按候选配方的真实用料拆分「用家里库存」与「需要补购」。
+
+    业务校验（T04 `check_recipe_option`）要求 `ingredients` 只能引用本轮库存里的
+    批次名称与单位，其余主辅料必须进补购清单；因此以候选配方为准逐项分配，
+    不用模型编的用量覆盖真实库存单位。
+    """
+    lots = {lot.name.strip(): lot for lot in context.inventory if lot.name}
+    ingredients: list[Ingredient] = []
+    additional: list[Ingredient] = []
+    recipe = candidate.recipe if isinstance(candidate.recipe, dict) else {}
+    for material in recipe.get("materials") or []:
+        name = material.get("name") if isinstance(material, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            continue
+        name = name.strip()
+        if name in WATER:
+            continue
+        lot = lots.get(name)
+        if lot is not None:
+            quantity, unit = _in_lot_unit(material.get("amount"), lot.unit)
+            ingredients.append(
+                Ingredient(lot_id=lot.lot_id, name=lot.name, quantity=quantity, unit=unit)
+            )
+            continue
+        quantity, unit = _measure(material.get("amount"))
+        additional.append(Ingredient(name=name, quantity=quantity, unit=unit))
+    return ingredients, additional
 
 
 def _sources(context: ContextResult):
@@ -528,14 +597,15 @@ def plan_meal(
             raise ValueError(f"模型引用了本次候选之外的 recipe_id：{option.recipe_id}")
         if any(existing.option_id == option.recipe_id for existing in options):
             raise ValueError(f"模型重复引用同一候选：{option.recipe_id}")
+        ingredients, additional = _stock_split(candidate, context)
         options.append(
             MealOption(
                 option_id=option.recipe_id,
                 mode=option.mode,
                 title=_title(option, candidate),
-                ingredients=[_ingredient(item) for item in option.ingredients],
+                ingredients=ingredients,
                 steps=option.steps,
-                additional_ingredients=[_ingredient(item) for item in option.missing_ingredients],
+                additional_ingredients=additional,
             )
         )
         if option.reason:
@@ -655,16 +725,25 @@ class DeepSeekChat:
             "Content-Type": "application/json",
         }
         client = self._client or httpx.Client(timeout=self.timeout)
-        try:
-            response = client.post(self.endpoint, json=body, headers=headers, timeout=self.timeout)
-        except httpx.TimeoutException as exc:
-            raise AgentFailure("MODEL_TIMEOUT", "菜谱规划模型调用超时") from exc
-        except httpx.HTTPError as exc:
-            raise AgentFailure("MODEL_HTTP_ERROR", "菜谱规划模型网络连接失败") from exc
-        finally:
-            if self._client is None:
-                client.close()
-        return _completion_text(response)
+        with observability.model_span(self.model, "deepseek") as span:
+            try:
+                response = client.post(self.endpoint, json=body, headers=headers, timeout=self.timeout)
+            except httpx.TimeoutException as exc:
+                raise AgentFailure("MODEL_TIMEOUT", "菜谱规划模型调用超时") from exc
+            except httpx.HTTPError as exc:
+                raise AgentFailure("MODEL_HTTP_ERROR", "菜谱规划模型网络连接失败") from exc
+            finally:
+                if self._client is None:
+                    client.close()
+            content = _completion_text(response)
+            if span is not None:
+                try:
+                    observability.record_usage(
+                        span, model=self.model, system="deepseek", usage=response.json().get("usage") or {}
+                    )
+                except ValueError:
+                    pass
+            return content
 
 
 def _env_text(env: Mapping[str, str], names: tuple[str, ...], *, required: bool = False) -> str | None:
@@ -694,6 +773,10 @@ def _env_number(env: Mapping[str, str], name: str, default: float) -> float:
 
 def build_chat(environ: Mapping[str, str] | None = None, *, client: httpx.Client | None = None) -> Chat:
     """按环境变量构造 DeepSeek 对话调用；密钥不落代码。"""
+    from fridge_agents.deploy.model_connections import remote_chat
+    configured = remote_chat(DeepSeekChat) if environ is None else None
+    if configured is not None:
+        return configured
     env = os.environ if environ is None else environ
     return DeepSeekChat(
         _env_text(env, (ENV_BASE_URL,)) or DEFAULT_BASE_URL,

@@ -276,12 +276,20 @@ class ProposalBinding(ProposalRef):
 
 
 class ReviewRecord(ProposalBinding):
+    approved_option_ids: list[ID] | None = Field(default=None, max_length=10)
     semantic_ok: bool = Field(strict=True)
     issues: list[Issue] = Field(max_length=100)
 
+    @model_serializer(mode="wrap")
+    def optional_option_binding(self, handler):
+        values = handler(self)
+        if self.approved_option_ids is None:
+            values.pop("approved_option_ids", None)
+        return values
+
     @model_validator(mode="after")
     def consistent(self):
-        if self.semantic_ok and any(i.severity in {"hard", "missing"} for i in self.issues):
+        if self.semantic_ok and any(i.severity in {"hard", "missing"} and (self.approved_option_ids is None or not (i.field or "").startswith("payload.options.")) for i in self.issues):
             raise ValueError("Passing review cannot contain blocking issues")
         return self
 
@@ -400,6 +408,7 @@ class ProposalCreated(ProposalRef):
 
 
 class Proposal(ProposalCreate):
+    eligible_option_ids: list[ID] | None = None
     result_ref: ID
     payload_hash: Digest
     proposal_version: Version
@@ -416,6 +425,8 @@ class Proposal(ProposalCreate):
 
 
 class ValidationResult(ProposalRef):
+    eligible_option_ids: list[ID] | None = None
+    option_issues: list[Issue] = Field(default_factory=list, max_length=100)
     proposal_version: Version
     payload_hash: Digest
     hard_ok: bool = Field(strict=True)
@@ -429,6 +440,7 @@ class ValidationResult(ProposalRef):
 
 
 class ReviewResult(ProposalRef):
+    approved_option_ids: list[ID] | None = None
     proposal_version: Version
     payload_hash: Digest
     review_status: ReviewStatus

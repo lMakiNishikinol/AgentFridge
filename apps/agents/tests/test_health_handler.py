@@ -194,7 +194,8 @@ def test_invalid_model_output_is_rejected(request_, blank_context, content):
 
     assert result.error.code == "HEALTH_EXTRACTION_FAILED"
     assert result.proposal is None and result.reply is None
-    assert len(chat.prompts) == 1
+    # 推理模型偶发输出不稳，允许一次重试；仍失败即如实报错，不做字段兜底。
+    assert 1 <= len(chat.prompts) <= 2
 
 
 def test_json_model_requires_exact_object():

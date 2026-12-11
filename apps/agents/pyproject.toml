@@ -19,7 +19,6 @@ agentarts = ["agentarts-sdk==0.1.10"]
 [project.scripts]
 fridge-agents = "fridge_agents.cli:main"
 fridge-agentarts = "fridge_agents.orchestration.transport.serve:main"
-fridge-orchestration-demo = "fridge_agents.orchestration.demo:main"
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

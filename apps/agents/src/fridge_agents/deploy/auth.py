@@ -16,8 +16,8 @@ from fridge_agents.deploy.media import MediaFetcher
 from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.transport.agentarts import Invocation
 
-ENTRIES = frozenset({"R01", "R02", "resume", "review", "night"})
-SCOPE_ENTRIES = frozenset({"R02", "review", "night"})
+ENTRIES = frozenset({"R01", "R02", "resume", "night"})
+SCOPE_ENTRIES = frozenset({"R02", "night"})
 AUTHORIZATION_DENIED = "UNAUTHORIZED_CALLER"
 
 
@@ -255,7 +255,6 @@ def _authorize_resume(
 _VALIDATORS: dict[str, Callable[..., Invocation]] = {
     "R01": _authorize_device,
     "R02": _authorize_scope,
-    "review": _authorize_scope,
     "night": _authorize_night,
     "resume": _authorize_resume,
 }

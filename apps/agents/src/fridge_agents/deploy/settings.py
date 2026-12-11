@@ -166,11 +166,14 @@ class Settings:
     identity_factory: str | None = None
     default_identity: str | None = None
     mcp: McpSettings | None = None
+    # 独立复核身份走单独 grant：T05 只能由 reviewer 角色的凭据调用。
+    review_mcp: McpSettings | None = None
+    # 夜间写回身份：night 角色 grant（T02/T04/T07），与 planner 的凭据分开。
+    night_mcp: McpSettings | None = None
     rag: RagSettings | None = None
     meal_services: str | None = None
     planning_services: str | None = None
     night_adapter: str | None = None
-    review_adapter: str | None = None
     registry_factory: str | None = None
     dev_registry: str | None = None
     # ③⑤ 只在显式开关打开时装配；缺省保持 CONTRACT_NOT_ENABLED。
@@ -210,11 +213,13 @@ class Settings:
     def entry_flags(self) -> dict[str, bool]:
         return {
             "meal": self.meal_services is not None or self.planning_services is not None,
-            "review": self.review_adapter is not None,
             "health": self.health_enabled,
             "night": self.night_enabled or self.night_adapter is not None,
             "tools": self.mcp is not None,
-            "night_writeback": self.night_enabled and self.night_commit_ready,
+            "proposal_review": self.mcp is not None and self.review_mcp is not None,
+            "night_writeback": self.night_enabled
+            and self.night_mcp is not None
+            and self.review_mcp is not None,
         }
 
     @classmethod
@@ -226,8 +231,7 @@ class Settings:
                 "AGENTFRIDGE_WORKSPACE",
                 "AGENTFRIDGE_CHECKPOINT_DIR",
                 "AGENTFRIDGE_TOOL_STATE_DIR",
-                "AGENTFRIDGE_MODEL_BASE_URL",
-                "AGENTFRIDGE_MODEL_API_KEY",
+                *([] if values.get("AGENTFRIDGE_MODEL_SETTINGS_URL") else ["AGENTFRIDGE_MODEL_BASE_URL", "AGENTFRIDGE_MODEL_API_KEY"]),
                 "AGENTFRIDGE_IDENTITY_FIELD",
             ],
         )
@@ -274,6 +278,51 @@ class Settings:
                 timeout=_number(values, "AGENTFRIDGE_MCP_TIMEOUT", 120.0),
             )
 
+        # 复核 grant：只给 token 时沿用业务工具的端点与协议；两者都不给就不装复核。
+        review_mcp = None
+        review_token = _optional(values, "AGENTFRIDGE_REVIEW_MCP_TOKEN")
+        if review_token is not None:
+            review_endpoint = _optional(values, "AGENTFRIDGE_REVIEW_MCP_ENDPOINT") or (
+                mcp.endpoint if mcp is not None else None
+            )
+            review_protocol = _optional(
+                values, "AGENTFRIDGE_REVIEW_MCP_PROTOCOL_VERSION"
+            ) or (mcp.protocol_version if mcp is not None else None)
+            if review_endpoint is None or review_protocol is None:
+                raise SettingsError(
+                    "AGENTFRIDGE_REVIEW_MCP_TOKEN 需要同时能确定端点与协议版本"
+                )
+            review_mcp = McpSettings(
+                endpoint=review_endpoint,
+                token=review_token,
+                protocol_version=review_protocol,
+                timeout=_number(
+                    values, "AGENTFRIDGE_REVIEW_MCP_TIMEOUT", mcp.timeout if mcp else 120.0
+                ),
+            )
+
+        night_mcp = None
+        night_token = _optional(values, "AGENTFRIDGE_NIGHT_MCP_TOKEN")
+        if night_token is not None:
+            night_endpoint = _optional(values, "AGENTFRIDGE_NIGHT_MCP_ENDPOINT") or (
+                mcp.endpoint if mcp is not None else None
+            )
+            night_protocol = _optional(
+                values, "AGENTFRIDGE_NIGHT_MCP_PROTOCOL_VERSION"
+            ) or (mcp.protocol_version if mcp is not None else None)
+            if night_endpoint is None or night_protocol is None:
+                raise SettingsError(
+                    "AGENTFRIDGE_NIGHT_MCP_TOKEN 需要同时能确定端点与协议版本"
+                )
+            night_mcp = McpSettings(
+                endpoint=night_endpoint,
+                token=night_token,
+                protocol_version=night_protocol,
+                timeout=_number(
+                    values, "AGENTFRIDGE_NIGHT_MCP_TIMEOUT", mcp.timeout if mcp else 120.0
+                ),
+            )
+
         rag = None
         if _optional(values, "AGENTFRIDGE_RAG_URL") is not None:
             _require(values, ["RAG_API_TOKEN"])
@@ -312,8 +361,8 @@ class Settings:
             checkpoint_dir=Path(_text(values, "AGENTFRIDGE_CHECKPOINT_DIR")),
             tool_state_dir=Path(_text(values, "AGENTFRIDGE_TOOL_STATE_DIR")),
             model=ModelSettings(
-                base_url=_text(values, "AGENTFRIDGE_MODEL_BASE_URL"),
-                api_key=_text(values, "AGENTFRIDGE_MODEL_API_KEY"),
+                base_url=_optional(values, "AGENTFRIDGE_MODEL_BASE_URL") or "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                api_key=_optional(values, "AGENTFRIDGE_MODEL_API_KEY") or "",
                 vision_model=_optional(values, "AGENTFRIDGE_VISION_MODEL") or DEFAULT_MODEL,
                 chat_model=_optional(values, "AGENTFRIDGE_CHAT_MODEL") or DEFAULT_MODEL,
                 timeout=_number(values, "AGENTFRIDGE_MODEL_TIMEOUT", 120.0),
@@ -330,10 +379,11 @@ class Settings:
             identity_factory=_optional(values, "AGENTFRIDGE_IDENTITY_FACTORY"),
             default_identity=_optional(values, "AGENTFRIDGE_DEFAULT_IDENTITY"),
             mcp=mcp,
+            review_mcp=review_mcp,
+            night_mcp=night_mcp,
             rag=rag,
             meal_services=_optional(values, "AGENTFRIDGE_MEAL_SERVICES"),
             night_adapter=night_adapter,
-            review_adapter=_optional(values, "AGENTFRIDGE_REVIEW_ADAPTER"),
             planning_services=_optional(values, "AGENTFRIDGE_PLANNING_SERVICES"),
             registry_factory=registry_factory,
             dev_registry=dev_registry,

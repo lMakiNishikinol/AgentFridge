@@ -15,15 +15,16 @@ from fridge_agents.vision.providers import read_completion
 class BailianHTTPProvider:
     mode = "live"
 
-    def __init__(self, api_key: str, base_url: str, model: str, *, timeout: float = 120):
+    def __init__(self, api_key: str, base_url: str, model: str, *, timeout: float = 120, connection_loader=None):
         url = httpx.URL(base_url)
         official = url.host in {
             "dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com",
         } or url.host.endswith(".maas.aliyuncs.com")
         if url.scheme != "https" or not official or url.userinfo or url.query or url.fragment:
             raise ValueError("BAILIAN_BASE_URL must be an official HTTPS endpoint")
-        if not api_key or not model:
+        if connection_loader is None and (not api_key or not model):
             raise ValueError("DASHSCOPE_API_KEY and the vision model must be configured")
+        self._connection_loader = connection_loader
         self._endpoint = str(url).rstrip("/") + "/chat/completions"
         self._api_key = api_key
         self._model = model
@@ -38,20 +39,25 @@ class BailianHTTPProvider:
     def describe(self, image: Path, prompt):
         media_type = mimetypes.guess_type(image.name)[0]
         encoded = base64.b64encode(image.read_bytes()).decode("ascii")
+        configured = self._connection_loader() if self._connection_loader else None
+        model = configured["model"] if configured and configured.get("base_url") else self._model
+        endpoint = configured["base_url"].rstrip("/") + "/chat/completions" if configured and configured.get("base_url") else self._endpoint
+        key = configured["api_key"] if configured and configured.get("base_url") else self._api_key
+        if not key:
+            raise AgentFailure("MODEL_NOT_CONFIGURED", "请配置识图模型的 API 连接")
         body = {
-            "model": self._model,
+            "model": model,
             "messages": [{"role": "user", "content": [
                 {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{encoded}"}},
                 {"type": "text", "text": prompt.to_string()},
             ]}],
-            "enable_thinking": False,
             "response_format": {"type": "json_object"},
         }
-        self.diagnostics = {"requests": 1, "requested_model": self._model}
+        self.diagnostics = {"requests": 1, "requested_model": model}
         started = perf_counter()
         try:
             response = self._client.post(
-                self._endpoint, headers={"Authorization": f"Bearer {self._api_key}"},
+                endpoint, headers={"Authorization": f"Bearer {key}"},
                 json=body,
             )
         except httpx.HTTPError as exc:

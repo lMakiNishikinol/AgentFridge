@@ -182,7 +182,20 @@ def build_review_graph(services: ReviewServices) -> StateGraph[ReviewState]:
                 return node(state)
             except GraphBubbleUp:
                 raise
-            except Exception:
+            except Exception as exc:
+                # 平台侧只看到 PROPOSAL_PROCESSING_FAILED；落盘保留根因便于定位。
+                import os
+                import traceback
+
+                path = os.environ.get("AGENTFRIDGE_REVIEW_DEBUG_LOG")
+                if path:
+                    try:
+                        with open(path, "a", encoding="utf-8") as log:
+                            log.write(f"node={node.__name__}\n")
+                            traceback.print_exc(file=log)
+                            log.write("\n")
+                    except OSError:
+                        pass
                 return {
                     "outcome": ProposalOutcome(
                         saved=state.get("saved"),

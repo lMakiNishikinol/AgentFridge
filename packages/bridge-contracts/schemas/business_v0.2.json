@@ -1,7 +1,27 @@
 {
   "bridge_protocol": "0.1",
   "contract_version": "business-0.2",
-  "http_routes_registered": false,
+  "http_routes_registered": true,
+  "registered_http_bindings": [
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "GET",
+      "path": "/api/v1/proposals/{result_ref}"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "POST",
+      "path": "/api/v1/proposals/{result_ref}/confirm"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "POST",
+      "path": "/api/v1/proposals/{result_ref}/reject"
+    }
+  ],
   "reserved_http_bindings": [
     {
       "auth": "user",
@@ -18,22 +38,6 @@
       "path": "/api/v1/chat/requests",
       "request_schema": "ChatRequest",
       "response_schema": "ChatAccepted"
-    },
-    {
-      "auth": "user",
-      "enabled": false,
-      "method": "GET",
-      "path": "/api/v1/proposals/{result_ref}",
-      "request_schema": null,
-      "response_schema": "Proposal"
-    },
-    {
-      "auth": "user",
-      "enabled": false,
-      "method": "POST",
-      "path": "/api/v1/proposals/{result_ref}/confirm",
-      "request_schema": "Confirmation",
-      "response_schema": "ConfirmationResult"
     },
     {
       "auth": "user",
@@ -6031,6 +6035,22 @@
         }
       ],
       "properties": {
+        "eligible_option_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Eligible Option Ids"
+        },
         "expected_versions": {
           "$ref": "#/$defs/Versions"
         },
@@ -7298,6 +7318,23 @@
       },
       "additionalProperties": false,
       "properties": {
+        "approved_option_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved Option Ids"
+        },
         "expected_proposal_version": {
           "minimum": 0,
           "title": "Expected Proposal Version",
@@ -7387,6 +7424,22 @@
       },
       "additionalProperties": false,
       "properties": {
+        "approved_option_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved Option Ids"
+        },
         "issues": {
           "items": {
             "$ref": "#/$defs/Issue"
@@ -7964,6 +8017,22 @@
       },
       "additionalProperties": false,
       "properties": {
+        "eligible_option_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Eligible Option Ids"
+        },
         "hard_ok": {
           "title": "Hard Ok",
           "type": "boolean"
@@ -7974,6 +8043,14 @@
           },
           "maxItems": 100,
           "title": "Issues",
+          "type": "array"
+        },
+        "option_issues": {
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "maxItems": 100,
+          "title": "Option Issues",
           "type": "array"
         },
         "payload_hash": {
@@ -8765,7 +8842,7 @@
       "type": "object"
     }
   },
-  "status": "reserved_not_enabled",
+  "status": "partially_registered",
   "tools": {
     "fridge_context": {
       "model_input": {
@@ -12488,6 +12565,22 @@
               }
             ],
             "properties": {
+              "eligible_option_ids": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Eligible Option Ids"
+              },
               "expected_versions": {
                 "$ref": "#/$defs/Versions"
               },
@@ -12950,6 +13043,22 @@
           "ValidationResult": {
             "additionalProperties": false,
             "properties": {
+              "eligible_option_ids": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Eligible Option Ids"
+              },
               "hard_ok": {
                 "title": "Hard Ok",
                 "type": "boolean"
@@ -12960,6 +13069,14 @@
                 },
                 "maxItems": 100,
                 "title": "Issues",
+                "type": "array"
+              },
+              "option_issues": {
+                "items": {
+                  "$ref": "#/$defs/Issue"
+                },
+                "maxItems": 100,
+                "title": "Option Issues",
                 "type": "array"
               },
               "payload_hash": {
@@ -13083,6 +13200,23 @@
         },
         "additionalProperties": false,
         "properties": {
+          "approved_option_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Approved Option Ids"
+          },
           "expected_proposal_version": {
             "minimum": 0,
             "title": "Expected Proposal Version",
@@ -13172,6 +13306,23 @@
           "ReviewRecord": {
             "additionalProperties": false,
             "properties": {
+              "approved_option_ids": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Approved Option Ids"
+              },
               "expected_proposal_version": {
                 "minimum": 0,
                 "title": "Expected Proposal Version",
@@ -13321,6 +13472,22 @@
           "ReviewResult": {
             "additionalProperties": false,
             "properties": {
+              "approved_option_ids": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Approved Option Ids"
+              },
               "issues": {
                 "items": {
                   "$ref": "#/$defs/Issue"
@@ -13409,5 +13576,6 @@
         "type": "object"
       }
     }
-  }
+  },
+  "web_openapi_snapshot": "apps/backend/docs/openapi_v0.1.json"
 }

@@ -428,3 +428,31 @@ def test_expired_incomplete_checkpoint_does_not_execute_new_nodes(assemble_tools
     runtime.clock = lambda: main_input.request.execution_not_after
     with pytest.raises(ValueError, match="EXECUTION_EXPIRED"):
         runtime.plan(main_input)
+
+
+def test_reply_to_finished_round_keeps_previous_route(assemble_tools, main_input, clock):
+    """补答落到已结束回合时沿用上一轮单分支路由，不退回 auto 重新判意图。"""
+    assemble, _ = assemble_tools
+    calls = []
+
+    def meal(request, context):
+        calls.append(request.query)
+        return PlanningResult(reply="已处理")
+
+    runtime = AgentRuntime(assemble(meal_handler=meal), clock=clock)
+    assert runtime.plan(main_input).state == "succeeded"
+    request = main_input.request.model_copy(
+        update={
+            "request_id": "reply-after-finish",
+            "invocation_id": "invocation-after-finish",
+            "query": "两人",
+            "reply_to_request_id": main_input.request.request_id,
+        }
+    )
+    value = MainInput(
+        request=request,
+        route="auto",
+        scope=main_input.scope.model_copy(update={"input_version": 2}),
+    )
+    assert runtime.plan(value).state == "succeeded"
+    assert calls == [main_input.request.query, "两人"]

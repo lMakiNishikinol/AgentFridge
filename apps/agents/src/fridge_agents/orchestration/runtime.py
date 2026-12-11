@@ -8,7 +8,6 @@ from fridge_bridge.contracts import ErrorBody, digest
 from fridge_bridge.runtime import (
     EntryResponse,
     NightRequest,
-    ReviewerRequest,
     RuntimeResponse,
     correlate_runtime,
 )
@@ -24,6 +23,7 @@ from fridge_agents.orchestration.main import (
     MainServices,
     build_main_graph,
 )
+from fridge_agents.orchestration.reply_conditions import parse_conditions
 from fridge_agents.orchestration.tools import OrchestrationTools
 from fridge_agents.vision.schemas import VisionInput
 
@@ -37,7 +37,6 @@ class AgentRuntime:
         services: MainServices | None = None,
         *,
         checkpointer=None,
-        reviewer: Callable[[ReviewerRequest], RuntimeResponse] | None = None,
         commit_night: Callable[[NightRequest, object], RuntimeResponse] | None = None,
         reconcile_night: Callable[[NightRequest, object], RuntimeResponse]
         | None = None,
@@ -51,7 +50,6 @@ class AgentRuntime:
         self.main = build_main_graph(tools, services).compile(
             checkpointer=self.checkpointer
         )
-        self.reviewer = reviewer
         self.commit_night = commit_night
         self.reconcile_night = reconcile_night
         self.night_compute = night_compute
@@ -66,9 +64,9 @@ class AgentRuntime:
 
     @staticmethod
     def config(value: MainInput):
-        key = digest(
-            [value.scope.household_id, value.request.thread_id, value.request.task_id]
-        )
+        # 会话级 checkpoint：同一会话的每轮 task_id 不同，key 里带 task_id 会让补答
+        # 永远落在新图上，上一轮的补问就接不上了。
+        key = digest([value.scope.household_id, value.request.thread_id])
         return {"configurable": {"thread_id": key}}
 
     def _expired(self, request):
@@ -122,15 +120,53 @@ class AgentRuntime:
                     raise ValueError("TASK_INPUT_CONFLICT")
                 return EntryResponse.model_validate(receipt["response"])
             stored = MainInput.model_validate(previous.values["input"])
-            if stored != value:
+            if stored == value:
+                if not previous.next or previous.next == ("wait_for_reply",):
+                    return EntryResponse.model_validate(previous.values["response"])
+                if self._expired(stored.request):
+                    raise ValueError("EXECUTION_EXPIRED")
+                result = self.main.invoke(None, config)
+                return EntryResponse.model_validate(result["response"])
+            # 同一会话的下一轮：后端每轮都新建 task_id，但会话（thread）不变。
+            # 若上一轮停在 wait_for_reply 且本轮声明 reply_to_request_id 指向它，
+            # 就按补答续接；否则按新一轮重建图状态。
+            parked = previous.next
+            if parked == ("wait_for_reply",) and (
+                value.request.reply_to_request_id == stored.request.request_id
+            ):
+                reply = MainReply(
+                    request=value.request,
+                    scope=value.scope,
+                    conditions=parse_conditions(value.request.query),
+                )
+                return self._resume_locked(value, reply, config=config, previous=previous)
+            if parked == ("wait_for_reply",):
                 raise ValueError("TASK_INPUT_CONFLICT")
-            if not previous.next:
-                return EntryResponse.model_validate(previous.values["response"])
-            if previous.next == ("wait_for_reply",):
-                return EntryResponse.model_validate(previous.values["response"])
-            if self._expired(stored.request):
+            if value.scope.input_version <= stored.scope.input_version:
+                raise ValueError("TASK_INPUT_CONFLICT")
+            if self._expired(value.request):
                 raise ValueError("EXECUTION_EXPIRED")
-            result = self.main.invoke(None, config)
+            # 补答落到已结束的回合时，按上一轮的路由与当次条件重跑该分支：
+            # 只拿本轮原话做规则路由会把「晚餐，一人食」判成普通查询。
+            # 上一轮的路由在 MainState 里是 `routes` 列表（没有 `route` 键）；
+            # 只有单分支能可靠还原，多分支仍交回原路由（"auto" 会真实重跑一次路由）。
+            if value.request.reply_to_request_id == stored.request.request_id:
+                decided = previous.values.get("routes")
+                routes = decided if isinstance(decided, list) else []
+                previous_route = (
+                    routes[0] if len(routes) == 1 else value.route
+                )
+                value = value.model_copy(
+                    update={
+                        "route": previous_route,
+                        "conditions": {
+                            **value.conditions,
+                            **parse_conditions(value.request.query),
+                        },
+                    }
+                )
+            result = self.main.invoke({"input": value}, config)
+            return EntryResponse.model_validate(result["response"])
         else:
             if self._expired(value.request):
                 return EntryResponse(
@@ -151,6 +187,22 @@ class AgentRuntime:
         value, reply = MainInput.model_validate(value), MainReply.model_validate(reply)
         with self._thread_lock(value):
             return self._resume(value, reply)
+
+    def _resume_locked(self, value: MainInput, reply: MainReply, *, config, previous):
+        """在已持有线程锁的情况下续接补答（`_plan` 直接带 reply 进来时用）。"""
+        waiting = MainInput.model_validate(previous.values["input"])
+        reply.validate_against(waiting)
+        if self._expired(reply.request):
+            raise ValueError("EXECUTION_EXPIRED")
+        receipts = self._round_receipts(config, previous)
+        result = self.main.invoke(
+            Command(
+                resume=reply.model_dump(mode="json"),
+                update={"round_receipts": receipts},
+            ),
+            config,
+        )
+        return EntryResponse.model_validate(result["response"])
 
     def _resume(self, value: MainInput, reply: MainReply) -> EntryResponse:
         config = self.config(value)
@@ -199,26 +251,6 @@ class AgentRuntime:
         if result.error is not None:
             raise AgentFailure(result.error.code, result.error.message)
         return result.response
-
-    def review(self, request: ReviewerRequest | dict) -> RuntimeResponse:
-        request = ReviewerRequest.model_validate(request)
-        if self._expired(request):
-            return _response(
-                request,
-                error=ErrorBody(
-                    code="EXECUTION_EXPIRED", message="复核调用已过执行期限"
-                ),
-            )
-        if self.reviewer is None:
-            return _response(
-                request,
-                error=ErrorBody(
-                    code="CONTRACT_NOT_ENABLED", message="独立复核暂未接入"
-                ),
-            )
-        response = RuntimeResponse.model_validate(self.reviewer(request))
-        correlate_runtime(request, response)
-        return response
 
     def compute_night(self, workset):
         if self.night_compute is None:

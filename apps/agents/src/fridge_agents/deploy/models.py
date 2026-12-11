@@ -119,8 +119,13 @@ class HttpVisionProvider:
         if len(raw) > MAX_IMAGE_BYTES:
             raise AgentFailure("IMAGE_TOO_LARGE", "识图输入图片超过 5 MiB")
         data_url = f"data:{image_mime(raw)};base64," + base64.b64encode(raw).decode()
+        from fridge_agents.deploy.model_connections import remote_connection
+        configured = remote_connection("vision")
+        model = configured["model"] if configured else self.model
+        endpoint = configured["base_url"].rstrip("/") + "/chat/completions" if configured else f"{self.origin}{CHAT_PATH}"
+        key = configured["api_key"] if configured else self.api_key
         body = {
-            "model": self.model,
+            "model": model,
             "messages": [
                 {
                     "role": "user",
@@ -136,12 +141,12 @@ class HttpVisionProvider:
         }
         client = self._client or httpx.Client()
         try:
-            raw = _post(client, f"{self.origin}{CHAT_PATH}", self.api_key, body, self.timeout)
+            raw = _post(client, endpoint, key, body, self.timeout)
         finally:
             if self._client is None:
                 client.close()
         reply = read_completion(raw, datetime.now(UTC))
-        if reply.model != self.model:
+        if not configured and reply.model != self.model:
             raise AgentFailure("MODEL_MISMATCH", "返回模型与指定模型不一致")
         return reply
 

@@ -11,7 +11,10 @@
   AF_MCP_URL             MCP 端点，默认 http://127.0.0.1/mcp（宿主 nginx 80 已代理到 relay:8010）
   AF_GRANT_TTL_SECONDS   默认 300，不得超过 relay 的 AF_RELAY_GRANT_TTL_MAX_SECONDS
   AF_GRANT_ROLE          默认 planner（fridge_context 在 planner/reviewer/night 三种角色内）
-  AF_MCP_TOOL            默认 fridge_context
+  AF_GRANT_TOOLS         逗号分隔的允许工具；默认取 AF_MCP_TOOL 或 fridge_context
+  AF_MCP_TOOL            单个工具名（兼容旧用法）
+  AF_GRANT_KINDS         逗号分隔的 allowed_kinds（meal,health）
+  AF_GRANT_ANY_REF       1/true 时允许本轮新产生的 result_ref（服务 grant）
   AF_GRANT_REQUEST_ID / AF_GRANT_TASK_ID / AF_GRANT_INVOCATION_ID / AF_GRANT_CONTEXT_ID
                          默认按本次运行随机生成；backend 的 T01 只把 context_id 原样回显
 
@@ -35,6 +38,17 @@ GRANT_TOKEN = os.environ.get("AF_GRANT_TOKEN", "")
 TTL_SECONDS = int(os.environ.get("AF_GRANT_TTL_SECONDS", "300"))
 ROLE = os.environ.get("AF_GRANT_ROLE", "planner")
 TOOL = os.environ.get("AF_MCP_TOOL", "fridge_context")
+TOOLS = [
+    item.strip()
+    for item in (os.environ.get("AF_GRANT_TOOLS") or TOOL).split(",")
+    if item.strip()
+]
+KINDS = [
+    item.strip()
+    for item in (os.environ.get("AF_GRANT_KINDS") or "").split(",")
+    if item.strip()
+]
+ANY_REF = (os.environ.get("AF_GRANT_ANY_REF") or "").lower() in {"1", "true", "yes", "on"}
 
 
 def fail(message: str) -> None:
@@ -90,7 +104,9 @@ def main() -> int:
         "invocation_id": os.environ.get("AF_GRANT_INVOCATION_ID") or identifier("invk_"),
         "context_id": os.environ.get("AF_GRANT_CONTEXT_ID") or identifier("ctx_"),
         "role": ROLE,
-        "allowed_tools": [TOOL],
+        "allowed_tools": TOOLS,
+        "allowed_kinds": KINDS,
+        "allow_any_result_ref": ANY_REF,
         "token_sha256": sha256(GRANT_TOKEN.encode()).hexdigest(),
         "expires_at": expires_at.isoformat(),
     }
@@ -114,13 +130,13 @@ def main() -> int:
         GRANT_TOKEN,
         2,
         "tools/call",
-        {"name": TOOL, "arguments": {"execution_id": execution_id, "business": {}}},
+        {"name": TOOLS[0], "arguments": {"execution_id": execution_id, "business": {}}},
     )
     payload = result.get("structuredContent") or {}
-    print(f"tools/call {TOOL} execution_id={execution_id}")
+    print(f"tools/call {TOOLS[0]} execution_id={execution_id}")
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     if result.get("isError"):
-        fail(f"{TOOL} 返回业务失败")
+        fail(f"{TOOLS[0]} 返回业务失败")
     return 0
 
 

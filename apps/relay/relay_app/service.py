@@ -230,13 +230,17 @@ class RelayService:
             raise RelayError(403, "PURPOSE_FORBIDDEN", "Proposal kind is outside the grant")
         if (
             tool in {"fridge_proposal_get", "fridge_proposal_validate", "fridge_review_record"}
+            and not grant.allow_any_result_ref
             and args.get("result_ref") not in grant.result_refs
         ):
             raise RelayError(403, "REFERENCE_FORBIDDEN", "Proposal reference is outside the grant")
         if tool == "fridge_profile_commit":
-            if args.get("batch_id") != grant.batch_id:
+            if not grant.allow_any_result_ref and args.get("batch_id") != grant.batch_id:
                 raise RelayError(403, "BATCH_FORBIDDEN", "Batch is outside the grant")
-            if args.get("result_ref") not in grant.result_refs:
+            if (
+                not grant.allow_any_result_ref
+                and args.get("result_ref") not in grant.result_refs
+            ):
                 raise RelayError(403, "REFERENCE_FORBIDDEN", "Inference is outside the grant")
 
     def _token(self, delivery):

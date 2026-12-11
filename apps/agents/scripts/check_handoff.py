@@ -43,9 +43,7 @@ def check_handoff(
         key: model.__name__ for key, model in RUNTIME_OUTPUTS.items()
     }:
         raise ValueError("Runtime output registry is stale")
-    if catalog["http_routes_registered"] or any(
-        b["enabled"] for b in catalog["reserved_http_bindings"]
-    ):
+    if any(b["enabled"] for b in catalog["reserved_http_bindings"]):
         raise ValueError("A reservation was incorrectly marked enabled")
 
     # 交付包只覆盖对外的 business-0.2 工具；夜间读是私有 connector 能力（见
@@ -95,7 +93,7 @@ def check_handoff(
     for name in ("health_proposal", "night_proposal"):
         ProposalCreate.model_validate(packets[name])
 
-    selected = ["R01", "R02"] if role == "B" else ["R02", "review", "night"]
+    selected = ["R01", "R02"] if role == "B" else ["R02", "night"]
     if role == "all":
         selected = list(RUNTIME_INPUTS)
     for name in selected:

@@ -34,6 +34,7 @@ from fridge_bridge.business import ContextResult, HealthChanges, HealthPayload
 from fridge_bridge.runtime import PlannerRequest
 from pydantic import SecretStr
 
+from fridge_agents import observability
 from fridge_agents.errors import AgentFailure
 from fridge_agents.orchestration.tools import PlanningHandler, PlanningResult
 from fridge_agents.planning.health import HealthHandler
@@ -180,24 +181,37 @@ class DeepSeekChat:
             "Content-Type": "application/json",
         }
         # deepseek-flash 偶发把 token 预算花在推理上、正文为空；重试一次即可，仍空则如实失败。
-        for attempt in (1, 2):
-            client = self._client or httpx.Client(timeout=self.timeout)
-            try:
-                response = client.post(
-                    self.endpoint, json=body, headers=headers, timeout=self.timeout
-                )
-            except httpx.TimeoutException as exc:
-                raise AgentFailure("MODEL_TIMEOUT", "画像模型调用超时") from exc
-            except httpx.HTTPError as exc:
-                raise AgentFailure("MODEL_HTTP_ERROR", "画像模型网络连接失败") from exc
-            finally:
-                if self._client is None:
-                    client.close()
-            try:
-                return _completion_text(response)
-            except AgentFailure as exc:
-                if attempt == 2 or exc.detail.code != "INVALID_PROVIDER_RESPONSE":
-                    raise
+        with observability.model_span(self.model, PROVIDER) as span:
+            for attempt in (1, 2):
+                client = self._client or httpx.Client(timeout=self.timeout)
+                try:
+                    response = client.post(
+                        self.endpoint, json=body, headers=headers, timeout=self.timeout
+                    )
+                except httpx.TimeoutException as exc:
+                    raise AgentFailure("MODEL_TIMEOUT", "画像模型调用超时") from exc
+                except httpx.HTTPError as exc:
+                    raise AgentFailure("MODEL_HTTP_ERROR", "画像模型网络连接失败") from exc
+                finally:
+                    if self._client is None:
+                        client.close()
+                try:
+                    content = _completion_text(response)
+                except AgentFailure as exc:
+                    if attempt == 2 or exc.detail.code != "INVALID_PROVIDER_RESPONSE":
+                        raise
+                else:
+                    if span is not None:
+                        try:
+                            observability.record_usage(
+                                span,
+                                model=self.model,
+                                system=PROVIDER,
+                                usage=response.json().get("usage") or {},
+                            )
+                        except ValueError:
+                            pass
+                    return content
         raise AgentFailure("INVALID_PROVIDER_RESPONSE", "模型未返回有效的对话完成响应")
 
 
@@ -254,6 +268,10 @@ def build_chat(
     json_mode: bool = False,
 ) -> Chat:
     """按环境变量装配真实对话调用；密钥缺失即拒绝，不回落到占位值。"""
+    from fridge_agents.deploy.model_connections import remote_chat
+    configured = remote_chat(DeepSeekChat, json_mode=json_mode) if environ is None else None
+    if configured is not None:
+        return configured
     env = os.environ if environ is None else environ
     api_key = _env_text(env, ENV_API_KEY)
     if api_key is None:
@@ -321,7 +339,15 @@ def build_health_handler(
     handler = HealthHandler(structured, clock=clock or (lambda: datetime.now(UTC)))
 
     def plan(request: PlannerRequest, context: ContextResult | None) -> PlanningResult:
-        result = PlanningResult.model_validate(handler(request, context))
+        # 提取/引用校验失败多为模型偶发输出不稳（同一原话重试一次通常可恢复）；
+        # 仍失败就如实报错，不做字段兜底或删除原话。
+        for attempt in (1, 2):
+            result = PlanningResult.model_validate(handler(request, context))
+            if result.error is None or result.error.code not in {
+                "HEALTH_EXTRACTION_FAILED",
+                "HEALTH_EVIDENCE_INVALID",
+            }:
+                break
         payload = result.proposal.payload if result.proposal is not None else None
         if not isinstance(payload, HealthPayload) or result.missing_fields or context is None:
             return result

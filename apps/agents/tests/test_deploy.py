@@ -55,6 +55,8 @@ def base_env(**overrides) -> dict[str, str]:
         "AGENTFRIDGE_IDENTITY_FIELD": "x-agentarts-app-key",
         # 工厂用例只验证其他入口；普通查询默认装配需要模型与 MCP，这里显式关掉。
         "AGENTFRIDGE_QUERY_ENABLED": "0",
+        # 主管判断是主图必备入口：模型密钥必须在启动阶段可用，不允许回落关键词路由。
+        "DEEPSEEK_API_KEY": "sk-deepseek-test",
         "AGENTFRIDGE_DEV_REGISTRY": json.dumps(
             {
                 "app-1": {
@@ -395,10 +397,11 @@ def test_http_connection_rejects_embed_model_drift():
 # --- 工厂 -------------------------------------------------------------------
 
 
-def test_factory_assembles_runtime_without_optional_entries():
+def test_factory_assembles_runtime_without_optional_entries(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-test")
     runtime, authorize = build(Settings.from_env(base_env()))
     assert sorted(runtime.tools.enabled) == ["analyze", "recognize"]
-    assert runtime.reviewer is None and runtime.commit_night is None
+    assert runtime.commit_night is None
     assert callable(authorize)
     with pytest.raises(AgentFailure) as excinfo:
         authorize(Invocation(entry="R02", input={}), {"headers": {}})
@@ -412,6 +415,7 @@ def test_factory_surfaces_adapter_construction_errors():
         ))
 
 
-def test_factory_rejects_unknown_adapter_target():
+def test_factory_rejects_unknown_adapter_target(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-test")
     with pytest.raises(SettingsError, match="无法加载"):
-        build(Settings.from_env(base_env(AGENTFRIDGE_REVIEW_ADAPTER="no_such_module:build")))
+        build(Settings.from_env(base_env(AGENTFRIDGE_MEAL_SERVICES="no_such_module:build")))

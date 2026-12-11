@@ -68,7 +68,7 @@ def test_sdk_entrypoint_authorizes_before_dispatch(assemble_tools, main_input, c
     assert app.health() == "Healthy"
 
 
-@pytest.mark.parametrize("entry", ["R01", "R02", "review", "night", "resume"])
+@pytest.mark.parametrize("entry", ["R01", "R02", "night", "resume"])
 def test_sdk_authorization_failure_never_dispatches(assemble_tools, clock, monkeypatch, entry):
     assemble, _ = assemble_tools
     runtime = AgentRuntime(assemble(), clock=clock)
@@ -79,7 +79,7 @@ def test_sdk_authorization_failure_never_dispatches(assemble_tools, clock, monke
     def unexpected(*args):
         pytest.fail("授权失败后不能调用运行时")
 
-    for method in ("recognize", "plan", "review", "night", "resume"):
+    for method in ("recognize", "plan", "night", "resume"):
         monkeypatch.setattr(runtime, method, unexpected)
     app = create_agentarts_app(runtime, denied, app_factory=LocalSDKApp)
     with pytest.raises(PermissionError):
@@ -142,7 +142,7 @@ def test_sdk_v2_night_passes_the_authorized_frozen_batch(assemble_tools, clock):
     assert seen == [workset]
 
 
-@pytest.mark.parametrize("entry", ["night", "review"])
+@pytest.mark.parametrize("entry", ["night"])
 def test_sdk_scope_entries_hand_over_the_request_envelope(assemble_tools, clock, monkeypatch, entry):
     """平台信封是 {scope, request}；运行时只接受扁平的请求 DTO。"""
     assemble, _ = assemble_tools
