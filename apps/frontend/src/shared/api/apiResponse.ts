@@ -37,6 +37,14 @@ export class ApiResponseError extends Error {
 }
 
 const publicErrorMessages: Record<string, string> = {
+  OPTION_NOT_CONFIRMABLE: '所选方案目前不可确认，请刷新提案查看原因。',
+  PROPOSAL_CONFLICT: '提案或业务资料已变化，请刷新并核对。',
+  MODEL_NOT_CONFIGURED: '请在模型设置中填写 API 地址和模型名称。',
+  MODEL_SETTINGS_UNAVAILABLE: '无法读取模型设置，请检查后端连接。',
+  MODEL_CONNECTION_FAILED: '模型连接失败，请检查 API 地址、Key 和模型名称。',
+  UPSTREAM_UNAUTHORIZED: '云端服务认证失败，请检查后端凭据。',
+  UPSTREAM_FORBIDDEN: '云端服务拒绝访问，请检查后端权限。',
+  UPSTREAM_RESPONSE_INVALID: '云端服务响应格式不匹配。',
   UNAUTHENTICATED: '登录状态已失效，请重新登录。',
   FORBIDDEN: '本次请求未获授权，请检查会话或权限后重试。',
   VALIDATION_ERROR: '请检查填写内容后重新提交。',
@@ -53,7 +61,7 @@ const publicErrorMessages: Record<string, string> = {
   UPSTREAM_TIMEOUT: '助手处理超时，请稍后查看任务状态。',
   RATE_LIMITED: '操作有些频繁，请稍后再试。',
   INTERNAL_ERROR: '服务暂时无法处理这一步，请稍后重试。',
-  CONTRACT_NOT_ENABLED: '这项能力尚未开通，暂时无法使用。',
+  CONTRACT_NOT_ENABLED: '服务尚未启动，请检查后端运行配置。',
 }
 
 export function apiFailure(
@@ -75,22 +83,18 @@ export function publicErrorMessage(code: string): string {
   return publicErrorMessages[code] ?? '操作暂时未能完成，请稍后重试。'
 }
 
-export class PendingContractError extends Error {
-  constructor() {
-    super('相关接口尚未接入，请稍后再试。')
-    this.name = 'PendingContractError'
-  }
-}
-
 export function readApiData<T>(body: unknown, schema: z.ZodType<T>): T {
   const envelope = envelopeSchema.parse(body)
   if (!envelope.ok)
-    throw new ApiResponseError(envelope.error.code, envelope.request_id, envelope.error.details)
+    throw new ApiResponseError(
+      envelope.error.code,
+      envelope.request_id,
+      envelope.error.details,
+    )
   return schema.parse(envelope.data)
 }
 
 export function requestErrorMessage(error: unknown): string {
-  if (error instanceof PendingContractError) return error.message
   const failure = apiFailure(error)
   if (failure) return publicErrorMessage(failure.code)
   if (axios.isAxiosError(error)) {

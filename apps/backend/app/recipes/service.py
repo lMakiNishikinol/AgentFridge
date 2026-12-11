@@ -67,6 +67,8 @@ def change_recipe(session_factory, principal, recipe_id, body, key, action):
         before = recipe_data(row).model_dump(mode="json")
         if action == "correct":
             row.name, row.description = body.name, body.description
+            if body.status is not None:
+                row.status = body.status
         elif action == "feedback":
             # A user's status correction is independent of any intake or inferred preference.
             row.status = body.status

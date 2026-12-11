@@ -44,12 +44,16 @@ def test_moved_project_refuses_to_silently_use_empty_data(tmp_path, monkeypatch)
     (tmp_path / "RAG" / "data").mkdir(parents=True)
     current.mkdir(parents=True)
     monkeypatch.setattr(rag_config, "ROOT", current)
-    with pytest.raises(ValidationError, match="Existing RAG/data"):
-        Settings(data_dir=current / "data")
-    with pytest.raises(ValidationError, match="Existing RAG/data"):
-        Settings(data_dir="data")
+    # Constructing a value object does not inspect the live machine filesystem.
+    assert Settings(data_dir=current / "data").data_dir == current / "data"
+    monkeypatch.setenv("RAG_DATA_DIR", str(current / "data"))
+    monkeypatch.delenv("AGENTFRIDGE_MODEL_SETTINGS_URL", raising=False)
+    with pytest.raises(ValueError, match="Existing RAG/data"):
+        Settings.from_env()
     explicit = tmp_path / "RAG" / "data"
-    assert Settings(data_dir=explicit).data_dir == explicit
+    monkeypatch.setenv("RAG_DATA_DIR", str(explicit))
+    assert Settings.from_env().data_dir == explicit
+
 
 
 MARKDOWN = """# 蒜香土豆的做法

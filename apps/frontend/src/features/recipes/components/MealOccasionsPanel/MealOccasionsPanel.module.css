@@ -1,0 +1,23 @@
+.panel {
+  display: grid;
+  gap: 0.7rem;
+}
+.panel label {
+  display: grid;
+  gap: 0.4rem;
+}
+.panel select,
+.panel input:not([type='checkbox']) {
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  min-width: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}

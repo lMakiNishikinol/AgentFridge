@@ -20,8 +20,6 @@ def contract_document():
             "EventAccepted",
         ),
         ("POST", "/chat/requests", "user", "ChatRequest", "ChatAccepted"),
-        ("GET", "/proposals/{result_ref}", "user", None, "Proposal"),
-        ("POST", "/proposals/{result_ref}/confirm", "user", "Confirmation", "ConfirmationResult"),
         ("GET", "/meal-candidates", "user", "PageQuery", "CandidateList"),
         (
             "POST",
@@ -39,8 +37,17 @@ def contract_document():
     return {
         "contract_version": "business-0.2",
         "bridge_protocol": "0.1",
-        "status": "reserved_not_enabled",
-        "http_routes_registered": False,
+        "status": "partially_registered",
+        "http_routes_registered": True,
+        "registered_http_bindings": [
+            {"method": method, "path": path, "auth": "user", "enabled": True}
+            for method, path in [
+                ("GET", "/api/v1/proposals/{result_ref}"),
+                ("POST", "/api/v1/proposals/{result_ref}/confirm"),
+                ("POST", "/api/v1/proposals/{result_ref}/reject"),
+            ]
+        ],
+        "web_openapi_snapshot": "apps/backend/docs/openapi_v0.1.json",
         "schemas": {
             name: model.model_json_schema()
             for module in (business, lifecycle, runtime, devices, vision)

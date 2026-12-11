@@ -1,46 +1,42 @@
-import { useState } from 'react'
-import { RotateCcw, Save, TriangleAlert } from 'lucide-react'
-import ModelField from '@/features/settings/components/ModelField/ModelField'
-import Modal from '@/shared/components/Modal/Modal'
+import { useEffect, useState } from 'react'
+import { z } from 'zod'
+import { useAppForm } from '@/shared/forms/useAppForm'
+import { http } from '@/shared/api/http'
+import { readApiData } from '@/shared/api/apiResponse'
 import { Button } from '@/shared/components/ui/Button/Button'
+import { Input } from '@/shared/components/ui/Input/Input'
+import { Label } from '@/shared/components/ui/Label/Label'
 import {
   modelSettingsErrorMessage,
   type ModelSettingsData,
-  type ModelSettingsInput,
+  type ConnectionSettingsInput,
+  type ModelPurpose,
 } from '@/features/settings/api/modelSettingsProtocol'
-import {
-  beginResetConfirm,
-  closeResetConfirm,
-  closedResetConfirm,
-  formFieldErrors,
-  isFormDirty,
-  modelSettingsFormSchema,
-  modelSettingsView,
-  openResetConfirm,
-  settleResetConfirm,
-  toFormValues,
-  type ModelFieldErrors,
-  type ResetConfirmState,
-} from '@/features/settings/utils/modelSettingsView'
-import { cn } from '@/shared/utils/cn'
 import styles from './ModelSettingsForm.module.css'
 
-interface ModelSettingsFormProps {
+const purposes = ['chat', 'vision', 'embedding'] as const
+const labels = { chat: '聊天模型', vision: '识图模型', embedding: '向量模型' }
+const connection = z.object({
+  name: z.string().trim().min(1, '请填写模型名称'),
+  base: z.string().trim(),
+  key: z.string(),
+  clear: z.boolean(),
+})
+const schema = z.object({
+  chat: connection,
+  vision: connection,
+  embedding: connection,
+})
+interface Props {
   data: ModelSettingsData
   saving: boolean
   resetting: boolean
-  /** 保存成功的提示由页面持有，避免表单在数据回填重建时丢掉提示。 */
   notice: string
   onNotice: (message: string) => void
-  onSave: (values: ModelSettingsInput) => Promise<ModelSettingsData | null>
+  onSave: (input: ConnectionSettingsInput) => Promise<ModelSettingsData | null>
   onReset: () => Promise<ModelSettingsData | null>
   onReload: (result: ModelSettingsData | null) => Promise<void>
 }
-
-/**
- * 表单初始值只取一次后端 effective；父级用 formSyncKey 作为 key，
- * 后端有效值变化时重建表单完成回填，因此这里不需要 effect 同步状态。
- */
 export default function ModelSettingsForm({
   data,
   saving,
@@ -50,88 +46,149 @@ export default function ModelSettingsForm({
   onSave,
   onReset,
   onReload,
-}: ModelSettingsFormProps) {
-  const [form, setForm] = useState<ModelSettingsInput>(() => toFormValues(data.effective))
-  const [saveError, setSaveError] = useState('')
-  const [fieldErrors, setFieldErrors] = useState<ModelFieldErrors>({})
-  const [confirm, setConfirm] = useState<ResetConfirmState>(closedResetConfirm)
-  const [resetError, setResetError] = useState('')
-  const view = modelSettingsView(data)
-  const busy = saving || resetting
-  const dirty = isFormDirty(form, data.effective)
-  const canSave = dirty && !busy
-  const canReset = data.overridden && !busy
-
-  const handleSave = async () => {
-    onNotice('')
-    setSaveError('')
-    const parsed = modelSettingsFormSchema.safeParse(form)
-    setFieldErrors(formFieldErrors(form))
-    if (!parsed.success) {
-      setSaveError('请先修正标注的字段，再保存。')
-      return
+}: Props) {
+  const defaults = (purpose: ModelPurpose) => ({
+    name: data.effective[`${purpose}_model`],
+    base: data.connections[purpose]?.base_url ?? '',
+    key: '',
+    clear: false,
+  })
+  const form = useAppForm(schema, {
+    defaultValues: {
+      chat: defaults('chat'),
+      vision: defaults('vision'),
+      embedding: defaults('embedding'),
+    },
+  })
+  const reset = form.reset
+  useEffect(() => {
+    const values = (purpose: ModelPurpose) => ({
+      name: data.effective[`${purpose}_model`],
+      base: data.connections[purpose]?.base_url ?? '',
+      key: '',
+      clear: false,
+    })
+    reset(
+      {
+        chat: values('chat'),
+        vision: values('vision'),
+        embedding: values('embedding'),
+      },
+      { keepDirtyValues: true },
+    )
+  }, [data, reset])
+  const [error, setError] = useState('')
+  const [testing, setTesting] = useState<ModelPurpose | null>(null)
+  const [resetConfirm, setResetConfirm] = useState(false)
+  const [working, setWorking] = useState(false)
+  const busy = saving || resetting || Boolean(testing) || working
+  const save =
+    (purpose: ModelPurpose, test = false) =>
+    async () => {
+      if (busy || !(await form.trigger(purpose))) return
+      setError('')
+      onNotice('')
+      const row = form.getValues(purpose)
+      if (row.base && !/^https?:\/\//.test(row.base)) {
+        setError('API 地址应以 http:// 或 https:// 开头')
+        return
+      }
+      setWorking(true)
+      try {
+        await onReload(
+          await onSave({
+            [`${purpose}_model`]: row.name,
+            connections: {
+              [purpose]: {
+                base_url: row.base,
+                ...(row.key ? { api_key: row.key } : {}),
+                clear_key: row.clear,
+              },
+            },
+          }),
+        )
+        form.resetField(`${purpose}.key`, { defaultValue: '' })
+        form.resetField(`${purpose}.clear`, { defaultValue: false })
+        form.resetField(`${purpose}.name`, { defaultValue: row.name })
+        form.resetField(`${purpose}.base`, { defaultValue: row.base })
+        if (test) {
+          setTesting(purpose)
+          const response = await http.post<unknown>(
+            `/settings/models/${purpose}/test`,
+            undefined,
+            { timeout: 35_000 },
+          )
+          readApiData(response.data, z.object({ connected: z.literal(true) }))
+          onNotice(`${labels[purpose]}连接成功`)
+        } else onNotice(`${labels[purpose]}已保存`)
+      } catch (cause) {
+        setError(modelSettingsErrorMessage(cause))
+      } finally {
+        setTesting(null)
+        setWorking(false)
+      }
     }
-    try {
-      const saved = await onSave(parsed.data)
-      await onReload(saved)
-      const embeddingChanged =
-        parsed.data.embedding_model.trim() !== data.effective.embedding_model.trim()
-      onNotice(
-        embeddingChanged
-          ? '模型设置已保存。向量模型已更换，但已有向量索引仍然失效，需要重建索引后检索才会更新。'
-          : '模型设置已保存，后续请求会使用新的有效值。',
-      )
-    } catch (error) {
-      setSaveError(modelSettingsErrorMessage(error))
-    }
-  }
-
-  const handleConfirmReset = async () => {
-    const next = beginResetConfirm(confirm)
-    // 未打开对话框或正在提交时一律忽略，避免重复 reset。
-    if (!next) return
-    setConfirm(next)
-    setResetError('')
-    try {
-      const restored = await onReset()
-      await onReload(restored)
-      setConfirm(settleResetConfirm(next, true))
-      setFieldErrors({})
-      setSaveError('')
-      onNotice('已恢复后端默认值。')
-    } catch (error) {
-      setResetError(modelSettingsErrorMessage(error))
-      setConfirm(settleResetConfirm(next, false))
-    }
-  }
-
   return (
     <section className={styles.sheet} aria-label="模型设置">
-      <header className={styles.status}>
-        <span className={cn(styles.chip, view.overridden && styles.chipCustom)}>
-          {view.statusText}
-        </span>
-        <span className={styles.updated}>{view.updatedText}</span>
-      </header>
       <div className={styles.fields}>
-        {view.fields.map((field) => (
-          <ModelField
-            key={field.key}
-            field={field}
-            value={form[field.key]}
-            disabled={busy}
-            error={fieldErrors[field.key]}
-            onChange={(value) => {
-              setForm((current) => ({ ...current, [field.key]: value }))
-              setFieldErrors((current) => ({ ...current, [field.key]: undefined }))
-            }}
-          />
+        {purposes.map((purpose) => (
+          <fieldset key={purpose} className={styles.connection} disabled={busy}>
+            <legend>{labels[purpose]}</legend>
+            <Label htmlFor={`${purpose}-name`}>模型名称</Label>
+            <Input
+              id={`${purpose}-name`}
+              {...form.register(`${purpose}.name`)}
+              placeholder="服务商提供的模型名称"
+            />
+            {form.formState.errors[purpose]?.name && (
+              <p role="alert">
+                {form.formState.errors[purpose]?.name?.message}
+              </p>
+            )}
+            <Label htmlFor={`${purpose}-base`}>API 地址</Label>
+            <Input
+              id={`${purpose}-base`}
+              {...form.register(`${purpose}.base`)}
+              placeholder="https://api.example.com/v1"
+            />
+            <Label htmlFor={`${purpose}-key`}>
+              API Key{' '}
+              {data.connections[purpose]?.key_configured ? '· 已配置' : ''}
+            </Label>
+            <Input
+              id={`${purpose}-key`}
+              type="password"
+              autoComplete="new-password"
+              {...form.register(`${purpose}.key`)}
+              placeholder="留空保留已有 Key"
+            />
+            {data.connections[purpose]?.key_configured && (
+              <label>
+                <input type="checkbox" {...form.register(`${purpose}.clear`)} />{' '}
+                清除已保存的 Key
+              </label>
+            )}
+            {purpose === 'embedding' && (
+              <p className={styles.hint}>更换模型后需重建知识库向量索引。</p>
+            )}
+            <div className={styles.actions}>
+              <Button disabled={busy} onClick={() => void save(purpose)()}>
+                保存
+              </Button>
+              <Button
+                disabled={busy}
+                variant="outline"
+                onClick={() => void save(purpose, true)()}
+              >
+                {testing === purpose ? '测试中…' : '保存并测试连接'}
+              </Button>
+            </div>
+          </fieldset>
         ))}
       </div>
-      <p className={styles.hint}>清空输入框不等于恢复默认；要回到后端默认值，请使用“恢复默认”。</p>
-      {saveError && (
+      {error && (
         <p className={styles.error} role="alert">
-          {saveError}
+          {error}
         </p>
       )}
       {notice && (
@@ -139,78 +196,42 @@ export default function ModelSettingsForm({
           {notice}
         </p>
       )}
-      <div className={styles.actions}>
-        <Button onClick={() => void handleSave()} disabled={!canSave}>
-          <Save size={15} />
-          {saving ? '正在保存…' : '保存设置'}
-        </Button>
+      {!resetConfirm ? (
         <Button
-          variant="outline"
-          disabled={!canReset}
-          onClick={() => {
-            setResetError('')
-            setConfirm(openResetConfirm())
-          }}
+          variant="ghost"
+          disabled={busy}
+          onClick={() => setResetConfirm(true)}
         >
-          <RotateCcw size={15} />
-          恢复默认
+          恢复默认设置
         </Button>
-        <span className={styles.actionHint}>
-          {busy ? '正在提交，请稍候…' : dirty ? '' : '尚未修改'}
-        </span>
-      </div>
-      <p className={styles.footnote}>
-        保存只改后端配置，不会重建向量索引，也不影响已生成的历史数据。恢复默认后，已保存的自定义值会被覆盖。
-      </p>
-
-      {confirm.open && (
-        <Modal
-          title="恢复默认模型设置？"
-          description="三个模型都会改回后端 .env 提供的默认值，已保存的自定义值将丢失。"
-          onClose={() => {
-            if (confirm.pending) return
-            setConfirm(closeResetConfirm())
-          }}
-        >
-          <div className={styles.dialog}>
-            <p className={styles.dialogText}>恢复后的默认值：</p>
-            <ul className={styles.defaultList}>
-              {view.fields.map((field) => (
-                <li key={field.key}>
-                  <span>{field.label}</span>
-                  <code>{data.defaults[field.key].trim() || '后端未配置'}</code>
-                </li>
-              ))}
-            </ul>
-            <p className={styles.dialogWarn}>
-              <TriangleAlert size={15} aria-hidden="true" />
-              <span>
-                如果恢复后向量模型发生变化，已有向量索引会失效，需要重建索引后检索才会更新。
-              </span>
-            </p>
-            {resetError && (
-              <p className={styles.error} role="alert">
-                {resetError}
-              </p>
-            )}
-            <div className={styles.dialogActions}>
-              <Button
-                variant="outline"
-                disabled={confirm.pending}
-                onClick={() => setConfirm(closeResetConfirm())}
-              >
-                取消
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={confirm.pending}
-                onClick={() => void handleConfirmReset()}
-              >
-                {confirm.pending ? '正在恢复…' : '确认恢复默认'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+      ) : (
+        <div className={styles.actions}>
+          <span>清除全部自定义模型和连接？</span>
+          <Button
+            variant="destructive"
+            disabled={busy}
+            onClick={() => {
+              void (async () => {
+                try {
+                  await onReload(await onReset())
+                  setResetConfirm(false)
+                  onNotice('已恢复默认设置')
+                } catch (cause) {
+                  setError(modelSettingsErrorMessage(cause))
+                }
+              })()
+            }}
+          >
+            确认恢复
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => setResetConfirm(false)}
+          >
+            取消
+          </Button>
+        </div>
       )}
     </section>
   )

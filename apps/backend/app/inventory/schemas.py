@@ -99,3 +99,14 @@ class LotCorrection(DTO):
 class LotCorrectionData(DTO):
     item: InventoryItem
     inventory_version: int
+
+
+class LotRemoval(DTO):
+    expected_version: int = Field(ge=0, strict=True)
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class LotRemovalData(DTO):
+    id: str
+    removed: bool
+    inventory_version: int

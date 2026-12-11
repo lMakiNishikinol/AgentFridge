@@ -30,6 +30,7 @@ from app.night.router import router as night_router
 from app.night_learning.router import router as meal_occasions_router
 from app.profile.router import router as profile_router
 from app.profile.schemas import DefaultReference
+from app.proposals.router import router as proposals_router
 from app.recipes.router import router as recipes_router
 from app.sessions.router import router as sessions_router
 from app.sessions.service import SessionService
@@ -129,6 +130,7 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
     app.include_router(meal_occasions_router)
     app.include_router(chat_router)
     app.include_router(model_settings_router)
+    app.include_router(proposals_router)
     # 本地 connector 下行通道：服务令牌鉴权，不属于 Web 会话语义。
     app.include_router(bridge_router)
     # ⑤ 夜间证据批：同样走服务令牌，供 A 的调度读取真实证据正文。

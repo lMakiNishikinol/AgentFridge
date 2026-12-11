@@ -64,7 +64,7 @@ from pydantic import ValidationError
 from app.core.errors import AppError
 from app.devices.contracts import EdgeEventMetadata, FoodEvent, ReshootMetadata
 from app.devices.ports import FrameUpload, validate_frame_uploads
-from app.integration.ports import DisabledCloudRuntime, DisabledConfirmation
+from app.integration.ports import DisabledCloudRuntime
 from app.vision.contracts import (
     VisionObservation,
     VisionRequest,
@@ -536,13 +536,13 @@ def test_label_is_evidence_not_verified_nutrition_and_outtake_not_intake():
 def test_reserved_ports_do_not_advertise_fake_acceptance_or_enabled_routes(unit_client):
     with pytest.raises(AppError, match="接口契约"):
         asyncio.run(DisabledCloudRuntime().plan(None))
-    with pytest.raises(AppError):
-        DisabledConfirmation().confirm(
-            user_id="u_1", household_id="h_1", command=None, idempotency_key="action_1"
-        )
     document = contract_document()
     paths = unit_client.get("/openapi.json").json()["paths"]
     assert all(binding["path"] not in paths for binding in document["reserved_http_bindings"])
+    assert all(
+        binding["enabled"] and binding["method"].lower() in paths[binding["path"]]
+        for binding in document["registered_http_bindings"]
+    )
     assert set(document["tools"]) == set(BUSINESS_OUTPUTS)
 
 

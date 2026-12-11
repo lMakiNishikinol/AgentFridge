@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { decimalSchema, nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
+import {
+  decimalSchema,
+  nutritionSchema,
+} from '../../../shared/nutrition/nutrition.ts'
 
 export const foodCategories = ['fresh', 'leftover', 'snack', 'unknown'] as const
 export const categoryLabels = {
@@ -58,7 +61,17 @@ export interface InventoryFilters {
   q?: string
 }
 
+export interface FoodRemoval {
+  id: string
+  expectedVersion: number
+  reason: string
+}
 export interface FridgeGateway {
-  list(cursor: string | null, signal?: AbortSignal, filters?: InventoryFilters): Promise<InventoryPage>
+  remove(input: FoodRemoval): Promise<void>
+  list(
+    cursor: string | null,
+    signal?: AbortSignal,
+    filters?: InventoryFilters,
+  ): Promise<InventoryPage>
   update(input: FoodPatch): Promise<Food>
 }

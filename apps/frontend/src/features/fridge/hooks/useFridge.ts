@@ -1,7 +1,16 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useSession } from '@/features/session/hooks/useSession'
 import { backendFridgeGateway } from '@/features/fridge/api/fridgeApi'
-import type { FoodPatch, InventoryFilters } from '@/features/fridge/types/fridge'
+import type {
+  FoodPatch,
+  FoodRemoval,
+  InventoryFilters,
+} from '@/features/fridge/types/fridge'
 import { queryKeys } from '@/shared/query/queryKeys'
 
 export function useFridge(filters?: InventoryFilters) {
@@ -11,7 +20,8 @@ export function useFridge(filters?: InventoryFilters) {
   const client = useQueryClient()
   const gateway = async () =>
     preview
-      ? (await import('@/features/fridge/preview/previewFridge')).previewFridgeGateway
+      ? (await import('@/features/fridge/preview/previewFridge'))
+          .previewFridgeGateway
       : backendFridgeGateway
   const inventory = useInfiniteQuery({
     // Filters are part of the key so a changed filter starts from the first page.
@@ -22,7 +32,8 @@ export function useFridge(filters?: InventoryFilters) {
       filters?.q ?? null,
     ],
     initialPageParam: null as string | null,
-    queryFn: async ({ pageParam, signal }) => (await gateway()).list(pageParam, signal, filters),
+    queryFn: async ({ pageParam, signal }) =>
+      (await gateway()).list(pageParam, signal, filters),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: session.authenticated,
     // Keep the current list visible while a new filter result loads.
@@ -38,7 +49,13 @@ export function useFridge(filters?: InventoryFilters) {
         .find((item) => item.id === input.id)
       return (await gateway()).update({ ...input, baseline })
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.inventory(scope) }),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: queryKeys.inventory(scope) }),
   })
-  return { inventory, update, preview }
+  const remove = useMutation({
+    mutationFn: async (input: FoodRemoval) => (await gateway()).remove(input),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: queryKeys.inventory(scope) }),
+  })
+  return { inventory, update, remove, preview }
 }

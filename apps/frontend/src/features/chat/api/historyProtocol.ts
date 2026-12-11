@@ -10,6 +10,10 @@ export const conversationSummarySchema = z.object({
   title: z.string(),
   updated_at: z.iso.datetime({ offset: true }),
   pinned: z.boolean(),
+  proposal_refs: z.array(z.string()).optional(),
+  folder_id: z.string().nullable().optional(),
+  archived: z.boolean().optional(),
+  deleted_at: z.string().nullable().optional(),
   version: z.number().int().nonnegative(),
   task_id: z.string().nullable(),
 })
@@ -27,6 +31,7 @@ export const messageSchema = z.object({
 })
 
 export const conversationDataSchema = conversationSummarySchema.extend({
+  waiting_request_id: z.string().nullable().optional(),
   messages: z.array(messageSchema),
   next_cursor: z.string().nullable(),
 })
@@ -40,7 +45,9 @@ export function readConversationPage(body: unknown): ConversationPageData {
   return readApiData(body, conversationPageSchema)
 }
 
-export function readConversationSummary(body: unknown): ConversationSummaryData {
+export function readConversationSummary(
+  body: unknown,
+): ConversationSummaryData {
   return readApiData(body, conversationSummarySchema)
 }
 
@@ -61,6 +68,14 @@ export function toConversation(
     title: summary.title,
     updatedAt: summary.updated_at,
     pinned: summary.pinned,
+    proposalRefs: summary.proposal_refs ?? [],
+    folderId: summary.folder_id,
+    archived: summary.archived,
+    deletedAt: summary.deleted_at,
+    waitingRequestId:
+      'waiting_request_id' in summary
+        ? (summary as ConversationData).waiting_request_id
+        : undefined,
     messages: messages.map((message) => ({
       id: message.id,
       role: message.role,

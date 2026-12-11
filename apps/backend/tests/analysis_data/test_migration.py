@@ -33,8 +33,12 @@ def recorded_revision():
 
 def test_revision_has_one_business_head_and_expected_parent():
     graph, revision, _, _ = recorded_revision()
-    # 20261206 夜间学习与 20261207–20261210 工具/回合两条链在 20261211_pg_0008 收口成单头。
-    assert graph.get_heads() == ["20261211_pg_0008"]
+    # 20261206 夜间学习与 20261207–20261210 工具/回合两条链在 20261211_pg_0008 收口成单头，
+    # 其后依次是聊天/库存/模型连接（0009）、菜谱快照（0010）与选项复核证据（0011）。
+    assert graph.get_heads() == ["20261211_pg_0011"]
+    assert graph.get_revision("20261211_pg_0011").down_revision == "20261211_pg_0010"
+    assert graph.get_revision("20261211_pg_0010").down_revision == "20261211_pg_0009"
+    assert graph.get_revision("20261211_pg_0009").down_revision == "20261211_pg_0008"
     assert graph.get_revision("20261211_pg_0008").down_revision == (
         "20261206_pg_0004",
         "20261210_pg_0007",

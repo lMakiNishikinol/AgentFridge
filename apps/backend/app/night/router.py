@@ -2,14 +2,13 @@
 
 设计边界（见 AGENTS.md 的 ⑤ 说明）：
 - 本地调度（A）负责读取增量并调用 `night`；运行时只按明确授权批次取正文。
-- 证据正文只来自真实表：已确认/已复核的提案（用户接受过某道菜）与复核记录。
-- 没有的事实（制作、食用、评价明细）不编造：这些表尚未建立，对应证据类型不出现。
-
+- 证据正文只来自真实表：已确认/已复核的提案、复核记录、菜谱制作/食用状态与就餐记录。
+- 没有的事实不编造：没有评价正文就不生成评价证据。
 `night` 侧要求「回执证据 id 集合 == 请求 evidence_refs」，因此这里只返回被点名的证据；
 调用方先用 `GET /v1/night/evidence/candidates` 取当前可用 id，再组装 `NightRequest`。
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Request
 from pydantic import Field
@@ -17,8 +16,10 @@ from sqlalchemy import select
 
 from app.bridge.auth import ServiceToken
 from app.bridge.models import BridgeProposal, BridgeProposalReview
+from app.chat.models import Conversation, Message
 from app.core.errors import AppError
 from app.core.protocol import DTO, Envelope, success
+from app.recipes.models import Intake, RecipeHistory
 from app.sessions.models import Household
 
 router = APIRouter(prefix="/v1/night", tags=["night-evidence"])
@@ -72,6 +73,8 @@ def _evidence_items(db, household_id: str, start: datetime, end: datetime) -> li
         select(BridgeProposal)
         .where(
             BridgeProposal.household_id == household_id,
+            # 只有菜谱提案代表「家里做过这道菜」；画像提案不是用餐行为。
+            BridgeProposal.kind == "meal",
             BridgeProposal.state.in_(SIGNAL_STATES),
             BridgeProposal.updated_at >= start,
             BridgeProposal.updated_at <= end,
@@ -114,6 +117,97 @@ def _evidence_items(db, household_id: str, start: datetime, end: datetime) -> li
                 "valid": row.semantic_ok,
                 "structured_preferences": [],
                 "feedback_text": ("；".join(issues) or "复核通过")[:500],
+            }
+        )
+    # 制作/食用状态是有效行为记录：用户把菜谱推进到 prepared/eaten 即视为接受过这道菜。
+    recipes = db.scalars(
+        select(RecipeHistory)
+        .where(
+            RecipeHistory.household_id == household_id,
+            RecipeHistory.status.in_(("prepared", "eaten")),
+            RecipeHistory.updated_at >= start,
+            RecipeHistory.updated_at <= end,
+        )
+        .order_by(RecipeHistory.updated_at.desc())
+        .limit(60)
+    ).all()
+    for row in recipes:
+        items.append(
+            {
+                "evidence_id": row.id,
+                "kind": f"recipe_{row.status}",
+                "occurred_at": _iso(row.updated_at),
+                "version": row.version,
+                "state": "active",
+                "valid": True,
+                "structured_preferences": [],
+                "feedback_text": f"{row.name}（{row.status}）"[:500],
+            }
+        )
+    # 就餐记录：只奖励有效记录，删除或纠正过的记录不作为证据。
+    intakes = db.scalars(
+        select(Intake)
+        .where(
+            Intake.household_id == household_id,
+            Intake.deleted_at.is_(None),
+            Intake.consumed_on >= start.date(),
+            Intake.consumed_on <= end.date(),
+        )
+        .order_by(Intake.created_at.desc())
+        .limit(60)
+    ).all()
+    for row in intakes:
+        items.append(
+            {
+                "evidence_id": row.id,
+                "kind": "recipe_eaten",
+                # 用业务用餐日（含家庭时区）作为发生时间：created_at 是录入时刻，
+                # 补录多天记录时会全部落在同一分钟，无法作为跨日行为证据。
+                "occurred_at": _iso(
+                    datetime(
+                        row.consumed_on.year,
+                        row.consumed_on.month,
+                        row.consumed_on.day,
+                        12,
+                        tzinfo=timezone(timedelta(hours=8)),
+                    )
+                ),
+                "version": row.version,
+                "state": "active",
+                "valid": True,
+                "structured_preferences": [],
+                "feedback_text": f"{row.name} {row.portion}（{row.consumed_on.isoformat()}）".strip()[:500],
+            }
+        )
+    # 用户自己说过的原话（聊天里的 user 回合）：偏好/忌口的唯一原文来源。
+    # 只取本家庭未删除会话里的用户消息，助手回复不参与。
+    messages = db.scalars(
+        select(Message)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Conversation.household_id == household_id,
+            Conversation.deleted_at.is_(None),
+            Message.role == "user",
+            Message.created_at >= start,
+            Message.created_at <= end,
+        )
+        .order_by(Message.created_at.desc())
+        .limit(40)
+    ).all()
+    for row in messages:
+        text = (row.content or "").strip()
+        if not text:
+            continue
+        items.append(
+            {
+                "evidence_id": row.id,
+                "kind": "evaluation",
+                "occurred_at": _iso(row.created_at),
+                "version": 1,
+                "state": "active",
+                "valid": True,
+                "structured_preferences": [],
+                "feedback_text": text[:500],
             }
         )
     return items

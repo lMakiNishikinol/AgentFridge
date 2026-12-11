@@ -1,7 +1,15 @@
 import { z } from 'zod'
 import { readApiData } from '../../../shared/api/apiResponse.ts'
-import { decimalSchema, nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
-import type { Intake, IntakeSummaryView, Recipe, RecordIntakeInput } from '../types/recipes.ts'
+import {
+  decimalSchema,
+  nutritionSchema,
+} from '../../../shared/nutrition/nutrition.ts'
+import type {
+  Intake,
+  IntakeSummaryView,
+  Recipe,
+  RecordIntakeInput,
+} from '../types/recipes.ts'
 
 const recipeItemSchema = z.object({
   id: z.string(),
@@ -79,6 +87,7 @@ export type IntakePageData = z.infer<typeof intakePageSchema>
 export function toRecipe(item: RecipePageData['items'][number]): Recipe {
   return {
     id: item.id,
+    version: item.version,
     name: item.name,
     createdAt: item.created_at,
     status: item.status,
@@ -96,6 +105,7 @@ export function toRecipe(item: RecipePageData['items'][number]): Recipe {
 export function toIntake(item: IntakePageData['items'][number]): Intake {
   return {
     id: item.id,
+    version: item.version,
     recipeId: item.recipe_id,
     name: item.name,
     date: item.consumed_on,
@@ -134,7 +144,9 @@ export function readIntakeSummary(body: unknown): IntakeSummaryView {
   }
 }
 
-export function intakePayload(input: RecordIntakeInput): Record<string, unknown> {
+export function intakePayload(
+  input: RecordIntakeInput,
+): Record<string, unknown> {
   const nutrient = (value: string) => value.trim() || null
   return {
     recipe_id: input.recipeId,

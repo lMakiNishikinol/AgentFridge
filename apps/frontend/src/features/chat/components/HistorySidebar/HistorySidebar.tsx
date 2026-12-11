@@ -2,13 +2,23 @@ import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { Dialog } from 'radix-ui'
 import { House, Search, SquarePen, X } from 'lucide-react'
-import { useConversations } from '@/features/chat/hooks/useChat'
+import {
+  useChatManagement,
+  useConversations,
+} from '@/features/chat/hooks/useChat'
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { useSession } from '@/features/session/hooks/useSession'
 import HistoryGroup from '@/features/chat/components/HistoryGroup/HistoryGroup'
 import { Input } from '@/shared/components/ui/Input/Input'
 import { Button } from '@/shared/components/ui/Button/Button'
+import Modal from '@/shared/components/Modal/Modal'
+import { useAppForm } from '@/shared/forms/useAppForm'
+import { requestErrorMessage } from '@/shared/api/apiResponse'
+import { z } from 'zod'
 import styles from './HistorySidebar.module.css'
+const folderSchema = z.object({
+  name: z.string().trim().min(1, '请填写文件夹名称').max(80, '名称最多 80 字'),
+})
 
 export default function HistorySidebar({
   mobile = false,
@@ -18,11 +28,27 @@ export default function HistorySidebar({
   onSelect?: () => void
 }) {
   const [search, setSearch] = useState('')
+  const [view, setView] = useState<'active' | 'archived' | 'trash'>('active')
+  const [folderId, setFolderId] = useState<string | null>(null)
+  const [folderDialog, setFolderDialog] = useState<{
+    id: string | null
+    deleting: boolean
+  } | null>(null)
+  const { folders, saveFolder } = useChatManagement()
+  const folderForm = useAppForm(folderSchema, { defaultValues: { name: '' } })
   const conversations = useConversations()
   const resetDraft = useChatDraftStore((state) => state.reset)
   const { session } = useSession()
-  const visible = (conversations.data ?? []).filter((item) =>
-    item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  const visible = (conversations.data ?? []).filter(
+    (item) =>
+      (view === 'trash'
+        ? Boolean(item.deletedAt)
+        : !item.deletedAt &&
+          Boolean(item.archived) === (view === 'archived')) &&
+      (!folderId || item.folderId === folderId) &&
+      item.title
+        .toLocaleLowerCase()
+        .includes(search.trim().toLocaleLowerCase()),
   )
   return (
     <div className={styles.sidebar}>
@@ -61,12 +87,74 @@ export default function HistorySidebar({
           placeholder="搜索对话"
         />
       </div>
-      <div className={styles.sectionLabel}>
-        聊天记录
+      <div className={styles.filters} aria-label="聊天分类">
+        <div className={styles.tabs}>
+          {(['active', 'archived', 'trash'] as const).map((value) => (
+            <button
+              key={value}
+              aria-pressed={view === value}
+              onClick={() => setView(value)}
+            >
+              {{ active: '对话', archived: '已归档', trash: '回收站' }[value]}
+            </button>
+          ))}
+        </div>
+        <div className={styles.folders}>
+          <button
+            aria-pressed={folderId === null}
+            onClick={() => setFolderId(null)}
+          >
+            全部分类
+          </button>
+          {folders.data?.map((folder) => (
+            <div key={folder.id} className={styles.folderRow}>
+              <button
+                aria-pressed={folderId === folder.id}
+                onClick={() => setFolderId(folder.id)}
+              >
+                {folder.name}
+              </button>
+              <button
+                aria-label={`重命名文件夹：${folder.name}`}
+                onClick={() => {
+                  folderForm.reset({ name: folder.name })
+                  setFolderDialog({ id: folder.id, deleting: false })
+                }}
+              >
+                重命名
+              </button>
+              <button
+                aria-label={`删除文件夹：${folder.name}`}
+                onClick={() =>
+                  setFolderDialog({ id: folder.id, deleting: true })
+                }
+              >
+                删除
+              </button>
+            </div>
+          ))}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              folderForm.reset({ name: '' })
+              setFolderDialog({ id: null, deleting: false })
+            }}
+          >
+            ＋ 新建文件夹
+          </Button>
+        </div>
+        {folders.isError && (
+          <p role="alert">{requestErrorMessage(folders.error)}</p>
+        )}
       </div>
       <div className={styles.groups}>
         {conversations.isPending && (
-          <div className={styles.loading} role="status" aria-label="正在读取聊天记录">
+          <div
+            className={styles.loading}
+            role="status"
+            aria-label="正在读取聊天记录"
+          >
             <span />
             <span />
             <span />
@@ -87,14 +175,86 @@ export default function HistorySidebar({
             </Button>
           </div>
         )}
-        {!conversations.isPending && !conversations.isError && visible.length === 0 && (
-          <div className={styles.empty}>
-            <p>{search ? '没有匹配的对话' : '从一段新对话开始'}</p>
-            <span>{search ? '试试其他关键词。' : '你的聊天记录会保存在这里。'}</span>
-          </div>
-        )}
+        {!conversations.isPending &&
+          !conversations.isError &&
+          visible.length === 0 && (
+            <div className={styles.empty}>
+              <p>{search ? '没有匹配的对话' : '从一段新对话开始'}</p>
+              <span>
+                {search ? '试试其他关键词。' : '你的聊天记录会保存在这里。'}
+              </span>
+            </div>
+          )}
         <HistoryGroup conversations={visible} onSelect={onSelect} />
       </div>
+      {folderDialog && (
+        <Modal
+          title={
+            folderDialog.deleting
+              ? '删除文件夹？'
+              : folderDialog.id
+                ? '重命名文件夹'
+                : '新建文件夹'
+          }
+          description={
+            folderDialog.deleting
+              ? '聊天记录会移回未分类，不会被删除。'
+              : '用于分类聊天记录。'
+          }
+          onClose={() => {
+            if (!saveFolder.isPending) setFolderDialog(null)
+          }}
+        >
+          <form
+            className={styles.folderForm}
+            onSubmit={folderForm.handleSubmit(async ({ name }) => {
+              try {
+                await saveFolder.mutateAsync({ id: folderDialog.id, name })
+                setFolderDialog(null)
+              } catch {
+                /* Display mutation error. */
+              }
+            })}
+          >
+            {!folderDialog.deleting && (
+              <Input
+                aria-label="文件夹名称"
+                autoFocus
+                {...folderForm.register('name')}
+              />
+            )}
+            {folderForm.formState.errors.name && !folderDialog.deleting && (
+              <p role="alert">{folderForm.formState.errors.name.message}</p>
+            )}
+            {saveFolder.isError && (
+              <p role="alert">{requestErrorMessage(saveFolder.error)}</p>
+            )}
+            {folderDialog.deleting ? (
+              <Button
+                variant="destructive"
+                disabled={saveFolder.isPending}
+                onClick={() =>
+                  saveFolder.mutate(
+                    { id: folderDialog.id, name: null },
+                    {
+                      onSuccess: () => {
+                        if (folderId === folderDialog.id) setFolderId(null)
+                        setFolderDialog(null)
+                      },
+                    },
+                  )
+                }
+              >
+                删除文件夹
+              </Button>
+            ) : (
+              <Button type="submit" disabled={saveFolder.isPending}>
+                保存
+              </Button>
+            )}
+          </form>
+        </Modal>
+      )}
       <footer className={styles.footer}>
         <span className={styles.footerDot} />
         {session.mode === 'preview' ? '界面预览' : '家庭共享空间'}

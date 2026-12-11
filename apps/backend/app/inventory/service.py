@@ -117,7 +117,9 @@ def correct_lot(session_factory, settings, principal, lot_id, body, photos, key)
 
     def apply(db, home):
         row = db.scalar(
-            select(FoodLot).where(FoodLot.id == lot_id, FoodLot.household_id == home.id)
+            select(FoodLot).where(
+                FoodLot.id == lot_id, FoodLot.household_id == home.id, FoodLot.removed_at.is_(None)
+            )
         )
         if row is None:
             raise AppError(404, "NOT_FOUND", "资源不存在")
@@ -185,3 +187,87 @@ def correct_lot(session_factory, settings, principal, lot_id, body, photos, key)
         return {"item": after, "inventory_version": home.inventory_version}
 
     return mutate(session_factory, principal, key, f"lot.correct:{lot_id}", payload, apply)
+
+
+def remove_lot(session_factory, principal, lot_id, body, key):
+    def apply(db, home):
+        row = db.scalar(
+            select(FoodLot).where(FoodLot.id == lot_id, FoodLot.household_id == home.id)
+        )
+        if row is None:
+            raise AppError(404, "NOT_FOUND", "食物不存在")
+        require_version(row.version, body.expected_version, "lot")
+        if row.removed_at is not None:
+            raise AppError(409, "INVALID_STATE", "食物已移出库存")
+        before = {
+            "quantity": str(row.quantity) if row.quantity is not None else None,
+            "version": row.version,
+        }
+        now = utcnow()
+        db.add(
+            InventoryAdjustment(
+                id=new_id("adjust"),
+                household_id=home.id,
+                lot_id=row.id,
+                actor_id=principal.user_id,
+                quantity_before=row.quantity,
+                quantity_after=0,
+                unit_before=row.unit,
+                unit_after=row.unit,
+                delta=-row.quantity if row.quantity is not None else None,
+                reason=body.reason,
+                created_at=now,
+            )
+        )
+        row.removed_at = now
+        row.quantity = 0
+        row.version += 1
+        home.inventory_version += 1
+        result = {"id": row.id, "removed": True, "inventory_version": home.inventory_version}
+        audit(db, principal, f"lot:{lot_id}", before, result, body.reason)
+        return result
+
+    return mutate(
+        session_factory, principal, key, f"lot.remove:{lot_id}", body.model_dump(mode="json"), apply
+    )
+
+
+def check_recipe_option(lots, option, now):
+    """只检查一项方案当前可确认的批次、期限和份量，不扣库存。"""
+    from decimal import Decimal
+
+    ingredients = (
+        option["ingredients"]
+        if isinstance(option, dict)
+        else [item.model_dump() for item in option.ingredients]
+    )
+    remaining = {lot.id: lot.quantity for lot in lots}
+    for item in sorted(ingredients, key=lambda value: value.get("lot_id") is None):
+        lot_id = item.get("lot_id")
+        matches = [
+            lot for lot in lots if (lot.id == lot_id if lot_id else lot.name == item["name"])
+        ]
+        if not matches:
+            raise AppError(
+                409,
+                "INVENTORY_LOT_UNKNOWN" if lot_id else "INGREDIENT_UNAVAILABLE",
+                f"库存暂无食材：{item['name']}",
+            )
+        usable = [lot for lot in matches if not lot.expires_at or lot.expires_at > now]
+        if not usable:
+            raise AppError(409, "INGREDIENT_EXPIRED", f"食材已过期：{item['name']}")
+        if item.get("quantity") is None:
+            continue
+        needed = Decimal(item["quantity"])
+        for lot in sorted(
+            usable, key=lambda value: (value.expires_at is None, value.expires_at or now)
+        ):
+            if lot.unit != item.get("unit") or remaining[lot.id] is None:
+                continue
+            used = min(remaining[lot.id], needed)
+            remaining[lot.id] -= used
+            needed -= used
+            if needed == 0:
+                break
+        if needed:
+            raise AppError(409, "INSUFFICIENT_STOCK", f"{item['name']}的可确认库存不足")

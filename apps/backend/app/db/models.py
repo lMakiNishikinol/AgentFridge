@@ -24,7 +24,7 @@ from app.bridge.models import (
     BridgeProposalReview,
     ToolOperation,
 )
-from app.chat.models import ChatRound, Conversation, Message
+from app.chat.models import ChatFolder, ChatRound, Conversation, Message
 from app.db.base import Base
 from app.db.operations import AuditEntry, Operation
 from app.devices.models import EdgeDevice, ReceivedEdgeEvent, ReceivedEdgeFrame
@@ -55,6 +55,7 @@ __all__ = [
     "AnalysisResult",
     "AnalysisCurrentPublication",
     "AnalysisOperationReceipt",
+    "ChatFolder",
     "Conversation",
     "Message",
     "MealOccasion",

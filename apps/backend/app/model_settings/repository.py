@@ -14,7 +14,7 @@ def read_row(db) -> ModelSettings | None:
     return db.scalar(select(ModelSettings).where(ModelSettings.id == SINGLETON_ID))
 
 
-def upsert_row(db, values: dict[str, str], updated_by: str, now: datetime) -> ModelSettings:
+def upsert_row(db, values: dict[str, object], updated_by: str, now: datetime) -> ModelSettings:
     """一条 INSERT ... ON CONFLICT 完成插入或更新，并发写只会落在同一行。"""
     statement = (
         pg_insert(ModelSettings)
@@ -24,6 +24,7 @@ def upsert_row(db, values: dict[str, str], updated_by: str, now: datetime) -> Mo
             set_={"updated_at": now, "updated_by": updated_by, **values},
         )
         .returning(ModelSettings)
+        .execution_options(populate_existing=True)
     )
     return db.scalars(statement).one()
 

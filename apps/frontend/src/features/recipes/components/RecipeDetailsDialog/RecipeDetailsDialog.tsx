@@ -1,9 +1,12 @@
-import { recipeStatusLabels, type Recipe } from '@/features/recipes/types/recipes'
+import {
+  recipeStatusLabels,
+  type Recipe,
+} from '@/features/recipes/types/recipes'
 import { displayTime } from '@/shared/utils/businessTime'
 import Modal from '@/shared/components/Modal/Modal'
 import NutritionFacts from '@/shared/components/NutritionFacts/NutritionFacts'
 import { Button } from '@/shared/components/ui/Button/Button'
-import MealOccasionsPanel from './MealOccasionsPanel'
+import MealOccasionsPanel from '@/features/recipes/components/MealOccasionsPanel/MealOccasionsPanel'
 import styles from './RecipeDetailsDialog.module.css'
 
 export default function RecipeDetailsDialog({
@@ -11,12 +14,14 @@ export default function RecipeDetailsDialog({
   preview,
   onClose,
   onRecord,
+  onManage,
   returnFocus,
 }: {
   recipe: Recipe
   preview: boolean
   onClose: () => void
   onRecord: (recipe: Recipe) => void
+  onManage: (deleting: boolean) => void
   returnFocus: HTMLElement | null
 }) {
   return (
@@ -57,8 +62,16 @@ export default function RecipeDetailsDialog({
         <p className={styles.note}>
           在实际用餐里可补记制作、食用和评价。摄入份量由实际吃下的食物计算。
         </p>
-        {!preview && <MealOccasionsPanel key={recipe.id} recipeId={recipe.id} />}
+        {!preview && (
+          <MealOccasionsPanel key={recipe.id} recipeId={recipe.id} />
+        )}
         <footer>
+          <Button variant="outline" onClick={() => onManage(false)}>
+            修正信息
+          </Button>
+          <Button variant="ghost" onClick={() => onManage(true)}>
+            删除菜谱
+          </Button>
           <Button variant="outline" onClick={onClose}>
             关闭
           </Button>

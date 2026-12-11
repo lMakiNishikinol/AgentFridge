@@ -7,14 +7,26 @@ export async function invalidateUpdates(
   scopeId: string,
   event: UpdatesEvent,
 ): Promise<void> {
-  const keys = event.type === 'task.updated'
-    ? [queryKeys.task(scopeId, event.data.task_id), queryKeys.foodEvents(scopeId)]
-    : event.type === 'recipes.updated'
-      ? [queryKeys.recipes(scopeId)]
-    : event.type === 'inventory.updated'
-      ? [queryKeys.inventory(scopeId), queryKeys.foodEvents(scopeId), queryKeys.proposals(scopeId)]
-      : [queryKeys.profile(scopeId), queryKeys.proposals(scopeId)]
+  const keys =
+    event.type === 'task.updated'
+      ? [
+          queryKeys.task(scopeId, event.data.task_id),
+          queryKeys.foodEvents(scopeId),
+          queryKeys.conversations(scopeId),
+          [...queryKeys.scope(scopeId), 'conversation'],
+        ]
+      : event.type === 'recipes.updated'
+        ? [queryKeys.recipes(scopeId)]
+        : event.type === 'inventory.updated'
+          ? [
+              queryKeys.inventory(scopeId),
+              queryKeys.foodEvents(scopeId),
+              queryKeys.proposals(scopeId),
+            ]
+          : [queryKeys.profile(scopeId), queryKeys.proposals(scopeId)]
 
   // Notifications invalidate snapshots; they never overwrite authoritative data.
-  await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })))
+  await Promise.all(
+    keys.map((queryKey) => client.invalidateQueries({ queryKey })),
+  )
 }

@@ -8,7 +8,8 @@ const repository = createPreviewRepository(
   z.array(foodSchema),
   () => {
     const now = Date.now()
-    const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
+    const at = (hours: number) =>
+      new Date(now + hours * 3_600_000).toISOString()
     const base = {
       quantity: '1',
       unit: '份',
@@ -132,20 +133,26 @@ const repository = createPreviewRepository(
 )
 
 export const previewFridgeGateway: FridgeGateway = {
+  remove: async (input) => {
+    repository.write(repository.read().filter((item) => item.id !== input.id))
+  },
   list: async (_cursor, _signal, filters) => {
     // Mirror the server filter semantics so the preview shows the same results.
     const query = filters?.q?.trim().toLocaleLowerCase()
-    const items = repository.read().filter(
-      (item) =>
-        (!filters?.category || item.category === filters.category) &&
-        (!query || item.name.toLocaleLowerCase().includes(query)),
-    )
+    const items = repository
+      .read()
+      .filter(
+        (item) =>
+          (!filters?.category || item.category === filters.category) &&
+          (!query || item.name.toLocaleLowerCase().includes(query)),
+      )
     return { version: 1, items, nextCursor: null }
   },
   update: async (input) => {
     const items = repository.read()
     const food = items.find((item) => item.id === input.id)
-    if (!food || food.version !== input.expectedVersion) throw new Error('PREVIEW_VERSION_CONFLICT')
+    if (!food || food.version !== input.expectedVersion)
+      throw new Error('PREVIEW_VERSION_CONFLICT')
     if (input.name.trim()) food.name = input.name.trim()
     food.category = input.category
     food.quantity = input.quantity || null
@@ -167,7 +174,8 @@ export const previewFridgeGateway: FridgeGateway = {
         source: '本次手动演示输入，尚未上传或核对',
       }
     food.version += 1
-    food.gaps = food.category === 'unknown' ? ['仍需核实食品内容和保存信息'] : []
+    food.gaps =
+      food.category === 'unknown' ? ['仍需核实食品内容和保存信息'] : []
     repository.write(items)
     return food
   },

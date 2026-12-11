@@ -38,19 +38,12 @@ class Settings(Model):
     def official_endpoints(self):
         if not self.data_dir.is_absolute():
             self.data_dir = (ROOT / self.data_dir).resolve()
-        legacy_data = ROOT.parent.parent / "RAG" / "data"
-        if self.data_dir == ROOT / "data" and not self.data_dir.exists() and legacy_data.is_dir():
-            raise ValueError("Existing RAG/data found; migrate it or set RAG_DATA_DIR explicitly")
         if self.nutrition_collection == self.collection:
             raise ValueError("Recipe and nutrition collections must be distinct")
         for url in (self.deepseek_base_url, self.bailian_base_url):
-            if url.scheme != "https" or url.username or url.password or url.query or url.fragment:
-                raise ValueError("Model endpoint must be an HTTPS base URL without credentials or query")
-        if self.deepseek_base_url.host != "api.deepseek.com":
-            raise ValueError("DeepSeek credentials are restricted to the official API host")
-        host = self.bailian_base_url.host
-        if host not in {"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com"} and not host.endswith(".maas.aliyuncs.com"):
-            raise ValueError("Bailian credentials are restricted to official API hosts")
+            if url.scheme not in {"http", "https"} or url.username or url.password or url.query or url.fragment:
+                raise ValueError("Model endpoint must be an HTTP(S) base URL without credentials or query")
+
         rerank_host = self.rerank_url.host
         if self.rerank_url.scheme != "https" or self.rerank_url.username or self.rerank_url.password:
             raise ValueError("Rerank endpoint must be an HTTPS URL without credentials")
@@ -76,7 +69,16 @@ class Settings(Model):
             "recall_k": "RAG_RECALL_K", "min_relevance": "RAG_MIN_RELEVANCE",
             "rerank_model": "RAG_RERANK_MODEL", "rerank_timeout": "RAG_RERANK_TIMEOUT",
         }
-        return cls.model_validate({field: os.environ[name] for field, name in names.items() if name in os.environ})
+        values = {field: os.environ[name] for field, name in names.items() if name in os.environ}
+        from .model_connections import runtime_connection
+        connection = runtime_connection("embedding")
+        if connection:
+            values.update(bailian_base_url=connection["base_url"], bailian_api_key=connection["api_key"], embedding_model=connection["model"])
+        settings = cls.model_validate(values)
+        legacy_data = ROOT.parent.parent / "RAG" / "data"
+        if settings.data_dir == ROOT / "data" and not settings.data_dir.exists() and legacy_data.is_dir():
+            raise ValueError("Existing RAG/data found; migrate it or set RAG_DATA_DIR explicitly")
+        return settings
 
     @property
     def local_milvus(self):

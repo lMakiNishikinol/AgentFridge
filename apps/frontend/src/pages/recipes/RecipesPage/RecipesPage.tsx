@@ -1,8 +1,15 @@
+import RecipeManageDialog from '@/features/recipes/components/RecipeManageDialog/RecipeManageDialog'
+import IntakeDeleteDialog from '@/features/recipes/components/IntakeDeleteDialog/IntakeDeleteDialog'
+import { requestErrorMessage } from '@/shared/api/apiResponse'
+import type { Intake } from '@/features/recipes/types/recipes'
 import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { ArrowUpRight, Plus, RefreshCw, Search, Utensils } from 'lucide-react'
 import { useRecipes } from '@/features/recipes/hooks/useRecipes'
-import { recipeStatusLabels, type Recipe } from '@/features/recipes/types/recipes'
+import {
+  recipeStatusLabels,
+  type Recipe,
+} from '@/features/recipes/types/recipes'
 import { intakeSummary } from '@/features/recipes/utils/intakeSummary'
 import NutritionOverview from '@/features/recipes/components/NutritionOverview/NutritionOverview'
 import RecipeCard from '@/features/recipes/components/RecipeCard/RecipeCard'
@@ -21,18 +28,46 @@ import { cn } from '@/shared/utils/cn'
 import styles from './RecipesPage.module.css'
 
 export default function RecipesPage() {
-  const [days, setDays] = useState<1 | 7>(1)
+  const [days, setDays] = useState<1 | 7 | 30 | 90>(1)
   const [status, setStatus] = useState('all')
   const [search, setSearch] = useState('')
-  const [details, setDetails] = useState<{ recipe: Recipe; trigger: HTMLElement } | null>(null)
-  const [intake, setIntake] = useState<{ recipe: Recipe | null; trigger: HTMLElement } | null>(null)
+  const [details, setDetails] = useState<{
+    recipe: Recipe
+    trigger: HTMLElement
+  } | null>(null)
+  const [intake, setIntake] = useState<{
+    recipe: Recipe | null
+    trigger: HTMLElement
+  } | null>(null)
+  const [managingRecipe, setManagingRecipe] = useState<{
+    recipe: Recipe
+    deleting: boolean
+    trigger: HTMLElement | null
+  } | null>(null)
+  const [editingIntake, setEditingIntake] = useState<{
+    intake: Intake
+    trigger: HTMLElement
+  } | null>(null)
+  const [deletingIntake, setDeletingIntake] = useState<{
+    intake: Intake
+    trigger: HTMLElement
+  } | null>(null)
   const [notice, setNotice] = useState('')
   const range = dateRange(days)
-  const { records, summary: summaryQuery, recordIntake, preview } = useRecipes(range)
+  const {
+    records,
+    summary: summaryQuery,
+    recordIntake,
+    changeRecipe,
+    changeIntake,
+    exportRecords,
+    preview,
+  } = useRecipes(range)
   const resetDraft = useChatDraftStore((state) => state.reset)
   // Server totals cover the whole range; the loaded pages are only a fallback
   // while the summary request is pending or unavailable.
-  const summary = summaryQuery.data ?? intakeSummary(records.data?.intakes ?? [], range)
+  const summary =
+    summaryQuery.data ?? intakeSummary(records.data?.intakes ?? [], range)
   const recipes = (records.data?.recipes ?? []).filter((recipe) => {
     const date = businessDate(recipe.createdAt)
     return (
@@ -64,6 +99,42 @@ export default function RecipesPage() {
           <RefreshCw size={14} />
           刷新
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={exportRecords.isPending}
+          onClick={() => {
+            void exportRecords
+              .mutateAsync()
+              .then((data) => {
+                const output = {
+                  range,
+                  recipes: data.recipes.filter(
+                    (item) =>
+                      (status === 'all' || item.status === status) &&
+                      item.name.includes(search.trim()),
+                  ),
+                  intakes: data.intakes,
+                }
+                const url = URL.createObjectURL(
+                  new Blob([JSON.stringify(output, null, 2)], {
+                    type: 'application/json',
+                  }),
+                )
+                const link = document.createElement('a')
+                link.href = url
+                link.download = `饮食记录_${range.start}_${range.end}.json`
+                document.body.append(link)
+                link.click()
+                link.remove()
+                setTimeout(() => URL.revokeObjectURL(url), 1000)
+                setNotice('记录已导出')
+              })
+              .catch((cause: unknown) => setNotice(requestErrorMessage(cause)))
+          }}
+        >
+          {exportRecords.isPending ? '导出中…' : '导出当前范围'}
+        </Button>
         <Button asChild size="sm">
           <NavLink to="/chat" onClick={resetDraft}>
             和助手规划一餐
@@ -84,7 +155,7 @@ export default function RecipesPage() {
           </small>
         </div>
         <div className={styles.segment} aria-label="日期范围">
-          {([1, 7] as const).map((count) => (
+          {([1, 7, 30, 90] as const).map((count) => (
             <button
               type="button"
               key={count}
@@ -92,7 +163,7 @@ export default function RecipesPage() {
               className={cn(days === count && styles.selected)}
               onClick={() => setDays(count)}
             >
-              {count === 1 ? '今日' : '近七天'}
+              {count === 1 ? '今日' : `近${count}天`}
             </button>
           ))}
         </div>
@@ -123,7 +194,10 @@ export default function RecipesPage() {
                 </div>
                 <div className={styles.filters}>
                   <div>
-                    <label className={styles.visuallyHidden} htmlFor="recipe-status">
+                    <label
+                      className={styles.visuallyHidden}
+                      htmlFor="recipe-status"
+                    >
                       菜谱状态
                     </label>
                     <select
@@ -132,11 +206,13 @@ export default function RecipesPage() {
                       onChange={(event) => setStatus(event.target.value)}
                     >
                       <option value="all">全部状态</option>
-                      {Object.entries(recipeStatusLabels).map(([key, label]) => (
-                        <option key={key} value={key}>
-                          {label}
-                        </option>
-                      ))}
+                      {Object.entries(recipeStatusLabels).map(
+                        ([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ),
+                      )}
                     </select>
                   </div>
                   <label className={styles.search}>
@@ -155,13 +231,14 @@ export default function RecipesPage() {
                       recipe={recipe}
                       preview={preview}
                       key={recipe.id}
-                      onOpen={(item, trigger) => setDetails({ recipe: item, trigger })}
+                      onOpen={(item, trigger) =>
+                        setDetails({ recipe: item, trigger })
+                      }
                     />
                   ))
                 ) : (
                   <DataState kind="empty" title="所选范围内没有菜谱记录" />
                 )}
-                <p className={styles.unavailable}>历史纠错、删除与导出暂不可用。</p>
               </section>
               <section className={styles.intakes}>
                 <div className={styles.sectionHeading}>
@@ -197,13 +274,45 @@ export default function RecipesPage() {
                           <strong>{entry.name}</strong>
                           <span>
                             {entry.date} · {entry.portion} ·{' '}
-                            {entry.origin === 'outside' ? '手动补录' : '菜谱食用'}
+                            {entry.origin === 'outside'
+                              ? '手动补录'
+                              : '菜谱食用'}
                           </span>
                         </div>
                         <span>
                           {displayDecimal(entry.nutrition.energy)}
-                          <small>{entry.nutrition.energy === null ? '' : ' kcal'}</small>
+                          <small>
+                            {entry.nutrition.energy === null ? '' : ' kcal'}
+                          </small>
                         </span>
+                        <div className={styles.recordActions}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={(event) =>
+                              setEditingIntake({
+                                intake: entry,
+                                trigger: event.currentTarget,
+                              })
+                            }
+                            aria-label={`修正摄入：${entry.name}`}
+                          >
+                            修正
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={(event) =>
+                              setDeletingIntake({
+                                intake: entry,
+                                trigger: event.currentTarget,
+                              })
+                            }
+                            aria-label={`删除摄入：${entry.name}`}
+                          >
+                            删除
+                          </Button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -225,10 +334,59 @@ export default function RecipesPage() {
           preview={preview}
           returnFocus={details.trigger}
           onClose={() => setDetails(null)}
+          onManage={(deleting) => {
+            setManagingRecipe({
+              recipe: details.recipe,
+              deleting,
+              trigger: details.trigger,
+            })
+            setDetails(null)
+          }}
           onRecord={(recipe) => {
             setIntake({ recipe, trigger: details.trigger })
             setDetails(null)
             setNotice('')
+          }}
+        />
+      )}
+      {managingRecipe && (
+        <RecipeManageDialog
+          {...managingRecipe}
+          onClose={() => setManagingRecipe(null)}
+          onSave={async (input) => {
+            await changeRecipe.mutateAsync(input)
+            setManagingRecipe(null)
+            setNotice(input.deleting ? '菜谱已删除' : '菜谱信息已更新')
+          }}
+        />
+      )}
+      {deletingIntake && (
+        <IntakeDeleteDialog
+          intake={deletingIntake.intake}
+          trigger={deletingIntake.trigger}
+          onClose={() => setDeletingIntake(null)}
+          onSave={async (input) => {
+            await changeIntake.mutateAsync(input)
+            setDeletingIntake(null)
+            setNotice('摄入记录已删除')
+          }}
+        />
+      )}
+      {editingIntake && (
+        <IntakeDialog
+          initial={editingIntake.intake}
+          recipe={null}
+          preview={preview}
+          returnFocus={editingIntake.trigger}
+          onClose={() => setEditingIntake(null)}
+          onSave={async (input) => {
+            await changeIntake.mutateAsync({
+              intake: editingIntake.intake,
+              input,
+              reason: '用户修正实际摄入',
+            })
+            setEditingIntake(null)
+            setNotice('摄入记录已更新')
           }}
         />
       )}

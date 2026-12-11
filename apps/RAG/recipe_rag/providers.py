@@ -168,9 +168,14 @@ class Embeddings:
                 vectors[index] = validate_vector(saved["vector"], self.settings.embedding_dim)
             else:
                 missing.append((index, text, path))
+        from .model_connections import runtime_connection
+        connection = runtime_connection("embedding")
+        if connection and (connection["model"] != self.settings.embedding_model or connection["base_url"].rstrip("/") != str(self.settings.bailian_base_url).rstrip("/")):
+            raise RagError("EMBEDDING_REINDEX_REQUIRED", "向量模型已更换，请重建索引并重启检索服务", 409)
         for offset in range(0, len(missing), 10):
             batch = missing[offset:offset + 10]
-            result = post_json(self.client, self.settings.bailian_base_url, "/embeddings", self.settings.bailian_api_key, {
+            from pydantic import SecretStr
+            result = post_json(self.client, self.settings.bailian_base_url, "/embeddings", SecretStr(connection["api_key"]) if connection else self.settings.bailian_api_key, {
                 "model": self.settings.embedding_model, "input": [row[1] for row in batch],
                 "dimensions": self.settings.embedding_dim, "encoding_format": "float",
             })

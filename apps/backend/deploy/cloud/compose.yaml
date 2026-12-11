@@ -60,6 +60,8 @@ services:
       dockerfile: apps/backend/Dockerfile.edge-worker
     image: agentfridge-edge-worker:local
     env_file: ./env/edge-worker.env
+    environment:
+      AF_LOCAL_MEDIA_DIR: /data/media
     depends_on:
       postgres:
         condition: service_healthy

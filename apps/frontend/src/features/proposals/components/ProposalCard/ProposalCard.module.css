@@ -1,0 +1,86 @@
+.card {
+  max-width: 760px;
+  margin: 1rem auto;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  display: grid;
+  gap: 1rem;
+}
+.card header,
+.card footer {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.card header {
+  justify-content: space-between;
+}
+.card h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+}
+.card p {
+  overflow-wrap: anywhere;
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+}
+.options {
+  display: grid;
+  gap: 0.7rem;
+}
+.option {
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  padding: 0.9rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.option:has(input:checked) {
+  border-color: var(--foreground);
+  background: var(--muted);
+}
+.optionTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.optionTitle small {
+  font-size: 0.7rem;
+  color: var(--muted-foreground);
+}
+.option ol {
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+}
+.changes {
+  display: grid;
+  gap: 0.5rem;
+}
+.changes div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.changes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--destructive);
+}
+@media (max-width: 600px) {
+  .card {
+    margin: 0.75rem;
+    padding: 1rem;
+  }
+  .changes div {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+}

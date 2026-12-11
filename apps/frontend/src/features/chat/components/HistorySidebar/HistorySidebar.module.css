@@ -171,3 +171,51 @@
     font-size: 12px;
   }
 }
+
+.filters {
+  padding: 0.5rem 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.tabs {
+  display: flex;
+  gap: 0.2rem;
+}
+.tabs button,
+.folders button {
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.tabs button[aria-pressed='true'],
+.folders button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.folders {
+  display: grid;
+  gap: 0.2rem;
+  max-height: 25dvh;
+  overflow-y: auto;
+}
+.folderRow {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.folderRow button:first-child {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderRow button:not(:first-child) {
+  font-size: 0.65rem;
+  color: var(--muted-foreground);
+}
+.folderForm {
+  display: grid;
+  gap: 1rem;
+}

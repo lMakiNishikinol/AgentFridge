@@ -1,4 +1,4 @@
-import { createBrowserRouter, type LoaderFunctionArgs, type RouteObject } from 'react-router'
+import { createBrowserRouter, type LoaderFunctionArgs } from 'react-router'
 import AuthEntryLayout from '@/app/layouts/AuthEntryLayout/AuthEntryLayout'
 import ProtectedLayout from '@/app/layouts/ProtectedLayout/ProtectedLayout'
 import { isConversationId } from '@/features/chat/utils/conversationId'
@@ -17,24 +17,6 @@ function validateConversationRoute({ params }: LoaderFunctionArgs) {
   }
   return null
 }
-
-const developmentRoutes: RouteObject[] = import.meta.env.DEV
-  ? [
-      {
-        path: '__dev/error',
-        element: <></>,
-        loader: () => {
-          throw {
-            kind: 'appRouteError',
-            status: 503,
-            title: '测试：服务暂时不可用',
-            message: '这是开发环境主动抛出的错误，用于验证错误页面。重试会再次触发相同测试错误。',
-            retryable: true,
-          } satisfies AppRouteError
-        },
-      },
-    ]
-  : []
 
 export const router = createBrowserRouter([
   {
@@ -55,16 +37,20 @@ export const router = createBrowserRouter([
           {
             index: true,
             lazy: () =>
-              import('@/pages/login/LoginPage/LoginPage').then(({ default: Component }) => ({
-                Component,
-              })),
+              import('@/pages/login/LoginPage/LoginPage').then(
+                ({ default: Component }) => ({
+                  Component,
+                }),
+              ),
           },
           {
             path: 'login',
             lazy: () =>
-              import('@/pages/login/LoginPage/LoginPage').then(({ default: Component }) => ({
-                Component,
-              })),
+              import('@/pages/login/LoginPage/LoginPage').then(
+                ({ default: Component }) => ({
+                  Component,
+                }),
+              ),
           },
         ],
       },
@@ -73,40 +59,50 @@ export const router = createBrowserRouter([
         children: [
           {
             lazy: () =>
-              import('@/app/layouts/AppLayout/AppLayout').then(({ default: Component }) => ({
-                Component,
-              })),
+              import('@/app/layouts/AppLayout/AppLayout').then(
+                ({ default: Component }) => ({
+                  Component,
+                }),
+              ),
             children: [
               {
                 path: 'chat',
                 lazy: () =>
-                  import('@/app/layouts/ChatLayout/ChatLayout').then(({ default: Component }) => ({
-                    Component,
-                  })),
+                  import('@/app/layouts/ChatLayout/ChatLayout').then(
+                    ({ default: Component }) => ({
+                      Component,
+                    }),
+                  ),
                 children: [
                   {
                     index: true,
                     lazy: () =>
-                      import('@/pages/chat/ChatPage/ChatPage').then(({ default: Component }) => ({
-                        Component,
-                      })),
+                      import('@/pages/chat/ChatPage/ChatPage').then(
+                        ({ default: Component }) => ({
+                          Component,
+                        }),
+                      ),
                   },
                   {
                     path: 'main/:id',
                     loader: validateConversationRoute,
                     lazy: () =>
-                      import('@/pages/chat/ChatPage/ChatPage').then(({ default: Component }) => ({
-                        Component,
-                      })),
+                      import('@/pages/chat/ChatPage/ChatPage').then(
+                        ({ default: Component }) => ({
+                          Component,
+                        }),
+                      ),
                   },
                 ],
               },
               {
                 path: 'fridge',
                 lazy: () =>
-                  import('@/pages/fridge/FridgePage/FridgePage').then(({ default: Component }) => ({
-                    Component,
-                  })),
+                  import('@/pages/fridge/FridgePage/FridgePage').then(
+                    ({ default: Component }) => ({
+                      Component,
+                    }),
+                  ),
               },
               {
                 path: 'recipes',
@@ -132,15 +128,16 @@ export const router = createBrowserRouter([
               {
                 path: 'about',
                 lazy: () =>
-                  import('@/pages/about/AboutPage/AboutPage').then(({ default: Component }) => ({
-                    Component,
-                  })),
+                  import('@/pages/about/AboutPage/AboutPage').then(
+                    ({ default: Component }) => ({
+                      Component,
+                    }),
+                  ),
               },
             ],
           },
         ],
       },
-      ...developmentRoutes,
       { path: '*', element: <NotFoundPage /> },
     ],
   },

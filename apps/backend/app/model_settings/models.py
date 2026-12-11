@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, String
+from sqlalchemy import JSON, CheckConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.security import utcnow
@@ -18,5 +18,6 @@ class ModelSettings(Base):
     vision_model: Mapped[str | None] = mapped_column(String(MODEL_NAME_MAX_LENGTH))
     chat_model: Mapped[str | None] = mapped_column(String(MODEL_NAME_MAX_LENGTH))
     embedding_model: Mapped[str | None] = mapped_column(String(MODEL_NAME_MAX_LENGTH))
+    connections: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     updated_by: Mapped[str] = mapped_column(ID_TYPE)

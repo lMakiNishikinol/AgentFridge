@@ -1,7 +1,7 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, StringConstraints, field_validator
 
 from app.core.pagination import PageQuery
 from app.core.protocol import DTO
@@ -50,7 +50,8 @@ class VersionAction(DTO):
 
 
 class RecipeCorrection(VersionAction):
-    name: Text
+    status: Literal["accepted", "prepared", "eaten"] | None = None
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
     description: str = Field(max_length=2000)
 
 

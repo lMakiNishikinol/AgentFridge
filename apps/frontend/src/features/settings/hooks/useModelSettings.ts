@@ -7,7 +7,10 @@ import {
   resetModelSettings,
   saveModelSettings,
 } from '@/features/settings/api/modelSettingsClient'
-import type { ModelSettingsData, ModelSettingsInput } from '@/features/settings/api/modelSettingsProtocol'
+import type {
+  ModelSettingsData,
+  ConnectionSettingsInput,
+} from '@/features/settings/api/modelSettingsProtocol'
 
 export function useModelSettings() {
   const { session } = useSession()
@@ -25,7 +28,9 @@ export function useModelSettings() {
     refetchOnWindowFocus: false,
   })
   const save = useMutation({
-    mutationFn: (values: ModelSettingsInput) => saveModelSettings(http, values),
+    gcTime: 0,
+    mutationFn: (values: ConnectionSettingsInput) =>
+      saveModelSettings(http, values),
     onSuccess: (data) => {
       if (data) client.setQueryData(queryKey, data)
     },

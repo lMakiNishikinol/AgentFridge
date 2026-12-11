@@ -20,7 +20,6 @@ import {
 import { readProfile } from '../src/features/profile/api/profileProtocol.ts'
 import { newOperationKey } from '../src/shared/api/operationKey.ts'
 import {
-  PendingContractError,
   requestErrorMessage,
 } from '../src/shared/api/apiResponse.ts'
 
@@ -318,7 +317,7 @@ test('public error mapping covers the documented codes and transport failures', 
   )
   assert.equal(
     requestErrorMessage(failure('CONTRACT_NOT_ENABLED', 503)),
-    '这项能力尚未开通，暂时无法使用。',
+    '服务尚未启动，请检查后端运行配置。',
   )
   assert.equal(
     requestErrorMessage(failure('UNLISTED_BUSINESS_CODE', 409)),
@@ -331,10 +330,6 @@ test('public error mapping covers the documented codes and transport failures', 
   assert.equal(requestErrorMessage({ isAxiosError: true, response: { status: 401 } }),
     '账号或登录状态无效，请重新登录。')
   assert.equal(requestErrorMessage(new Error('raw internals')), '暂时无法读取内容，请稍后重试。')
-  assert.equal(
-    requestErrorMessage(new PendingContractError()),
-    '相关接口尚未接入，请稍后再试。',
-  )
 })
 
 test('operation keys satisfy the documented idempotency format', () => {

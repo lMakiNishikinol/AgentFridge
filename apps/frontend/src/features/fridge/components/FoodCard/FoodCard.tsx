@@ -12,15 +12,21 @@ import styles from './FoodCard.module.css'
 export default function FoodCard({
   food,
   onEdit,
+  onRemove,
 }: {
   food: Food
   onEdit: (food: Food, trigger: HTMLElement) => void
+  onRemove: (food: Food, trigger: HTMLElement) => void
 }) {
   const status = foodStatus(food)
   return (
     <article className={cn(styles.card, status.danger && styles.danger)}>
       <div className={styles.image}>
-        <FoodImage src={food.photo} name={food.name} illustration={food.illustration} />
+        <FoodImage
+          src={food.photo}
+          name={food.name}
+          illustration={food.illustration}
+        />
         <span className={styles.category}>{categoryLabels[food.category]}</span>
       </div>
       <div className={styles.body}>
@@ -32,7 +38,9 @@ export default function FoodCard({
         </div>
         <div className={cn(styles.status, status.danger && styles.dangerText)}>
           {status.danger ? <CircleAlert size={13} /> : <Clock3 size={13} />}
-          {food.category === 'snack' && !status.danger ? '营养标签与份量待核对' : status.label}
+          {food.category === 'snack' && !status.danger
+            ? '营养标签与份量待核对'
+            : status.label}
         </div>
         {food.category !== 'snack' && (
           <dl className={styles.dates}>
@@ -66,7 +74,9 @@ export default function FoodCard({
           )}
           {food.note && <p>补充说明：{food.note}</p>}
         </details>
-        {food.gaps.length > 0 && <p className={styles.gaps}>待补充：{food.gaps.join('、')}</p>}
+        {food.gaps.length > 0 && (
+          <p className={styles.gaps}>待补充：{food.gaps.join('、')}</p>
+        )}
       </div>
       <div className={styles.footer}>
         <Button
@@ -77,6 +87,14 @@ export default function FoodCard({
         >
           <PencilLine size={13} />
           补充 / 修改信息
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(event) => onRemove(food, event.currentTarget)}
+          aria-label={`删除${food.name}`}
+        >
+          删除
         </Button>
       </div>
     </article>

@@ -6,7 +6,7 @@
 
 2026-10-27 用户重新确定登录、聊天路由和横竖屏布局，已完成对应前端。此前部分页面路由建议已被替代，当前不创建独立事件、任务或提案页面；这些功能未因此从固定需求中取消。确认范围见[实现记录](docs/前端路由布局确认与实现_20261027.md)，协议缺口见[接口协调待确认](docs/聊天历史与助手选择接口协调_待确认_20261027.md)。
 
-2026-10-28 用户确认新增菜谱、冰箱及人体健康界面，已完成前端与开发演示。新页面范围、验证及接口预留见[三页面实现记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)。真实写入、菜谱历史／摄入查询、到期与营养数据扩展仍需后端契约，不将演示视为业务联调完成。
+2026-10-28 用户确认新增菜谱、冰箱及人体健康界面，已完成前端与开发演示。新页面范围、验证及接口预留见[三页面实现记录](docs/菜谱冰箱健康页面_实现与接口预留_20261028.md)。这段记录保留当时的演示范围；当前接线状态见下方 2026-12-11 联调说明。
 
 ## 1. 启动与预览
 
@@ -47,7 +47,7 @@ npm run dev
 | `/recipes` | 菜谱历史、确认摄入与营养概览、偏好及食用记录 |
 | `/profile` | 大幅人体与健康需求、明确偏好／限制、默认／个性化演示；无 user_id 参数 |
 | `/about` | 项目与助手说明 |
-| `/__dev/error` | 仅开发环境主动 throw，验证完整错误页 |
+| `/settings/models` | 独立配置聊天、识图、向量模型的 API 地址、模型名称和 Key |
 | `*`、非法历史 ID | 404；实际记录缺失时显示聊天资源状态 |
 
 受保护页面检查后端 Cookie 会话，未登录进入 `/login`。局域网地址不替代会话；前端不选择用户 ID，家庭范围由后端确定。
@@ -58,7 +58,7 @@ npm run dev
 
 ## 3. 横竖屏布局
 
-- 横屏：应用导航在左侧，聊天区旁显示统一历史列表，支持前端预览搜索、选中状态和置顶。
+- 横屏：应用导航在左侧，聊天区旁显示统一历史列表，支持搜索、置顶、单层文件夹、归档和回收站恢复。
 - 竖屏：应用导航置顶；聊天页左上角按钮打开占满屏幕的历史面板。Radix Dialog 提供焦点约束，选中记录后导航并关闭，关闭按钮和 Esc 可退出。
 - 主切换使用 CSS `orientation: portrait`，兼容竖屏平板；窄横屏缩窄历史栏。视口使用 100dvh，内容独立滚动。
 - 竖屏主导航横向滚动，主题与退出固定可达；普通业务页不使用聊天历史布局。健康页横屏人体左／需求右，竖屏上下排列。
@@ -154,7 +154,7 @@ W07 `GET /api/v1/inventory` 已接入游标读取，使用严格 Zod DTO 和 Dec
 
 `FridgeGateway`、`RecipesGateway` 是前端适配接口，不是新增 HTTP 契约。已接线：批次修正（`POST /inventory/{lot_id}/corrections`，有照片时走 `corrections/photos` 的 multipart）、库存服务端筛选、菜谱与摄入逐页读取、`POST /intakes`、`GET /intakes/summary`。实现按契约只提交改动字段：未改动的日期不下发，避免把精确时刻降成日期；数量或单位清空写 null；营养提供即整组替换并在界面说明缺失项；每次提交生成一个幂等 Key。摄入概览优先使用服务端全范围汇总，加载或失败时退回已加载记录。仍未接线：菜谱纠错／删除／导出入口，对应界面保留"暂不可用"。W06 只用于原未完成观察，不能作为所有已入库批次的编辑接口。
 
-前端的 W08 请求和受理解析只接受 `agent=main`。历史读取与置顶已接 `GET /chat/conversations`、`GET /chat/conversations/{agent}/{route_id}` 与 `POST .../pin`（携带 `expected_version` 与明确目标）；发送仍为接口预留，`ChatGateway.send` 抛 PendingContractError，开发预览提供本地演示。八位 route_id 和服务端 thread_id 分开保存，历史列表按 `agent=main` 读取，不把旧 health 记录并入主入口。
+聊天统一使用 main。真实发送调用 `POST /chat/conversations/main/{route_id}/messages`，补答携带详情返回的 `waiting_request_id`，首次发送成功后进入八位 ID 的历史路由。列表、详情、置顶、文件夹与管理操作均使用后端 API；原 `/chat/requests` 预留提交 helper、`PendingContractError` 和主动抛错测试路由已移除。SSE 仍推送任务与业务状态变化，收到任务更新后重新读取聊天；当前不是逐 token 回复流。
 
 SSE 沿用 W13 `/api/v1/updates` 同源 EventSource。SessionRuntime 在真实会话有效后建立唯一订阅，未登录、预览或退出不连接。原生 EventSource 负责重连，应用不另开并行连接。
 
@@ -165,7 +165,7 @@ SSE error 会通过 W02 再检查会话，同一时间的重复检查由 Query �
 - 查询仅对 Axios 网络/5xx 错误最多重试2次；取消、4xx 和普通程序错误不重试。mutation 默认 retry=false，业务写入的幂等 Key 和版本继续按契约处理。
 - 当前未定义聊天 token 流或完整事件重放，不自造增量协议，也不宣称可靠 Last-Event-ID 补发。
 - 新页面不另建 SSE 连接；补齐后端已实现的 recipes.updated，失效当前身份的菜谱／摄入视图查询。库存和画像继续沿已有通知失效查询。查询范围按 household／preview 隔离，退出清除所有开发演示键但保留主题。
-- 浏览器只访问 W 用户接口，不直连 MySQL、工具域、AgentArts、云模型或私有存储。
+- 浏览器只访问用户业务 API，不直连 PostgreSQL、工具域、AgentArts、云模型或私有存储。
 
 W09 的 `features/tasks` 提供类型校验、读取与嵌入式 TaskStatus。HTTP200/ok=true只代表查询成功，任务仍可能failed、waiting_user或retryable；状态不能统一显示为成功。组件分别显示原任务 request_id 和本次查询 request_id，并提供复制/选中。聊天适配器可通过前端会话视图的可选 taskId 提供关联；未给ID不发请求，不新增任务页面或伪造任务。完整聊天历史/任务归档仍待后端接口对齐。
 
@@ -257,3 +257,17 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 官方参考：[Navigate](https://reactrouter.com/7.18.4/api/components/Navigate)、[Radix Dialog](https://www.radix-ui.com/primitives/docs/components/dialog)、[TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)、[shadcn Vite](https://ui.shadcn.com/docs/installation/vite)、[RHF resolver](https://github.com/react-hook-form/resolvers#typescript)。
 
 主题参考：[shadcn 语义变量](https://ui.shadcn.com/docs/theming)、[Vite 深色模式](https://ui.shadcn.com/docs/dark-mode/vite)。
+
+
+## 2026-12-11 真实联调与接口对齐
+
+完整接口核对、待接功能与部署交接见[本轮说明](docs/接口对齐审查与联调交接_20261211.md)。本轮未提交 Git、推送分支或部署云端。
+
+- 聊天文件夹为单层，每段聊天归属一个文件夹；删除文件夹把记录移回未分类。归档可恢复，删除进入回收站，恢复时保留原分类和归档状态。已确认的库存、菜谱和画像不会随聊天删除而撤销。
+- 食品卡片“删除”打开移除弹窗，记录吃完／丢弃／录入错误／其他原因。后台保留批次与调整流水；当前库存和智能体工具排除已移除批次，不自动生成摄入。
+- 模型设置三类独立保存，只验证正在保存的类别。API 地址填写 OpenAI 兼容接口的基础地址，例如 `https://api.example.com/v1`，不带 `/chat/completions` 或 `/embeddings`。Key 留空保留已有值；页面只接收是否已配置，不接收明文。支持保存后测试连接；测试会调用对应模型服务。
+- 聊天／识图设置由下一次模型请求读取；更换向量模型或地址后，需要重建对应集合并重启 RAG。新模型维度通过 RAG 部署配置指定，不能把旧集合的向量直接混用。
+
+本地后端目录执行 `uv run alembic upgrade head`，本次新版本为 `20261211_pg_0009`。先用真实账号登录，再保存聊天连接并测试。模型连接不代替 AgentArts 的运行时入口和平台凭据：后端需配置 `AF_AGENTARTS_ENABLED=true`、端点、区域及既有 AK/SK。
+
+AgentArts 与 RAG 进程配置 `AGENTFRIDGE_MODEL_SETTINGS_URL=<业务后端>/api/v1/settings/models/runtime` 和 `AGENTFRIDGE_MODEL_SETTINGS_TOKEN`，令牌与后端 `AF_SERVICE_MODEL_SETTINGS_TOKEN` 一致。云端运行时必须能访问该 URL；仅更新网页或后端不会更新已有运行时镜像。详细发布顺序见交接文档。
