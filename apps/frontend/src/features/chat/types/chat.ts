@@ -34,9 +34,12 @@ export interface SendMessageInput {
   /** 已知的当前任务标识（补答轮复用同一任务），用于并行读取真实阶段。 */
   taskId?: string | null
 }
-/** 一次发送的结果：刷新后的会话 + 服务端回执（预览模式没有回执）。 */
+/**
+ * 一次发送的结果：异步受理时只有回执（state=queued + task_id），会话要等任务
+ * 终态后回读；预览网关则直接给会话、没有回执。
+ */
 export interface SendResult {
-  conversation: Conversation
+  conversation: Conversation | null
   send: import('../api/sendProtocol.ts').MessageSendData | null
   taskId: string | null
 }

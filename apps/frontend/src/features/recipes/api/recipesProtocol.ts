@@ -8,6 +8,7 @@ import type {
   Intake,
   IntakeSummaryView,
   Recipe,
+  RecipeFilters,
   RecordIntakeInput,
 } from '../types/recipes.ts'
 
@@ -117,6 +118,21 @@ export function toIntake(item: IntakePageData['items'][number]): Intake {
 
 export function readRecipePage(body: unknown): RecipePageData {
   return readApiData(body, recipePageSchema)
+}
+
+/**
+ * The server matches `q` against the recipe name only. Empty/blank name search
+ * and the `all` status are omitted, never sent as empty strings (the API rejects
+ * `q` shorter than one character).
+ */
+export function recipeListParams(
+  filters: RecipeFilters,
+): Record<string, string> {
+  const params: Record<string, string> = {}
+  const q = filters.q.trim()
+  if (q) params.q = q
+  if (filters.status !== 'all') params.status = filters.status
+  return params
 }
 
 export function readRecipeDetail(body: unknown): Recipe {

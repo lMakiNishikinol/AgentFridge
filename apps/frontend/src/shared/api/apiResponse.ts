@@ -89,6 +89,12 @@ export function publicErrorMessage(code: string): string {
   return publicErrorMessages[code] ?? '操作暂时未能完成，请稍后重试。'
 }
 
+/** A missing record is a business state (e.g. deleted recipe), not a transport fault. */
+export function isNotFoundError(error: unknown): boolean {
+  if (apiFailure(error)?.code === 'NOT_FOUND') return true
+  return axios.isAxiosError(error) && error.response?.status === 404
+}
+
 export function readApiData<T>(body: unknown, schema: z.ZodType<T>): T {
   const envelope = envelopeSchema.parse(body)
   if (!envelope.ok)

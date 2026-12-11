@@ -129,9 +129,8 @@ export const backendChatGateway: ChatGateway = {
       },
     )
     const send = readApiData(response.data, messageSendSchema)
-    const conversation = await backendChatGateway.get('main', id)
-    if (!conversation) throw new Error('CONVERSATION_NOT_FOUND')
-    return { conversation, send, taskId: send.task_id ?? null }
+    // W08 异步受理：202 只给回执（state=queued + task_id），消息要等任务终态后再读会话。
+    return { conversation: null, send, taskId: send.task_id ?? null }
   },
   pin: async (agent, id, state) => {
     if (agent !== 'main' || !validRouteId(id))

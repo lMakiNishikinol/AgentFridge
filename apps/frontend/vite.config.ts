@@ -28,6 +28,11 @@ export default defineConfig(({ mode }) => {
           target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: false,
         },
+        // Readiness is an operations probe at the API root, outside /api/v1.
+        '/readyz': {
+          target: env.API_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: false,
+        },
       },
     },
   }

@@ -39,6 +39,7 @@ export const recipeWorkspaceSchema = z.object({
   intakes: z.array(intakeSchema),
 })
 export type Recipe = z.infer<typeof recipeSchema>
+export type RecipeStatus = Recipe['status']
 export type Intake = z.infer<typeof intakeSchema>
 export type RecipeWorkspace = z.infer<typeof recipeWorkspaceSchema>
 export interface RecordIntakeInput {
@@ -52,6 +53,12 @@ export interface RecordIntakeInput {
   fat: string
   carbs: string
   sodium: string
+}
+export interface RecipeFilters {
+  /** Recipe-name search (`q`); an empty string means no name filter. */
+  q: string
+  /** `all` means no status filter. */
+  status: RecipeStatus | 'all'
 }
 export interface RecipeChange {
   status?: Recipe['status']
@@ -72,6 +79,10 @@ export interface RecipesGateway {
   changeIntake(input: IntakeChange): Promise<void>
   exportRecords(range: { start: string; end: string }): Promise<RecipeWorkspace>
   read(signal?: AbortSignal): Promise<RecipeWorkspace>
+  /** One filter/pagination snapshot; a new call always starts at the first page. */
+  list(filters: RecipeFilters, signal?: AbortSignal): Promise<Recipe[]>
+  /** Authoritative single recipe; 404 means it was deleted. */
+  getRecipe(id: string, signal?: AbortSignal): Promise<Recipe>
   recordIntake(input: RecordIntakeInput): Promise<Intake>
   /** Whole-range totals; known parts only, matching the page's nutrition contract. */
   summary(

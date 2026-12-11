@@ -3,6 +3,9 @@ import { BookOpen, Camera, HeartPulse, Info, LogOut, MessageSquare, Refrigerator
 import BrandMark from '@/shared/components/BrandMark/BrandMark'
 import ThemeToggle from '@/shared/components/ThemeToggle/ThemeToggle'
 import { useSessionActions } from '@/features/session/hooks/useSessionActions'
+import { useReadiness } from '@/shared/hooks/useReadiness'
+import { readinessLabel, readinessShortLabel } from '@/shared/api/readiness'
+import { displayTime } from '@/shared/utils/businessTime'
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { resetPreviewConversations } from '@/features/chat/preview/previewChatGateway'
 import { cn } from '@/shared/utils/cn'
@@ -10,7 +13,19 @@ import styles from './AppNavigation.module.css'
 
 export default function AppNavigation() {
   const { logout } = useSessionActions()
+  const readiness = useReadiness()
   const resetDraft = useChatDraftStore((state) => state.reset)
+  const readinessDetail = [
+    readinessLabel(readiness),
+    'GET /readyz',
+    readiness.code ? `错误码 ${readiness.code}` : '无错误码',
+    readiness.checkedAt
+      ? `检查时间 ${displayTime(readiness.checkedAt)}`
+      : '尚未检查',
+    readiness.status === 'ready' ? null : '点击重试',
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ')
   return (
     <aside className={styles.navigation} aria-label="应用导航">
       <NavLink
@@ -74,6 +89,27 @@ export default function AppNavigation() {
         </NavLink>
       </nav>
       <div className={styles.footer}>
+        <button
+          type="button"
+          className={cn(
+            styles.readiness,
+            readiness.status === 'ready'
+              ? styles.ready
+              : readiness.status === 'not-ready'
+                ? styles.notReady
+                : styles.offline,
+          )}
+          onClick={() => {
+            void readiness.retry()
+          }}
+          title={readinessDetail}
+          aria-label={`全局就绪状态：${readinessDetail}`}
+        >
+          <span className={styles.readinessDot} aria-hidden="true" />
+          <span className={styles.readinessText}>
+            {readinessShortLabel(readiness)}
+          </span>
+        </button>
         <ThemeToggle />
         <span className={styles.householdDot} title="家庭共享空间" aria-label="家庭共享空间">
           AF

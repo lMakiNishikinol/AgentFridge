@@ -6,11 +6,11 @@ import {
   publicErrorMessage,
 } from '../../../shared/api/apiResponse.ts'
 
-// W08 本轮回执。``error`` 只在后端带出云端失败原因时出现（当前 MessageSendData
-// 还没有该字段），因此一律按可缺省处理，绝不因缺少 error 而解析失败。
+// W08 本轮回执。异步受理后 POST 立即返回 202：state=queued + task_id，
+// 消息与提案等任务终态后再读会话。``error`` 按可缺省处理。
 export const messageSendSchema = z.object({
   request_id: z.string().min(1),
-  state: z.enum(['succeeded', 'needs_input', 'failed']),
+  state: z.enum(['queued', 'succeeded', 'needs_input', 'failed']),
   reply: z.string().nullable().optional(),
   missing_fields: z.array(z.string()).optional(),
   proposal: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -59,4 +59,29 @@ export function sendReplyText(
     return `还需要补充：${send.missing_fields.join('、')}`
   }
   return null
+}
+
+/** 任务终态里的回复文本：优先 reply，其次把补问字段列成一句。 */
+export function taskReplyText(
+  result: { reply?: string | null; missing_fields?: string[] } | null | undefined,
+): string | null {
+  const reply = result?.reply?.trim()
+  if (reply) return reply
+  if (result?.missing_fields?.length) {
+    return `还需要补充：${result.missing_fields.join('、')}`
+  }
+  return null
+}
+
+export const TASK_RETRYABLE_MESSAGE = '云端处理异常，请点重试。'
+
+/** 任务 state=failed|retryable 时的气泡文案：有 error.code 就用中文映射。 */
+export function taskFailureMessage(
+  state: string,
+  error?: { code?: string } | null,
+): string | null {
+  if (state !== 'failed' && state !== 'retryable') return null
+  const code = error?.code
+  if (code) return publicErrorMessage(code)
+  return state === 'retryable' ? TASK_RETRYABLE_MESSAGE : SEND_FAILED_FALLBACK
 }

@@ -2,6 +2,41 @@
   display: grid;
   gap: 24px;
 }
+/* Keeps the fetched sections on the original 24px rhythm after wrapping them. */
+.content,
+.placeholder {
+  display: grid;
+  gap: 24px;
+}
+.placeholder {
+  opacity: 0.55;
+}
+.loading,
+.loadFailed {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--muted-foreground);
+}
+.loadFailed {
+  color: var(--destructive);
+}
+.spin {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.deleted {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+}
 .description {
   margin: 0;
   color: var(--muted-foreground);

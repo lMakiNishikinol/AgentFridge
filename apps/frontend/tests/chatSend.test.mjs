@@ -3,12 +3,17 @@ import { test } from 'node:test'
 import { publicErrorMessage } from '../src/shared/api/apiResponse.ts'
 import {
   SEND_FAILED_FALLBACK,
+  TASK_RETRYABLE_MESSAGE,
+  messageSendSchema,
   sendFailureMessage,
   sendReplyText,
+  taskFailureMessage,
+  taskReplyText,
 } from '../src/features/chat/api/sendProtocol.ts'
 import {
   TASK_NOT_FOUND_LIMIT,
   applyTaskStage,
+  attachTaskId,
   buildThreadMessages,
   createPendingSend,
   degradeTaskPolling,
@@ -16,6 +21,7 @@ import {
   failPendingSend,
   pendingBubble,
   settlePendingSend,
+  taskOutcome,
   visiblePending,
 } from '../src/features/chat/utils/sendState.ts'
 import {
@@ -147,6 +153,47 @@ test('issues 读 code/severity 分色；复核未通过与拒绝文案分开', (
   assert.equal(experimentPath('proposal_1', null), '/recipes?experiment=proposal_1')
 })
 
+test('W08 异步受理：202 回执 state=queued 且首轮就带 task_id', () => {
+  const accepted = {
+    request_id: 'req_1',
+    state: 'queued',
+    reply: null,
+    missing_fields: [],
+    proposal: null,
+    task_id: 'task_1',
+    thread_id: 'abc12345',
+    input_version: 4,
+    messages: [],
+  }
+  const parsed = messageSendSchema.parse(accepted)
+  assert.equal(parsed.state, 'queued')
+  assert.equal(parsed.task_id, 'task_1')
+  // 受理回执不是失败，也不立即结算：交给任务轮询。
+  assert.equal(sendFailureMessage(parsed), null)
+  assert.deepEqual(
+    ['queued', 'running', 'waiting_user', 'retryable', 'succeeded', 'failed'].map(
+      taskOutcome,
+    ),
+    ['polling', 'polling', 'waiting_user', 'failed', 'succeeded', 'failed'],
+  )
+})
+
+test('retryable/failed 走错误态并可读重试文案', () => {
+  assert.equal(taskFailureMessage('retryable', null), TASK_RETRYABLE_MESSAGE)
+  assert.equal(
+    taskFailureMessage('failed', { code: 'UPSTREAM_TIMEOUT' }),
+    publicErrorMessage('UPSTREAM_TIMEOUT'),
+  )
+  assert.equal(taskFailureMessage('running', null), null)
+  assert.equal(sendFailureMessage({ state: 'queued' }), null)
+  assert.equal(
+    taskReplyText({ reply: '', missing_fields: ['用餐人数'] }),
+    '还需要补充：用餐人数',
+  )
+  assert.equal(taskReplyText({ reply: '来一份番茄炒蛋' }), '来一份番茄炒蛋')
+  assert.equal(taskReplyText(null), null)
+})
+
 test('占位气泡：立即出现、阶段取真实任务状态、成功后让位给服务端消息', () => {
   const startedAt = 1_000_000
   let pending = createPendingSend({
@@ -170,6 +217,14 @@ test('占位气泡：立即出现、阶段取真实任务状态、成功后让�
   assert.equal(running[1].pending.elapsedSeconds, 2)
   // 重复渲染不会重复插入乐观消息。
   assert.equal(buildThreadMessages(conversation([]), pending, startedAt).length, 2)
+
+  pending = attachTaskId(pending, 'task_1')
+  assert.equal(pending.taskId, 'task_1')
+  pending = applyTaskStage(pending, 'queued')
+  assert.equal(
+    buildThreadMessages(null, pending, startedAt + 400)[1].pending.stageLabel,
+    '正在排队',
+  )
 
   pending = applyTaskStage(pending, 'running')
   assert.equal(
