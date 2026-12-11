@@ -112,6 +112,14 @@ export const router = createBrowserRouter([
                   ),
               },
               {
+                // 食材事件页放在 features/foodEvents 内，页面与 API 同目录维护。
+                path: 'food-events',
+                lazy: () =>
+                  import('@/features/foodEvents/FoodEventsPage/FoodEventsPage').then(
+                    ({ default: Component }) => ({ Component }),
+                  ),
+              },
+              {
                 path: 'profile',
                 lazy: () =>
                   import('@/pages/profile/ProfilePage/ProfilePage').then(

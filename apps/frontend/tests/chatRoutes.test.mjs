@@ -87,7 +87,10 @@ test('preview chat preserves main follow-ups and discards obsolete health record
   })
   resetPreviewConversations()
   const before = await previewChatGateway.list()
-  const conversation = await previewChatGateway.send({ agent: 'main', message: '新的家庭对话' })
+  const { conversation } = await previewChatGateway.send({
+    agent: 'main',
+    message: '新的家庭对话',
+  })
   assert.equal(isConversationId(conversation.id), true)
   assert.equal(
     before.some((entry) => entry.id === conversation.id),
@@ -99,7 +102,7 @@ test('preview chat preserves main follow-ups and discards obsolete health record
   assert.deepEqual(await previewChatGateway.get('main', conversation.id), conversation)
   assert.equal(await previewChatGateway.get('health', conversation.id), null)
   assert.deepEqual(JSON.parse(storage.get(previewHistoryKey)), saved)
-  const next = await previewChatGateway.send({
+  const { conversation: next } = await previewChatGateway.send({
     agent: 'main',
     conversationId: conversation.id,
     message: '继续补充',

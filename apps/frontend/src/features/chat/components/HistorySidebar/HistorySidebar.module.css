@@ -219,3 +219,56 @@
   display: grid;
   gap: 1rem;
 }
+.pending {
+  flex: none;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.pendingLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.pendingEmpty {
+  margin: 0;
+  padding: 0.15rem 0.1rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.pendingList {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  max-height: 22dvh;
+  overflow-y: auto;
+  list-style: none;
+}
+.pendingItem {
+  display: grid;
+  width: 100%;
+  gap: 0.1rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  text-align: left;
+}
+.pendingItem:hover {
+  background: var(--muted);
+}
+.pendingTitle {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pendingItem small {
+  color: var(--muted-foreground);
+  font-size: 0.65rem;
+}

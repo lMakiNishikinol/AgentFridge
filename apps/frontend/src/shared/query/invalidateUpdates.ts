@@ -7,6 +7,8 @@ export async function invalidateUpdates(
   scopeId: string,
   event: UpdatesEvent,
 ): Promise<void> {
+  // foodEvents 是前缀 key：/food-events 页的列表与详情都挂在它下面，
+  // 失效前缀即可同时刷新两类查询。
   const keys =
     event.type === 'task.updated'
       ? [

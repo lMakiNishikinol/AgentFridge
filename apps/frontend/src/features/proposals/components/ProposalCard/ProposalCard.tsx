@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { NavLink } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
 import { z } from 'zod'
 import { http } from '@/shared/api/http'
 import { readApiData, requestErrorMessage } from '@/shared/api/apiResponse'
@@ -8,98 +8,42 @@ import { newOperationKey } from '@/shared/api/operationKey'
 import { queryKeys } from '@/shared/query/queryKeys'
 import { useSession } from '@/features/session/hooks/useSession'
 import { Button } from '@/shared/components/ui/Button/Button'
+import {
+  confirmBlockReason,
+  experimentOptionId,
+  experimentPath,
+  fieldLabels,
+  issueTone,
+  missingProfileVersion,
+  proposalSchema,
+  stateLabel,
+  type ProposalIssue,
+} from '@/features/proposals/api/proposalProtocol'
 import styles from './ProposalCard.module.css'
-const ingredient = z.object({
-  name: z.string(),
-  quantity: z.string().nullable().optional(),
-  unit: z.string().nullable().optional(),
-})
-const meal = z.object({
-  options: z.array(
-    z.object({
-      option_id: z.string(),
-      title: z.string(),
-      mode: z.string(),
-      ingredients: z.array(ingredient),
-      additional_ingredients: z.array(ingredient).optional(),
-      steps: z.array(z.string()),
-    }),
-  ),
-  recommended_option_id: z.string().nullable().optional(),
-})
-const health = z.object({
-  source_text: z.string(),
-  changes: z.object({
-    energy_kcal_target: z.string().optional(),
-    protein_g_target: z.string().optional(),
-    preferences: z.array(z.string()).optional(),
-    excluded_foods: z.array(z.string()).optional(),
-    vitamin_targets: z
-      .array(
-        z.object({
-          vitamin_id: z.string(),
-          value: z.string(),
-          unit: z.string(),
-        }),
-      )
-      .optional(),
-  }),
-})
-const common = z.object({
-  confirmable: z.boolean(),
-  confirmable_option_ids: z.array(z.string()),
-  option_issues: z.array(z.object({ message: z.string(), field: z.string().nullable().optional() })),
-  result_ref: z.string(),
-  proposal_version: z.number().int(),
-  payload_hash: z.string(),
-  state: z.enum([
-    'draft',
-    'needs_input',
-    'reviewed',
-    'confirmed',
-    'rejected',
-    'expired',
-  ]),
-  hard_ok: z.boolean().nullable(),
-  review_status: z.string().optional(),
-  expires_at: z.string(),
-  expected_versions: z.object({
-    inventory_version: z.number().nullable().optional(),
-    profile_version: z.number(),
-  }),
-  sources: z.array(z.object({ title: z.string(), source_ref: z.string() })),
-})
-const schema = z.discriminatedUnion('kind', [
-  common.extend({ kind: z.literal('meal'), payload: meal }),
-  common.extend({ kind: z.literal('health'), payload: health }),
-  common.extend({
-    kind: z.literal('profile_inference'),
-    payload: z.object({ summary: z.string() }),
-  }),
-])
-const statuses = {
-  draft: '草稿',
-  needs_input: '待补充',
-  reviewed: '已复核',
-  confirmed: '已确认',
-  rejected: '已拒绝',
-  expired: '已过期',
+
+const OPTION_FIELD = /^payload\.options\.\d+\./
+
+function issueClass(issue: ProposalIssue) {
+  return issueTone(issue.severity) === 'hard' ? styles.error : styles.warning
 }
-// 后端 T05 把复核未通过落成 state=rejected；它不是用户拒绝，文案必须分开。
-function stateLabel(state: keyof typeof statuses, reviewStatus?: string) {
-  if (state === 'rejected' && reviewStatus === 'blocked') return '复核未通过'
-  return statuses[state]
+
+function IssueList({ issues }: { issues: ProposalIssue[] }) {
+  if (issues.length === 0) return null
+  return (
+    <ul className={styles.issues}>
+      {issues.map((issue, index) => (
+        <li key={issue.code ?? `${index}`} className={issueClass(issue)}>
+          {issue.message}
+        </li>
+      ))}
+    </ul>
+  )
 }
-const fieldLabels: Record<string, string> = {
-  energy_kcal_target: '每日能量目标（kcal）',
-  protein_g_target: '每日蛋白质目标（g）',
-  preferences: '明确偏好',
-  excluded_foods: '排除食物',
-  vitamin_targets: '维生素目标',
-}
+
 export default function ProposalCard({ resultRef }: { resultRef: string }) {
   const { session } = useSession()
   const client = useQueryClient()
+  const navigate = useNavigate()
   const [choice, setChoice] = useState<{ hash: string; id: string } | null>(
     null,
   )
@@ -115,7 +59,7 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
             { signal },
           )
         ).data,
-        schema,
+        proposalSchema,
       ),
     retry: false,
   })
@@ -159,6 +103,16 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
     )
   const ready = data.confirmable
   const selected = choice?.hash === data.payload_hash ? choice.id : ''
+  // 画像版本缺失或复核被阻断时，确认必须停用并说明原因，而不是让整卡解析失败。
+  const block = confirmBlockReason(data)
+  const blocked = Boolean(block)
+  const optionSelected =
+    data.kind === 'meal' && data.confirmable_option_ids.includes(selected)
+  const confirmable =
+    ready && !blocked && !missingProfileVersion(data) && data.state !== 'rejected'
+  const generalIssues = data.option_issues.filter(
+    (issue) => !OPTION_FIELD.test(issue.field ?? ''),
+  )
   return (
     <section
       className={styles.card}
@@ -213,7 +167,15 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
                   <li key={index}>{step}</li>
                 ))}
               </ol>
-              {data.option_issues.filter((issue) => (issue.field ?? '').startsWith(`payload.options.${optionIndex}.`)).map((issue, index) => <p className={styles.error} key={index}>{issue.message}</p>)}
+              {data.option_issues
+                .filter((issue) =>
+                  (issue.field ?? '').startsWith(`payload.options.${optionIndex}.`),
+                )
+                .map((issue, index) => (
+                  <p className={issueClass(issue)} key={issue.code ?? index}>
+                    {issue.message}
+                  </p>
+                ))}
             </label>
           ))}
         </div>
@@ -244,6 +206,7 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
       ) : (
         <p>{data.payload.summary}</p>
       )}
+      <IssueList issues={generalIssues} />
       {data.sources.length > 0 && (
         <details>
           <summary>依据与来源</summary>
@@ -260,24 +223,28 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
         </p>
       )}
       <footer>
-        {data.kind !== 'profile_inference' &&
-          data.state !== 'confirmed' &&
-          data.state !== 'rejected' && (
-            <>
-              <Button
-                disabled={
-                  !ready ||
-                  decision.isPending ||
-                  (data.kind === 'meal' && !data.confirmable_option_ids.includes(selected))
-                }
-                onClick={() => decision.mutate('confirm')}
-              >
-                {decision.isPending
-                  ? '提交中…'
-                  : data.kind === 'meal'
-                    ? '采用所选菜谱'
-                    : '确认更新画像'}
-              </Button>
+        {block && (
+          <p className={styles.blocked} role="alert">
+            {block}
+          </p>
+        )}
+        {data.state !== 'confirmed' && data.kind !== 'profile_inference' && (
+          <>
+            <Button
+              disabled={
+                !confirmable ||
+                decision.isPending ||
+                (data.kind === 'meal' && !optionSelected)
+              }
+              onClick={() => decision.mutate('confirm')}
+            >
+              {decision.isPending
+                ? '提交中…'
+                : data.kind === 'meal'
+                  ? '采用所选菜谱'
+                  : '确认更新画像'}
+            </Button>
+            {data.state !== 'rejected' && (
               <Button
                 variant="outline"
                 disabled={decision.isPending}
@@ -285,10 +252,27 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
               >
                 拒绝
               </Button>
-              <Button variant="ghost" onClick={() => void query.refetch()}>
-                刷新状态
-              </Button>
-            </>
+            )}
+            <Button variant="ghost" onClick={() => void query.refetch()}>
+              刷新状态
+            </Button>
+          </>
+        )}
+        {data.kind === 'meal' &&
+          (data.state === 'confirmed' || data.confirmable) && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate(
+                  experimentPath(
+                    data.result_ref,
+                    experimentOptionId(data, selected),
+                  ),
+                )
+              }
+            >
+              加入实验
+            </Button>
           )}
         {data.state === 'confirmed' && (
           <NavLink to={data.kind === 'meal' ? '/recipes' : '/profile'}>

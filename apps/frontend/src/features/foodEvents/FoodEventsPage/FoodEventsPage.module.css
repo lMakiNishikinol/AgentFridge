@@ -1,0 +1,148 @@
+.page {
+  display: grid;
+  gap: 22px;
+  padding: 34px 34px 48px;
+}
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lookup form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lookup form input {
+  max-width: 280px;
+  height: 34px;
+  font-size: 11px;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.filters select {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 11px;
+}
+.filters span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.list {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.listHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.listHeading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.listHeading p {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.listHeading > span {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.list ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  border-bottom: 1px solid var(--border);
+}
+.list button {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  padding: 13px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.list button:hover strong {
+  text-decoration: underline;
+}
+.list strong {
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.list button span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.more span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.error {
+  margin: 0;
+  color: var(--destructive);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.footnote {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.8;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .page {
+    padding: 24px 18px 40px;
+  }
+  .lookup,
+  .lookup form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lookup form input {
+    max-width: none;
+  }
+}

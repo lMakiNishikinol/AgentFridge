@@ -4,6 +4,7 @@ import type {
   CreateExperimentInput,
   ExperimentDetail,
   ExperimentPage,
+  ExperimentPromotionResult,
   ExperimentSummary,
   RatingInput,
   TrialChange,
@@ -19,7 +20,12 @@ export const experimentStateSchema = z.enum([
   'discarded',
 ])
 
+/** 默认页大小：与后端 ExperimentQuery.limit 的默认值一致。 */
+export const experimentPageSize = 20
+
 const ratingSchema = z.object({
+  // schemas.py 的 ExperimentRating 必带 rating_ref；缺了说明回包不是这个契约。
+  rating_ref: z.string().min(1),
   score: z.number().int().min(1).max(5),
   // 缺失口感与“一般”不同，这里补成显式 null，页面无需再分支。
   tasty: z.boolean().nullable().default(null),
@@ -48,6 +54,8 @@ const trialChangeSchema = z.object({
 })
 
 const trialSchema = z.object({
+  // schemas.py 的 ExperimentTrial 必带 trial_ref，列表用它做稳定 key。
+  trial_ref: z.string().min(1),
   made_at: z.string(),
   changes: z.array(trialChangeSchema).default([]),
   note: z.string().nullable().optional(),
@@ -72,13 +80,76 @@ export function readExperimentDetail(body: unknown): ExperimentDetail {
   return readApiData(body, detailSchema)
 }
 
+// 转历史回执是 ExperimentDetail + already_promoted；这里只取该标记，
+// 其他字段由 zod 丢弃，避免把整份详情当成页面状态。
+const promotionSchema = z.object({
+  already_promoted: z.boolean().default(false),
+})
+
+export function readExperimentPromotion(
+  body: unknown,
+): ExperimentPromotionResult {
+  return readApiData(body, promotionSchema)
+}
+
+/**
+ * 多页合并：按 experiment_ref 去重并保留首次出现的顺序。
+ * 翻页期间如有新实验插到前面，服务端 offset 会重复给出同一项，
+ * 去重后 React key 与计数都不会重复。
+ */
+export function mergeExperimentPages(pages: ExperimentPage[]): {
+  items: ExperimentSummary[]
+  total: number
+} {
+  const seen = new Set<string>()
+  const items: ExperimentSummary[] = []
+  for (const page of pages) {
+    for (const item of page.items) {
+      if (seen.has(item.experiment_ref)) continue
+      seen.add(item.experiment_ref)
+      items.push(item)
+    }
+  }
+  return { items, total: pages[0]?.total ?? 0 }
+}
+
+/**
+ * “加载更多”的下一页 offset：以实际取到的条数（不是去重后的条数）推进，
+ * 客户端不会跳过服务端 offset；读满 total 或某页空着时返回 undefined 结束。
+ */
+export function nextExperimentOffset(
+  pages: ExperimentPage[],
+): number | undefined {
+  const first = pages[0]
+  const last = pages.at(-1)
+  if (!first || !last) return undefined
+  if (last.items.length === 0) return undefined
+  const fetched = pages.reduce((count, page) => count + page.items.length, 0)
+  return fetched >= first.total ? undefined : fetched
+}
+
+/**
+ * 从 /recipes?experiment=<result_ref>&option=<option_id> 读建实验入口。
+ * 提案卡只保证 experiment；option 缺省时由页面再选，所以两条分别裁剪。
+ */
+export function readExperimentPrefill(
+  params: URLSearchParams,
+): CreateExperimentInput | null {
+  const resultRef = (params.get('experiment') ?? '').trim()
+  if (!resultRef) return null
+  const optionId = (params.get('option') ?? '').trim()
+  return optionId
+    ? { result_ref: resultRef, option_id: optionId }
+    : { result_ref: resultRef }
+}
+
 /** GET /experiments 的查询参数；state 为空表示不筛选。 */
 export function experimentListParams(query: {
   state?: string
   limit?: number
   offset?: number
 }): Record<string, string | number> {
-  const { state, limit = 20, offset = 0 } = query
+  const { state, limit = experimentPageSize, offset = 0 } = query
   const params: Record<string, string | number> = { limit, offset }
   if (state && state !== 'all') params.state = state
   return params

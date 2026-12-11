@@ -27,7 +27,20 @@ export function isTastyChoice(value: string): value is TastyChoice {
   return (tastyChoices as readonly string[]).includes(value)
 }
 
+// 状态筛选下拉里可选的取值。discarded 没有任何接口能置位（后端只在内部流程
+// 或历史数据里出现），提供这个筛选只会永远返回空列表，所以不放进下拉；
+// 卡片仍然会按 experimentStateLabels 正确显示“已放弃”。
+export const experimentFilterStates = [
+  'saved',
+  'tried',
+  'rated',
+  'promoted',
+] as const satisfies readonly ExperimentState[]
+export type ExperimentFilterState = (typeof experimentFilterStates)[number]
+export type ExperimentFilter = ExperimentFilterState | 'all'
+
 export interface ExperimentRating {
+  rating_ref: string
   score: number
   tasty: boolean | null
   comment?: string | null
@@ -63,6 +76,7 @@ export interface TrialChangeInput {
 }
 
 export interface ExperimentTrial {
+  trial_ref: string
   made_at: string
   changes: TrialChange[]
   note?: string | null
@@ -101,4 +115,9 @@ export interface RatingInput {
   score: number
   tasty: boolean | null
   comment?: string
+}
+
+/** 转历史回执：重复调用不改库，只把 already_promoted 置真。 */
+export interface ExperimentPromotionResult {
+  already_promoted: boolean
 }

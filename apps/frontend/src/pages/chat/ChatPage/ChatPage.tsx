@@ -3,8 +3,9 @@ import { Navigate, NavLink, useParams } from 'react-router'
 import { Loader2, MessageSquare } from 'lucide-react'
 import { z } from 'zod'
 import { mainAgent } from '@/features/chat/config/agents'
-import { useConversation, useSendMessage } from '@/features/chat/hooks/useChat'
+import { useChatSend, useConversation } from '@/features/chat/hooks/useChat'
 import { conversationPath } from '@/features/chat/utils/conversationId'
+import { buildThreadMessages, visiblePending } from '@/features/chat/utils/sendState'
 import { useSession } from '@/features/session/hooks/useSession'
 import ChatWelcome from '@/features/chat/components/ChatWelcome/ChatWelcome'
 import ChatComposer, {
@@ -29,31 +30,37 @@ export default function ChatPage() {
   const params = useParams<{ id: string }>()
   const activeAgent = mainAgent
   const conversation = useConversation(activeAgent.slug, params.id)
-  const mutation = useSendMessage()
+  const chat = useChatSend(params.id)
   const { session } = useSession()
   const form = useAppForm(messageSchema, { defaultValues: { message: '' } })
   const selected = Boolean(params.id)
-  if (!selected && mutation.data)
-    return <Navigate to={conversationPath(mutation.data.id)} replace />
+  if (!selected && chat.createdId)
+    return <Navigate to={conversationPath(chat.createdId)} replace />
 
   const send = async ({ message }: MessageValues) => {
-    try {
-      await mutation.mutateAsync({
-        agent: activeAgent.slug,
-        conversationId: params.id,
-        message,
-      })
-      form.reset({ message: '' })
-    } catch {
-      /* Mutation error is displayed next to the composer. */
-    }
+    // 先清空输入并发起发送：用户消息已作为乐观气泡进入线程，不等请求返回。
+    form.reset({ message: '' })
+    void chat.send({
+      agent: activeAgent.slug,
+      conversationId: params.id,
+      message,
+      taskId: conversation.data?.taskId ?? null,
+    })
   }
   const canSend = !selected || Boolean(conversation.data)
+  const pending = visiblePending(chat.pending, params.id, chat.createdId)
+  const running = Boolean(pending && pending.status === 'running' && !pending.settled)
+  const threadVisible = selected || Boolean(pending)
+  const messages = buildThreadMessages(
+    conversation.data ?? null,
+    pending,
+    chat.now,
+  )
   return (
     <main className={styles.page}>
       <title>{`${conversation.data?.title ?? activeAgent.label} · AgentFridge`}</title>
       <div className={styles.readingArea}>
-        {!selected && (
+        {!selected && !pending && (
           <div className={styles.welcomeArea}>
             <ChatWelcome
               agent={activeAgent}
@@ -64,7 +71,7 @@ export default function ChatPage() {
             />
           </div>
         )}
-        {selected && conversation.isPending && (
+        {selected && conversation.isPending && !pending && (
           <div className={styles.state} role="status">
             <Loader2 className={styles.spinner} size={22} />
             <p>正在打开这段对话…</p>
@@ -94,11 +101,13 @@ export default function ChatPage() {
             <NavLink to="/chat">开始一段新对话</NavLink>
           </div>
         )}
-        {selected && conversation.data && (
+        {threadVisible && (
           <ConversationThread
-            conversation={conversation.data}
+            title={conversation.data?.title ?? ''}
+            messages={messages}
             agent={activeAgent}
             preview={session.mode === 'preview'}
+            onRetry={chat.retry}
           />
         )}
         {conversation.data?.proposalRefs?.map((ref) => (
@@ -112,11 +121,8 @@ export default function ChatPage() {
         form={form}
         agentName={activeAgent.label}
         preview={session.mode === 'preview'}
-        disabled={!canSend}
+        disabled={!canSend || running}
         onSend={send}
-        error={
-          mutation.isError ? requestErrorMessage(mutation.error) : undefined
-        }
       />
     </main>
   )

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/features/session/hooks/useSession'
 import {
   createExperiment,
@@ -8,6 +8,10 @@ import {
   recordExperimentRating,
   recordExperimentTrial,
 } from '@/features/experiments/api/experimentsApi'
+import {
+  experimentPageSize,
+  nextExperimentOffset,
+} from '@/features/experiments/api/experimentsProtocol'
 import type {
   CreateExperimentInput,
   ExperimentState,
@@ -25,13 +29,26 @@ function useExperimentsScope() {
   }
 }
 
+/**
+ * 分页列表：limit 固定 20，offset 由已取到的条数推进。
+ * state 在 queryKey 里，筛选一变就是一条新查询，offset 自然从 0 重新开始。
+ */
 export function useExperiments(state: ExperimentState | 'all') {
   const { scope, available } = useExperimentsScope()
-  const query = useQuery({
-    // 嵌套在 experiments 前缀下，写操作失效整个前缀即可覆盖所有筛选。
+  const query = useInfiniteQuery({
+    // 嵌套在 experiments 前缀下，写操作失效整个前缀即可覆盖所有筛选与分页。
     queryKey: [...queryKeys.experiments(scope), 'list', state],
-    queryFn: ({ signal }) =>
-      listExperiments({ state: state === 'all' ? undefined : state }, signal),
+    queryFn: ({ pageParam, signal }) =>
+      listExperiments(
+        {
+          state: state === 'all' ? undefined : state,
+          limit: experimentPageSize,
+          offset: pageParam,
+        },
+        signal,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (_lastPage, allPages) => nextExperimentOffset(allPages),
     enabled: available,
     retry: false,
   })
