@@ -71,15 +71,18 @@ class MessageInput(DTO):
 
 
 class MessageSendData(DTO):
-    """一轮提交的结果：本轮回合标识、云端终态、落库的两条摘要与提案载体。
+    """一轮提交的受理回执：本轮回合标识、任务标识与云端终态。
 
-    ``request_id`` 是本轮的回合标识，补答时用新值，重复提交同一幂等键返回同一条。
-    ``state``/``missing_fields`` 只存在于本轮幂等回执里，``chat_messages`` 表没有
-    对应列；``proposal`` 原样透传云端结果对象。
+    受理是异步的：发送端点立即回 ``state="queued"``，``reply``/``proposal`` 为空、
+    ``messages`` 尚未落库；真实阶段与结果由 ``GET /api/v1/tasks/{task_id}`` 给出，
+    助手消息随后可在会话读取端点读到。``request_id`` 是本轮的回合标识，补答时用新值，
+    重复提交同一幂等键返回同一条。``state``/``missing_fields`` 只存在于本轮幂等回执
+    里，``chat_messages`` 表没有对应列；``proposal`` 原样透传云端结果对象。
     """
 
     request_id: str
-    state: Literal["succeeded", "needs_input", "failed"]
+    # ``queued`` 只出现在受理回执里；终态由任务读取端点给出（与 TaskState 对齐）。
+    state: Literal["queued", "succeeded", "needs_input", "failed"]
     reply: str | None
     missing_fields: list[str]
     proposal: dict[str, Any] | None

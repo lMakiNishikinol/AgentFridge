@@ -1,5 +1,10 @@
-"""W08 逐轮受理、补答等待回合、幂等回执与 agent 回传。"""
+"""W08 逐轮受理、补答等待回合、幂等回执与 agent 回传。
 
+发送端点按 W08 异步受理：POST 只回 202 排队回执，真实阶段从 ``/api/v1/tasks/{id}``
+读，落库与回合状态直接查库断言。
+"""
+
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -20,6 +25,7 @@ pytestmark = pytest.mark.postgres
 
 URL = "/api/v1/chat/conversations/main/a3f18c02/messages"
 TASK_URL = "/api/v1/tasks/{}"
+PENDING_STATES = {"queued", "running"}
 
 
 class FakeRuntime:
@@ -69,6 +75,19 @@ def use_runtime(client, runtime):
     client.app.dependency_overrides[get_cloud_runtime] = lambda: runtime
 
 
+def settled(client, task_id, timeout=10.0):
+    """轮询任务读取端点直到终态；发送响应只有排队态。"""
+    deadline = time.monotonic() + timeout
+    while True:
+        response = client.get(TASK_URL.format(task_id))
+        assert response.status_code == 200, response.text
+        task = response.json()["data"]
+        if task["state"] not in PENDING_STATES:
+            return task
+        assert time.monotonic() < deadline, f"任务未在 {timeout}s 内进入终态：{task}"
+        time.sleep(0.01)
+
+
 def rows(database):
     with database() as db:
         return [
@@ -94,13 +113,12 @@ def test_needs_input_registers_waiting_round_and_w09_points_to_it(
 
     response = client.post(URL, json={"text": "做个晚饭"}, headers=headers(session, "round_ask"))
 
-    assert response.status_code == 200, response.text
+    assert response.status_code == 202, response.text
     data = response.json()["data"]
-    assert data["state"] == "needs_input"
-    assert input_version(database, identities["first"]) == 1
-
-    task = client.get(TASK_URL.format(data["task_id"])).json()["data"]
+    assert data["state"] == "queued"
+    task = settled(client, data["task_id"])
     assert task["state"] == "waiting_user"
+    assert input_version(database, identities["first"]) == 1
     # 首轮 request_id 既是回合标识，也是任务的首轮标识。
     assert task["request_id"] == data["request_id"]
     assert task["pending_reply_to_request_id"] == data["request_id"]
@@ -113,6 +131,7 @@ def test_reply_consumes_waiting_round_same_task_new_request(logged_in, conversat
     first = client.post(URL, json={"text": "做个晚饭"}, headers=headers(session, "round_a")).json()[
         "data"
     ]
+    assert settled(client, first["task_id"])["state"] == "waiting_user"
 
     runtime = FakeRuntime(reply="两人份番茄炒蛋")
     use_runtime(client, runtime)
@@ -121,17 +140,18 @@ def test_reply_consumes_waiting_round_same_task_new_request(logged_in, conversat
         json={"text": "两个人", "reply_to_request_id": first["request_id"]},
         headers=headers(session, "round_b"),
     )
-    assert reply.status_code == 200, reply.text
+    assert reply.status_code == 202, reply.text
     data = reply.json()["data"]
-    assert data["state"] == "succeeded"
+    assert data["state"] == "queued"
     assert data["request_id"] != first["request_id"]
     assert data["task_id"] == first["task_id"]
     assert data["thread_id"] == first["thread_id"]
     assert data["input_version"] == first["input_version"] + 1
+    assert settled(client, data["task_id"])["state"] == "succeeded"
     assert runtime.calls[0].reply_to_request_id == first["request_id"]
     assert [row[1] for row in rows(database)] == ["user", "assistant", "user", "assistant"]
 
-    # 同一幂等键重放：不重复调用云端、不重复落库。
+    # 同一幂等键重放：不重复调用云端、不重复落库，回执与首次相同。
     replay = client.post(
         URL,
         json={"text": "两个人", "reply_to_request_id": first["request_id"]},
@@ -164,10 +184,12 @@ def test_new_request_supersedes_waiting_round(logged_in, conversation, database)
     first = client.post(URL, json={"text": "做个晚饭"}, headers=headers(session, "s1")).json()[
         "data"
     ]
+    assert settled(client, first["task_id"])["state"] == "waiting_user"
 
     use_runtime(client, FakeRuntime(reply="换个话题"))
     changed = client.post(URL, json={"text": "冰箱里有什么"}, headers=headers(session, "s2"))
-    assert changed.status_code == 200
+    assert changed.status_code == 202
+    assert settled(client, changed.json()["data"]["task_id"])["state"] == "succeeded"
     with database() as db:
         assert db.get(ChatRound, first["request_id"]).state == "superseded"
     stale = client.post(
@@ -184,7 +206,11 @@ def test_cloud_failure_keeps_registered_invocation_and_retry_recovers(
     client, session = logged_in
     use_runtime(client, FakeRuntime(error=AppError(503, "UPSTREAM_TIMEOUT", "超时")))
     failed = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "retry_1"))
-    assert failed.status_code == 503
+    # 受理成功即 202；失败只在任务上体现，不再让发送端点返回 5xx。
+    assert failed.status_code == 202, failed.text
+    task = settled(client, failed.json()["data"]["task_id"])
+    assert task["state"] == "retryable"
+    assert task["error"]["code"] == "UPSTREAM_TIMEOUT"
     assert rows(database) == []
 
     with database() as db:
@@ -199,10 +225,11 @@ def test_cloud_failure_keeps_registered_invocation_and_retry_recovers(
     runtime = FakeRuntime(reply="番茄炒蛋")
     use_runtime(client, runtime)
     retried = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "retry_1"))
-    assert retried.status_code == 200, retried.text
+    assert retried.status_code == 202, retried.text
     data = retried.json()["data"]
     # 恢复同一回合与 checkpoint，只推进租约代次。
     assert data["request_id"] == request_id
+    assert settled(client, data["task_id"])["state"] == "succeeded"
     assert runtime.calls[0].checkpoint_id == checkpoint_id
     with database() as db:
         invocation = db.get(JobInvocation, invocation_id)

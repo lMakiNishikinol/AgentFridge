@@ -1,4 +1,4 @@
-﻿import json
+import json
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -309,7 +309,7 @@ def test_openapi_only_claims_implemented_routes(unit_client):
 
 
 def test_success_status_codes_match_the_specification(unit_client):
-    """规范只给 POST /session 201、POST /food-events 202，其余 2xx 一律 200。"""
+    """规范只给 POST /session 201、POST /food-events 与 W08 发送 202，其余 2xx 一律 200。"""
     schema = unit_client.get("/openapi.json").json()
     codes = {
         (method.upper(), path): sorted(code for code in operation["responses"] if code[0] == "2")
@@ -319,8 +319,14 @@ def test_success_status_codes_match_the_specification(unit_client):
     }
     assert codes[("POST", "/api/v1/session")] == ["201"]
     assert codes[("POST", "/api/v1/food-events")] == ["202"]
+    # W08 异步受理：发送端点立即回 202 + task_id，真实阶段由任务读取端点给出。
+    assert codes[("POST", "/api/v1/chat/conversations/{agent}/{route_id}/messages")] == ["202"]
     exceptions = {key for key, value in codes.items() if key[0] == "POST" and value != ["200"]}
-    assert exceptions == {("POST", "/api/v1/session"), ("POST", "/api/v1/food-events")}, exceptions
+    assert exceptions == {
+        ("POST", "/api/v1/session"),
+        ("POST", "/api/v1/food-events"),
+        ("POST", "/api/v1/chat/conversations/{agent}/{route_id}/messages"),
+    }, exceptions
     assert {code for value in codes.values() for code in value} == {"200", "201", "202"}
 
 
