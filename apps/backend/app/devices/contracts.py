@@ -31,6 +31,12 @@ from fridge_bridge.edge import (
     FoodEvent as FoodEvent,
 )
 from fridge_bridge.edge import (
+    FoodEventPage as FoodEventPage,
+)
+from fridge_bridge.edge import (
+    FoodEventSummary as FoodEventSummary,
+)
+from fridge_bridge.edge import (
     FrameManifest as FrameManifest,
 )
 from fridge_bridge.edge import (

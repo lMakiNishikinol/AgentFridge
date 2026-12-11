@@ -244,3 +244,24 @@ def test_lease_generation_and_restart_recovery(logged_in, database, device):
         job = db.get(Job, first.task_id)
         assert (job.state, job.attempt) == ("failed", 2)
         assert db.get(JobInvocation, invocation_id).state == "applied"
+
+def test_food_events_list_scopes_filters_and_pages(postgres_client, logged_in, device):
+    client = logged_in[0]
+    assert post(postgres_client, "event_a").status_code == 202
+    assert post(postgres_client, "event_b").status_code == 202
+
+    response = client.get("/api/v1/food-events", params={"limit": 1})
+    assert response.status_code == 200, response.text
+    page = response.json()["data"]
+    assert page["total"] == 2
+    assert len(page["items"]) == 1
+    assert page["items"][0]["event_id"] in {"event_a", "event_b"}
+    assert page["items"][0]["state"] in {"queued", "recognizing", "waiting_user"}
+
+    rest = client.get("/api/v1/food-events", params={"limit": 1, "offset": 1}).json()["data"]
+    assert len(rest["items"]) == 1
+    assert rest["items"][0]["event_id"] != page["items"][0]["event_id"]
+
+    queued = client.get("/api/v1/food-events", params={"state": "queued"}).json()["data"]
+    assert queued["total"] == 2
+    assert all(item["state"] == "queued" for item in queued["items"])
