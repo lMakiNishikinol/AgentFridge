@@ -108,6 +108,23 @@ class FoodEvent(DTO):
     images: list[EventImage] = Field(default_factory=list, max_length=3)
 
 
+class FoodEventSummary(DTO):
+    """事件列表项：只带判别状态所需的字段，正文由单条详情接口读取。"""
+
+    event_id: Identifier
+    event_version: Version
+    state: Literal["queued", "recognizing", "waiting_user", "resolved", "rejected"]
+    direction: Literal["in", "out", "ambiguous"]
+    item_count: int = Field(ge=0, le=100)
+    received_at: AwareDatetime
+    images: list[EventImage] = Field(default_factory=list, max_length=1)
+
+
+class FoodEventPage(DTO):
+    items: list[FoodEventSummary] = Field(max_length=100)
+    total: int = Field(ge=0)
+
+
 class EventResolution(DTO):
     expected_event_version: Version
     direction: Literal["in", "out"]

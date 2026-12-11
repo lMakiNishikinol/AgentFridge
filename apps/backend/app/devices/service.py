@@ -11,6 +11,8 @@ from app.devices.contracts import (
     DeviceBinding,
     EventResolution,
     FoodEvent,
+    FoodEventPage,
+    FoodEventSummary,
 )
 from app.devices.models import EdgeDevice, ReceivedEdgeEvent
 from app.inventory.models import FoodLot, InventoryAdjustment
@@ -216,3 +218,48 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
     return mutate(
         sessions, principal, key, f"edge.resolve:{event_id}", body.model_dump(mode="json"), apply
     )
+
+def _event_summary(event: ReceivedEdgeEvent, job: Job | None) -> FoodEventSummary:
+    """列表项状态与详情接口 derive 方式一致：已确认看 resolution，否则看任务状态。"""
+    if event.resolution is not None:
+        state = event.resolution.get("state", "resolved")
+        direction = event.resolution.get("direction", "ambiguous")
+        item_count = len(event.resolution.get("items") or [])
+    else:
+        state = {"queued": "queued", "running": "recognizing"}.get(
+            job.state if job is not None else "queued", "waiting_user"
+        )
+        direction = event.manifest.get("direction", "ambiguous")
+        observation = (event.processing_result or {}).get("vision_result", {}).get("response") or {}
+        item_count = len([item for item in observation.get("items", []) if item.get("name")])
+    return FoodEventSummary(
+        event_id=event.event_id,
+        event_version=event.event_version,
+        state=state,
+        direction=direction,
+        item_count=min(item_count, 100),
+        received_at=event.received_at,
+        images=[],
+    )
+
+
+def list_events(
+    sessions, household_id: str, *, limit: int, offset: int, state: str | None = None
+) -> FoodEventPage:
+    """事件列表：状态由任务/确认结果派生，先过滤再分页，避免页内条数不一致。"""
+    with sessions() as db:
+        events = (
+            db.execute(
+                select(ReceivedEdgeEvent)
+                .where(ReceivedEdgeEvent.household_id == household_id)
+                .order_by(ReceivedEdgeEvent.received_at.desc(), ReceivedEdgeEvent.id.desc())
+            )
+            .scalars()
+            .all()
+        )
+        items = []
+        for event in events:
+            summary = _event_summary(event, db.get(Job, event.task_id))
+            if state is None or summary.state == state:
+                items.append(summary)
+        return FoodEventPage(items=items[offset : offset + limit], total=len(items))

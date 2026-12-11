@@ -7,6 +7,18 @@
       "auth": "user",
       "enabled": true,
       "method": "GET",
+      "path": "/api/v1/food-events"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "GET",
+      "path": "/api/v1/proposals"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "GET",
       "path": "/api/v1/proposals/{result_ref}"
     },
     {
@@ -2788,6 +2800,218 @@
         "resolution_source"
       ],
       "title": "FoodEvent",
+      "type": "object"
+    },
+    "FoodEventPage": {
+      "$defs": {
+        "EventImage": {
+          "additionalProperties": false,
+          "properties": {
+            "frame_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "media_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Media Ref",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "frame_id",
+            "media_ref",
+            "sha256"
+          ],
+          "title": "EventImage",
+          "type": "object"
+        },
+        "FoodEventSummary": {
+          "additionalProperties": false,
+          "description": "事件列表项：只带判别状态所需的字段，正文由单条详情接口读取。",
+          "properties": {
+            "direction": {
+              "enum": [
+                "in",
+                "out",
+                "ambiguous"
+              ],
+              "title": "Direction",
+              "type": "string"
+            },
+            "event_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Event Id",
+              "type": "string"
+            },
+            "event_version": {
+              "minimum": 0,
+              "title": "Event Version",
+              "type": "integer"
+            },
+            "images": {
+              "items": {
+                "$ref": "#/$defs/EventImage"
+              },
+              "maxItems": 1,
+              "title": "Images",
+              "type": "array"
+            },
+            "item_count": {
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Item Count",
+              "type": "integer"
+            },
+            "received_at": {
+              "format": "date-time",
+              "title": "Received At",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "queued",
+                "recognizing",
+                "waiting_user",
+                "resolved",
+                "rejected"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "event_id",
+            "event_version",
+            "state",
+            "direction",
+            "item_count",
+            "received_at"
+          ],
+          "title": "FoodEventSummary",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FoodEventSummary"
+          },
+          "maxItems": 100,
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "total"
+      ],
+      "title": "FoodEventPage",
+      "type": "object"
+    },
+    "FoodEventSummary": {
+      "$defs": {
+        "EventImage": {
+          "additionalProperties": false,
+          "properties": {
+            "frame_id": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Frame Id",
+              "type": "string"
+            },
+            "media_ref": {
+              "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+              "title": "Media Ref",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Sha256",
+              "type": "string"
+            }
+          },
+          "required": [
+            "frame_id",
+            "media_ref",
+            "sha256"
+          ],
+          "title": "EventImage",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "事件列表项：只带判别状态所需的字段，正文由单条详情接口读取。",
+      "properties": {
+        "direction": {
+          "enum": [
+            "in",
+            "out",
+            "ambiguous"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "event_id": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_version": {
+          "minimum": 0,
+          "title": "Event Version",
+          "type": "integer"
+        },
+        "images": {
+          "items": {
+            "$ref": "#/$defs/EventImage"
+          },
+          "maxItems": 1,
+          "title": "Images",
+          "type": "array"
+        },
+        "item_count": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Item Count",
+          "type": "integer"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "recognizing",
+            "waiting_user",
+            "resolved",
+            "rejected"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "event_version",
+        "state",
+        "direction",
+        "item_count",
+        "received_at"
+      ],
+      "title": "FoodEventSummary",
       "type": "object"
     },
     "FrameManifest": {

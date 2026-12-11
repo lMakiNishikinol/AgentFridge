@@ -22,10 +22,11 @@ from app.devices.contracts import (
     EventAccepted,
     EventResolution,
     FoodEvent,
+    FoodEventPage,
     Identifier,
 )
 from app.devices.ports import FrameUpload, validate_frame_uploads
-from app.devices.service import authenticate_device, get_event, resolve_event
+from app.devices.service import authenticate_device, get_event, list_events, resolve_event
 from app.media.service import MAX_PHOTO_BYTES, MEDIA_TYPES, verify_photo
 
 router = APIRouter(prefix="/api/v1", tags=["devices"])
@@ -123,6 +124,24 @@ async def accept_food_event(
         )
 
     return success(request.state.request_id, await to_thread.run_sync(persist))
+
+
+@router.get("/food-events", response_model=Envelope[FoodEventPage])
+def food_events(
+    request: Request,
+    principal: CurrentPrincipal,
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    offset: Annotated[int, Field(ge=0)] = 0,
+    state: Literal["queued", "recognizing", "waiting_user", "resolved", "rejected"] | None = None,
+):
+    page = list_events(
+        request.app.state.session_factory,
+        principal.household_id,
+        limit=limit,
+        offset=offset,
+        state=state,
+    )
+    return success(request.state.request_id, page)
 
 
 @router.get("/food-events/{event_id}", response_model=Envelope[FoodEvent])

@@ -42,6 +42,8 @@ def contract_document():
         "registered_http_bindings": [
             {"method": method, "path": path, "auth": "user", "enabled": True}
             for method, path in [
+                ("GET", "/api/v1/food-events"),
+                ("GET", "/api/v1/proposals"),
                 ("GET", "/api/v1/proposals/{result_ref}"),
                 ("POST", "/api/v1/proposals/{result_ref}/confirm"),
                 ("POST", "/api/v1/proposals/{result_ref}/reject"),
