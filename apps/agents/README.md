@@ -1,6 +1,6 @@
 # agents 智能体源码与 AgentArts 资产
 
-使用 Python、LangChain 和 LangGraph 开发云端智能体。当前 B 已交付两个可独立调用的子图，主编排骨架和五个工具位在 `src/fridge_agents/orchestration/`。调用层、正式业务工具接线和云端部署分别验证。
+使用 Python、LangChain 和 LangGraph 开发云端智能体。当前 B 已交付两个可独立调用的子图，主编排和三个工具位（①识别、②分析、⑤夜间）在 `src/fridge_agents/orchestration/`。③④ 不占工具位，统一走 `services.planning`。调用层、正式业务工具接线和云端部署分别验证。
 
 | 负责人 | 范围 |
 | --- | --- |
@@ -34,18 +34,17 @@
 | 图构建器 | 调用输入 | 图内结果 |
 | --- | --- | --- |
 | `build_device_graph(tools)` | `{"input": {"vision": vision_input, "analysis_conditions": conditions}}`。`vision_input` 用 B 的 `VisionInput`，`conditions` 可省略，由可信设备适配器提供已知的重量、保存等事实。 | ①输出 `vision_result`。单一食品具名且已完成必要身份确认时，即使缺件数也调用②，输出 `analysis_result`。已确认剩菜沿用 B 的剩菜分析。新增 `outcome` 汇总本轮 `succeeded`／`waiting_user`／`failed`、缺项和错误，多目标及无明确食品时缺项含 `food_identity`。②校验或调用失败仍保留①观察，异常详情转为脱敏错误。人工补录后的分析可直接调用 `tools.analyze`。 |
-| `build_chat_graph(tools)` | `{"input": {"request": planner_request, "route": "health"}}` 或 `route="meal"`。本地由可信调用方选路，`context` 可选。 | ③④输出 `PlanningResult`。回复、补问和失败在 `response` 中映射为 `EntryResponse`。草稿保留在 `result.proposal`，等候业务流程处理。 |
 | `build_night_graph(tools)` | `{"request": night_request}`，用共享 `NightRequest`。 | ⑤输出 `NightResult`。偏好推测保留在 `result.inference`，等候受控写回。明确无变更或失败映射为 `RuntimeResponse`。 |
 
-③④⑤目前保留占位，默认返回 `CONTRACT_NOT_ENABLED`。接入 C 的实现时，组装可传入 `health_handler(request, context)`、`meal_handler(request, context)` 或 `night_handler(request)`。`tools.enabled` 表示已绑定的处理函数。原 `build_chat_graph` 保留兼容，新增主程序使用下方的 `build_main_graph` 和 `AgentRuntime`。[主编排程序开发方案](../../docs/方案/专题/主编排程序开发方案.md)
+工具位只剩三个：`recognize`、`analyze`、`night`。③④ 不再有独立工具位，只在 `MainServices.planning` 装配（`deploy/planning_services.py`）；未装配时主图如实返回 `CONTRACT_NOT_ENABLED`。`tools.enabled` 表示已绑定的工具位，⑤ 未接入时也不在其中。R02 只走下方的 `build_main_graph` 和 `AgentRuntime`。[主编排程序开发方案](../../docs/方案/专题/主编排程序开发方案.md)
 
-安装项目依赖后，在 `apps/agents` 运行 `python -m pytest tests/test_orchestration.py --basetemp <非 C 盘专用测试目录>`，用离线识图提供方和目录样例验证①②及占位行为。pytest 会清空所指定的测试目录。
+安装项目依赖后，在 `apps/agents` 运行 `python -m pytest tests/test_orchestration.py --basetemp <非 C 盘专用测试目录>`，用离线识图提供方和目录样例验证①②及 ⑤ 占位行为。pytest 会清空所指定的测试目录。
 
 设备图的 `finish_device` 汇总流程结果，后续业务适配可由该节点接页面与写回。原始观察继续保存事件、版本和帧引用，当前数据库版本由业务接收端核对。图编译时可注入 checkpointer，测试覆盖②工具内暂停后恢复、原事件①调用一次及含来源 URL 的②结果序列化。正式持久恢复由 worker 与 AgentArts 接线后验收。
 
 ## 主入口与④读取编排
 
-`orchestration/main.py` 的 `build_main_graph(tools, services)` 返回未编译的 `StateGraph`，可继续添加节点、条件边及子图，再注入 checkpointer。内置规则 Router 支持普通查询、③、④及④→③复合请求；可用 `MainServices.router` 换成结构化模型路由。普通查询未绑定 `query_handler` 时先澄清意图。真实查询、③④⑤规划及独立复核仍由对应处理函数提供。
+`orchestration/main.py` 的 `build_main_graph(services)` 返回未编译的 `StateGraph`，可继续添加节点、条件边及子图，再注入 checkpointer。① ② ⑤ 的工具位不参与主图，因此不接收 `tools`。内置规则 Router 支持普通查询、③、④及④→③复合请求；可用 `MainServices.router` 换成结构化模型路由。普通查询未绑定 `query_handler` 时先澄清意图。③④ 只由 `MainServices.planning` 提供，未装配时返回 `CONTRACT_NOT_ENABLED`；真实查询与独立复核仍由对应处理函数提供。
 
 `MainInput` 包含既有 `PlannerRequest`、可信 `RunScope(household_id, task_id, input_version)`、可选上下文和当次条件。家庭作用域须由鉴权适配器提供。`MainReply` 要求新请求与调用标识、相同家庭／任务／会话、当前 `reply_to_request_id` 及递增一版的输入。主图使用原生 `interrupt`／`Command`；补答保留历轮原话、合并当次条件并清除旧上下文和未保存草稿，复合请求按新版本重新规划。
 
@@ -71,7 +70,7 @@ meal = build_meal_graph(MealServices(
 result = meal.invoke({"input": meal_input})["result"]
 ```
 
-此读取编排的 `meal_handler` 接收完整候选，属于④的内部规划回调；原五工具工厂的两参数 `meal_handler(request, context)` 继续兼容。生产主图**不再**注入本子图：`deploy/planning_services.py` 默认把 ③④ 装配到 `MainServices.planning`（C 的 `planning.PlanningIntegration`），本子图保留为独立读取编排与离线样例。
+此读取编排的 `meal_handler` 接收完整候选，属于④的内部规划回调，与 `MainServices.planning` 无关。生产主图**不再**注入本子图：`deploy/planning_services.py` 默认把 ③④ 装配到 `MainServices.planning`（C 的 `planning.PlanningIntegration`），本子图保留为独立读取编排与离线样例。
 
 ## 复核、恢复和外部适配
 
@@ -85,7 +84,7 @@ LangGraph 的[中断与恢复](https://docs.langchain.com/oss/python/langgraph/i
 
 ## 本地复现与 AgentArts 镜像
 
-在 `apps/agents` 安装本包及本地公共包后运行，固定样例无模型或业务网络调用，默认③④⑤工具仍未启用。
+在 `apps/agents` 安装本包及本地公共包后运行，固定样例无模型或业务网络调用，⑤工具默认未启用。
 
 ```powershell
 python -m fridge_agents.orchestration.demo --mode parallel --checkpoint-dir .local/demo-parallel
@@ -94,7 +93,7 @@ New-Item -ItemType Directory -Force .local | Out-Null
 python -B -m pytest tests ../../packages/nutrition-core/tests -q --basetemp "$PWD/.local/tests"
 ```
 
-并行样例输出 `reads_overlapped=true`，依赖串行输出 `false`。两者以相同固定候选产生待复核草稿，响应为 `draft/blocked`，不是已确认菜谱。pytest 会清理指定的专用测试目录。测试包括①②调用、③④⑤占位、双路完成次序、作用域冲突、关键缺项、无候选、文件恢复、补答重放、复合请求条件更新、独立复核身份／哈希／选项、未知写入对账和夜间恢复。
+并行样例输出 `reads_overlapped=true`，依赖串行输出 `false`。两者以相同固定候选产生待复核草稿，响应为 `draft/blocked`，不是已确认菜谱。pytest 会清理指定的专用测试目录。测试包括①②调用、⑤占位、双路完成次序、作用域冲突、关键缺项、无候选、文件恢复、补答重放、复合请求条件更新、独立复核身份／哈希／选项、未知写入对账和夜间恢复。
 
 `agentarts.py` 通过可选依赖 `agentarts-sdk==0.1.10` 装配实际 SDK。安装 `.[dev,agentarts]` 可运行 `/invocations` 的本地 HTTP 测试；没有 SDK 时该项跳过。启动工厂由 `AGENTFRIDGE_RUNTIME_FACTORY=模块:函数` 指定，返回 `(AgentRuntime, authorize)`；本项目的部署工厂目前默认拒绝启动（见下节）。`authorize(Invocation, RequestContext)` 必须校验平台身份及请求归属，绑定可信家庭、工具授权和媒体映射后返回 `Invocation`，不要使用示例中的测试放行函数部署。支持 `R01`、`R02`、`review`、`night`、`resume` 分发；`resume.input` 为 `{original, reply}`。R01 在授权／媒体适配后使用 B 的 `VisionInput`，公共 `VisionRequest` 的媒体下载与解析仍需目标环境提供。
 

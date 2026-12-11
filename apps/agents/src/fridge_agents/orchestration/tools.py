@@ -1,11 +1,11 @@
-"""将子智能体实现绑定到五个内部 LangChain Tool。"""
+"""将子智能体实现绑定到三个内部 LangChain Tool：①、②、⑤。"""
 
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from fridge_bridge.business import ContextResult, InferencePayload, Name, ProposalCreate, Text
+from fridge_bridge.business import InferencePayload, Name, ProposalCreate, Text
 from fridge_bridge.contracts import DTO, ErrorBody
-from fridge_bridge.runtime import NightRequest, PlannerRequest
+from fridge_bridge.runtime import NightRequest
 from fridge_bridge.vision import validate_observation
 from langchain.tools import tool
 from langchain_core.runnables import Runnable
@@ -49,7 +49,6 @@ class NightResult(DTO):
         return self
 
 
-PlanningHandler = Callable[[PlannerRequest, ContextResult | None], PlanningResult]
 NightHandler = Callable[[NightRequest], NightResult]
 
 
@@ -57,8 +56,6 @@ NightHandler = Callable[[NightRequest], NightResult]
 class OrchestrationTools:
     recognize: BaseTool
     analyze: BaseTool
-    health: BaseTool
-    meal: BaseTool
     night: BaseTool
     enabled: frozenset[str] = frozenset({"recognize", "analyze"})
 
@@ -67,37 +64,13 @@ def _not_enabled(capability: str) -> ErrorBody:
     return ErrorBody(code="CONTRACT_NOT_ENABLED", message=f"{capability}暂未接入")
 
 
-def _plan(
-    request: PlannerRequest,
-    context: ContextResult | None,
-    handler: PlanningHandler | None,
-    *,
-    kind: str,
-    capability: str,
-    strict_context: bool = True,
-) -> PlanningResult:
-    # 经 MCP 中转读取时，T01 回执的 context_id 由 relay 按 grant 下发，与本轮 invocation
-    # 不同源；此时不比对该字段（家庭与任务仍由上游授权校验）。
-    if strict_context and context is not None and context.context_id != request.context_id:
-        raise ValueError("授权上下文与规划请求不匹配")
-    if handler is None:
-        return PlanningResult(error=_not_enabled(capability))
-    result = PlanningResult.model_validate(handler(request, context))
-    if result.proposal is not None and result.proposal.kind != kind:
-        raise ValueError("草稿类型与规划节点不匹配")
-    return result
-
-
 def build_orchestration_tools(
     vision_agent: Runnable,
     analysis_agent: Runnable,
     *,
-    health_handler: PlanningHandler | None = None,
-    meal_handler: PlanningHandler | None = None,
     night_handler: NightHandler | None = None,
-    context_from_grant: bool = False,
 ) -> OrchestrationTools:
-    """复用 B 的已编译子图，③④⑤通过关键字参数接入处理函数。"""
+    """复用 B 的已编译子图，⑤通过关键字参数接入处理函数；③④走 `services.planning`。"""
 
     @tool
     def recognize(request: VisionInput) -> VisionResult:
@@ -113,30 +86,6 @@ def build_orchestration_tools(
         return AnalysisResult.model_validate(analysis_agent.invoke({"input": request})["result"])
 
     @tool
-    def health(request: PlannerRequest, context: ContextResult | None = None) -> PlanningResult:
-        """使用授权画像和用户原话准备画像草稿或补问。"""
-        return _plan(
-            request,
-            context,
-            health_handler,
-            kind="health",
-            capability="健康画像",
-            strict_context=not context_from_grant,
-        )
-
-    @tool
-    def meal(request: PlannerRequest, context: ContextResult | None = None) -> PlanningResult:
-        """处理用餐请求并生成菜谱草稿、补问或说明。"""
-        return _plan(
-            request,
-            context,
-            meal_handler,
-            kind="meal",
-            capability="饮食建议",
-            strict_context=not context_from_grant,
-        )
-
-    @tool
     def night(request: NightRequest) -> NightResult:
         """从授权批次的证据中提取偏好推测。"""
         if night_handler is None:
@@ -147,7 +96,6 @@ def build_orchestration_tools(
         return result
 
     enabled = {"recognize", "analyze"}
-    for name, handler in (("health", health_handler), ("meal", meal_handler), ("night", night_handler)):
-        if handler is not None:
-            enabled.add(name)
-    return OrchestrationTools(recognize, analyze, health, meal, night, frozenset(enabled))
+    if night_handler is not None:
+        enabled.add("night")
+    return OrchestrationTools(recognize, analyze, night, frozenset(enabled))

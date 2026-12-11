@@ -100,7 +100,6 @@ AGENTFRIDGE_RECIPE_MIN_RELEVANCE=0
 RAG_API_TOKEN=$RAG_API_TOKEN
 # ④ 走 planning 正式装配（T01 + RAG + Tavily）；不再注入旧 MEAL_SERVICES。
 TAVILY_API_KEY=$TAVILY_API_KEY
-AGENTFRIDGE_HEALTH_ENABLED=1
 AGENTFRIDGE_NIGHT_ENABLED=1
 # ⑤ 证据批由后端真实表组装；写回默认真写，1 才演练（演练会在回执里明说未写回）。
 AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER=fridge_agents.deploy.night_evidence:build_evidence_provider

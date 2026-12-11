@@ -1,23 +1,16 @@
-"""设备、主对话及夜间入口的 LangGraph 构建器。"""
+"""设备与夜间入口的 LangGraph 构建器；主对话图在 `orchestration/main.py`。"""
 
 from collections.abc import Callable
 from typing import Literal, NotRequired, TypedDict
 
-from fridge_bridge.business import ContextResult
 from fridge_bridge.contracts import DTO, ErrorBody
-from fridge_bridge.runtime import (
-    EntryResponse,
-    NightRequest,
-    PlannerRequest,
-    RuntimeIdentity,
-    RuntimeResponse,
-)
+from fridge_bridge.runtime import NightRequest, RuntimeIdentity, RuntimeResponse
 from langgraph.graph import END, START, StateGraph
 from langgraph.errors import GraphBubbleUp
 from pydantic import Field, ValidationError
 
 from fridge_agents.analysis.schemas import AnalysisInput, AnalysisResult
-from fridge_agents.orchestration.tools import NightResult, OrchestrationTools, PlanningResult
+from fridge_agents.orchestration.tools import NightResult, OrchestrationTools
 from fridge_agents.vision.handoff import ObservationBinding, TrustedDecision, prepare_analysis_handoff
 from fridge_agents.vision.schemas import VisionInput, VisionResult
 
@@ -42,18 +35,6 @@ class DeviceState(TypedDict):
     outcome: NotRequired[DeviceOutcome | None]
     vision_handoff_state: NotRequired[str]
     confirmed_analysis_inputs: NotRequired[tuple[AnalysisInput, ...]]
-
-
-class ChatInput(DTO):
-    request: PlannerRequest
-    route: Literal["health", "meal"]
-    context: ContextResult | None = None
-
-
-class ChatState(TypedDict):
-    input: ChatInput
-    result: NotRequired[PlanningResult]
-    response: NotRequired[EntryResponse | None]
 
 
 class NightState(TypedDict):
@@ -211,44 +192,6 @@ def build_device_graph(
     )
     graph.add_edge("analyze", "finish_device")
     graph.add_edge("finish_device", END)
-    return graph
-
-
-def build_chat_graph(tools: OrchestrationTools) -> StateGraph[ChatState]:
-    """R02 骨架，由调用方传入授权后确定的分支。"""
-
-    def route_chat(state: ChatState):
-        return {"input": ChatInput.model_validate(state["input"])}
-
-    def health(state: ChatState):
-        value = state["input"]
-        return {"result": tools.health.invoke({"request": value.request, "context": value.context})}
-
-    def meal(state: ChatState):
-        value = state["input"]
-        return {"result": tools.meal.invoke({"request": value.request, "context": value.context})}
-
-    def prepare_chat_response(state: ChatState):
-        value = state["input"]
-        result = state["result"]
-        if result.proposal is not None:
-            return {"response": None}
-        response = _response(
-            value.request, reply=result.reply, missing_fields=result.missing_fields, error=result.error,
-        )
-        return {"response": EntryResponse(**response.model_dump(), domain=value.route, stage="planning")}
-
-    graph = StateGraph(ChatState)
-    graph.add_node("route_chat", route_chat)
-    graph.add_node("health", health)
-    graph.add_node("meal", meal)
-    graph.add_node("prepare_chat_response", prepare_chat_response)
-    graph.add_edge(START, "route_chat")
-    graph.add_conditional_edges(
-        "route_chat", lambda state: state["input"].route, {"health": "health", "meal": "meal"},
-    )
-    graph.add_edge("health", "prepare_chat_response")
-    graph.add_edge("meal", "prepare_chat_response")
     return graph
 
 

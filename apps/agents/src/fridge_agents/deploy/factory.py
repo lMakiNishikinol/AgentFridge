@@ -3,10 +3,10 @@
 入口：`AGENTFRIDGE_RUNTIME_FACTORY=fridge_agents.deploy.factory:build`
 （见 orchestration/serve.py）。`build()` 返回 `(AgentRuntime, authorize)`。
 
-③④⑤ 已实现，但只有显式打开的开关才会接线，缺配置一律保持现状：
+③④⑤ 已实现，只有显式打开的开关才会接线，缺配置一律保持现状：
 
-- ③ `AGENTFRIDGE_HEALTH_ENABLED=1` → `health_handler`；否则 `health` 工具仍返回
-  `CONTRACT_NOT_ENABLED`。主图内 ③ 走 `services.planning`（见 ④）。
+- ③ 不再有独立工具位：主图内 ③ 与 ④ 一起走 `services.planning`
+  （`AGENTFRIDGE_HEALTH_ENABLED` 仅保留兼容解析，不再接线）。
 - 普通查询默认装配 `MainServices.query_handler`（T01 上下文 + DeepSeek 回答），
   `AGENTFRIDGE_QUERY_ENABLED=0` 时保持 None，仍返回固定澄清句。
 - ④ 默认装配 `deploy/planning_services.py`：`MainServices.planning` 直接使用 C 的
@@ -52,7 +52,6 @@ from fridge_agents.orchestration.meal import (
 )
 from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import (
-    PlanningHandler,
     PlanningResult,
     build_orchestration_tools,
 )
@@ -306,22 +305,6 @@ def _proposal_graph(settings: Settings, evidence: dict):
     return build_proposal_graph(settings, services)
 
 
-def _health_handler(settings: Settings) -> PlanningHandler | None:
-    """③ 家庭健康画像：只有 `AGENTFRIDGE_HEALTH_ENABLED=1` 才装配真实模型处理器。
-
-    未开启时返回 None，`health` 工具继续返回 `CONTRACT_NOT_ENABLED`；
-    开启但缺少 `DEEPSEEK_API_KEY` 等配置时在启动阶段失败，不留到首轮空指针。
-    """
-    if not settings.health_enabled:
-        return None
-    from fridge_agents.orchestration.health import build_health_handler
-
-    try:
-        return build_health_handler()
-    except AgentFailure as exc:
-        raise SettingsError(f"③健康画像处理器构造失败：{exc.detail.code}") from exc
-
-
 def _query_handler(settings: Settings) -> Callable[[MainInput], PlanningResult] | None:
     """普通查询：默认装配；显式写 `AGENTFRIDGE_QUERY_ENABLED=0` 时保持 None。
 
@@ -512,10 +495,7 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
     tools = build_orchestration_tools(
         vision,
         analysis,
-        health_handler=_health_handler(settings),
         night_handler=night_handler,
-        # 走 MCP 中转时 T01 的 context_id 由 grant 绑定，不做等值比对。
-        context_from_grant=settings.mcp is not None,
     )
     # 本轮真实检索证据：规划时留档，独立复核按同一份候选比对。
     evidence: dict = {}

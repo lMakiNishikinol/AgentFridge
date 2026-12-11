@@ -95,22 +95,6 @@ def set_env(monkeypatch, **overrides) -> None:
             monkeypatch.setenv(key, value)
 
 
-def planner_request() -> dict:
-    return {
-        "request_id": "req-1",
-        "task_id": "task-1",
-        "invocation_id": "inv-1",
-        "context_id": "ctx-1",
-        "execution_not_after": "2099-12-01T01:00:00+08:00",
-        "reply_deadline_at": "2099-12-01T01:05:00+08:00",
-        "agent": "main",
-        "route_id": "0a1b2c3d",
-        "thread_id": "thread-1",
-        "checkpoint_id": "checkpoint-1",
-        "query": "把妈妈的忌口改成不吃海鲜",
-    }
-
-
 def night_request() -> dict:
     return {
         "request_id": "night-request",
@@ -145,37 +129,22 @@ def evidence_batch() -> NightEvidenceBatch:
     )
 
 
-# --- ① 默认全关 ---------------------------------------------------------------
+# --- ① 默认全关（③④ 走 planning） -------------------------------------------
 
 
-def test_defaults_keep_contract_not_enabled(monkeypatch):
+def test_defaults_wire_planning_and_keep_night_off(monkeypatch):
+    captured = capture_services(monkeypatch)
     set_env(monkeypatch)
     settings = Settings.from_env()
     runtime, _ = factory.build(settings)
 
     assert sorted(runtime.tools.enabled) == ["analyze", "recognize"]
-    assert settings.entry_flags["health"] is False
-    assert settings.entry_flags["night"] is False
-    # ③④ 现在由 planning 默认装配，不再依赖旧的 ④ 注入开关。
-    assert settings.entry_flags["meal"] is True
     assert runtime.commit_night is None and runtime.reconcile_night is None
-
-    blocked = runtime.tools.health.invoke({"request": planner_request(), "context": None})
-    assert blocked.error.code == "CONTRACT_NOT_ENABLED"
-
-
-# --- ② ③ 健康画像开关 ---------------------------------------------------------
-
-
-def test_health_switch_injects_handler(monkeypatch):
-    set_env(monkeypatch, AGENTFRIDGE_HEALTH_ENABLED="1", DEEPSEEK_API_KEY="sk-deepseek-test")
-    settings = Settings.from_env()
-    runtime, _ = factory.build(settings)
-
+    # ③④ 由 planning 默认装配，没有独立工具位，也不再依赖旧的 ④ 注入开关。
     assert settings.entry_flags["health"] is True
-    assert "health" in runtime.tools.enabled
-    # 未开启的子智能体不受影响。
-    assert "night" not in runtime.tools.enabled
+    assert settings.entry_flags["meal"] is True
+    assert callable(captured["planning"])
+    assert settings.entry_flags["night"] is False
 
 
 # --- ④ 饮食建议：默认走 planning，不再有 meal_graph ---------------------------
@@ -344,16 +313,9 @@ def test_invalid_configuration_fails_closed(monkeypatch, overrides, match):
         Settings.from_env()
 
 
-@pytest.mark.parametrize(
-    ("overrides", "match"),
-    [
-        ({"AGENTFRIDGE_HEALTH_ENABLED": "1"}, "健康画像处理器构造失败"),
-        ({"AGENTFRIDGE_NIGHT_ENABLED": "1"}, "夜间偏好模型构造失败"),
-    ],
-)
-def test_missing_model_key_fails_closed_at_startup(monkeypatch, overrides, match):
+def test_missing_model_key_fails_closed_at_startup(monkeypatch):
     """开关打开但没有 DEEPSEEK_API_KEY：启动即失败，不留到首轮调用。"""
-    set_env(monkeypatch, DEEPSEEK_API_KEY=None, **overrides)
+    set_env(monkeypatch, DEEPSEEK_API_KEY=None, AGENTFRIDGE_NIGHT_ENABLED="1")
     settings = Settings.from_env()
-    with pytest.raises(SettingsError, match=match):
+    with pytest.raises(SettingsError, match="夜间偏好模型构造失败"):
         factory.build(settings)
