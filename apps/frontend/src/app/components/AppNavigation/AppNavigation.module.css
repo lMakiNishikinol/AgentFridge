@@ -84,9 +84,49 @@
   font-size: 10px;
   text-align: center;
 }
+.readiness {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.readiness:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.readinessDot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+.ready .readinessDot {
+  background: var(--status-ready);
+}
+.notReady .readinessDot {
+  background: var(--destructive);
+}
+.offline .readinessDot {
+  background: var(--muted-foreground);
+}
+.readinessText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .navLink:focus-visible,
 .brandLink:focus-visible,
-.logout:focus-visible {
+.logout:focus-visible,
+.readiness:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
@@ -136,6 +176,12 @@
   }
   .householdDot {
     display: none;
+  }
+  .readinessText {
+    display: none;
+  }
+  .readiness {
+    padding: 6px;
   }
   .error {
     position: absolute;

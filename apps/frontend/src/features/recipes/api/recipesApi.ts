@@ -1,15 +1,18 @@
 import { z } from 'zod'
-import { readApiData, ApiResponseError } from '@/shared/api/apiResponse'
+import { readApiData } from '@/shared/api/apiResponse'
 import { http } from '@/shared/api/http'
 import { newOperationKey } from '@/shared/api/operationKey'
 import { businessDate } from '@/shared/utils/businessTime'
-import type { RecipesGateway } from '@/features/recipes/types/recipes'
+import type { RecipeFilters, RecipesGateway } from '@/features/recipes/types/recipes'
+import { collectCursorPages, type CursorPage } from '@/features/recipes/api/paging'
 import {
   intakePayload,
   readIntakePage,
   readIntakeSummary,
+  readRecipeDetail,
   readRecipePage,
   readRecordedIntake,
+  recipeListParams,
   toIntake,
   toRecipe,
 } from '@/features/recipes/api/recipesProtocol'
@@ -18,36 +21,19 @@ const PAGE_LIMIT = 100
 // Bounded paging keeps one render from unbounded history reads; a single family
 // cannot exceed this in practice, and SSE invalidation refreshes the workspace.
 
-interface Page<T> {
-  items: T[]
-  next_cursor: string | null
-  recipes_version: number
-}
-
 async function collectPages<T>(
   path: string,
   params: Record<string, string>,
-  read: (body: unknown) => Page<T>,
+  read: (body: unknown) => CursorPage<T>,
   signal?: AbortSignal,
 ): Promise<T[]> {
-  const items: T[] = []
-  let cursor: string | null = null
-  let version: number | null = null
-  do {
+  return collectCursorPages(async (cursor) => {
     const response = await http.get<unknown>(path, {
       params: { ...params, cursor: cursor ?? undefined, limit: PAGE_LIMIT },
       signal,
     })
-    const page = read(response.data)
-    // A version bump between pages means a write landed mid-read; the mixed
-    // snapshot is dropped and the next read (after invalidation) starts over.
-    if (version !== null && page.recipes_version !== version)
-      throw new ApiResponseError('VERSION_CONFLICT', '')
-    version = page.recipes_version
-    items.push(...page.items)
-    cursor = page.next_cursor
-  } while (cursor)
-  return items
+    return read(response.data)
+  })
 }
 
 // The page offers today/seven days; the contract allows at most 93 days, so the
@@ -111,6 +97,22 @@ export const backendRecipesGateway: RecipesGateway = {
         ),
       intakes: intakes.map(toIntake),
     }
+  },
+  getRecipe: async (id, signal) => {
+    const response = await http.get<unknown>(
+      `/recipes/${encodeURIComponent(id)}`,
+      { signal },
+    )
+    return readRecipeDetail(response.data)
+  },
+  list: async (filters: RecipeFilters, signal) => {
+    const recipes = await collectPages(
+      '/recipes',
+      recipeListParams(filters),
+      readRecipePage,
+      signal,
+    )
+    return recipes.map(toRecipe)
   },
   read: async (signal) => {
     const [recipes, intakes] = await Promise.all([

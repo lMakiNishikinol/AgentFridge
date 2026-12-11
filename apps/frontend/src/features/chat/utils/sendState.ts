@@ -96,6 +96,28 @@ export function isDegraded(pending: PendingSend): boolean {
   return pending.taskMisses >= TASK_NOT_FOUND_LIMIT
 }
 
+/**
+ * 任务状态 → 本轮分支：只有终态才停止轮询。
+ * succeeded=换服务端消息；waiting_user=补问；failed/retryable=错误态可重试。
+ */
+export type TaskOutcome = 'polling' | 'succeeded' | 'waiting_user' | 'failed'
+
+export function taskOutcome(state: string): TaskOutcome {
+  if (state === 'succeeded') return 'succeeded'
+  if (state === 'waiting_user') return 'waiting_user'
+  if (state === 'failed' || state === 'retryable') return 'failed'
+  return 'polling'
+}
+
+/** 202 受理回执带回 task_id：从第一秒就按真实任务阶段轮询。 */
+export function attachTaskId(
+  pending: PendingSend,
+  taskId: string | null | undefined,
+): PendingSend {
+  if (!taskId || pending.taskId === taskId) return pending
+  return { ...pending, taskId, taskMisses: 0 }
+}
+
 export function failPendingSend(pending: PendingSend, failure: SendFailure): PendingSend {
   return { ...pending, status: 'failed', failure, settled: false }
 }

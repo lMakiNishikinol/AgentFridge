@@ -1,11 +1,23 @@
+import { ApiResponseError } from '../../../shared/api/apiResponse.ts'
 import {
   recipeWorkspaceSchema,
+  type Recipe,
+  type RecipeFilters,
   type RecipeWorkspace,
   type RecipesGateway,
 } from '../types/recipes.ts'
 import { businessDate } from '../../../shared/utils/businessTime.ts'
 import { createPreviewRepository } from '../../../shared/utils/createPreviewRepository.ts'
 import { intakeSummary } from '../utils/intakeSummary.ts'
+
+/** Preview has no server; it applies the same q/status semantics in memory. */
+function matchesFilters(recipe: Recipe, filters: RecipeFilters): boolean {
+  const q = filters.q.trim().toLowerCase()
+  return (
+    (filters.status === 'all' || recipe.status === filters.status) &&
+    (!q || recipe.name.toLowerCase().includes(q))
+  )
+}
 
 const repository = createPreviewRepository(
   'agentfridge.preview.recipes.v1',
@@ -161,6 +173,13 @@ const repository = createPreviewRepository(
 
 export const previewRecipesGateway: RecipesGateway = {
   exportRecords: async () => repository.read(),
+  getRecipe: async (id) => {
+    const recipe = repository.read().recipes.find((item) => item.id === id)
+    if (!recipe) throw new ApiResponseError('NOT_FOUND', '')
+    return recipe
+  },
+  list: async (filters) =>
+    repository.read().recipes.filter((recipe) => matchesFilters(recipe, filters)),
   changeRecipe: async ({ recipe, deleting, name, description, status }) => {
     const state = repository.read()
     const row = state.recipes.find((item) => item.id === recipe.id)

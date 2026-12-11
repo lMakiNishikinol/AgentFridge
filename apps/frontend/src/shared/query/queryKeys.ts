@@ -6,6 +6,9 @@ const proposals = (scopeId: string) => [...scope(scopeId), 'proposals'] as const
 const experiments = (scopeId: string) => [...scope(scopeId), 'experiments'] as const
 // 食材事件：列表/详情都挂在这个前缀下，invalidateUpdates 失效前缀即可覆盖。
 const foodEvents = (scopeId: string) => [...scope(scopeId), 'foodEvents'] as const
+// 菜谱列表：q/status 也是 key 的一部分，筛选变化即开始新的游标遍历。
+const recipeListRoot = (scopeId: string) =>
+  [...scope(scopeId), 'recipes', 'list'] as const
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -21,6 +24,11 @@ export const queryKeys = {
   profile: (scopeId: string) => [...scope(scopeId), 'profile'] as const,
   modelSettings: (scopeId: string) => [...scope(scopeId), 'settings', 'models'] as const,
   recipes: (scopeId: string) => [...scope(scopeId), 'recipes'] as const,
+  recipeListRoot,
+  recipeList: (scopeId: string, q: string, status: string) =>
+    [...recipeListRoot(scopeId), q, status] as const,
+  recipe: (scopeId: string, recipeId: string) =>
+    [...scope(scopeId), 'recipes', 'detail', recipeId] as const,
   tasks,
   task: (scopeId: string, taskId: string) => [...tasks(scopeId), taskId] as const,
   proposals,

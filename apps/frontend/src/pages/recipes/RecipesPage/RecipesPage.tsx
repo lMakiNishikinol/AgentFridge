@@ -1,11 +1,12 @@
 import RecipeManageDialog from '@/features/recipes/components/RecipeManageDialog/RecipeManageDialog'
 import IntakeDeleteDialog from '@/features/recipes/components/IntakeDeleteDialog/IntakeDeleteDialog'
 import { requestErrorMessage } from '@/shared/api/apiResponse'
-import type { Intake } from '@/features/recipes/types/recipes'
-import { useState } from 'react'
+import type { Intake, RecipeFilters } from '@/features/recipes/types/recipes'
+import { useMemo, useState } from 'react'
 import { NavLink } from 'react-router'
 import { ArrowUpRight, Plus, RefreshCw, Search, Utensils } from 'lucide-react'
 import { useRecipes } from '@/features/recipes/hooks/useRecipes'
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
 import {
   recipeStatusLabels,
   type Recipe,
@@ -30,8 +31,14 @@ import styles from './RecipesPage.module.css'
 
 export default function RecipesPage() {
   const [days, setDays] = useState<1 | 7 | 30 | 90>(1)
-  const [status, setStatus] = useState('all')
+  const [status, setStatus] = useState<RecipeFilters['status']>('all')
   const [search, setSearch] = useState('')
+  // 300ms debounce keeps one request per pause, not per keystroke.
+  const debouncedSearch = useDebouncedValue(search, 300)
+  const filters = useMemo<RecipeFilters>(
+    () => ({ q: debouncedSearch.trim(), status }),
+    [debouncedSearch, status],
+  )
   const [details, setDetails] = useState<{
     recipe: Recipe
     trigger: HTMLElement
@@ -58,25 +65,23 @@ export default function RecipesPage() {
   const {
     records,
     summary: summaryQuery,
+    list,
     recordIntake,
     changeRecipe,
     changeIntake,
     exportRecords,
+    refreshList,
     preview,
-  } = useRecipes(range)
+  } = useRecipes(range, filters)
   const resetDraft = useChatDraftStore((state) => state.reset)
   // Server totals cover the whole range; the loaded pages are only a fallback
   // while the summary request is pending or unavailable.
   const summary =
     summaryQuery.data ?? intakeSummary(records.data?.intakes ?? [], range)
-  const recipes = (records.data?.recipes ?? []).filter((recipe) => {
+  // q/status are applied by the server, so only the local business range remains.
+  const recipes = (list.data ?? []).filter((recipe) => {
     const date = businessDate(recipe.createdAt)
-    return (
-      date >= range.start &&
-      date <= range.end &&
-      (status === 'all' || recipe.status === status) &&
-      recipe.name.includes(search.trim())
-    )
+    return date >= range.start && date <= range.end
   })
   const intakes = (records.data?.intakes ?? []).filter(
     (entry) => entry.date >= range.start && entry.date <= range.end,
@@ -112,8 +117,9 @@ export default function RecipesPage() {
                   range,
                   recipes: data.recipes.filter(
                     (item) =>
-                      (status === 'all' || item.status === status) &&
-                      item.name.includes(search.trim()),
+                      (filters.status === 'all' ||
+                        item.status === filters.status) &&
+                      item.name.includes(filters.q),
                   ),
                   intakes: data.intakes,
                 }
@@ -191,7 +197,7 @@ export default function RecipesPage() {
                     <h2>历史菜谱</h2>
                     <p>接受、制作与食用，分别记录。</p>
                   </div>
-                  <span>{recipes.length} 条</span>
+                  <span>{list.isPending ? '查询中…' : `${recipes.length} 条`}</span>
                 </div>
                 <div className={styles.filters}>
                   <div>
@@ -204,7 +210,16 @@ export default function RecipesPage() {
                     <select
                       id="recipe-status"
                       value={status}
-                      onChange={(event) => setStatus(event.target.value)}
+                      onChange={(event) => {
+                        const next = event.target.value
+                        setStatus(
+                          next === 'accepted' ||
+                            next === 'prepared' ||
+                            next === 'eaten'
+                            ? next
+                            : 'all',
+                        )
+                      }}
                     >
                       <option value="all">全部状态</option>
                       {Object.entries(recipeStatusLabels).map(
@@ -226,7 +241,18 @@ export default function RecipesPage() {
                     />
                   </label>
                 </div>
-                {recipes.length ? (
+                {list.isPending ? (
+                  <DataState kind="loading" title="正在搜索菜谱…" />
+                ) : list.isError ? (
+                  <DataState
+                    kind="error"
+                    title="菜谱列表暂不可用"
+                    error={list.error}
+                    onRetry={() => {
+                      void list.refetch()
+                    }}
+                  />
+                ) : recipes.length ? (
                   recipes.map((recipe) => (
                     <RecipeCard
                       recipe={recipe}
@@ -238,7 +264,14 @@ export default function RecipesPage() {
                     />
                   ))
                 ) : (
-                  <DataState kind="empty" title="所选范围内没有菜谱记录" />
+                  <DataState
+                    kind="empty"
+                    title={
+                      filters.q || filters.status !== 'all'
+                        ? '没有匹配的菜谱'
+                        : '所选范围内没有菜谱记录'
+                    }
+                  />
                 )}
               </section>
               <ExperimentsPanel />
@@ -336,9 +369,14 @@ export default function RecipesPage() {
           preview={preview}
           returnFocus={details.trigger}
           onClose={() => setDetails(null)}
-          onManage={(deleting) => {
+          onGone={() => {
+            void refreshList()
+            setNotice('该菜谱已删除，列表已刷新')
+          }}
+          onManage={(deleting, recipe) => {
+            // The dialog passes its fetched detail so version-driven edits stay current.
             setManagingRecipe({
-              recipe: details.recipe,
+              recipe,
               deleting,
               trigger: details.trigger,
             })
