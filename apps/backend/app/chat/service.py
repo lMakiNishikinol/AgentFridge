@@ -7,7 +7,8 @@ from anyio import to_thread
 from fridge_bridge.runtime import EntryResponse, PlannerRequest
 from sqlalchemy import func, select, update
 
-from app.chat.models import ChatRound, Conversation, Message
+from app.bridge.models import BridgeProposal
+from app.chat.models import ChatFolder, ChatRound, Conversation, Message
 from app.chat.schemas import (
     ConversationData,
     ConversationPage,
@@ -45,6 +46,9 @@ def summary(row):
         title=row.title,
         updated_at=row.updated_at,
         pinned=row.pinned,
+        folder_id=row.folder_id,
+        archived=row.archived,
+        deleted_at=row.deleted_at,
         version=row.version,
         task_id=row.last_task_id,
     )
@@ -58,16 +62,22 @@ def find(db, household_id, agent, route_id):
             Conversation.route_id == route_id,
         )
     )
-    if row is None:
+    if row is None or row.deleted_at is not None:
         raise AppError(404, "NOT_FOUND", "资源不存在")
     return row
 
 
 def list_conversations(session_factory, household_id, query):
-    scope = cursor_scope(household_id, "chat", [query.agent, query.q])
+    scope = cursor_scope(household_id, "chat", [query.agent, query.q, query.view])
     after = decode_page(query.cursor, scope)
     with session_factory() as db:
         stmt = select(Conversation).where(Conversation.household_id == household_id)
+        if query.view == "active":
+            stmt = stmt.where(Conversation.deleted_at.is_(None), Conversation.archived.is_(False))
+        elif query.view == "archived":
+            stmt = stmt.where(Conversation.deleted_at.is_(None), Conversation.archived.is_(True))
+        elif query.view == "trash":
+            stmt = stmt.where(Conversation.deleted_at.is_not(None))
         if query.agent:
             stmt = stmt.where(Conversation.agent == query.agent)
         if query.q:
@@ -101,6 +111,37 @@ def get_conversation(session_factory, household_id, agent, route_id, query):
         messages = db.scalars(stmt.order_by(Message.sequence).limit(query.limit + 1)).all()
         return ConversationData(
             **summary(row).model_dump(),
+            proposal_refs=list(
+                dict.fromkeys(
+                    [
+                        *[
+                            result["result_ref"]
+                            for result in db.scalars(
+                                select(Job.result)
+                                .join(Message, Message.task_id == Job.id)
+                                .where(Message.conversation_id == row.id)
+                            ).all()
+                            if isinstance(result, dict) and result.get("result_ref")
+                        ],
+                        *db.scalars(
+                            select(BridgeProposal.id).where(
+                                BridgeProposal.household_id == household_id,
+                                BridgeProposal.context_id.in_(
+                                    select(ChatRound.context_id).where(
+                                        ChatRound.conversation_id == row.id,
+                                        ChatRound.context_id.is_not(None),
+                                    )
+                                ),
+                            )
+                        ).all(),
+                    ]
+                )
+            ),
+            waiting_request_id=db.scalar(
+                select(ChatRound.request_id).where(
+                    ChatRound.conversation_id == row.id, ChatRound.state == "waiting_user"
+                )
+            ),
             messages=[
                 MessageData(id=m.id, role=m.role, content=m.content, created_at=m.created_at)
                 for m in messages[: query.limit]
@@ -454,7 +495,8 @@ def _apply_round(db, home, invocation_id: str, lease_generation: int, response: 
     round_ = db.get(ChatRound, invocation.request_id, with_for_update=True)
     require_version(home.input_version, round_.input_version, "household_input")
     conv = db.get(Conversation, round_.conversation_id, with_for_update=True)
-    require_version(conv.version, round_.conversation_version, "conversation")
+    # Metadata edits (pin, folder, archive) do not invalidate an accepted reply.
+    # The household input version and invocation lease above still bind its input.
 
     sequence = _next_sequence(db, conv.id)
     rows = [
@@ -590,6 +632,15 @@ async def send_message(
         execution_not_after=accepted.execution_not_after,
         reply_deadline_at=accepted.reply_deadline_at,
     )
+
+    def bind_context():
+        with session_factory.begin() as db:
+            current = db.get(ChatRound, accepted.request_id, with_for_update=True)
+            if current.context_id is None:
+                current.context_id = planner.context_id
+            return current.context_id
+
+    planner = planner.model_copy(update={"context_id": await to_thread.run_sync(bind_context)})
     try:
         response = await runtime.plan(
             planner,
@@ -673,3 +724,88 @@ def lookup_invocation(session_factory, invocation_id: str) -> dict:
         if row.state == "claimed" and row.lease_until > utcnow():
             return {"state": "in_flight"}
         return {"state": "not_started"}
+
+
+def change_conversation(session_factory, principal, agent, route_id, body, key):
+    def apply(db, home):
+        row = db.scalar(
+            select(Conversation).where(
+                Conversation.household_id == home.id,
+                Conversation.agent == agent,
+                Conversation.route_id == route_id,
+            )
+        )
+        if row is None:
+            raise AppError(404, "NOT_FOUND", "对话不存在")
+        require_version(row.version, body.expected_version, "conversation")
+        before = summary(row).model_dump(mode="json")
+        if body.action == "restore":
+            row.deleted_at = None
+        elif row.deleted_at is not None:
+            raise AppError(409, "INVALID_STATE", "请先恢复对话")
+        elif body.action == "delete":
+            row.deleted_at = utcnow()
+        elif body.action in {"archive", "unarchive"}:
+            row.archived = body.action == "archive"
+        elif body.action == "move":
+            folder = db.get(ChatFolder, body.folder_id) if body.folder_id else None
+            if body.folder_id and (folder is None or folder.household_id != home.id):
+                raise AppError(404, "NOT_FOUND", "文件夹不存在")
+            row.folder_id = body.folder_id
+        row.version += 1
+        after = summary(row).model_dump(mode="json")
+        audit(db, principal, f"conversation:{row.id}", before, after, body.action)
+        return after
+
+    return apply_with_receipt(
+        session_factory,
+        principal.household_id,
+        operation_identity(principal, key, f"chat.manage:{agent}:{route_id}"),
+        payload_digest(body.model_dump(mode="json")),
+        apply,
+    )
+
+
+def folders(session_factory, household_id):
+    with session_factory() as db:
+        return [
+            {"id": r.id, "name": r.name}
+            for r in db.scalars(
+                select(ChatFolder)
+                .where(ChatFolder.household_id == household_id)
+                .order_by(ChatFolder.name)
+            )
+        ]
+
+
+def change_folder(session_factory, principal, folder_id, name, key):
+    def apply(db, home):
+        row = db.get(ChatFolder, folder_id) if folder_id else None
+        if folder_id and (row is None or row.household_id != home.id):
+            raise AppError(404, "NOT_FOUND", "文件夹不存在")
+        before = {"id": row.id, "name": row.name} if row else None
+        if name is None:
+            db.execute(
+                update(Conversation)
+                .where(Conversation.folder_id == row.id)
+                .values(folder_id=None, version=Conversation.version + 1)
+            )
+            db.delete(row)
+            result = {"id": folder_id, "deleted": True}
+        else:
+            if row is None:
+                row = ChatFolder(id=new_id("folder"), household_id=home.id, name=name)
+                db.add(row)
+            else:
+                row.name = name
+            result = {"id": row.id, "name": row.name}
+        audit(db, principal, f"chat.folder:{result['id']}", before, result, "管理聊天文件夹")
+        return result
+
+    return apply_with_receipt(
+        session_factory,
+        principal.household_id,
+        operation_identity(principal, key, f"chat.folder:{folder_id or 'new'}"),
+        payload_digest({"folder_id": folder_id, "name": name}),
+        apply,
+    )

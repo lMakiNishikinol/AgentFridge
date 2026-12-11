@@ -17,7 +17,9 @@
   display: flex;
   height: 42px;
   align-items: center;
-  padding: 0 34px 0 12px;
+  padding: 0 64px 0 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   overflow: hidden;
   border-radius: 9px;
   color: var(--muted-foreground);
@@ -39,7 +41,7 @@
 .pinButton {
   position: absolute;
   top: 9px;
-  right: 8px;
+  right: 34px;
   display: grid;
   width: 23px;
   height: 23px;
@@ -81,4 +83,60 @@
     top: 12px;
     opacity: 1;
   }
+}
+
+.menu {
+  position: static;
+}
+.menu summary {
+  position: absolute;
+  right: 4px;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  padding: 0.4rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 0.4rem;
+}
+.menu summary:hover {
+  background: var(--accent);
+}
+.menuContent {
+  position: static;
+  width: 100%;
+  padding: 0.5rem;
+  display: grid;
+  gap: 0.4rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 20px #0002;
+}
+.menuContent button {
+  padding: 0.5rem;
+  text-align: left;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.menuContent button:hover {
+  background: var(--accent);
+}
+.menuContent label {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.4rem;
+}
+.menuContent select {
+  width: 100%;
+  padding: 0.35rem;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.3rem;
+}
+.confirm {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
 }

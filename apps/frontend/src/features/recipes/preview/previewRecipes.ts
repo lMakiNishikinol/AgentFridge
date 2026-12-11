@@ -12,7 +12,8 @@ const repository = createPreviewRepository(
   recipeWorkspaceSchema,
   () => {
     const now = Date.now()
-    const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
+    const at = (hours: number) =>
+      new Date(now + hours * 3_600_000).toISOString()
     const riceNutrition = {
       energy: '420',
       protein: '24',
@@ -42,14 +43,21 @@ const repository = createPreviewRepository(
           duration: '25 分钟',
           photo: '/static/images/fridge/demo-rice.svg',
           description: '一份简单的家常饭，把已有食材组合在一起。',
-          ingredients: ['鸡肉 100g（示例批次）', '香菇 50g（示例批次）', '米饭 150g'],
+          ingredients: [
+            '鸡肉 100g（示例批次）',
+            '香菇 50g（示例批次）',
+            '米饭 150g',
+          ],
           steps: [
             '核对食材、份量及保存信息。',
             '将鸡肉、香菇分别处理并烹熟。',
             '搭配米饭装盘，核对实际食用份量。',
           ],
           nutrition: riceNutrition,
-          sources: ['虚构菜谱，仅供前端排版与流程演示', '未经过真实工具计算或 AgentArts 复核'],
+          sources: [
+            '虚构菜谱，仅供前端排版与流程演示',
+            '未经过真实工具计算或 AgentArts 复核',
+          ],
         },
         {
           id: 'demo-tomato-recipe',
@@ -152,6 +160,43 @@ const repository = createPreviewRepository(
 )
 
 export const previewRecipesGateway: RecipesGateway = {
+  exportRecords: async () => repository.read(),
+  changeRecipe: async ({ recipe, deleting, name, description, status }) => {
+    const state = repository.read()
+    const row = state.recipes.find((item) => item.id === recipe.id)
+    if (!row) return
+    if (deleting)
+      state.recipes = state.recipes.filter((item) => item.id !== recipe.id)
+    else {
+      row.name = name ?? row.name
+      row.description = description ?? row.description
+      if (status) row.status = status
+      row.version = (row.version ?? 0) + 1
+    }
+    repository.write(state)
+  },
+  changeIntake: async ({ intake, deleting, input }) => {
+    const state = repository.read()
+    const row = state.intakes.find((item) => item.id === intake.id)
+    if (!row) return
+    if (deleting)
+      state.intakes = state.intakes.filter((item) => item.id !== intake.id)
+    else if (input) {
+      row.name = input.name
+      row.date = input.date
+      row.portion = input.portion
+      row.nutrition = {
+        ...row.nutrition,
+        energy: input.energy || null,
+        protein: input.protein || null,
+        fat: input.fat || null,
+        carbs: input.carbs || null,
+        sodium: input.sodium || null,
+      }
+      row.version = (row.version ?? 0) + 1
+    }
+    repository.write(state)
+  },
   read: async () => repository.read(),
   summary: async (range) => intakeSummary(repository.read().intakes, range),
   recordIntake: async (input) => {

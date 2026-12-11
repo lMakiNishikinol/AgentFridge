@@ -1,5 +1,9 @@
 import { useId, useState } from 'react'
-import type { Recipe, RecordIntakeInput } from '@/features/recipes/types/recipes'
+import type {
+  Recipe,
+  Intake,
+  RecordIntakeInput,
+} from '@/features/recipes/types/recipes'
 import { intakeFormSchema } from '@/features/recipes/forms/intakeFormSchema'
 import { nutrientLabels } from '@/shared/nutrition/nutrition'
 import { useAppForm } from '@/shared/forms/useAppForm'
@@ -13,12 +17,14 @@ import styles from './IntakeDialog.module.css'
 
 export default function IntakeDialog({
   recipe,
+  initial,
   preview,
   onSave,
   onClose,
   returnFocus,
 }: {
   recipe: Recipe | null
+  initial?: Intake
   preview: boolean
   onSave: (input: RecordIntakeInput) => Promise<void>
   onClose: () => void
@@ -29,14 +35,14 @@ export default function IntakeDialog({
   const [discard, setDiscard] = useState(false)
   const form = useAppForm(intakeFormSchema, {
     defaultValues: {
-      name: recipe?.name ?? '',
-      date: businessDate(),
-      portion: '',
-      energy: '',
-      protein: '',
-      fat: '',
-      carbs: '',
-      sodium: '',
+      name: initial?.name ?? recipe?.name ?? '',
+      date: initial?.date ?? businessDate(),
+      portion: initial?.portion ?? '',
+      energy: initial?.nutrition.energy ?? '',
+      protein: initial?.nutrition.protein ?? '',
+      fat: initial?.nutrition.fat ?? '',
+      carbs: initial?.nutrition.carbs ?? '',
+      sodium: initial?.nutrition.sodium ?? '',
     },
   })
   const { isDirty, isSubmitting } = form.formState
@@ -46,13 +52,29 @@ export default function IntakeDialog({
     else onClose()
   }
   const fields = [
-    { key: 'name', label: '食物 / 菜谱名称', type: 'text', placeholder: '例如：早餐、燕麦饼干' },
+    {
+      key: 'name',
+      label: '食物 / 菜谱名称',
+      type: 'text',
+      placeholder: '例如：早餐、燕麦饼干',
+    },
     { key: 'date', label: '实际食用日期', type: 'date', placeholder: '' },
-    { key: 'portion', label: '本次实际食用份量', type: 'text', placeholder: '例如：半份、40g' },
+    {
+      key: 'portion',
+      label: '本次实际食用份量',
+      type: 'text',
+      placeholder: '例如：半份、40g',
+    },
   ] as const
   return (
     <Modal
-      title={recipe ? '记录实际食用' : '补录冰箱外饮食'}
+      title={
+        initial
+          ? '修正实际摄入记录'
+          : recipe
+            ? '记录实际食用'
+            : '补录冰箱外饮食'
+      }
       description={
         preview
           ? '开发演示：仅保存示例记录，退出后清除。'
@@ -76,7 +98,10 @@ export default function IntakeDialog({
           onSubmit={form.handleSubmit(async (values) => {
             setError(null)
             try {
-              await onSave({ ...values, recipeId: recipe?.id ?? null })
+              await onSave({
+                ...values,
+                recipeId: initial?.recipeId ?? recipe?.id ?? null,
+              })
             } catch (failure: unknown) {
               setError(requestErrorMessage(failure))
             }
@@ -102,29 +127,40 @@ export default function IntakeDialog({
           ))}
           <section className={styles.nutrients}>
             <h3>本次食用总量的营养（可留空）</h3>
-            <p>按已知标签和实际份量核对后填写。不会自动套用整份菜谱或整包零食的数值。</p>
+            <p>
+              按已知标签和实际份量核对后填写。不会自动套用整份菜谱或整包零食的数值。
+            </p>
             <div>
-              {(['energy', 'protein', 'fat', 'carbs', 'sodium'] as const).map((key) => (
-                <div className={styles.field} key={key}>
-                  <label htmlFor={`${id}-${key}`}>
-                    {nutrientLabels[key].label}（{nutrientLabels[key].unit}）
-                  </label>
-                  <Input
-                    id={`${id}-${key}`}
-                    inputMode="decimal"
-                    placeholder="未知"
-                    {...form.register(key)}
-                    aria-invalid={Boolean(form.formState.errors[key])}
-                    aria-describedby={`${id}-${key}-error`}
-                  />
-                  <FieldError id={`${id}-${key}-error`} errors={[form.formState.errors[key]]} />
-                </div>
-              ))}
+              {(['energy', 'protein', 'fat', 'carbs', 'sodium'] as const).map(
+                (key) => (
+                  <div className={styles.field} key={key}>
+                    <label htmlFor={`${id}-${key}`}>
+                      {nutrientLabels[key].label}（{nutrientLabels[key].unit}）
+                    </label>
+                    <Input
+                      id={`${id}-${key}`}
+                      inputMode="decimal"
+                      placeholder="未知"
+                      {...form.register(key)}
+                      aria-invalid={Boolean(form.formState.errors[key])}
+                      aria-describedby={`${id}-${key}-error`}
+                    />
+                    <FieldError
+                      id={`${id}-${key}-error`}
+                      errors={[form.formState.errors[key]]}
+                    />
+                  </div>
+                ),
+              )}
             </div>
           </section>
           {error && <FieldError>{error}</FieldError>}
           <footer className={styles.footer}>
-            <Button variant="outline" onClick={close} disabled={form.formState.isSubmitting}>
+            <Button
+              variant="outline"
+              onClick={close}
+              disabled={form.formState.isSubmitting}
+            >
               取消
             </Button>
             <Button type="submit" disabled={form.formState.isSubmitting}>

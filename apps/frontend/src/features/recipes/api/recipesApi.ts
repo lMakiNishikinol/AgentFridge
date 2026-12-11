@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { readApiData, ApiResponseError } from '@/shared/api/apiResponse'
 import { http } from '@/shared/api/http'
 import { newOperationKey } from '@/shared/api/operationKey'
 import { businessDate } from '@/shared/utils/businessTime'
@@ -15,7 +17,6 @@ import {
 const PAGE_LIMIT = 100
 // Bounded paging keeps one render from unbounded history reads; a single family
 // cannot exceed this in practice, and SSE invalidation refreshes the workspace.
-const MAX_PAGES = 10
 
 interface Page<T> {
   items: T[]
@@ -32,7 +33,7 @@ async function collectPages<T>(
   const items: T[] = []
   let cursor: string | null = null
   let version: number | null = null
-  for (let index = 0; index < MAX_PAGES; index += 1) {
+  do {
     const response = await http.get<unknown>(path, {
       params: { ...params, cursor: cursor ?? undefined, limit: PAGE_LIMIT },
       signal,
@@ -40,12 +41,12 @@ async function collectPages<T>(
     const page = read(response.data)
     // A version bump between pages means a write landed mid-read; the mixed
     // snapshot is dropped and the next read (after invalidation) starts over.
-    if (version !== null && page.recipes_version !== version) break
+    if (version !== null && page.recipes_version !== version)
+      throw new ApiResponseError('VERSION_CONFLICT', '')
     version = page.recipes_version
     items.push(...page.items)
     cursor = page.next_cursor
-    if (!cursor) break
-  }
+  } while (cursor)
   return items
 }
 
@@ -59,6 +60,58 @@ function intakeWindow() {
 }
 
 export const backendRecipesGateway: RecipesGateway = {
+  changeRecipe: async ({ recipe, deleting, name, description, reason, status }) => {
+    const response = await http.post<unknown>(
+      `/recipes/${encodeURIComponent(recipe.id)}/${deleting ? 'deletion' : 'corrections'}`,
+      {
+        expected_version: recipe.version ?? 0,
+        reason,
+        ...(!deleting
+          ? {
+              name: name ?? recipe.name,
+              description: description ?? recipe.description,
+                ...(status ? { status } : {}),
+            }
+          : {}),
+      },
+      { headers: { 'Idempotency-Key': newOperationKey() } },
+    )
+    readApiData(
+      response.data,
+      z.object({ deleted: z.boolean(), recipes_version: z.number() }),
+    )
+  },
+  changeIntake: async ({ intake, deleting, input, reason }) => {
+    const response = await http.post<unknown>(
+      `/intakes/${encodeURIComponent(intake.id)}/${deleting ? 'deletion' : 'corrections'}`,
+      {
+        ...(!deleting && input ? intakePayload(input) : {}),
+        expected_version: intake.version ?? 0,
+        reason,
+      },
+      { headers: { 'Idempotency-Key': newOperationKey() } },
+    )
+    readApiData(
+      response.data,
+      z.object({ deleted: z.boolean(), recipes_version: z.number() }),
+    )
+  },
+  exportRecords: async (range) => {
+    const [recipes, intakes] = await Promise.all([
+      collectPages('/recipes/export', {}, readRecipePage),
+      collectPages('/intakes', range, readIntakePage),
+    ])
+    return {
+      recipes: recipes
+        .map(toRecipe)
+        .filter(
+          (item) =>
+            businessDate(item.createdAt) >= range.start &&
+            businessDate(item.createdAt) <= range.end,
+        ),
+      intakes: intakes.map(toIntake),
+    }
+  },
   read: async (signal) => {
     const [recipes, intakes] = await Promise.all([
       collectPages('/recipes', {}, readRecipePage, signal),
@@ -67,14 +120,21 @@ export const backendRecipesGateway: RecipesGateway = {
     return { recipes: recipes.map(toRecipe), intakes: intakes.map(toIntake) }
   },
   recordIntake: async (input) => {
-    const response = await http.post<unknown>('/intakes', intakePayload(input), {
-      headers: { 'Idempotency-Key': newOperationKey() },
-    })
+    const response = await http.post<unknown>(
+      '/intakes',
+      intakePayload(input),
+      {
+        headers: { 'Idempotency-Key': newOperationKey() },
+      },
+    )
     return readRecordedIntake(response.data)
   },
   summary: async (range, signal) => {
     // Whole-range totals come from the server; the loaded pages are not a sample.
-    const response = await http.get<unknown>('/intakes/summary', { params: range, signal })
+    const response = await http.get<unknown>('/intakes/summary', {
+      params: range,
+      signal,
+    })
     return readIntakeSummary(response.data)
   },
 }

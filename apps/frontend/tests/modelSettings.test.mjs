@@ -225,3 +225,14 @@ test('表单校验：空值不等于恢复默认，未改动时不允许保存',
   assert.equal(isFormDirty({ ...input, chat_model: 'other' }, input), true)
   assert.equal(isFormDirty({ ...input, chat_model: ' deepseek-chat ' }, input), false)
 })
+
+
+test('connection updates can save one capability without submitting the other model names', async () => {
+  let body
+  const client = { put: async (path, input) => { assert.equal(path, '/settings/models'); body = input; return { data: { ok: true } } } }
+  await saveModelSettings(client, { chat_model: ' custom-chat ', connections: { chat: { base_url: 'https://provider.example/v1', api_key: 'fixture' } } })
+  assert.equal(body.chat_model, 'custom-chat')
+  assert.equal(body.connections.chat.api_key, 'fixture')
+  assert.equal(Object.hasOwn(body, 'vision_model'), false)
+  assert.equal(Object.hasOwn(body, 'embedding_model'), false)
+})

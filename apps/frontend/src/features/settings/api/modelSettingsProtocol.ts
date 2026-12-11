@@ -1,6 +1,9 @@
 import axios from 'axios'
 import { z } from 'zod'
-import { publicErrorMessage, requestErrorMessage } from '../../../shared/api/apiResponse.ts'
+import {
+  publicErrorMessage,
+  requestErrorMessage,
+} from '../../../shared/api/apiResponse.ts'
 
 // 冻结契约（GET/PUT/POST /api/v1/settings/models）以 effective 为唯一权威值：
 // 后端已经算好"覆盖值或默认值"，前端不再自行回退，避免两边各说一套。
@@ -11,6 +14,12 @@ const modelValuesSchema = z.object({
 })
 
 export const modelSettingsSchema = z.object({
+  connections: z
+    .record(
+      z.string(),
+      z.object({ base_url: z.string(), key_configured: z.boolean() }),
+    )
+    .default({}),
   effective: modelValuesSchema,
   defaults: modelValuesSchema,
   overridden: z.boolean(),
@@ -19,14 +28,20 @@ export const modelSettingsSchema = z.object({
 })
 
 export type ModelSettingsValues = z.infer<typeof modelValuesSchema>
-export type ModelSettingsData = Omit<z.infer<typeof modelSettingsSchema>, 'updated_at'> & {
+export type ModelSettingsData = Omit<
+  z.infer<typeof modelSettingsSchema>,
+  'updated_at'
+> & {
   updated_at: string | null
 }
 export type ModelSettingsInput = ModelSettingsValues
 
 // 契约示例的响应体只画了 ok + data；request_id 等附加字段不参与判定，
 // 未知字段被 zod 剔除，因此带不带 request_id 都能读。
-const successEnvelopeSchema = z.object({ ok: z.literal(true), data: modelSettingsSchema })
+const successEnvelopeSchema = z.object({
+  ok: z.literal(true),
+  data: modelSettingsSchema,
+})
 const failureEnvelopeSchema = z.object({
   ok: z.literal(false),
   request_id: z.string().optional(),
@@ -39,7 +54,11 @@ export class ModelSettingsError extends Error {
   readonly requestId: string | null
   readonly backendMessage: string | null
 
-  constructor(code: string, requestId: string | null, backendMessage: string | null) {
+  constructor(
+    code: string,
+    requestId: string | null,
+    backendMessage: string | null,
+  ) {
     super(`MODEL_SETTINGS_FAILED: ${code}`)
     this.name = 'ModelSettingsError'
     this.code = code
@@ -48,7 +67,9 @@ export class ModelSettingsError extends Error {
   }
 }
 
-function failureOf(body: unknown): { code: string; requestId: string | null; message: string } | null {
+function failureOf(
+  body: unknown,
+): { code: string; requestId: string | null; message: string } | null {
   const parsed = failureEnvelopeSchema.safeParse(body)
   if (!parsed.success) return null
   return {
@@ -63,17 +84,27 @@ export function readModelSettings(body: unknown): ModelSettingsData {
   if (!success.success) {
     // 先区分"后端明确拒绝"和"契约形状不符"，前者要展示后端文案，后者不能猜。
     const failure = failureOf(body)
-    if (failure) throw new ModelSettingsError(failure.code, failure.requestId, failure.message)
+    if (failure)
+      throw new ModelSettingsError(
+        failure.code,
+        failure.requestId,
+        failure.message,
+      )
     throw new Error('MODEL_SETTINGS_CONTRACT_MISMATCH')
   }
-  return { ...success.data.data, updated_at: success.data.data.updated_at ?? null }
+  return {
+    ...success.data.data,
+    updated_at: success.data.data.updated_at ?? null,
+  }
 }
 
 /**
  * 写入类接口只要求"成功即可"：响应体可选，读不出完整设置时返回 null，
  * 由调用方重新 GET 一次，而不是把写操作的成功误判成失败。
  */
-export function readOptionalModelSettings(body: unknown): ModelSettingsData | null {
+export function readOptionalModelSettings(
+  body: unknown,
+): ModelSettingsData | null {
   try {
     return readModelSettings(body)
   } catch (error) {
@@ -83,7 +114,9 @@ export function readOptionalModelSettings(body: unknown): ModelSettingsData | nu
 }
 
 /** 只提交契约里的三个字段，并去掉用户输入的首尾空白。 */
-export function modelSettingsPayload(input: ModelSettingsInput): ModelSettingsInput {
+export function modelSettingsPayload(
+  input: ModelSettingsInput,
+): ModelSettingsInput {
   return {
     vision_model: input.vision_model.trim(),
     chat_model: input.chat_model.trim(),
@@ -106,4 +139,14 @@ export function modelSettingsErrorMessage(error: unknown): string {
     if (message) return message
   }
   return requestErrorMessage(error)
+}
+
+export type ModelPurpose = 'vision' | 'chat' | 'embedding'
+export interface ConnectionSettingsInput extends Partial<ModelSettingsInput> {
+  connections?: Partial<
+    Record<
+      ModelPurpose,
+      { base_url?: string; api_key?: string; clear_key?: boolean }
+    >
+  >
 }

@@ -133,7 +133,7 @@ def test_every_registered_user_route_rejects_anonymous_access_with_envelope(unit
             assert response.status_code >= 400, (method, path, response.status_code)
             assert body["ok"] is False and body["data"] is None and body["error"], (method, path)
             checked += 1
-    assert checked == 45, f"expected 45 guarded operations of 48, checked {checked}"
+    assert checked == 55, f"expected 55 guarded operations of 58, checked {checked}"
 
 
 def test_success_responses_keep_the_json_envelope(unit_client):
@@ -174,7 +174,7 @@ def test_success_responses_keep_the_json_envelope(unit_client):
                     sorted(content),
                 )
                 checked += 1
-    assert checked == 40, f"expected 40 enveloped 2xx responses, checked {checked}"
+    assert checked == 50, f"expected 50 enveloped 2xx responses, checked {checked}"
 
 
 def test_security_headers_cover_success_and_error_envelopes(unit_client):

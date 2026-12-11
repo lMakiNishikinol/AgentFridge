@@ -9,8 +9,15 @@ from app.core.dependencies import CurrentPrincipal
 from app.core.errors import AppError
 from app.core.mutations import OperationKey, WritePrincipal
 from app.core.protocol import Envelope, success
-from app.inventory.schemas import InventoryData, InventoryQuery, LotCorrection, LotCorrectionData
-from app.inventory.service import correct_lot, list_inventory
+from app.inventory.schemas import (
+    InventoryData,
+    InventoryQuery,
+    LotCorrection,
+    LotCorrectionData,
+    LotRemoval,
+    LotRemovalData,
+)
+from app.inventory.service import correct_lot, list_inventory, remove_lot
 from app.media.service import MAX_PHOTO_BYTES, verify_photo
 
 router = APIRouter(prefix="/api/v1", tags=["inventory"])
@@ -74,4 +81,13 @@ async def correction_photos(
         photos,
         key,
     )
+    return success(request.state.request_id, data)
+
+
+@router.post("/inventory/{lot_id}/removal", response_model=Envelope[LotRemovalData])
+def removal(
+    request: Request, principal: WritePrincipal, key: OperationKey, lot_id: str, body: LotRemoval
+):
+    data = remove_lot(request.app.state.session_factory, principal, lot_id, body, key)
+    request.app.state.updates_notifier.notify()
     return success(request.state.request_id, data)

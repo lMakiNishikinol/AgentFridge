@@ -39,6 +39,7 @@ class FoodLot(Base):
     cooked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=0)
+    removed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     information_gaps: Mapped[list[str]] = mapped_column(JSON, default=list)
     risk_state: Mapped[str] = mapped_column(String(32), default="unknown")
     purchased_on: Mapped[date | None] = mapped_column(Date, nullable=True)

@@ -163,7 +163,8 @@ def summary(snapshot):
 def apply_snapshot(connection, snapshot, expected_target_digest):
     validate(snapshot)
     quoted = ", ".join(
-        connection.dialect.identifier_preparer.quote(t.name) for t in BUSINESS_METADATA.sorted_tables
+        connection.dialect.identifier_preparer.quote(t.name)
+        for t in BUSINESS_METADATA.sorted_tables
     )
     connection.execute(text(f"LOCK TABLE {quoted}, alembic_version IN ACCESS EXCLUSIVE MODE"))
     expected_head = ScriptDirectory.from_config(

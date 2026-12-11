@@ -24,7 +24,7 @@ export function displayTime(value: string | null): string {
   }).format(new Date(value))
 }
 
-export function dateRange(days: 1 | 7, now = new Date()) {
+export function dateRange(days: 1 | 7 | 30 | 90, now = new Date()) {
   const end = businessDate(now)
   const start = businessDate(new Date(now.getTime() - (days - 1) * 86_400_000))
   return { start, end }

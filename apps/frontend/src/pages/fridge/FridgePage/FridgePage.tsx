@@ -8,8 +8,12 @@ import {
   type Food,
   type InventoryFilters,
 } from '@/features/fridge/types/fridge'
-import { foodStatus, mergeInventoryPages } from '@/features/fridge/utils/foodStatus'
+import {
+  foodStatus,
+  mergeInventoryPages,
+} from '@/features/fridge/utils/foodStatus'
 import FoodCard from '@/features/fridge/components/FoodCard/FoodCard'
+import FoodRemoveDialog from '@/features/fridge/components/FoodRemoveDialog/FoodRemoveDialog'
 import FoodEditDialog from '@/features/fridge/components/FoodEditDialog/FoodEditDialog'
 import PageHeader from '@/shared/components/PageHeader/PageHeader'
 import DataNotice from '@/shared/components/DataNotice/DataNotice'
@@ -34,8 +38,15 @@ export default function FridgePage() {
       q: q || undefined,
     }
   }, [category, debouncedSearch])
-  const { inventory, update, preview } = useFridge(filters)
-  const [selected, setSelected] = useState<{ food: Food; trigger: HTMLElement } | null>(null)
+  const { inventory, update, remove, preview } = useFridge(filters)
+  const [selected, setSelected] = useState<{
+    food: Food
+    trigger: HTMLElement
+  } | null>(null)
+  const [removing, setRemoving] = useState<{
+    food: Food
+    trigger: HTMLElement
+  } | null>(null)
   const [notice, setNotice] = useState('')
   const [tick, setTick] = useState(0)
   useEffect(() => {
@@ -78,7 +89,9 @@ export default function FridgePage() {
       </DataNotice>
       <div className={styles.overview}>
         <div>
-          <span className={styles.large}>{merged.items.length.toString().padStart(2, '0')}</span>
+          <span className={styles.large}>
+            {merged.items.length.toString().padStart(2, '0')}
+          </span>
           <span>{preview ? '份演示库存批次' : '个已加载批次'}</span>
         </div>
         <p>
@@ -142,7 +155,9 @@ export default function FridgePage() {
       ) : visible.length === 0 ? (
         <DataState
           kind="empty"
-          title={search || category !== 'all' ? '没有匹配的食物' : '冰箱里还没有记录'}
+          title={
+            search || category !== 'all' ? '没有匹配的食物' : '冰箱里还没有记录'
+          }
         />
       ) : (
         <div className={styles.grid}>
@@ -150,6 +165,7 @@ export default function FridgePage() {
             <FoodCard
               food={food}
               key={food.id}
+              onRemove={(food, trigger) => setRemoving({ food, trigger })}
               onEdit={(item, trigger) => {
                 setSelected({ food: item, trigger })
                 setNotice('')
@@ -174,6 +190,18 @@ export default function FridgePage() {
       <p className={styles.footnote}>
         预计保存时间不等于食品安全保证。信息不足时，请先核实制作、开封和保存情况。
       </p>
+      {removing && (
+        <FoodRemoveDialog
+          food={removing.food}
+          trigger={removing.trigger}
+          onClose={() => setRemoving(null)}
+          onRemove={async (input) => {
+            await remove.mutateAsync(input)
+            setRemoving(null)
+            setNotice('已移出库存')
+          }}
+        />
+      )}
       {selected && (
         <FoodEditDialog
           key={selected.food.id}
@@ -184,15 +212,7 @@ export default function FridgePage() {
           onSave={async (input) => {
             await update.mutateAsync(input)
             setSelected(null)
-            setNotice(
-              preview
-                ? input.photos.length
-                  ? '演示资料已更新；照片仅在弹窗中预览，未上传或持久保存。'
-                  : '演示资料已更新，未写入真实库存。'
-                : input.photos.length
-                  ? '资料与补充照片已提交；照片仅作为证据保存，不自动识图。'
-                  : '资料修正已提交。',
-            )
+            setNotice('资料已更新')
           }}
         />
       )}

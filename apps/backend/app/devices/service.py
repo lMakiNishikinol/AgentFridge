@@ -151,6 +151,7 @@ def resolve_event(sessions, principal, event_id: str, body: EventResolution, key
             lot = db.scalar(
                 select(FoodLot).where(
                     FoodLot.id == item.lot_id,
+                    FoodLot.removed_at.is_(None),
                     FoodLot.household_id == home.id,
                 )
             )

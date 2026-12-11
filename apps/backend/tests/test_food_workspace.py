@@ -494,7 +494,7 @@ def test_over_long_fields_are_422_instead_of_database_errors(logged_in, foods, r
     recipe_body = {"expected_version": 0, "reason": "边界检查", "name": "菜", "description": "说明"}
     over_name = client.post(
         recipe_path,
-        json={**recipe_body, "name": "菜" * 101},
+        json={**recipe_body, "name": "菜" * 256},
         headers=headers(session, "len_recipe_name"),
     )
     assert over_name.status_code == 422, over_name.text
@@ -519,12 +519,12 @@ def test_over_long_fields_are_422_instead_of_database_errors(logged_in, foods, r
     assert boundary.status_code == 200, boundary.text
     recipe_boundary = client.post(
         recipe_path,
-        json={**recipe_body, "name": "菜" * 100, "description": "说" * 2000},
+        json={**recipe_body, "name": "菜" * 255, "description": "说" * 2000},
         headers=headers(session, "len_recipe_ok"),
     )
     assert recipe_boundary.status_code == 200, recipe_boundary.text
     item = recipe_boundary.json()["data"]["item"]
-    assert (len(item["name"]), len(item["description"])) == (100, 2000)
+    assert (len(item["name"]), len(item["description"])) == (255, 2000)
 
 
 def test_other_household_objects_are_invisible(logged_in, foods, recipes, database, identities):

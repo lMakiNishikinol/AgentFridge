@@ -17,6 +17,7 @@ MessageText = Annotated[
 class ChatQuery(PageQuery):
     agent: Agent | None = None
     q: str | None = Field(default=None, min_length=1, max_length=100)
+    view: Literal["active", "archived", "trash", "all"] = "active"
 
 
 class ConversationSummary(DTO):
@@ -26,6 +27,9 @@ class ConversationSummary(DTO):
     title: str
     updated_at: datetime
     pinned: bool
+    folder_id: str | None = None
+    archived: bool = False
+    deleted_at: datetime | None = None
     version: int
     task_id: str | None
 
@@ -43,8 +47,10 @@ class MessageData(DTO):
 
 
 class ConversationData(ConversationSummary):
+    proposal_refs: list[str] = Field(default_factory=list)
     messages: list[MessageData]
     next_cursor: str | None
+    waiting_request_id: str | None = None
 
 
 class PinInput(DTO):
@@ -82,3 +88,23 @@ class MessageSendData(DTO):
     # 本轮采用的输入版本，供补答（W08）续接时判断是否同一代输入。
     input_version: int
     messages: list[MessageData]
+
+
+class FolderInput(DTO):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class ConversationChange(DTO):
+    expected_version: int = Field(ge=0, strict=True)
+    action: Literal["archive", "unarchive", "delete", "restore", "move"]
+    folder_id: str | None = None
+
+
+class FolderData(DTO):
+    id: str
+    name: str
+
+
+class FolderDeleted(DTO):
+    id: str
+    deleted: Literal[True]

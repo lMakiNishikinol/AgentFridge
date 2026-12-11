@@ -274,7 +274,7 @@ def finish(sessions, claim_: ClaimedEvent, result: dict, *, state, task_result=N
 
 
 class DeviceProcessor:
-    def __init__(self, workspace_root: Path, catalog_path: Path):
+    def __init__(self, workspace_root: Path, catalog_path: Path, *, connection_loader=None):
         from fridge_agents.analysis.graph import build_analysis_agent
         from fridge_agents.analysis.nutrition_rag import NutritionRagClient
         from fridge_agents.analysis.tools import build_catalog_tools, load_catalog
@@ -288,6 +288,7 @@ class DeviceProcessor:
             os.environ.get("DASHSCOPE_API_KEY", ""),
             os.environ.get("BAILIAN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
             os.environ.get("AF_EDGE_VISION_MODEL", "qwen3.8-flash"),
+            connection_loader=connection_loader,
         )
         catalog = load_catalog(self.workspace, catalog_path)
         rag_url = os.environ.get("AF_NUTRITION_RAG_URL")
@@ -620,8 +621,15 @@ def main():
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    processor = DeviceProcessor(args.workspace, args.catalog)
-    engine, sessions = create_database(Settings())
+    from app.model_settings.service import runtime_connections
+
+    settings = Settings()
+    engine, sessions = create_database(settings)
+    processor = DeviceProcessor(
+        args.workspace,
+        args.catalog,
+        connection_loader=lambda: runtime_connections(sessions, settings)["vision"],
+    )
     try:
         # 进程重启：先恢复已登记调用与 checkpoint，再进入认领循环。
         recovered = recover(sessions)

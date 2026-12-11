@@ -400,6 +400,7 @@ def test_write_tool_repeats_return_the_same_result(bridge_client, database):
             "ok": True,
             "data": {
                 "result_ref": reference,
+                "approved_option_ids": ["option_1"],
                 "proposal_version": 1,
                 "payload_hash": expected_hash,
                 "review_status": "passed",

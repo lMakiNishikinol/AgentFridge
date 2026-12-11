@@ -268,10 +268,21 @@ def _explicit_profile(row: HouseholdProfile | None) -> tuple[HealthChanges | Non
         return None, False
     preferences = [item for item in (row.explicit_preferences or []) if isinstance(item, str)]
     restrictions = [item for item in (row.restrictions or []) if isinstance(item, str)]
-    if not preferences and not restrictions:
+    changes = {}
+    if preferences or restrictions:
+        changes.update(preferences=preferences[:100], excluded_foods=restrictions[:100])
+    for target in row.targets or []:
+        if target.get("confirmed_at") and target.get("value") is not None:
+            field = {
+                "每日能量目标": "energy_kcal_target",
+                "每日蛋白质目标": "protein_g_target",
+            }.get(target.get("label"))
+            if field:
+                changes[field] = target["value"]
+    if not changes:
         return None, False
     try:
-        return HealthChanges(preferences=preferences[:100], excluded_foods=restrictions[:100]), True
+        return HealthChanges.model_validate(changes), True
     except ValidationError:
         # 存量自由文本超出契约长度时不猜测语义，交给 missing_fields 提示重新确认。
         return None, True
@@ -296,7 +307,7 @@ def fridge_context(session_factory, settings: Settings, call: ToolCall) -> ToolE
             raise AppError(404, "NOT_FOUND", "资源不存在")
         lots = db.scalars(
             select(FoodLot)
-            .where(FoodLot.household_id == household_id)
+            .where(FoodLot.household_id == household_id, FoodLot.removed_at.is_(None))
             .order_by(FoodLot.id)
             .limit(INVENTORY_LIMIT)
         ).all()
@@ -411,6 +422,7 @@ def fridge_proposal_get(session_factory, settings: Settings, call: ToolCall) -> 
             "proposal_version": row.proposal_version,
             "state": _effective_state(row, now),
             "hard_ok": row.hard_ok,
+            "eligible_option_ids": row.eligible_option_ids,
             "review_status": row.review_status,
             "expires_at": row.expires_at,
         }
@@ -422,39 +434,30 @@ def fridge_proposal_get(session_factory, settings: Settings, call: ToolCall) -> 
 
 
 def _meal_issues(db: Session, household_id: str, row: BridgeProposal) -> list[Issue]:
-    lots = db.scalars(select(FoodLot).where(FoodLot.household_id == household_id)).all()
-    by_id = {lot.id for lot in lots}
-    by_name = {lot.name for lot in lots}
-    issues: list[Issue] = []
-    options = (row.payload or {}).get("options") or []
-    for option_index, option in enumerate(options):
-        for item_index, ingredient in enumerate(option.get("ingredients") or []):
-            lot_id = ingredient.get("lot_id")
-            name = ingredient.get("name")
-            field = f"payload.options.{option_index}.ingredients.{item_index}"
-            if lot_id is not None:
-                if lot_id not in by_id:
-                    issues.append(
-                        Issue(
-                            code="INVENTORY_LOT_UNKNOWN",
-                            message=f"库存中已无该食材：{name}",
-                            field=field,
-                            severity="hard",
-                        )
-                    )
-            elif name not in by_name:
-                issues.append(
-                    Issue(
-                        code="INGREDIENT_UNAVAILABLE",
-                        message=f"库存暂无该食材：{name}",
-                        field=field,
-                        severity="missing",
-                    )
+    from app.inventory.service import check_recipe_option
+
+    lots = db.scalars(
+        select(FoodLot).where(FoodLot.household_id == household_id, FoodLot.removed_at.is_(None))
+    ).all()
+    issues = []
+    for index, option in enumerate((row.payload or {}).get("options", [])):
+        try:
+            check_recipe_option(lots, option, utcnow())
+        except AppError as exc:
+            issues.append(
+                Issue(
+                    code=exc.code,
+                    message=exc.message,
+                    field=f"payload.options.{index}.ingredients",
+                    severity="missing",
                 )
+            )
     return issues
 
 
-def _validation_issues(db: Session, home: Household, row: BridgeProposal) -> list[Issue]:
+def _validation_issues(
+    db: Session, home: Household, row: BridgeProposal, *, include_options=True
+) -> list[Issue]:
     now = utcnow()
     state = _effective_state(row, now)
     issues: list[Issue] = []
@@ -486,7 +489,8 @@ def _validation_issues(db: Session, home: Household, row: BridgeProposal) -> lis
                     severity="hard",
                 )
             )
-        issues.extend(_meal_issues(db, home.id, row))
+        if include_options:
+            issues.extend(_meal_issues(db, home.id, row))
     return issues[:100]
 
 
@@ -503,8 +507,32 @@ def fridge_proposal_validate(session_factory, settings: Settings, call: ToolCall
         home = db.get(Household, household_id)
         if home is None:
             raise AppError(404, "NOT_FOUND", "资源不存在")
-        issues = _validation_issues(db, home, row)
-        hard_ok = not any(issue.severity in _BLOCKING for issue in issues)
+        issues = _validation_issues(db, home, row, include_options=False)
+        option_issues = _meal_issues(db, home.id, row) if row.kind == "meal" else []
+        options = (row.payload or {}).get("options", [])
+        eligible = (
+            [
+                option["option_id"]
+                for index, option in enumerate(options)
+                if not any(
+                    issue.severity in _BLOCKING
+                    and (issue.field or "").startswith(f"payload.options.{index}.")
+                    for issue in option_issues
+                )
+            ]
+            if row.kind == "meal"
+            else None
+        )
+        hard_ok = not any(issue.severity in _BLOCKING for issue in issues) and (
+            bool(eligible) if row.kind == "meal" else True
+        )
+        if getattr(
+            ProposalCreate.model_validate(_proposal_document(row)).payload, "missing_fields", []
+        ):
+            hard_ok = False
+        row.eligible_option_ids = eligible if hard_ok else [] if row.kind == "meal" else None
+        if not hard_ok:
+            issues = [*issues, *option_issues][:100]
         row.hard_ok = hard_ok
         row.updated_at = utcnow()
         db.flush()
@@ -514,6 +542,8 @@ def fridge_proposal_validate(session_factory, settings: Settings, call: ToolCall
                 proposal_version=row.proposal_version,
                 payload_hash=row.payload_hash,
                 hard_ok=hard_ok,
+                eligible_option_ids=row.eligible_option_ids,
+                option_issues=option_issues,
                 issues=issues,
             )
         )
@@ -540,7 +570,34 @@ def fridge_review_record(session_factory, settings: Settings, call: ToolCall) ->
                 "提案尚未通过确定性校验，不能进入独立复核",
                 hard_ok=row.hard_ok,
             )
-        status = "passed" if review.semantic_ok else "blocked"
+        approved = None
+        if row.kind == "meal":
+            known = {option["option_id"] for option in row.payload["options"]}
+            eligible = (
+                set(row.eligible_option_ids) if row.eligible_option_ids is not None else known
+            )
+            approved = (
+                review.approved_option_ids
+                if review.approved_option_ids is not None
+                else sorted(eligible)
+                if review.semantic_ok
+                else []
+            )
+            if len(set(approved)) != len(approved) or set(approved) - eligible:
+                return _failure("OPTION_REVIEW_INVALID", "复核通过项不属于当前 T04 合格集合")
+            if any(
+                issue.severity in _BLOCKING
+                and not (issue.field or "").startswith("payload.options.")
+                for issue in review.issues
+            ):
+                approved = []
+        elif review.approved_option_ids:
+            return _failure("OPTION_REVIEW_INVALID", "画像提案不能携带菜谱选项")
+        status = (
+            "passed"
+            if (bool(approved) if row.kind == "meal" else review.semantic_ok)
+            else "blocked"
+        )
         db.add(
             BridgeProposalReview(
                 id=new_id("review"),
@@ -549,6 +606,7 @@ def fridge_review_record(session_factory, settings: Settings, call: ToolCall) ->
                 context_id=call.context_id,
                 review_status=status,
                 semantic_ok=review.semantic_ok,
+                approved_option_ids=approved,
                 issues=[issue.model_dump(mode="json") for issue in review.issues],
                 expected_proposal_version=review.expected_proposal_version,
                 payload_hash=review.payload_hash,
@@ -556,7 +614,7 @@ def fridge_review_record(session_factory, settings: Settings, call: ToolCall) ->
             )
         )
         row.review_status = status
-        row.state = "reviewed" if review.semantic_ok else "rejected"
+        row.state = "reviewed" if status == "passed" else "rejected"
         row.updated_at = now
         db.flush()
         return _ok(
@@ -565,6 +623,7 @@ def fridge_review_record(session_factory, settings: Settings, call: ToolCall) ->
                 proposal_version=row.proposal_version,
                 payload_hash=row.payload_hash,
                 review_status=status,
+                approved_option_ids=approved,
                 issues=review.issues,
             )
         )
@@ -606,7 +665,11 @@ def fridge_nutrition_estimate(session_factory, settings: Settings, call: ToolCal
     estimate = NutritionEstimate.model_validate(call.business)
     with session_factory() as db:
         household_id = _household_id(settings, db)
-        lots = db.scalars(select(FoodLot).where(FoodLot.household_id == household_id)).all()
+        lots = db.scalars(
+            select(FoodLot).where(
+                FoodLot.household_id == household_id, FoodLot.removed_at.is_(None)
+            )
+        ).all()
         by_id = {lot.id: lot for lot in lots}
         by_name: dict[str, FoodLot] = {}
         for lot in lots:

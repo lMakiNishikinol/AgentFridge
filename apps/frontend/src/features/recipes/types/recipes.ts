@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { decimalSchema, nutritionSchema } from '../../../shared/nutrition/nutrition.ts'
+import {
+  decimalSchema,
+  nutritionSchema,
+} from '../../../shared/nutrition/nutrition.ts'
 
 export const recipeStatusLabels = {
   accepted: '已接受',
@@ -8,6 +11,7 @@ export const recipeStatusLabels = {
 } as const
 export const recipeSchema = z.object({
   id: z.string(),
+  version: z.number().int().nonnegative().optional(),
   name: z.string(),
   createdAt: z.string(),
   status: z.enum(['accepted', 'prepared', 'eaten']),
@@ -22,6 +26,7 @@ export const recipeSchema = z.object({
 })
 export const intakeSchema = z.object({
   id: z.string(),
+  version: z.number().int().nonnegative().optional(),
   recipeId: z.string().nullable(),
   name: z.string(),
   date: z.string(),
@@ -38,6 +43,7 @@ export type Intake = z.infer<typeof intakeSchema>
 export type RecipeWorkspace = z.infer<typeof recipeWorkspaceSchema>
 export interface RecordIntakeInput {
   recipeId: string | null
+  reason?: string
   name: string
   date: string
   portion: string
@@ -47,11 +53,31 @@ export interface RecordIntakeInput {
   carbs: string
   sodium: string
 }
+export interface RecipeChange {
+  status?: Recipe['status']
+  recipe: Recipe
+  deleting?: boolean
+  name?: string
+  description?: string
+  reason: string
+}
+export interface IntakeChange {
+  intake: Intake
+  deleting?: boolean
+  input?: RecordIntakeInput
+  reason: string
+}
 export interface RecipesGateway {
+  changeRecipe(input: RecipeChange): Promise<void>
+  changeIntake(input: IntakeChange): Promise<void>
+  exportRecords(range: { start: string; end: string }): Promise<RecipeWorkspace>
   read(signal?: AbortSignal): Promise<RecipeWorkspace>
   recordIntake(input: RecordIntakeInput): Promise<Intake>
   /** Whole-range totals; known parts only, matching the page's nutrition contract. */
-  summary(range: { start: string; end: string }, signal?: AbortSignal): Promise<IntakeSummaryView>
+  summary(
+    range: { start: string; end: string },
+    signal?: AbortSignal,
+  ): Promise<IntakeSummaryView>
 }
 export interface IntakeSummaryView {
   count: number
@@ -65,4 +91,7 @@ export interface IntakeSummaryView {
 // Matches the Web contract's DecimalString: up to 10 integer digits, 4 decimals.
 export const intakeDecimalSchema = z
   .union([z.literal(''), decimalSchema])
-  .refine((value) => value === '' || /^\d{1,10}(?:\.\d{1,4})?$/.test(value), '数值过长或小数位过多，请核对')
+  .refine(
+    (value) => value === '' || /^\d{1,10}(?:\.\d{1,4})?$/.test(value),
+    '数值过长或小数位过多，请核对',
+  )

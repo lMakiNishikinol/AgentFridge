@@ -80,6 +80,13 @@ class Settings(BaseSettings):
     service_model_settings_token: SecretStr | None = Field(
         default=None, min_length=32, max_length=512
     )
+    model_settings_key_file: Path | None = None
+    default_vision_api_base: str = ""
+    default_chat_api_base: str = ""
+    default_embedding_api_base: str = ""
+    default_vision_api_key: SecretStr = SecretStr("")
+    default_chat_api_key: SecretStr = SecretStr("")
+    default_embedding_api_key: SecretStr = SecretStr("")
     # R01 媒体授权动态来源：云端运行时按 media_ref 取 {url, sha256} 的服务令牌。
     service_media_token: SecretStr | None = Field(default=None, min_length=32, max_length=512)
     # 本地 connector 下行通道（T01—T07）：与 connector 的 AF_CONNECTOR_BUSINESS_TOKEN 同值，

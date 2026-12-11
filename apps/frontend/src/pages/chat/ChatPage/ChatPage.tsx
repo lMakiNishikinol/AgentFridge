@@ -1,3 +1,4 @@
+import ProposalCard from '@/features/proposals/components/ProposalCard/ProposalCard'
 import { Navigate, NavLink, useParams } from 'react-router'
 import { Loader2, MessageSquare } from 'lucide-react'
 import { z } from 'zod'
@@ -37,7 +38,11 @@ export default function ChatPage() {
 
   const send = async ({ message }: MessageValues) => {
     try {
-      await mutation.mutateAsync({ agent: activeAgent.slug, conversationId: params.id, message })
+      await mutation.mutateAsync({
+        agent: activeAgent.slug,
+        conversationId: params.id,
+        message,
+      })
       form.reset({ message: '' })
     } catch {
       /* Mutation error is displayed next to the composer. */
@@ -96,6 +101,9 @@ export default function ChatPage() {
             preview={session.mode === 'preview'}
           />
         )}
+        {conversation.data?.proposalRefs?.map((ref) => (
+          <ProposalCard key={ref} resultRef={ref} />
+        ))}
       </div>
       <div className={styles.taskArea}>
         <TaskStatus taskId={conversation.data?.taskId} />
@@ -106,7 +114,9 @@ export default function ChatPage() {
         preview={session.mode === 'preview'}
         disabled={!canSend}
         onSend={send}
-        error={mutation.isError ? requestErrorMessage(mutation.error) : undefined}
+        error={
+          mutation.isError ? requestErrorMessage(mutation.error) : undefined
+        }
       />
     </main>
   )

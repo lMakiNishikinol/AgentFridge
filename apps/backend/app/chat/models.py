@@ -20,6 +20,13 @@ from app.sessions.models import ID_TYPE
 REQUEST_ID_TYPE = String(128, collation="C")
 
 
+class ChatFolder(Base):
+    __tablename__ = "chat_folders"
+    id: Mapped[str] = mapped_column(ID_TYPE, primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+
+
 class Conversation(Base):
     __tablename__ = "chat_conversations"
     __table_args__ = (
@@ -34,6 +41,9 @@ class Conversation(Base):
     agent: Mapped[str] = mapped_column(String(16))
     title: Mapped[str] = mapped_column(String(100))
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    folder_id: Mapped[str | None] = mapped_column(ForeignKey("chat_folders.id"))
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     version: Mapped[int] = mapped_column(Integer, default=0)
     last_task_id: Mapped[str | None] = mapped_column(ID_TYPE, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
@@ -97,6 +107,7 @@ class ChatRound(Base):
     request_text: Mapped[str] = mapped_column(Text)
     reply_to_request_id: Mapped[str | None] = mapped_column(REQUEST_ID_TYPE, nullable=True)
     request_digest: Mapped[str] = mapped_column(String(64))
+    context_id: Mapped[str | None] = mapped_column(ID_TYPE, nullable=True)
     operation_identity: Mapped[str] = mapped_column(String(64, collation="C"))
     input_version: Mapped[int] = mapped_column(Integer)
     conversation_version: Mapped[int] = mapped_column(Integer)

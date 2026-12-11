@@ -1,8 +1,6 @@
 from typing import Protocol
 
 from fridge_bridge.business import (
-    Confirmation,
-    ConfirmationResult,
     ServiceExecutionContext,
 )
 from fridge_bridge.contracts import BusinessResult, ToolInput, ToolName
@@ -53,14 +51,6 @@ class BusinessToolPort(Protocol):
         ...
 
 
-class ConfirmationPort(Protocol):
-    def confirm(
-        self, *, user_id: str, household_id: str, command: Confirmation, idempotency_key: str
-    ) -> ConfirmationResult:
-        """User authorization required; meal acceptance atomically links recipe history."""
-        ...
-
-
 def unavailable():
     return AppError(503, "CONTRACT_NOT_ENABLED", "接口契约已预留，执行端尚未启用")
 
@@ -86,11 +76,4 @@ class DisabledBusinessTools:
     def execute(
         self, context: ServiceExecutionContext, tool: ToolName, call: ToolInput
     ) -> BusinessResult:
-        raise unavailable()
-
-
-class DisabledConfirmation:
-    def confirm(
-        self, *, user_id: str, household_id: str, command: Confirmation, idempotency_key: str
-    ) -> ConfirmationResult:
         raise unavailable()

@@ -2,7 +2,7 @@
 
 import re
 import secrets
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Request
 
@@ -12,9 +12,11 @@ from app.core.mutations import WritePrincipal
 from app.core.protocol import Envelope, success
 from app.core.security import token_digest
 from app.model_settings.schemas import (
+    ConnectionTestData,
     EffectiveModelsData,
     ModelSettingsData,
     ModelSettingsPatch,
+    RuntimeConnection,
 )
 from app.model_settings.service import (
     read_effective_models,
@@ -100,4 +102,28 @@ def effective(request: Request, actor: ModelReader):
     return success(
         request.state.request_id,
         read_effective_models(request.app.state.session_factory, request.app.state.settings),
+    )
+
+
+@router.get("/runtime", response_model=Envelope[dict[str, RuntimeConnection]])
+def runtime_settings(request: Request, authorization: Annotated[str | None, Header()] = None):
+    from app.model_settings.service import runtime_connections
+
+    if _service_actor(request, authorization) is None:
+        raise AppError(401, "UNAUTHENTICATED", "需要服务身份")
+    return success(
+        request.state.request_id,
+        runtime_connections(request.app.state.session_factory, request.app.state.settings),
+    )
+
+
+@router.post("/{purpose}/test", response_model=Envelope[ConnectionTestData])
+def connection_test(
+    request: Request, principal: WritePrincipal, purpose: Literal["vision", "chat", "embedding"]
+):
+    from app.model_settings.service import test_connection
+
+    return success(
+        request.state.request_id,
+        test_connection(request.app.state.session_factory, request.app.state.settings, purpose),
     )
