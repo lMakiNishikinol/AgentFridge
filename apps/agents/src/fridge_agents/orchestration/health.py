@@ -1,9 +1,10 @@
-"""③ 家庭健康画像处理器：DeepSeek 真实模型装配与图内校验。
+﻿"""③④⑤共用的模型连接层：DeepSeek 严格 JSON 装配。
 
 职责边界：
 
-- 提取规则、原话核验与草稿装配在 `planning.health.HealthHandler`。本模块不复写这些
-  规则，只负责把它们接到真实模型，并补上“模型输出与当前画像冲突”的门禁。
+- 提取规则、原话核验与草稿装配在 `planning.health.HealthHandler`；运行时 ③ 由
+  `deploy/planning_services.py` 装配进 `MainServices.planning`，本模块不复写这些规则，
+  只提供对话连接（`DeepSeekChat`／`build_chat`）与严格 JSON 校验（`JsonChatModel`）。
 - provider=deepseek（OpenAI 兼容 `/chat/completions`）。地址取自 `DEEPSEEK_BASE_URL`
   （默认 `https://api.deepseek.com/v1`），模型取自 `DEEPSEEK_MODEL`（默认
   `deepseek-flash`），密钥只取自 `DEEPSEEK_API_KEY`，都不写入代码或仓库。
@@ -11,34 +12,24 @@
   `deepseek-flash`，严格相等会把正常响应判成失败。
 - 模型输出必须是严格 JSON 对象并经 Pydantic（`extra="forbid"`）校验；解析或校验失败
   直接按失败回执处理，不做代码块剥离、字段补全之类的宽松兜底。
-- 待答信息：主图在 `orchestration/main.py` 的 `wait_for_reply` 之后把本轮原话与之前
-  的回答合并进 `PlannerRequest.query` 再调用本处理器，`reply_to_request_id` 只标记这是
-  补答轮。处理器因此只读 `query` + 授权画像快照，不自行保存对话状态。
 
 未覆盖的边界：
 
 - 身高体重等身体自述没有公共契约字段，只能在补问中索取，不落库、不进 `HealthChanges`。
 - 画像为空时 `T01` 会在 `missing_fields` 里返回 `personalized_profile`，那是数据状态，
-  不是本节点没实现；不要据此判定"③未开工"。
-- 运行时装配在 `deploy/factory.py::_health_handler`（`AGENTFRIDGE_HEALTH_ENABLED=1` 时注入）。
+  不是 ③ 没实现；不要据此判定"③未开工"。
 """
 
 import json
 import os
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
 from typing import Protocol
 
 import httpx
-from fridge_bridge.business import ContextResult, HealthChanges, HealthPayload
-from fridge_bridge.runtime import PlannerRequest
 from pydantic import SecretStr
 
 from fridge_agents import observability
 from fridge_agents.errors import AgentFailure
-from fridge_agents.orchestration.tools import PlanningHandler, PlanningResult
-from fridge_agents.planning.health import HealthHandler
-from fridge_agents.planning.models import StructuredModel
 
 PROVIDER = "deepseek"
 Chat = Callable[[str], str]
@@ -59,21 +50,6 @@ OUTPUT_RULE = (
     "只输出一个 JSON 对象，键与上面约定的结构完全一致；"
     "不要 Markdown 代码块、不要注释、不要额外字段、不要任何解释文字。"
 )
-
-# 明确删除或替换既有条目的说法。没有它们时，不允许用新列表悄悄删掉画像里的旧条目。
-REPLACEMENT_TERMS = (
-    "改为",
-    "改成",
-    "换为",
-    "换成",
-    "取消",
-    "清空",
-    "删除",
-    "去掉",
-    "不再",
-    "不过敏",
-)
-FIELD_LABELS = {"excluded_foods": "饮食限制/忌口", "preferences": "饮食偏好"}
 
 # 状态码决定可识别的失败；不透出提供方正文。
 STATUS_ERRORS = {
@@ -284,74 +260,3 @@ def build_chat(
         timeout=_env_number(env, ENV_TIMEOUT, DEFAULT_TIMEOUT),
         json_mode=json_mode,
     )
-
-
-def _dropped_items(
-    changes: HealthChanges, explicit: HealthChanges | None, query: str
-) -> dict[str, list[str]]:
-    """找出会被新列表悄悄删掉的既有条目。
-
-    契约规定省略表示保持原值、空列表才表示明确清空，因此没有删除或替换说法时，新列表里
-    缺失的旧条目必须回到用户确认，不能由模型单方面抹掉既有忌口或偏好。
-    """
-    if explicit is None or any(term in query for term in REPLACEMENT_TERMS):
-        return {}
-    dropped = {}
-    for field in FIELD_LABELS:
-        previous = getattr(explicit, field, None) or []
-        current = getattr(changes, field, None)
-        if not previous or current is None:
-            continue
-        missing = [item for item in previous if item not in current]
-        if missing:
-            dropped[field] = missing
-    return dropped
-
-
-def _conflict_result(dropped: dict[str, list[str]]) -> PlanningResult:
-    """画像冲突只补问，不生成覆盖草稿。"""
-    parts = [
-        f"{FIELD_LABELS[field]}：{'、'.join(items[:10])}" for field, items in dropped.items()
-    ]
-    return PlanningResult(
-        reply="本次变更会移除现有画像里的"
-        + "；".join(parts)
-        + "。请明确说明这些条目是保留、修改还是删除，确认后再生成画像草稿。",
-        missing_fields=list(dropped),
-    )
-
-
-def build_health_handler(
-    model: StructuredModel | None = None,
-    *,
-    chat: ChatClient | None = None,
-    environ: Mapping[str, str] | None = None,
-    clock: Callable[[], datetime] | None = None,
-) -> PlanningHandler:
-    """装配 `tools.py` 需要的③处理器；模型由调用方注入或按环境变量构造真实连接。"""
-    if model is not None and chat is not None:
-        raise ValueError("结构化模型与对话连接只能注入一个")
-    structured = (
-        model
-        if model is not None
-        else JsonChatModel(chat or build_chat(environ, json_mode=True))
-    )
-    handler = HealthHandler(structured, clock=clock or (lambda: datetime.now(UTC)))
-
-    def plan(request: PlannerRequest, context: ContextResult | None) -> PlanningResult:
-        # 提取/引用校验失败多为模型偶发输出不稳（同一原话重试一次通常可恢复）；
-        # 仍失败就如实报错，不做字段兜底或删除原话。
-        for attempt in (1, 2):
-            result = PlanningResult.model_validate(handler(request, context))
-            if result.error is None or result.error.code not in {
-                "HEALTH_EXTRACTION_FAILED",
-                "HEALTH_EVIDENCE_INVALID",
-            }:
-                break
-        payload = result.proposal.payload if result.proposal is not None else None
-        if not isinstance(payload, HealthPayload) or result.missing_fields or context is None:
-            return result
-        dropped = _dropped_items(payload.changes, context.profile.explicit, request.query)
-        return _conflict_result(dropped) if dropped else result
-
-    return plan

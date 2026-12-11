@@ -47,7 +47,7 @@ class AgentRuntime:
         self.checkpointer = (
             checkpointer if checkpointer is not None else InMemorySaver()
         )
-        self.main = build_main_graph(tools, services).compile(
+        self.main = build_main_graph(services).compile(
             checkpointer=self.checkpointer
         )
         self.commit_night = commit_night

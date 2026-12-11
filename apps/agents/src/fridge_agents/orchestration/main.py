@@ -16,7 +16,7 @@ from pydantic import Field, JsonValue, model_validator
 from fridge_agents.orchestration.graph import _response
 from fridge_agents.orchestration.meal import RunScope
 from fridge_agents.orchestration.review import ProposalOutcome
-from fridge_agents.orchestration.tools import OrchestrationTools, PlanningResult
+from fridge_agents.orchestration.tools import PlanningResult
 
 Route = Literal["health", "meal", "query"]
 
@@ -161,9 +161,8 @@ def _record_response(state: MainState, response: EntryResponse):
     }
 
 
-def build_main_graph(
-    tools: OrchestrationTools, services: MainServices | None = None
-) -> StateGraph[MainState]:
+def build_main_graph(services: MainServices | None = None) -> StateGraph[MainState]:
+    """③④ 走 `services.planning`，① ② ⑤ 的工具位不参与主图，因此不再接收 tools。"""
     services = services or MainServices()
 
     def initialize(state: MainState):
@@ -214,12 +213,10 @@ def build_main_graph(
                 else:
                     result = services.query_handler(value.model_copy(update={"request": effective}))
             else:
-                # ③ 需要授权画像快照：调用方没带 context 时由装配端注入的读取器现取一次。
-                context = value.context
-                if context is None and services.read_context is not None:
-                    context = services.read_context(value)
-                result = getattr(tools, route).invoke(
-                    {"request": effective, "context": context}
+                # ③④ 只经 services.planning（上方已返回）；未装配或未知分支如实拒绝，
+                # 不再回落到已删除的工具位，避免 getattr 抛 AttributeError。
+                result = PlanningResult(
+                    error=ErrorBody(code="CONTRACT_NOT_ENABLED", message="该分支未装配")
                 )
             result = PlanningResult.model_validate(result)
         except GraphBubbleUp:

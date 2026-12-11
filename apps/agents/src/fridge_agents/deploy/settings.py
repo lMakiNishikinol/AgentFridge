@@ -175,7 +175,8 @@ class Settings:
     night_adapter: str | None = None
     registry_factory: str | None = None
     dev_registry: str | None = None
-    # ③⑤ 只在显式开关打开时装配；缺省保持 CONTRACT_NOT_ENABLED。
+    # ⑤ 只在显式开关打开时装配；缺省保持 CONTRACT_NOT_ENABLED。
+    # ③ 已并入 planning 装配（见 entry_flags），本字段只保留环境变量兼容解析，不再接线。
     health_enabled: bool = False
     night_enabled: bool = False
     # 普通查询默认装配，只有显式写 0 才退回固定澄清句。
@@ -211,9 +212,9 @@ class Settings:
     @property
     def entry_flags(self) -> dict[str, bool]:
         return {
-            # ③④ 由 deploy/planning_services.py 默认装配，不再依赖旧 meal_graph。
+            # ③④ 由 deploy/planning_services.py 默认装配，不再依赖旧 meal_graph 或独立工具位。
             "meal": True,
-            "health": self.health_enabled,
+            "health": True,
             "night": self.night_enabled or self.night_adapter is not None,
             "tools": self.mcp is not None,
             "proposal_review": self.mcp is not None and self.review_mcp is not None,
