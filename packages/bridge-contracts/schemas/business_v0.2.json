@@ -20,6 +20,42 @@
       "enabled": true,
       "method": "POST",
       "path": "/api/v1/proposals/{result_ref}/reject"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "GET",
+      "path": "/api/v1/experiments"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "POST",
+      "path": "/api/v1/experiments"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "GET",
+      "path": "/api/v1/experiments/{experiment_ref}"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "POST",
+      "path": "/api/v1/experiments/{experiment_ref}/trials"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "POST",
+      "path": "/api/v1/experiments/{experiment_ref}/ratings"
+    },
+    {
+      "auth": "user",
+      "enabled": true,
+      "method": "POST",
+      "path": "/api/v1/experiments/{experiment_ref}/promote"
     }
   ],
   "reserved_http_bindings": [

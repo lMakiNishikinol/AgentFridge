@@ -126,6 +126,7 @@ def test_every_registered_user_route_rejects_anonymous_access_with_envelope(unit
             url = url.replace("{event_id}", "edge_x").replace("{intake_id}", "intake_x")
             url = url.replace("{task_id}", "task_x").replace("{photo_id}", "photo_x")
             url = url.replace("{agent}", "main").replace("{route_id}", "1234abcd")
+            url = url.replace("{experiment_ref}", "experiment_x")
             response = unit_client.request(
                 method.upper(), url, headers={"Origin": ORIGIN, "Content-Type": "application/json"}
             )
@@ -133,7 +134,7 @@ def test_every_registered_user_route_rejects_anonymous_access_with_envelope(unit
             assert response.status_code >= 400, (method, path, response.status_code)
             assert body["ok"] is False and body["data"] is None and body["error"], (method, path)
             checked += 1
-    assert checked == 55, f"expected 55 guarded operations of 58, checked {checked}"
+    assert checked == 61, f"expected 61 guarded operations of 64, checked {checked}"
 
 
 def test_success_responses_keep_the_json_envelope(unit_client):
@@ -174,7 +175,7 @@ def test_success_responses_keep_the_json_envelope(unit_client):
                     sorted(content),
                 )
                 checked += 1
-    assert checked == 50, f"expected 50 enveloped 2xx responses, checked {checked}"
+    assert checked == 56, f"expected 56 enveloped 2xx responses, checked {checked}"
 
 
 def test_security_headers_cover_success_and_error_envelopes(unit_client):

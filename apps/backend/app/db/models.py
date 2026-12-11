@@ -28,6 +28,11 @@ from app.chat.models import ChatFolder, ChatRound, Conversation, Message
 from app.db.base import Base
 from app.db.operations import AuditEntry, Operation
 from app.devices.models import EdgeDevice, ReceivedEdgeEvent, ReceivedEdgeFrame
+from app.experiments.models import (
+    RecipeExperiment,
+    RecipeExperimentRating,
+    RecipeExperimentTrial,
+)
 from app.inventory.models import FoodLot, InventoryAdjustment
 from app.jobs.models import Job, JobInvocation
 from app.media.models import EdgeEventMedia, LotPhoto
@@ -83,6 +88,9 @@ __all__ = [
     "ModelSettings",
     "HouseholdProfile",
     "Intake",
+    "RecipeExperiment",
+    "RecipeExperimentRating",
+    "RecipeExperimentTrial",
     "RecipeHistory",
     "ToolOperation",
     "BridgeProposal",
