@@ -3,6 +3,7 @@
 const scope = (scopeId: string) => ['sessionScope', scopeId] as const
 const tasks = (scopeId: string) => [...scope(scopeId), 'tasks'] as const
 const proposals = (scopeId: string) => [...scope(scopeId), 'proposals'] as const
+const experiments = (scopeId: string) => [...scope(scopeId), 'experiments'] as const
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -16,6 +17,9 @@ export const queryKeys = {
   task: (scopeId: string, taskId: string) => [...tasks(scopeId), taskId] as const,
   proposals,
   proposal: (scopeId: string, resultRef: string) => [...proposals(scopeId), resultRef] as const,
+  experiments,
+  experiment: (scopeId: string, experimentRef: string) =>
+    [...experiments(scopeId), 'detail', experimentRef] as const,
   conversations: (scopeId: string) => [...scope(scopeId), 'conversations'] as const,
   conversation: (scopeId: string, agent: string, id: string) =>
     [...scope(scopeId), 'conversation', agent, id] as const,
