@@ -27,6 +27,11 @@ android {
     kotlinOptions { jvmTarget = "17" }
     // 首次启动要把随包的 ONNX 模型捞出来，构建需要 BuildConfig。
     buildFeatures { buildConfig = true }
+    // 调试构建允许明文 HTTP，方便对着只开 80 端口的测试后端联调；正式构建仍强制 HTTPS。
+    buildTypes {
+        debug { manifestPlaceholders["cleartextTraffic"] = "true" }
+        release { manifestPlaceholders["cleartextTraffic"] = "false" }
+    }
 }
 
 dependencies {
