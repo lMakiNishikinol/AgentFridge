@@ -1,5 +1,10 @@
-"""对话回合：W08 逐轮持久受理、R02 调用登记、补答消费与结果回写。"""
+"""对话回合：W08 逐轮持久受理、R02 调用登记、补答消费与结果回写。
 
+发送路径是异步受理：受理事务落幂等回执后立即返回 ``queued`` 回执，R02 调用与回写在
+后台协程里执行，真实阶段由 ``GET /api/v1/tasks/{task_id}`` 给出。
+"""
+
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -36,6 +41,7 @@ from app.sessions.models import Household
 # 一次 R02 调用的租期：过期后旧代次回执仅供对账。
 CALL_LEASE = timedelta(minutes=5)
 _TASK_STATES = {"succeeded": "succeeded", "needs_input": "waiting_user", "failed": "failed"}
+logger = logging.getLogger("agentfridge.chat")
 
 
 def summary(row):
@@ -259,6 +265,26 @@ def _round_conflict(message: str, reason: str) -> AppError:
     return AppError(409, "EXECUTION_CONFLICT", message, details={"reason": reason})
 
 
+def acceptance_receipt(accepted: AcceptedRound) -> MessageSendData:
+    """受理回执：只有回合/任务标识与排队态，回复内容交给任务读取端点。"""
+    return MessageSendData(
+        request_id=accepted.request_id,
+        state="queued",
+        reply=None,
+        missing_fields=[],
+        proposal=None,
+        task_id=accepted.task_id,
+        thread_id=accepted.thread_id,
+        input_version=accepted.input_version,
+        messages=[],
+    )
+
+
+def writeback_identity(identity: str) -> str:
+    """回写事务的幂等身份：回合身份已被受理回执占用，结果另起一条回执去重。"""
+    return payload_digest({"round": identity, "phase": "apply"})
+
+
 def _ensure_conversation(session_factory, principal, agent, route_id, text):
     """首轮消息前建会话；同一 (家庭, agent, 路由) 幂等，已有会话不覆盖标题。"""
     with session_factory.begin() as db:
@@ -326,10 +352,10 @@ def _accept_round(
     digest: str,
     identity: str,
 ):
-    """受理事务：保存会话关联、新任务（或重新排队）、调用登记与回合记录。
+    """受理事务：保存会话关联、新任务（或重新排队）、调用登记、回合记录与幂等回执。
 
     在发起云端调用之前提交，因此进程中断后可按同一回合与 invocation 恢复；同一
-    Idempotency-Key 的重复提交沿用同一回合，只推进租约代次。
+    Idempotency-Key 的重复提交命中此处写入的回执，拿到同一回合与任务且不重复执行。
     """
     now = utcnow()
     window = timedelta(seconds=timeout)
@@ -349,9 +375,10 @@ def _accept_round(
         if previous is not None:
             if previous.request_digest != digest:
                 raise AppError(409, "IDEMPOTENCY_CONFLICT", "相同幂等键对应了不同内容")
-            if previous.state in ("waiting_user", "applied"):
-                # 并发晚到者：先到者已提交，同一回执事务里一定已有回执。
-                return db.get_one(Operation, identity).response
+            receipt = db.get(Operation, identity)
+            if receipt is not None:
+                # 并发晚到者：先到者已在同一事务里写入回执，原样返回同一回合与任务。
+                return receipt.response
             # 结果未知的重试：同一回合、同一 invocation/checkpoint，只推进租约代次。
             invocation = db.get(JobInvocation, previous.invocation_id, with_for_update=True)
             invocation.lease_generation += 1
@@ -451,7 +478,7 @@ def _accept_round(
             )
         )
         db.flush()
-        return AcceptedRound(
+        accepted = AcceptedRound(
             request_id=round_id,
             task_id=task_id,
             thread_id=thread_id,
@@ -466,18 +493,119 @@ def _accept_round(
             identity=identity,
             digest=digest,
         )
+        # 受理即落幂等回执：同键重放返回同一回合与任务，不再触发云端调用。
+        db.add(
+            Operation(
+                id=identity,
+                household_id=home.id,
+                payload_hash=digest,
+                response=acceptance_receipt(accepted).model_dump(mode="json"),
+            )
+        )
+        db.flush()
+        return accepted
 
 
-def _mark_outcome_unknown(session_factory, invocation_id: str, error: AppError):
-    """云端调用失败：保留已登记调用与回合，标记结果未知，不写任何消息。"""
+def _resume_round(
+    session_factory, principal, identity: str, digest: str, timeout: float
+) -> AcceptedRound | None:
+    """同键重放：只有未完成的回合才重新派发，且沿用原 invocation 与 checkpoint。
+
+    已排队且租约仍在的回合说明后台正在执行，重放只读回执、不重复派发；已应用、等待
+    补答或被替换的回合同样只读回执。``outcome_unknown`` 或租约过期的回合才推进租约
+    代次，使旧代次回执自动失效。
+    """
+    now = utcnow()
+    window = timedelta(seconds=timeout)
+    execution_not_after = now + window
+    reply_deadline_at = now + window * 2
+    with session_factory.begin() as db:
+        db.connection(execution_options={"isolation_level": "READ COMMITTED"})
+        home = db.scalar(
+            select(Household).where(Household.id == principal.household_id).with_for_update()
+        )
+        if home is None:
+            raise AppError(404, "NOT_FOUND", "资源不存在")
+        previous = db.scalar(
+            select(ChatRound).where(ChatRound.operation_identity == identity).with_for_update()
+        )
+        if previous is None or previous.request_digest != digest or previous.state != "queued":
+            return None
+        invocation = db.get(JobInvocation, previous.invocation_id, with_for_update=True)
+        if invocation is None or invocation.state == "applied":
+            return None
+        if invocation.state == "claimed" and invocation.lease_until > now:
+            return None
+        invocation.lease_generation += 1
+        invocation.lease_until = now + CALL_LEASE
+        invocation.execution_not_after = execution_not_after
+        invocation.reply_deadline_at = reply_deadline_at
+        invocation.state = "claimed"
+        previous.reply_deadline_at = reply_deadline_at
+        task = db.get(Job, previous.task_id, with_for_update=True)
+        task.state = "queued"
+        task.error = None
+        task.attempt += 1
+        return AcceptedRound(
+            request_id=previous.request_id,
+            task_id=previous.task_id,
+            thread_id=previous.thread_id,
+            input_version=previous.input_version,
+            invocation_id=invocation.id,
+            checkpoint_id=invocation.checkpoint_id,
+            lease_generation=invocation.lease_generation,
+            reply_to_request_id=previous.reply_to_request_id,
+            execution_not_after=execution_not_after,
+            reply_deadline_at=reply_deadline_at,
+            text=previous.request_text,
+            identity=identity,
+            digest=digest,
+        )
+
+
+def _bind_context(session_factory, request_id: str, context_id: str) -> str:
+    """把本轮 context 绑定到回合；已有绑定则沿用，恢复时不改写。"""
+    with session_factory.begin() as db:
+        current = db.get(ChatRound, request_id, with_for_update=True)
+        if current.context_id is None:
+            current.context_id = context_id
+        return current.context_id
+
+
+def _mark_running(session_factory, invocation_id: str, lease_generation: int) -> bool:
+    """把当前代次的回合推进到运行态；已非当前调用时返回 False，调用方不再执行。"""
+    with session_factory.begin() as db:
+        invocation = db.get(JobInvocation, invocation_id, with_for_update=True)
+        if (
+            invocation is None
+            or invocation.state != "claimed"
+            or invocation.lease_generation != lease_generation
+        ):
+            return False
+        task = db.get(Job, invocation.task_id, with_for_update=True)
+        task.state = "running"
+        return True
+
+
+def _mark_outcome_unknown(
+    session_factory, invocation_id: str, error: AppError, lease_generation: int | None = None
+):
+    """云端调用失败：保留已登记调用与回合，标记结果未知，不写任何消息。
+
+    给了 ``lease_generation`` 时只处理仍属于该代次的调用：被新代次接管的回合由新代次
+    写回，旧执行不得覆盖它的状态。
+    """
     with session_factory.begin() as db:
         invocation = db.get(JobInvocation, invocation_id, with_for_update=True)
         if invocation is None or invocation.state != "claimed":
             return
+        if lease_generation is not None and invocation.lease_generation != lease_generation:
+            return
         invocation.state = "outcome_unknown"
         task = db.get(Job, invocation.task_id, with_for_update=True)
         task.state = "retryable"
-        task.error = {"code": error.code, "message": error.message}
+        # 与同步版同样的错误映射，页面从任务读取端点拿到同一组 code/message/details。
+        task.error = {"code": error.code, "message": error.message, "details": error.details}
         task.lease_until = None
 
 
@@ -571,11 +699,15 @@ async def send_message(
     runtime: CloudRuntimePort,
     timeout: float,
     notifier=None,
+    schedule=None,
 ) -> MessageSendData:
-    """用户发一条消息：受理回合 → 云端 R02 → 单事务回写并返回本轮回执。
+    """用户发一条消息：受理回合、落幂等回执后立即返回 ``queued`` 回执。
 
-    重复提交同一 Idempotency-Key 在发起云端调用前就命中回执，不会重复落库；补答只
-    消费当前等待回合并沿用原 task/thread，本回合使用新的 request_id。
+    R02 调用与回写交给 ``schedule`` 调度的后台协程（:func:`run_round`），真实阶段由
+    ``GET /api/v1/tasks/{task_id}`` 给出。重复提交同一 Idempotency-Key 命中受理回执，
+    不会重复调用云端或重复落库；只有"结果未知"（任务 ``retryable``）的回合按既有语义
+    沿用原 invocation/checkpoint 重新派发。补答只消费当前等待回合并沿用原 task/thread，
+    本回合使用新的 request_id。
     """
     action = f"chat.message:{agent}:{route_id}"
     payload = body.model_dump(mode="json")
@@ -585,88 +717,147 @@ async def send_message(
         previous_response, session_factory, principal, key, action, payload
     )
     if replayed is not None:
-        return MessageSendData.model_validate(replayed)
+        accepted = await to_thread.run_sync(
+            _resume_round, session_factory, principal, identity, digest, timeout
+        )
+        if accepted is None:
+            # 回合已结束或在执行中：原样返回受理回执，不重复派发。
+            return MessageSendData.model_validate(replayed)
+    else:
+        await to_thread.run_sync(
+            _ensure_conversation, session_factory, principal, agent, route_id, body.text
+        )
+        ctx = await to_thread.run_sync(
+            _load_round,
+            session_factory,
+            principal.household_id,
+            agent,
+            route_id,
+            body.reply_to_request_id,
+        )
+        accepted = await to_thread.run_sync(
+            _accept_round,
+            session_factory,
+            principal,
+            ctx,
+            new_id("req"),
+            ctx.waiting.task_id if ctx.waiting is not None else new_id("task"),
+            new_id("inv"),
+            new_id("ckpt"),
+            body.text,
+            timeout,
+            digest,
+            identity,
+        )
+        if isinstance(accepted, dict):
+            # 并发晚到者：先到者已受理，回执即结果，不重复派发。
+            return MessageSendData.model_validate(accepted)
 
-    ctx = await to_thread.run_sync(
-        _ensure_conversation, session_factory, principal, agent, route_id, body.text
-    )
-    ctx = await to_thread.run_sync(
-        _load_round,
-        session_factory,
-        principal.household_id,
-        agent,
-        route_id,
-        body.reply_to_request_id,
-    )
-    round_id = new_id("req")
-    invocation_id = new_id("inv")
-    checkpoint_id = new_id("ckpt")
-    accepted = await to_thread.run_sync(
-        _accept_round,
-        session_factory,
-        principal,
-        ctx,
-        round_id,
-        ctx.waiting.task_id if ctx.waiting is not None else new_id("task"),
-        invocation_id,
-        checkpoint_id,
-        body.text,
-        timeout,
-        digest,
-        identity,
-    )
-    if isinstance(accepted, dict):
-        return MessageSendData.model_validate(accepted)
     if notifier is not None:
         notifier.notify()
+    if schedule is not None:
+        schedule(
+            run_round,
+            session_factory,
+            principal.household_id,
+            runtime,
+            accepted,
+            route_id,
+            notifier,
+        )
+    return acceptance_receipt(accepted)
 
-    planner = build_planner_request(
-        request_id=accepted.request_id,
-        task_id=accepted.task_id,
-        invocation_id=accepted.invocation_id,
-        checkpoint_id=accepted.checkpoint_id,
-        route_id=route_id,
-        thread_id=accepted.thread_id,
-        text=accepted.text,
-        reply_to_request_id=accepted.reply_to_request_id,
-        execution_not_after=accepted.execution_not_after,
-        reply_deadline_at=accepted.reply_deadline_at,
+
+def _apply_result(
+    session_factory, household_id: str, accepted: AcceptedRound, response: EntryResponse
+):
+    """回写事务：受理回执已占用回合身份，结果按独立回写身份幂等，重复执行只读原结果。"""
+    return apply_with_receipt(
+        session_factory,
+        household_id,
+        writeback_identity(accepted.identity),
+        accepted.digest,
+        lambda db, home: _apply_round(
+            db, home, accepted.invocation_id, accepted.lease_generation, response
+        ),
     )
 
-    def bind_context():
-        with session_factory.begin() as db:
-            current = db.get(ChatRound, accepted.request_id, with_for_update=True)
-            if current.context_id is None:
-                current.context_id = planner.context_id
-            return current.context_id
 
-    planner = planner.model_copy(update={"context_id": await to_thread.run_sync(bind_context)})
+def _notify(notifier):
+    """后台协程里唤醒状态流：没有已连接流是常态，唤醒失败只记录不抛出。"""
+    if notifier is None:
+        return
     try:
-        response = await runtime.plan(
-            planner,
-            household_id=principal.household_id,
-            input_version=accepted.input_version,
+        notifier.notify()
+    except RuntimeError:
+        logger.warning("sse_notify_failed", extra={"source": "chat.round"})
+
+
+async def run_round(
+    session_factory,
+    household_id: str,
+    runtime: CloudRuntimePort,
+    accepted: AcceptedRound,
+    route_id: str,
+    notifier=None,
+):
+    """后台执行一条已受理回合：运行态 → context 绑定 → R02 → 单事务回写。
+
+    只使用 app 级依赖与受理时构造好的数据，不持有请求对象 ``Request``；任何异常（包括
+    非 AppError）都落到 Job，绝不抛回响应之后的处理链。
+    """
+    try:
+        current = await to_thread.run_sync(
+            _mark_running, session_factory, accepted.invocation_id, accepted.lease_generation
         )
+        if not current:
+            # 该调用已不是当前代次（被替换或已应用）：后台重复执行只做检测，不写任何东西。
+            return
+        planner = build_planner_request(
+            request_id=accepted.request_id,
+            task_id=accepted.task_id,
+            invocation_id=accepted.invocation_id,
+            checkpoint_id=accepted.checkpoint_id,
+            route_id=route_id,
+            thread_id=accepted.thread_id,
+            text=accepted.text,
+            reply_to_request_id=accepted.reply_to_request_id,
+            execution_not_after=accepted.execution_not_after,
+            reply_deadline_at=accepted.reply_deadline_at,
+        )
+        planner = planner.model_copy(
+            update={
+                "context_id": await to_thread.run_sync(
+                    _bind_context, session_factory, accepted.request_id, planner.context_id
+                )
+            }
+        )
+        response = await runtime.plan(
+            planner, household_id=household_id, input_version=accepted.input_version
+        )
+        await to_thread.run_sync(_apply_result, session_factory, household_id, accepted, response)
     except AppError as error:
         await to_thread.run_sync(
-            _mark_outcome_unknown, session_factory, accepted.invocation_id, error
+            _mark_outcome_unknown,
+            session_factory,
+            accepted.invocation_id,
+            error,
+            accepted.lease_generation,
         )
-        raise
-
-    def handler(db, home):
-        return _apply_round(db, home, accepted.invocation_id, accepted.lease_generation, response)
-
-    result = await to_thread.run_sync(
-        apply_with_receipt,
-        session_factory,
-        principal.household_id,
-        accepted.identity,
-        accepted.digest,
-        handler,
-    )
-    if notifier is not None:
-        notifier.notify()
-    return MessageSendData.model_validate(result)
+    except Exception:  # noqa: BLE001 - 未预期异常同样要落到 Job，不能丢在后台
+        logger.exception(
+            "chat_round_failed",
+            extra={"request_id": accepted.request_id, "task_id": accepted.task_id},
+        )
+        await to_thread.run_sync(
+            _mark_outcome_unknown,
+            session_factory,
+            accepted.invocation_id,
+            AppError(500, "INTERNAL_ERROR", "服务暂时无法处理请求"),
+            accepted.lease_generation,
+        )
+    finally:
+        _notify(notifier)
 
 
 def apply_runtime_result(session_factory, lease_generation: int, input_version: int, response):
@@ -702,7 +893,8 @@ def apply_runtime_result(session_factory, lease_generation: int, input_version: 
                 },
             )
         household_id = round_.household_id
-        identity = round_.operation_identity
+        # 回合身份已被受理回执占用，回传结果按独立回写身份去重。
+        identity = writeback_identity(round_.operation_identity)
         request_digest = round_.request_digest
 
     def handler(db, home):

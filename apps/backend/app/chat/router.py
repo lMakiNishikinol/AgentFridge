@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Query, Request
 
 from app.chat import service
 from app.chat.schemas import (
@@ -72,7 +72,11 @@ def pin(
     )
 
 
-@router.post("/conversations/{agent}/{route_id}/messages", response_model=Envelope[MessageSendData])
+@router.post(
+    "/conversations/{agent}/{route_id}/messages",
+    response_model=Envelope[MessageSendData],
+    status_code=202,
+)
 async def send_message(
     request: Request,
     principal: WritePrincipal,
@@ -81,7 +85,13 @@ async def send_message(
     route_id: RouteId,
     body: MessageInput,
     runtime: CloudRuntime,
+    background: BackgroundTasks,
 ):
+    """W08 异步受理：立即回 202 排队回执，云端调用在后台执行。
+
+    后台任务由 ``BackgroundTasks`` 调度（测试环境会在响应后跑完，结果可直接读回），
+    真实阶段与终态由 ``GET /api/v1/tasks/{task_id}`` 给出。
+    """
     return success(
         request.state.request_id,
         await service.send_message(
@@ -95,6 +105,7 @@ async def send_message(
             request.app.state.settings.agentarts_timeout,
             # W13：回合提交/回写后唤醒状态流，页面重新读取 W09。
             request.app.state.updates_notifier,
+            schedule=background.add_task,
         ),
     )
 

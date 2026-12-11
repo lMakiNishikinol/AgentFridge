@@ -5261,7 +5261,7 @@
       },
       "MessageSendData": {
         "additionalProperties": false,
-        "description": "一轮提交的结果：本轮回合标识、云端终态、落库的两条摘要与提案载体。\n\n``request_id`` 是本轮的回合标识，补答时用新值，重复提交同一幂等键返回同一条。\n``state``/``missing_fields`` 只存在于本轮幂等回执里，``chat_messages`` 表没有\n对应列；``proposal`` 原样透传云端结果对象。",
+        "description": "一轮提交的受理回执：本轮回合标识、任务标识与云端终态。\n\n受理是异步的：发送端点立即回 ``state=\"queued\"``，``reply``/``proposal`` 为空、\n``messages`` 尚未落库；真实阶段与结果由 ``GET /api/v1/tasks/{task_id}`` 给出，\n助手消息随后可在会话读取端点读到。``request_id`` 是本轮的回合标识，补答时用新值，\n重复提交同一幂等键返回同一条。``state``/``missing_fields`` 只存在于本轮幂等回执\n里，``chat_messages`` 表没有对应列；``proposal`` 原样透传云端结果对象。",
         "properties": {
           "input_version": {
             "title": "Input Version",
@@ -5310,6 +5310,7 @@
           },
           "state": {
             "enum": [
+              "queued",
               "succeeded",
               "needs_input",
               "failed"
@@ -7824,6 +7825,7 @@
     },
     "/api/v1/chat/conversations/{agent}/{route_id}/messages": {
       "post": {
+        "description": "W08 异步受理：立即回 202 排队回执，云端调用在后台执行。\n\n后台任务由 ``BackgroundTasks`` 调度（测试环境会在响应后跑完，结果可直接读回），\n真实阶段与终态由 ``GET /api/v1/tasks/{task_id}`` 给出。",
         "operationId": "send_message_api_v1_chat_conversations__agent___route_id__messages_post",
         "parameters": [
           {
@@ -7909,7 +7911,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
