@@ -45,6 +45,12 @@ def contract_document():
                 ("GET", "/api/v1/proposals/{result_ref}"),
                 ("POST", "/api/v1/proposals/{result_ref}/confirm"),
                 ("POST", "/api/v1/proposals/{result_ref}/reject"),
+                ("GET", "/api/v1/experiments"),
+                ("POST", "/api/v1/experiments"),
+                ("GET", "/api/v1/experiments/{experiment_ref}"),
+                ("POST", "/api/v1/experiments/{experiment_ref}/trials"),
+                ("POST", "/api/v1/experiments/{experiment_ref}/ratings"),
+                ("POST", "/api/v1/experiments/{experiment_ref}/promote"),
             ]
         ],
         "web_openapi_snapshot": "apps/backend/docs/openapi_v0.1.json",

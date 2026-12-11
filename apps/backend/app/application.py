@@ -17,6 +17,7 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.protocol import Envelope, success
 from app.db.session import create_database
 from app.devices.router import router as devices_router
+from app.experiments.router import router as experiments_router
 from app.integration.agentarts_runtime import build_cloud_runtime
 from app.integration.edge_events import PostgresEdgeEventReceiver
 from app.inventory.router import router as inventory_router
@@ -131,6 +132,8 @@ def create_app(settings: Settings | None = None, *, configure_logs=True) -> Fast
     app.include_router(chat_router)
     app.include_router(model_settings_router)
     app.include_router(proposals_router)
+    # 探索配方实验区：候选版本、试做、评分与转菜谱历史。
+    app.include_router(experiments_router)
     # 本地 connector 下行通道：服务令牌鉴权，不属于 Web 会话语义。
     app.include_router(bridge_router)
     # ⑤ 夜间证据批：同样走服务令牌，供 A 的调度读取真实证据正文。
