@@ -21,7 +21,9 @@
 
 import importlib
 import logging
+import re
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -202,17 +204,132 @@ def _nutrition_rag(settings: Settings, catalog):
     )
 
 
-def _meal_graph(settings: Settings):
+def _meal_graph(settings: Settings, evidence: dict | None = None):
     """④ 饮食建议：`AGENTFRIDGE_MEAL_SERVICES` 指向零参可调用的 MealServices 工厂。
 
     本地实现即 `fridge_agents.orchestration.meal_local:build_meal_services`。
+    传入 `evidence` 时把本轮真实检索结果留档，供独立复核按同一份候选重放证据。
     """
     if settings.meal_services is None:
         return None
     services = instantiate(settings.meal_services)
     if not isinstance(services, MealServices):
         raise SettingsError("AGENTFRIDGE_MEAL_SERVICES 必须返回 MealServices")
+    if evidence is not None:
+        original = services.search
+
+        def record(value, query):
+            found = original(value, query)
+            if found.data is not None:
+                evidence[value.request.request_id] = (value, found.data)
+            return found
+
+        services = replace(services, search=record)
     return build_meal_graph(services).compile()
+
+
+def _structured_model():
+    """结构化输出模型：③ 提取、主管分类与独立语义复核都走同一个严格 JSON 连接。"""
+    from fridge_agents.orchestration.health import JsonChatModel, build_chat
+
+    try:
+        return JsonChatModel(build_chat(json_mode=True))
+    except AgentFailure as exc:
+        raise SettingsError(f"结构化模型构造失败：{exc.detail.code}") from exc
+
+
+def _supervisor(settings: Settings):
+    """主管判断：模型分类取代关键词路由，是进入主图的唯一分派点。"""
+    from fridge_agents.planning.intent import PlanningIntentRouter
+
+    return PlanningIntentRouter(_structured_model())
+
+
+_CLAUSE = re.compile(r"[。；;！!？?\n，,]+")
+_MEAL_HINTS = (
+    "吃什么", "吃啥", "想吃", "菜谱", "做饭", "做一道", "点菜",
+    "晚餐", "午餐", "早餐", "晚饭", "午饭", "早饭",
+)
+_HEALTH_HINTS = (
+    "记住", "以后", "长期", "画像", "忌口", "过敏", "不吃", "偏好", "别吃", "不要吃", "不能吃",
+)
+
+
+def _split_query(route: str, text: str) -> str:
+    """复合请求按子句分发给 ③/④：路由仍由主管决定，这里只切分原话。"""
+    hints = _MEAL_HINTS if route == "meal" else _HEALTH_HINTS
+    parts = [part.strip() for part in _CLAUSE.split(text) if part.strip()]
+    selected = [part for part in parts if any(hint in part for hint in hints)]
+    return "，".join(selected) or text
+
+
+def _review_context_reader(settings: Settings):
+    """复核读 T01：与主图同一条 MCP 通道，失败即拒绝复核。"""
+    reader = make_read_context(settings)
+
+    def read(value):
+        result = reader(
+            MealInput(
+                request=value.request,
+                scope=value.scope,
+                retrieval=RetrievalPlan(mode="dependent"),
+                conditions={},
+                user_turns=[value.request.query],
+            )
+        )
+        if result.data is None:
+            raise ValueError("REVIEW_CONTEXT_UNAVAILABLE")
+        # relay 按 grant 改写回执 context_id；本轮真实上下文由运行时持有。
+        if result.data.context_id != value.request.context_id:
+            return result.data.model_copy(update={"context_id": value.request.context_id})
+        return result.data
+
+    return read
+
+
+def _proposal_graph(settings: Settings, evidence: dict):
+    """草稿保存与独立复核：T02 保存 → T04 判定 → T05 复核记录，全部经 MCP。
+
+    只有业务工具 grant 与复核 grant 同时在位才装配；否则 `MainServices.proposal_graph`
+    保持 None，草稿不会伪装成已保存。
+    """
+    missing = [
+        name
+        for name, value in (
+            ("AGENTFRIDGE_MCP_ENDPOINT", settings.mcp),
+            ("AGENTFRIDGE_REVIEW_MCP_TOKEN", settings.review_mcp),
+        )
+        if value is None
+    ]
+    if missing:
+        log.warning(
+            "提案保存/独立复核未装配：缺少 %s；降级：proposal_graph=None，"
+            "草稿不落库、不做 T04/T05，回执保持 draft/blocked",
+            "、".join(missing),
+        )
+        return None
+    from fridge_agents.deploy.proposals import build_proposal_graph, build_review_services
+    from fridge_agents.deploy.review_adapter import ProposalReviewer
+    from fridge_agents.planning.reviewer import IndependentReviewer
+
+    def meal_evidence(value):
+        found = evidence.get(value.request.request_id)
+        if found is None:
+            raise ValueError("REVIEW_MEAL_EVIDENCE_MISSING")
+        return found
+
+    health = IndependentReviewer(
+        _structured_model(),
+        read_context=_review_context_reader(settings),
+    )
+    reviewer = ProposalReviewer(
+        semantic=_structured_model(),
+        read_context=_review_context_reader(settings),
+        meal_evidence=meal_evidence,
+        health_reviewer=health,
+    )
+    services = build_review_services(settings, reviewer=reviewer)
+    return build_proposal_graph(settings, services)
 
 
 def _meal_retrieval(settings: Settings):
@@ -262,17 +379,10 @@ def _query_handler(settings: Settings) -> Callable[[MainInput], PlanningResult] 
         raise SettingsError(f"普通查询处理器构造失败：{exc.detail.code}") from exc
 
 
-def _review_adapter(settings: Settings):
-    if settings.review_adapter is None:
-        return None
-    reviewer = instantiate(settings.review_adapter)
-    if not callable(reviewer):
-        raise SettingsError("AGENTFRIDGE_REVIEW_ADAPTER 必须返回可调用对象")
-    return reviewer
 
-
-def _main_services(settings: Settings) -> MainServices:
-    """主图装配：默认接本轮实现；`AGENTFRIDGE_PLANNING_SERVICES` 可整体替换。"""
+def _main_services(settings: Settings, evidence: dict | None = None) -> MainServices:
+    """主图装配：主管判断、③④、查询与提案复核都接同一条真实链路。"""
+    evidence = {} if evidence is None else evidence
     if settings.planning_services is not None:
         if settings.meal_services is not None:
             raise SettingsError("PLANNING_SERVICES 与旧 MEAL_SERVICES 不能同时配置")
@@ -283,10 +393,13 @@ def _main_services(settings: Settings) -> MainServices:
             )
         return services
     return MainServices(
-        meal_graph=_meal_graph(settings),
+        router=_supervisor(settings),
+        meal_graph=_meal_graph(settings, evidence),
         retrieval=_meal_retrieval(settings),
         query_handler=_query_handler(settings),
         read_context=_read_context_service(settings),
+        proposal_graph=_proposal_graph(settings, evidence),
+        split_query=_split_query,
     )
 
 
@@ -325,7 +438,7 @@ def _night_evidence_provider(settings: Settings):
 
         return not_configured
     # 注入的是零参工厂，返回 `(request) -> NightEvidenceBatch` 的可调用对象；
-    # 与 meal_services / review_adapter 的注入口径一致。
+    # 与 meal_services / night_adapter 的注入口径一致。
     return instantiate(settings.night_evidence_provider)
 
 
@@ -347,45 +460,35 @@ def _night_model_handler(settings: Settings):
 
 
 def _night_writeback(settings: Settings) -> tuple:
-    """⑤ T07 写回：只在提案绑定与 MCP 端点齐备时装配，否则保持 None 并告警。"""
+    """⑤ T07 写回：night 与 reviewer 两套 grant 齐备时装配，否则保持 None 并告警。"""
     if not settings.night_enabled:
         return None, None
-    if not settings.night_commit_ready:
+    missing = [
+        name
+        for name, value in (
+            ("AGENTFRIDGE_NIGHT_MCP_TOKEN", settings.night_mcp),
+            ("AGENTFRIDGE_REVIEW_MCP_TOKEN", settings.review_mcp),
+        )
+        if value is None
+    ]
+    if missing:
         log.warning(
-            "AGENTFRIDGE_NIGHT_ENABLED=1 但 AGENTFRIDGE_NIGHT_COMMIT_TARGET 未齐备："
-            "commit_night/reconcile_night 保持 None（夜间只提取，不写回）"
+            "AGENTFRIDGE_NIGHT_ENABLED=1 但夜间写回未装配：缺少 %s；"
+            "降级：commit_night/reconcile_night 保持 None（夜间只提取，不写回画像）",
+            "、".join(missing),
         )
         return None, None
 
-    from fridge_agents.orchestration.night_writeback import (
-        NightCommitTarget,
-        build_commit_night,
-        build_reconcile_night,
-    )
+    from fridge_agents.deploy.night_commit import build_night_commit
 
-    target = NightCommitTarget(
-        result_ref=settings.night_commit_result_ref,
-        expected_proposal_version=settings.night_commit_expected_proposal_version,
-        payload_hash=settings.night_commit_payload_hash,
-    )
-
-    def executor_for(request) -> ToolExecutor:
-        """每批新建执行器：请求号与上下文属于单批，不能跨批复用。"""
-        return ToolExecutor(
-            settings.tool_state_dir,
-            request.request_id,
-            request.context_id,
-            transport=StreamableMCPClient(
-                settings.night_commit_mcp_endpoint,
-                SecretStr(settings.night_commit_mcp_token),
-                protocol_version=settings.night_commit_mcp_protocol_version,
-                timeout=settings.night_commit_mcp_timeout,
-            ),
-            request_id_from_grant=True,
+    try:
+        commit, reconcile = build_night_commit(
+            settings,
+            _night_evidence_provider(settings),
+            _structured_model(),
         )
-
-    commit = build_commit_night(executor_for, target)
-    reconcile = build_reconcile_night(executor_for, target)
+    except AgentFailure as exc:
+        raise SettingsError(f"⑤夜间写回构造失败：{exc.detail.code}") from exc
     return commit, reconcile
 
 
@@ -461,11 +564,12 @@ def build(settings: Settings | None = None) -> tuple[AgentRuntime, Callable]:
         # 走 MCP 中转时 T01 的 context_id 由 grant 绑定，不做等值比对。
         context_from_grant=settings.mcp is not None,
     )
+    # 本轮真实检索证据：规划时留档，独立复核按同一份候选比对。
+    evidence: dict = {}
     runtime = AgentRuntime(
         tools,
-        _main_services(settings),
+        _main_services(settings, evidence),
         checkpointer=FileCheckpointSaver(Path(settings.checkpoint_dir)),
-        reviewer=_review_adapter(settings),
         commit_night=commit_night,
         reconcile_night=reconcile_night,
         night_compute=night_compute,

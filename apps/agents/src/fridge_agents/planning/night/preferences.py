@@ -263,6 +263,7 @@ def _aggregate_preferences(
             candidate = (signal.key, normalized)
             display_values.setdefault(candidate, signal.value)
             stances[(item.evidence_id, *candidate)].add(signal.stance)
+    grounded = 0
     for extracted in model_preferences:
         item = active_by_id.get(extracted.evidence_id)
         if (
@@ -270,13 +271,17 @@ def _aggregate_preferences(
             or item.feedback_text is None
             or extracted.value not in item.feedback_text
         ):
-            raise AgentFailure(
-                "NIGHT_MODEL_EVIDENCE_INVALID", "模型结果引用了无效或无文本的证据"
-            )
+            # 单条无依据的模型引用直接丢弃；整批都没有依据才判模型失败。
+            continue
+        grounded += 1
         normalized = _normalized_value(extracted.value)
         candidate = (extracted.key, normalized)
         display_values.setdefault(candidate, extracted.value)
         stances[(extracted.evidence_id, *candidate)].add(extracted.stance)
+    if model_preferences and not grounded:
+        raise AgentFailure(
+            "NIGHT_MODEL_EVIDENCE_INVALID", "模型结果引用了无效或无文本的证据"
+        )
 
     invalidated = {
         (item.key, _normalized_value(item.value))

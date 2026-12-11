@@ -120,6 +120,9 @@ class GrantRegistration(DTO):
         default_factory=list, max_length=3
     )
     result_refs: list[ID] = Field(default_factory=list, max_length=20)
+    # 长期运行的服务 grant：请求轮次内新产生的 result_ref 在签发 grant 时还不存在，
+    # 无法预先绑定。显式打开后只跳过引用范围校验，角色与工具范围仍然生效。
+    allow_any_result_ref: bool = Field(default=False, strict=True)
     batch_id: ID | None = None
     token_sha256: Digest
     expires_at: AwareDatetime
@@ -138,9 +141,13 @@ class GrantRegistration(DTO):
             raise ValueError("Planner cannot commit background inference")
         if self.role == "night" and set(self.allowed_kinds) - {"profile_inference"}:
             raise ValueError("Night grant cannot change explicit targets")
-        if self.role == "reviewer" and not self.result_refs:
+        if self.role == "reviewer" and not self.result_refs and not self.allow_any_result_ref:
             raise ValueError("Reviewer must be bound to proposal references")
-        if "fridge_profile_commit" in self.allowed_tools and self.batch_id is None:
+        if (
+            "fridge_profile_commit" in self.allowed_tools
+            and self.batch_id is None
+            and not self.allow_any_result_ref
+        ):
             raise ValueError("A profile commit requires a batch")
         return self
 

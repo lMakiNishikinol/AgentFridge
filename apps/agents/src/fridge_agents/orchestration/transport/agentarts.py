@@ -11,6 +11,7 @@ from fridge_bridge.contracts import DTO
 from fridge_bridge.night_learning import NightComputeRequest
 from pydantic import Field, JsonValue
 
+from fridge_agents import observability
 from fridge_agents.orchestration.runtime import AgentRuntime
 
 # 平台只回 "ERROR: None"，异常正文在平台侧看不到；落盘后可用 runtime exec-command 读回。
@@ -18,7 +19,8 @@ ERROR_LOG = os.environ.get("AGENTFRIDGE_ERROR_LOG", "/tmp/invoke-errors.log")
 
 
 class Invocation(DTO):
-    entry: Literal["R01", "R02", "review", "night", "resume"]
+    # 独立复核不设平台出口：复核在主图 process_proposals 内联执行（T04+T05）。
+    entry: Literal["R01", "R02", "night", "resume"]
     input: dict[str, JsonValue] = Field(default_factory=dict)
 
 
@@ -36,26 +38,30 @@ def create_agentarts_app(
         command = Invocation.model_validate(
             authorize(Invocation.model_validate(payload), context)
         )
-        if command.entry == "R01":
-            response = runtime.recognize(command.input)
-        elif command.entry == "R02":
-            response = runtime.plan(command.input)
-        elif command.entry == "review":
-            # 平台授权信封是 {scope, request}，运行时只接受扁平的请求 DTO。
-            response = runtime.review(command.input.get("request", command.input))
-        elif command.entry == "night":
-            request = command.input.get("request", command.input)
-            if (
-                isinstance(request, dict)
-                and request.get("contract_version") == "night-learning-1"
-            ):
-                response = runtime.compute_night(
-                    NightComputeRequest.model_validate(request).workset
-                )
+        request = command.input.get("request") if isinstance(command.input, dict) else None
+        request = request if isinstance(request, dict) else {}
+        with observability.entry_span(
+            command.entry,
+            request_id=request.get("request_id"),
+            task_id=request.get("task_id"),
+        ):
+            if command.entry == "R01":
+                response = runtime.recognize(command.input)
+            elif command.entry == "R02":
+                response = runtime.plan(command.input)
+            elif command.entry == "night":
+                request = command.input.get("request", command.input)
+                if (
+                    isinstance(request, dict)
+                    and request.get("contract_version") == "night-learning-1"
+                ):
+                    response = runtime.compute_night(
+                        NightComputeRequest.model_validate(request).workset
+                    )
+                else:
+                    response = runtime.night(request)
             else:
-                response = runtime.night(request)
-        else:
-            response = runtime.resume(command.input["original"], command.input["reply"])
+                response = runtime.resume(command.input["original"], command.input["reply"])
         return response.model_dump(mode="json")
 
     @app.entrypoint

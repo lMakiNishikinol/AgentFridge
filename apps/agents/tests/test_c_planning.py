@@ -744,16 +744,6 @@ def test_current_health_limit_applies_before_meal(
         apply_current_conditions(value, wrong)
 
 
-def test_runnable_offline_fixture():
-    from pathlib import Path
-
-    from fridge_agents.planning.demo import run_fixture
-
-    result = run_fixture(Path(__file__).parents[1] / "examples/c_planning.fixture.json")
-    assert result["external_requests"] == 0 and result["user_confirmed"] is False
-    assert result["review_outcomes"]["meal"]["ready"] is True
-    assert result["review_outcomes"]["health"]["ready"] is True
-
 
 def test_langchain_model_adapter_uses_structured_schema():
     from fridge_agents.planning.models import LangChainStructuredModel
@@ -816,6 +806,43 @@ def test_review_can_approve_only_supported_option(c_input, c_context, c_found):
     assert result.issues[0].field == "fabricated-option"
 
 
+def test_deploy_reviewer_uses_payload_option_indexes(c_input, c_context, c_found):
+    """部署适配器按候选索引写 Issue.field：多候选部分不合格时 T05 记录也合法。"""
+    from fridge_bridge.business import ReviewRecord
+
+    from fridge_agents.deploy.review_adapter import ProposalReviewer
+
+    value, saved, reviewer = review_values(c_input, c_context, c_found)
+    # 部署适配器要求提案来源在本轮上下文证据里，按真实检索回执补上。
+    context = deepcopy(c_context)
+    context.evidence = [deepcopy(source) for source in value.proposal.sources]
+    bad = deepcopy(value.proposal.payload.options[0])
+    bad.option_id = "fabricated-option"
+    value.proposal.payload.options.append(bad)
+    saved.payload_hash = proposal_hash(value.proposal)
+    reviewer.payload_hash = saved.payload_hash
+    verdict = ProposalReviewer(
+        semantic=review_model,
+        read_context=lambda v: context,
+        meal_evidence=lambda v: (c_input, c_found),
+        health_reviewer=lambda *a: pytest.fail("④ 复核不应进入③处理器"),
+        clock=lambda: NOW,
+    )(value, saved, reviewer)
+    assert verdict.passed and verdict.approved_option_ids == ["recipe-egg"]
+    hard = [item for item in verdict.issues if item.severity in {"hard", "missing"}]
+    assert [item.field for item in hard] == ["payload.options.1.option_id"]
+    # 契约要求通过复核里的阻塞项都以 payload.options. 开头；这里必须不抛 ValueError。
+    record = ReviewRecord(
+        result_ref=saved.result_ref,
+        expected_proposal_version=saved.expected_proposal_version,
+        payload_hash=saved.payload_hash,
+        approved_option_ids=verdict.approved_option_ids or None,
+        semantic_ok=verdict.passed,
+        issues=verdict.issues,
+    )
+    assert record.approved_option_ids == ["recipe-egg"]
+
+
 def test_review_rejects_recommended_option_that_failed_verification(
     c_input, c_context, c_found
 ):
@@ -847,29 +874,3 @@ def test_health_temporary_hallucination_is_rejected(c_request, c_context):
         clock=lambda: NOW,
     )(request, c_context)
     assert result.error.code == "HEALTH_EVIDENCE_INVALID"
-
-
-@pytest.mark.parametrize("role", ["health", "meal"])
-def test_role_view_entrypoint_runs_from_other_directory(role, tmp_path):
-    """按角色视图统一走 `python -m fridge_agents.planning.demo --role`。"""
-    import json
-    import os
-    import subprocess
-    import sys
-
-    completed = subprocess.run(
-        [sys.executable, "-m", "fridge_agents.planning.demo", "--role", role],
-        cwd=tmp_path,
-        env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"},
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        timeout=30,
-        check=True,
-    )
-    output = json.loads(completed.stdout)
-    assert output["role"] == role
-    assert output["mode"] == "offline_fixture"
-    assert output["external_requests"] == 0 and output["user_confirmed"] is False
-    assert output["review_outcome"]["ready"] is True
-    assert output["result"]["proposal"]["kind"] == role

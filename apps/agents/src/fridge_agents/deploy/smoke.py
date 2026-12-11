@@ -13,7 +13,6 @@ def summary(runtime, authorize) -> dict:
     return {
         "enabled_tools": sorted(runtime.tools.enabled),
         "main_graph": runtime.main is not None,
-        "review_enabled": runtime.reviewer is not None,
         "night_commit_enabled": runtime.commit_night is not None,
         "authorize_callable": callable(authorize),
     }

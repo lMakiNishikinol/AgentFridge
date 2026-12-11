@@ -3,6 +3,7 @@
 import importlib
 import os
 
+from fridge_agents import observability
 from fridge_agents.orchestration.transport.agentarts import create_agentarts_app
 
 # 平台从容器内回环地址探活；SDK 默认绑定容器 IP 会导致 warmup 超时。
@@ -11,6 +12,7 @@ DEFAULT_BIND_PORT = 8080
 
 
 def main():
+    observability.setup()
     factory = os.environ.get("AGENTFRIDGE_RUNTIME_FACTORY", "")
     module, separator, function = factory.partition(":")
     if not separator or not module or not function:

@@ -114,6 +114,8 @@ class MainServices:
     proposal_graph: Runnable | None = None
     # 新③④适配只返回 JSON 和决策；主图独占 interrupt / Command。
     planning: Callable[[MainInput, Route, dict], PlanningBranch] | None = None
+    # 复合请求按分支拆分原话：③ 只拿画像子句，④ 只拿用餐子句，避免混合语句被判证据不足。
+    split_query: Callable[[str, str], str] | None = None
 
 
 class MainState(TypedDict):
@@ -128,6 +130,7 @@ class MainState(TypedDict):
     last_reply: NotRequired[dict | None]
     round_receipts: NotRequired[dict[str, dict]]
     planning_state: NotRequired[dict]
+    route_requests: NotRequired[dict[str, PlannerRequest]]
 
 
 def _log_branch_failure(route: str, query: str, exc: Exception) -> None:
@@ -179,11 +182,14 @@ def build_main_graph(
             "response": None,
             "round_receipts": {},
             "planning_state": {},
+            "route_requests": {},
         }
 
     def run_branch(state: MainState):
         value = state["input"]
         route = state["pending_routes"][0]
+        # 异常路径也要用 effective 记录分支请求：先放安全默认，避免二次抛错。
+        effective = PlannerRequest.model_validate(value.request.model_dump())
         try:
             if route in {"health", "meal"} and services.planning is not None:
                 branch = services.planning(value, route, state.get("planning_state", {}))
@@ -194,16 +200,28 @@ def build_main_graph(
             effective = PlannerRequest.model_validate(
                 {
                     **value.request.model_dump(),
-                    "query": "\n".join(state["user_turns"]),
+                    "query": (
+                        services.split_query(route, "\n".join(state["user_turns"]))
+                        if services.split_query is not None and len(state["routes"]) > 1
+                        else "\n".join(state["user_turns"])
+                    ),
                 }
             )
             if route == "meal" and services.meal_graph is not None:
                 if services.retrieval is None:
                     raise ValueError("④编排需要检索依赖判定")
+                # 后端只传原话：把用户明确说出的当次条件（人数/餐次/忌口）先按保守规则
+                # 归一成结构化条件，显式条件优先；仍缺的才由规划节点补问。
+                from fridge_agents.orchestration.reply_conditions import parse_conditions
+
+                conditions = {
+                    **parse_conditions("\n".join(state["user_turns"])),
+                    **value.conditions,
+                }
                 meal_input = MealInput(
                     request=effective,
                     scope=value.scope,
-                    conditions=value.conditions,
+                    conditions=conditions,
                     user_turns=state["user_turns"],
                     retrieval=services.retrieval(value),
                 )
@@ -233,7 +251,10 @@ def build_main_graph(
             result = PlanningResult(
                 error=ErrorBody(code="BRANCH_FAILED", message="当前分支调用或结果校验失败")
             )
-        return {"result": result}
+        return {
+            "result": result,
+            "route_requests": {**state.get("route_requests", {}), route: effective},
+        }
 
     def collect(state: MainState):
         result, value = state["result"], state["input"]
@@ -283,12 +304,14 @@ def build_main_graph(
             "routes": routes,
             "results": {},
             "proposal_results": {},
+            "route_requests": {},
             "user_turns": [*state["user_turns"], reply.request.query],
             "response": None,
         }
 
     def process_proposals(state: MainState):
         processed = {}
+        route_requests = state.get("route_requests", {})
         if services.proposal_graph is not None:
             for route, result in state["results"].items():
                 if result.proposal is not None:
@@ -296,7 +319,10 @@ def build_main_graph(
                         response = services.proposal_graph.invoke(
                             {
                                 "input": {
-                                    "request": state["input"].request,
+                                    # 复合请求里 ③/④ 各自用的是拆分后的原话，复核必须绑定同一份。
+                                    "request": route_requests.get(
+                                        route, state["input"].request
+                                    ),
                                     "scope": state["input"].scope,
                                     "proposal": result.proposal,
                                 }
@@ -305,7 +331,19 @@ def build_main_graph(
                         outcome = ProposalOutcome.model_validate(response["outcome"])
                     except GraphBubbleUp:
                         raise
-                    except Exception:
+                    except Exception as exc:
+                        import os
+                        import traceback
+
+                        path = os.environ.get("AGENTFRIDGE_REVIEW_DEBUG_LOG")
+                        if path:
+                            try:
+                                with open(path, "a", encoding="utf-8") as log:
+                                    log.write(f"proposal_graph route={route}\n")
+                                    traceback.print_exc(file=log)
+                                    log.write("\n")
+                            except OSError:
+                                pass
                         outcome = ProposalOutcome(
                             error=ErrorBody(
                                 code="PROPOSAL_PROCESSING_FAILED",
@@ -333,8 +371,11 @@ def build_main_graph(
         if not failures and any(result.proposal is not None for result in state["results"].values()):
             output.stage = "reviewed" if outcomes and all(item.ready for item in outcomes) else "draft"
             output.review_status = "passed" if output.stage == "reviewed" else "blocked"
-            if len(outcomes) == 1 and outcomes[0].saved is not None:
-                output.result_ref = outcomes[0].saved.result_ref
+            # 复合请求会同时保存多份草稿：回执只带一个引用时取首个已保存草稿，
+            # 其余草稿同样已落库并可经 W10 读取。
+            saved = [item.saved for item in outcomes if item.saved is not None]
+            if saved:
+                output.result_ref = saved[0].result_ref
         return _record_response(state, output)
 
     graph = StateGraph(MainState)
