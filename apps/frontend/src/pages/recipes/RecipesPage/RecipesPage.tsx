@@ -16,6 +16,7 @@ import RecipeCard from '@/features/recipes/components/RecipeCard/RecipeCard'
 import RecipeDetailsDialog from '@/features/recipes/components/RecipeDetailsDialog/RecipeDetailsDialog'
 import IntakeDialog from '@/features/recipes/components/IntakeDialog/IntakeDialog'
 import PreferencesPanel from '@/features/recipes/components/PreferencesPanel/PreferencesPanel'
+import ExperimentsPanel from '@/features/experiments/components/ExperimentsPanel/ExperimentsPanel'
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { businessDate, dateRange } from '@/shared/utils/businessTime'
 import { displayDecimal } from '@/shared/nutrition/nutrition'
@@ -240,6 +241,7 @@ export default function RecipesPage() {
                   <DataState kind="empty" title="所选范围内没有菜谱记录" />
                 )}
               </section>
+              <ExperimentsPanel />
               <section className={styles.intakes}>
                 <div className={styles.sectionHeading}>
                   <div>

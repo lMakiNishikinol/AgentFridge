@@ -1,0 +1,83 @@
+.card {
+  padding: 19px 0;
+  border-bottom: 1px solid var(--border);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+.state {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+.card h3 {
+  margin: 10px 0 6px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.ref {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 13px;
+}
+.notice {
+  margin: 11px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--muted);
+  font-size: 11px;
+}
+.error {
+  margin: 11px 0 0;
+  color: var(--destructive);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.detail {
+  margin-top: 13px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+}
+.trials {
+  display: grid;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.trials li {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.trials strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+.muted {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.8;
+}

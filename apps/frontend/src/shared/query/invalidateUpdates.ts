@@ -16,7 +16,7 @@ export async function invalidateUpdates(
           [...queryKeys.scope(scopeId), 'conversation'],
         ]
       : event.type === 'recipes.updated'
-        ? [queryKeys.recipes(scopeId)]
+        ? [queryKeys.recipes(scopeId), queryKeys.experiments(scopeId)]
         : event.type === 'inventory.updated'
           ? [
               queryKeys.inventory(scopeId),
