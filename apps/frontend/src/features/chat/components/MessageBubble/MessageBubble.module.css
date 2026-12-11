@@ -50,6 +50,57 @@
   background: var(--muted);
   color: var(--foreground);
 }
+.pending {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 15px;
+  border: 1px dashed var(--border);
+  border-radius: 13px;
+  background: var(--muted);
+}
+.stage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--foreground);
+  font-size: 12px;
+}
+.hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.failed {
+  border-style: solid;
+  border-color: var(--destructive, #b42318);
+  background: color-mix(in srgb, var(--destructive, #b42318) 8%, transparent);
+}
+.failure {
+  margin: 0;
+  color: var(--destructive, #b42318);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.failed button {
+  align-self: flex-start;
+}
+.spinner {
+  flex: none;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
 @media (orientation: portrait) {
   .message {
     gap: 9px;

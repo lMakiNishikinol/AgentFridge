@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router'
 import { Dialog } from 'radix-ui'
-import { House, Search, SquarePen, X } from 'lucide-react'
+import { ClipboardList, House, Search, SquarePen, X } from 'lucide-react'
 import {
   useChatManagement,
   useConversations,
@@ -9,10 +9,14 @@ import {
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { useSession } from '@/features/session/hooks/useSession'
 import HistoryGroup from '@/features/chat/components/HistoryGroup/HistoryGroup'
+import { usePendingProposals } from '@/features/proposals/hooks/usePendingProposals'
+import ProposalDialog from '@/features/proposals/components/ProposalDialog/ProposalDialog'
+import { proposalKindLabel } from '@/features/proposals/api/proposalProtocol'
 import { Input } from '@/shared/components/ui/Input/Input'
 import { Button } from '@/shared/components/ui/Button/Button'
 import Modal from '@/shared/components/Modal/Modal'
 import { useAppForm } from '@/shared/forms/useAppForm'
+import { displayTime } from '@/shared/utils/businessTime'
 import { requestErrorMessage } from '@/shared/api/apiResponse'
 import { z } from 'zod'
 import styles from './HistorySidebar.module.css'
@@ -37,6 +41,8 @@ export default function HistorySidebar({
   const { folders, saveFolder } = useChatManagement()
   const folderForm = useAppForm(folderSchema, { defaultValues: { name: '' } })
   const conversations = useConversations()
+  const pendingProposals = usePendingProposals()
+  const [proposalRef, setProposalRef] = useState<string | null>(null)
   const resetDraft = useChatDraftStore((state) => state.reset)
   const { session } = useSession()
   const visible = (conversations.data ?? []).filter(
@@ -148,6 +154,52 @@ export default function HistorySidebar({
           <p role="alert">{requestErrorMessage(folders.error)}</p>
         )}
       </div>
+      {session.mode === 'api' && session.authenticated && (
+        <section className={styles.pending} aria-label="待处理提案">
+          <p className={styles.pendingLabel}>
+            <ClipboardList size={13} aria-hidden="true" />
+            待处理提案
+          </p>
+          {pendingProposals.isError && (
+            <p className={styles.pendingEmpty} role="alert">
+              {requestErrorMessage(pendingProposals.error)}
+            </p>
+          )}
+          {pendingProposals.isSuccess &&
+            (pendingProposals.data.length === 0 ? (
+              <p className={styles.pendingEmpty}>暂无待处理</p>
+            ) : (
+              <ul className={styles.pendingList}>
+                {pendingProposals.data.map((item) => (
+                  <li key={item.result_ref}>
+                    <button
+                      type="button"
+                      className={styles.pendingItem}
+                      onClick={() => setProposalRef(item.result_ref)}
+                    >
+                      <span className={styles.pendingTitle}>
+                        {item.title ?? proposalKindLabel(item.kind)}
+                      </span>
+                      <small>
+                        {proposalKindLabel(item.kind)} ·{' '}
+                        {displayTime(item.updated_at)}
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </section>
+      )}
+      {session.mode === 'preview' && (
+        <section className={styles.pending} aria-label="待处理提案">
+          <p className={styles.pendingLabel}>
+            <ClipboardList size={13} aria-hidden="true" />
+            待处理提案
+          </p>
+          <p className={styles.pendingEmpty}>暂无待处理</p>
+        </section>
+      )}
       <div className={styles.groups}>
         {conversations.isPending && (
           <div
@@ -254,6 +306,12 @@ export default function HistorySidebar({
             )}
           </form>
         </Modal>
+      )}
+      {proposalRef && (
+        <ProposalDialog
+          resultRef={proposalRef}
+          onClose={() => setProposalRef(null)}
+        />
       )}
       <footer className={styles.footer}>
         <span className={styles.footerDot} />

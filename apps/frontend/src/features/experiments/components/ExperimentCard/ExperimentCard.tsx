@@ -34,6 +34,8 @@ export default function ExperimentCard({
   const [expanded, setExpanded] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  // 回执 already_promoted 表示这次没有重复写库；按钮就地收起，不再给第二次机会。
+  const [promotedAlready, setPromotedAlready] = useState(false)
   const detail = useExperimentDetail(summary.experiment_ref, expanded)
   // 只认当前版本的最近评分；title 可能为空。
   const latest = summary.latest_rating ?? null
@@ -43,7 +45,14 @@ export default function ExperimentCard({
     setNotice('')
     setError('')
     promote.mutate(summary.experiment_ref, {
-      onSuccess: () => setNotice('已转为历史菜谱'),
+      onSuccess: (result) => {
+        if (result.already_promoted) {
+          setPromotedAlready(true)
+          setNotice('这个实验之前已经转过历史，本次没有重复写入。')
+          return
+        }
+        setNotice('已转为历史菜谱')
+      },
       // 409 EXPERIMENT_NOT_TASTY / NOT_TRIED 在这里按中文提示露出，不吞错。
       onError: (cause) => setError(requestErrorMessage(cause)),
     })
@@ -93,11 +102,12 @@ export default function ExperimentCard({
         >
           评价
         </Button>
-        {canPromote(summary) && (
+        {canPromote(summary) && !promotedAlready && (
           <Button size="sm" disabled={promote.isPending} onClick={runPromote}>
             {promote.isPending ? '转换中…' : '转历史'}
           </Button>
         )}
+        {promotedAlready && <span className={styles.muted}>已转过历史</span>}
         <Button
           size="sm"
           variant="ghost"
@@ -130,8 +140,8 @@ export default function ExperimentCard({
             <>
               {detail.data.trials.length ? (
                 <ul className={styles.trials}>
-                  {detail.data.trials.map((item, index) => (
-                    <li key={index}>
+                  {detail.data.trials.map((item) => (
+                    <li key={item.trial_ref}>
                       <strong>{businessDate(item.made_at)}</strong>
                       <span>
                         {item.changes.length

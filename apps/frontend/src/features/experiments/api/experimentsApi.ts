@@ -8,6 +8,7 @@ import {
   ratingPayload,
   readExperimentDetail,
   readExperimentPage,
+  readExperimentPromotion,
   trialPayload,
 } from '@/features/experiments/api/experimentsProtocol'
 import type {
@@ -15,6 +16,7 @@ import type {
   ExperimentDetail,
   ExperimentListQuery,
   ExperimentPage,
+  ExperimentPromotionResult,
   RatingInput,
   TrialInput,
 } from '@/features/experiments/types/experiments'
@@ -88,11 +90,12 @@ export async function recordExperimentRating(
 
 export async function promoteExperiment(
   experimentRef: string,
-): Promise<void> {
+): Promise<ExperimentPromotionResult> {
   const response = await http.post<unknown>(
     `/experiments/${encodeURIComponent(experimentRef)}/promote`,
     {},
     { headers: writeHeaders() },
   )
-  acceptWrite(response.data)
+  // 回执是 ExperimentDetail + already_promoted：重复调用不写库，只置标记。
+  return readExperimentPromotion(response.data)
 }

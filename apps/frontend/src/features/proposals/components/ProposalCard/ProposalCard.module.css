@@ -74,6 +74,22 @@
 .error {
   color: var(--destructive);
 }
+.warning {
+  color: #a16207;
+}
+.issues {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+.blocked {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--destructive);
+  font-size: 0.8rem;
+}
 @media (max-width: 600px) {
   .card {
     margin: 0.75rem;

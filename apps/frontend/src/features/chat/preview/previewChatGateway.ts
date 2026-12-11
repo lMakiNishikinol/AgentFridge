@@ -131,7 +131,7 @@ export const previewChatGateway: ChatGateway = {
     })
     conversation.updatedAt = now
     save(conversations)
-    return conversation
+    return { conversation, send: null, taskId: null }
   },
   pin: async (agent, id, state) => {
     const conversations = read()

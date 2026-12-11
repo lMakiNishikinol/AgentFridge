@@ -1,27 +1,37 @@
 import { useEffect, useRef } from 'react'
-import type { Conversation } from '@/features/chat/types/chat'
 import type { AgentDefinition } from '@/features/chat/config/agents'
+import type { ThreadMessage } from '@/features/chat/utils/sendState'
 import MessageBubble from '@/features/chat/components/MessageBubble/MessageBubble'
 import styles from './ConversationThread.module.css'
 
 export default function ConversationThread({
-  conversation,
+  title,
+  messages,
   agent,
   preview,
+  onRetry,
 }: {
-  conversation: Conversation
+  title: string
+  messages: ThreadMessage[]
   agent: AgentDefinition
   preview: boolean
+  onRetry?: () => void
 }) {
   const bottom = useRef<HTMLDivElement>(null)
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [conversation.id, conversation.messages.length])
+  }, [title, messages.length])
   return (
     <section className={styles.thread} aria-label="对话消息">
-      <div className={styles.conversationTitle}>{conversation.title}</div>
-      {conversation.messages.map((message) => (
-        <MessageBubble key={message.id} message={message} agent={agent} preview={preview} />
+      <div className={styles.conversationTitle}>{title}</div>
+      {messages.map((message) => (
+        <MessageBubble
+          key={message.id}
+          message={message}
+          agent={agent}
+          preview={preview}
+          onRetry={onRetry}
+        />
       ))}
       <div ref={bottom} />
     </section>

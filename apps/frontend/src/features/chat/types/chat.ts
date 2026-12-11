@@ -31,6 +31,14 @@ export interface SendMessageInput {
   message: string
   routeId?: string
   operationKey?: string
+  /** 已知的当前任务标识（补答轮复用同一任务），用于并行读取真实阶段。 */
+  taskId?: string | null
+}
+/** 一次发送的结果：刷新后的会话 + 服务端回执（预览模式没有回执）。 */
+export interface SendResult {
+  conversation: Conversation
+  send: import('../api/sendProtocol.ts').MessageSendData | null
+  taskId: string | null
 }
 export interface PinState {
   expectedVersion: number
@@ -56,7 +64,7 @@ export interface ChatGateway {
     id: string,
     signal?: AbortSignal,
   ) => Promise<Conversation | null>
-  send: (input: SendMessageInput) => Promise<Conversation>
+  send: (input: SendMessageInput) => Promise<SendResult>
   // Pinning states the exact target; a blind toggle would overwrite another tab's change.
   pin: (agent: string, id: string, state: PinState) => Promise<void>
 }

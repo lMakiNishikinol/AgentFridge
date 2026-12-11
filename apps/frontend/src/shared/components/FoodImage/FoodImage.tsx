@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ImageOff } from 'lucide-react'
+import { resolveImageSrc } from './imageSrc'
 import styles from './FoodImage.module.css'
 
 export default function FoodImage({
@@ -12,11 +13,14 @@ export default function FoodImage({
   illustration?: boolean
 }) {
   const [failedSource, setFailedSource] = useState<string | null>(null)
+  // 后端的 /api/... 相对路径要补上 API 服务根；绝对地址与 data: 原样使用。
+  const resolved = resolveImageSrc(src)
+  const available = Boolean(resolved) && failedSource !== src
   return (
     <div className={styles.frame}>
-      {src && failedSource !== src ? (
+      {available && resolved ? (
         <img
-          src={src}
+          src={resolved}
           alt={`${name}${illustration ? '示意图' : '图片'}`}
           loading="lazy"
           onError={() => setFailedSource(src)}
@@ -27,9 +31,7 @@ export default function FoodImage({
           <span>暂无图片</span>
         </div>
       )}
-      {illustration && src && failedSource !== src && (
-        <span className={styles.caption}>示意图</span>
-      )}
+      {illustration && available && <span className={styles.caption}>示意图</span>}
     </div>
   )
 }

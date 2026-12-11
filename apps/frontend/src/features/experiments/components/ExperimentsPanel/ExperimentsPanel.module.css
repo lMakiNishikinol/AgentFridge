@@ -55,6 +55,16 @@
   background: var(--muted);
   font-size: 11px;
 }
+.more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.more span {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
 .error {
   margin: 0 0 11px;
   color: var(--destructive);

@@ -5,6 +5,7 @@ import { http } from '@/shared/api/http'
 import { newOperationKey } from '@/shared/api/operationKey'
 import { readApiData } from '@/shared/api/apiResponse'
 import type { ChatGateway, Conversation } from '@/features/chat/types/chat'
+import { messageSendSchema } from './sendProtocol'
 
 import {
   conversationSummarySchema,
@@ -127,16 +128,10 @@ export const backendChatGateway: ChatGateway = {
         timeout: 610_000,
       },
     )
-    readApiData(
-      response.data,
-      z.object({
-        request_id: z.string(),
-        state: z.enum(['succeeded', 'needs_input', 'failed']),
-      }),
-    )
+    const send = readApiData(response.data, messageSendSchema)
     const conversation = await backendChatGateway.get('main', id)
     if (!conversation) throw new Error('CONVERSATION_NOT_FOUND')
-    return conversation
+    return { conversation, send, taskId: send.task_id ?? null }
   },
   pin: async (agent, id, state) => {
     if (agent !== 'main' || !validRouteId(id))
