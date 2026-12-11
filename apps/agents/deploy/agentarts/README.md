@@ -65,6 +65,6 @@ agentarts invoke --payload '{"entry":"R02","input":{...}}'
 ## 已知限制
 
 1. **无持久卷**：检查点与工具登记在 `/tmp`，重启即失效；`resume` 跨重启会得到 `TASK_NOT_WAITING`。
-2. **③④⑤ 未实现**：返回 `CONTRACT_NOT_ENABLED`，这是预期行为；用 `AGENTFRIDGE_MEAL_SERVICES` / `_REVIEW_ADAPTER` / `_NIGHT_ADAPTER` 注入。
+2. **③④⑤ 装配**：③④ 由 `deploy/planning_services.py` 默认装配；⑤ 关闭时返回 `CONTRACT_NOT_ENABLED`。需要替换整体装配时用 `AGENTFRIDGE_PLANNING_SERVICES` / `AGENTFRIDGE_NIGHT_ADAPTER` 注入。
 3. **媒体下载**：R01 需要 `AGENTFRIDGE_MEDIA_HOSTS` 白名单与受控 `media_ref → url` 授权登记。
 4. **镜像架构**：`launch` 的构建默认跟宿主一致；若目标运行时要求 ARM64，需在 `prepare.sh` 后用 buildx 预构建并改用 `--skip-build` 配合 config 中已推送的镜像地址。

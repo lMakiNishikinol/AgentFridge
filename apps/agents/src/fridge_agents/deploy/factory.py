@@ -6,11 +6,12 @@
 ③④⑤ 已实现，但只有显式打开的开关才会接线，缺配置一律保持现状：
 
 - ③ `AGENTFRIDGE_HEALTH_ENABLED=1` → `health_handler`；否则 `health` 工具仍返回
-  `CONTRACT_NOT_ENABLED`。
+  `CONTRACT_NOT_ENABLED`。主图内 ③ 走 `services.planning`（见 ④）。
 - 普通查询默认装配 `MainServices.query_handler`（T01 上下文 + DeepSeek 回答），
   `AGENTFRIDGE_QUERY_ENABLED=0` 时保持 None，仍返回固定澄清句。
-- ④ `AGENTFRIDGE_MEAL_SERVICES=模块:函数`（例如
-  `fridge_agents.orchestration.meal_local:build_meal_services`）→ `MainServices.meal_graph`。
+- ④ 默认装配 `deploy/planning_services.py`：`MainServices.planning` 直接使用 C 的
+  `planning.PlanningIntegration`，T01 / 菜谱检索 / Tavily 端口由装配端注入；
+  不再有旧的 `meal_graph` 临时路径。
 - ⑤ `AGENTFRIDGE_NIGHT_ENABLED=1` → `build_night_handler(证据provider, 模型提取器)`；
   `commit_night`/`reconcile_night` 只在 `AGENTFRIDGE_NIGHT_COMMIT_TARGET` 齐备时装配，
   否则保持 None 并记 WARNING。
@@ -23,7 +24,6 @@ import importlib
 import logging
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import replace
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -47,10 +47,8 @@ from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.main import MainInput, MainServices
 from fridge_agents.orchestration.meal import (
     MealInput,
-    MealServices,
     RetrievalPlan,
     ScopedRead,
-    build_meal_graph,
 )
 from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import (
@@ -121,7 +119,7 @@ def mcp_client(settings: Settings) -> StreamableMCPClient:
 def make_read_context(
     settings: Settings, *, refresh=False
 ) -> Callable[[MealInput], ScopedRead]:
-    """T01 授权上下文读取；④的 MealServices 可直接注入本函数。"""
+    """T01 授权上下文读取；③④ 的装配端共用本函数。"""
 
     def read_context(value: MealInput) -> ScopedRead:
         executor = ToolExecutor(
@@ -202,30 +200,6 @@ def _nutrition_rag(settings: Settings, catalog):
         catalog,
         allow_http=settings.rag_allow_http,
     )
-
-
-def _meal_graph(settings: Settings, evidence: dict | None = None):
-    """④ 饮食建议：`AGENTFRIDGE_MEAL_SERVICES` 指向零参可调用的 MealServices 工厂。
-
-    本地实现即 `fridge_agents.orchestration.meal_local:build_meal_services`。
-    传入 `evidence` 时把本轮真实检索结果留档，供独立复核按同一份候选重放证据。
-    """
-    if settings.meal_services is None:
-        return None
-    services = instantiate(settings.meal_services)
-    if not isinstance(services, MealServices):
-        raise SettingsError("AGENTFRIDGE_MEAL_SERVICES 必须返回 MealServices")
-    if evidence is not None:
-        original = services.search
-
-        def record(value, query):
-            found = original(value, query)
-            if found.data is not None:
-                evidence[value.request.request_id] = (value, found.data)
-            return found
-
-        services = replace(services, search=record)
-    return build_meal_graph(services).compile()
 
 
 def _structured_model():
@@ -332,19 +306,6 @@ def _proposal_graph(settings: Settings, evidence: dict):
     return build_proposal_graph(settings, services)
 
 
-def _meal_retrieval(settings: Settings):
-    """④ 检索依赖判定：开着 ④ 就必须给出判定，否则主图会拒绝编排 meal 路由。
-
-    缺省取 `MealPlanner.retrieval`（依赖式：先取 T01 上下文，再用本轮结果构造
-    检索查询），与 `planning/meal.py` 的既定缺省一致，不由模型猜库存。
-    """
-    if settings.meal_services is None:
-        return None
-    from fridge_agents.planning.meal import MealPlanner
-
-    return MealPlanner.retrieval
-
-
 def _health_handler(settings: Settings) -> PlanningHandler | None:
     """③ 家庭健康画像：只有 `AGENTFRIDGE_HEALTH_ENABLED=1` 才装配真实模型处理器。
 
@@ -384,23 +345,15 @@ def _main_services(settings: Settings, evidence: dict | None = None) -> MainServ
     """主图装配：主管判断、③④、查询与提案复核都接同一条真实链路。"""
     evidence = {} if evidence is None else evidence
     if settings.planning_services is not None:
-        if settings.meal_services is not None:
-            raise SettingsError("PLANNING_SERVICES 与旧 MEAL_SERVICES 不能同时配置")
         services = instantiate(settings.planning_services)
         if not isinstance(services, MainServices) or services.planning is None:
             raise SettingsError(
                 "AGENTFRIDGE_PLANNING_SERVICES 必须返回含 planning 的 MainServices"
             )
         return services
-    return MainServices(
-        router=_supervisor(settings),
-        meal_graph=_meal_graph(settings, evidence),
-        retrieval=_meal_retrieval(settings),
-        query_handler=_query_handler(settings),
-        read_context=_read_context_service(settings),
-        proposal_graph=_proposal_graph(settings, evidence),
-        split_query=_split_query,
-    )
+    from fridge_agents.deploy.planning_services import build_main_services
+
+    return build_main_services(settings, evidence)
 
 
 def _night_adapter(settings: Settings) -> tuple:
@@ -438,7 +391,7 @@ def _night_evidence_provider(settings: Settings):
 
         return not_configured
     # 注入的是零参工厂，返回 `(request) -> NightEvidenceBatch` 的可调用对象；
-    # 与 meal_services / night_adapter 的注入口径一致。
+    # 与 night_adapter / 证据 provider 的注入口径一致。
     return instantiate(settings.night_evidence_provider)
 
 

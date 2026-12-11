@@ -1,7 +1,7 @@
 """在沙箱里直连一次规划用的菜谱检索，打印查询与候选数。"""
 import os
 
-from fridge_agents.orchestration.meal_local import _recipe_searcher
+from fridge_agents.deploy.planning_services import recipe_searcher
 import datetime
 import uuid
 from fridge_agents.orchestration.meal import MealInput, RetrievalPlan
@@ -23,7 +23,7 @@ req = PlannerRequest(
 )
 value = MealInput(request=req, scope={"household_id": os.environ.get("AF_PROBE_HOUSEHOLD", "home"), "task_id": task, "input_version": 1},
                   retrieval=RetrievalPlan(mode="dependent"), conditions={}, user_turns=[])
-searcher = _recipe_searcher(os.environ)
+searcher = recipe_searcher(os.environ)
 result = searcher(value, "牛奶 土豆 家常菜")
 print("ERROR", result.error)
 print("ITEMS", len(result.data.items) if result.data else None)

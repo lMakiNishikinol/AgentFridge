@@ -14,7 +14,7 @@ from langgraph.types import interrupt
 from pydantic import Field, JsonValue, model_validator
 
 from fridge_agents.orchestration.graph import _response
-from fridge_agents.orchestration.meal import MealInput, RetrievalPlan, RunScope
+from fridge_agents.orchestration.meal import RunScope
 from fridge_agents.orchestration.review import ProposalOutcome
 from fridge_agents.orchestration.tools import OrchestrationTools, PlanningResult
 
@@ -106,13 +106,11 @@ class PlanningBranch:
 class MainServices:
     router: Callable[[MainInput], RouteDecision] = select_route
     query_handler: Callable[[MainInput], PlanningResult] | None = None
-    meal_graph: Runnable | None = None
-    retrieval: Callable[[MainInput], RetrievalPlan] | None = None
     # ③ 需要授权画像：主图自己不去读 T01，由装配端注入读取器；读到就替调用方补上 context。
     read_context: Callable[[MainInput], ContextResult | None] | None = None
     # 后处理图须独立保存和复核每个草稿，其结果留在 proposal_results。
     proposal_graph: Runnable | None = None
-    # 新③④适配只返回 JSON 和决策；主图独占 interrupt / Command。
+    # ③④适配只返回 JSON 和决策；主图独占 interrupt / Command。
     planning: Callable[[MainInput, Route, dict], PlanningBranch] | None = None
     # 复合请求按分支拆分原话：③ 只拿画像子句，④ 只拿用餐子句，避免混合语句被判证据不足。
     split_query: Callable[[str, str], str] | None = None
@@ -207,26 +205,7 @@ def build_main_graph(
                     ),
                 }
             )
-            if route == "meal" and services.meal_graph is not None:
-                if services.retrieval is None:
-                    raise ValueError("④编排需要检索依赖判定")
-                # 后端只传原话：把用户明确说出的当次条件（人数/餐次/忌口）先按保守规则
-                # 归一成结构化条件，显式条件优先；仍缺的才由规划节点补问。
-                from fridge_agents.orchestration.reply_conditions import parse_conditions
-
-                conditions = {
-                    **parse_conditions("\n".join(state["user_turns"])),
-                    **value.conditions,
-                }
-                meal_input = MealInput(
-                    request=effective,
-                    scope=value.scope,
-                    conditions=conditions,
-                    user_turns=state["user_turns"],
-                    retrieval=services.retrieval(value),
-                )
-                result = services.meal_graph.invoke({"input": meal_input})["result"]
-            elif route == "query":
+            if route == "query":
                 if services.query_handler is None:
                     result = PlanningResult(
                         reply="你想查询冰箱内容、修改饮食设置，还是安排一顿饭？",

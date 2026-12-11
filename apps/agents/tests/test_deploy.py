@@ -411,11 +411,11 @@ def test_factory_assembles_runtime_without_optional_entries(monkeypatch):
 def test_factory_surfaces_adapter_construction_errors():
     with pytest.raises(SettingsError, match="构造失败"):
         build(Settings.from_env(
-            base_env(AGENTFRIDGE_MEAL_SERVICES="fridge_agents.deploy.media:checked_host")
+            base_env(AGENTFRIDGE_PLANNING_SERVICES="fridge_agents.deploy.media:checked_host")
         ))
 
 
 def test_factory_rejects_unknown_adapter_target(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-deepseek-test")
     with pytest.raises(SettingsError, match="无法加载"):
-        build(Settings.from_env(base_env(AGENTFRIDGE_MEAL_SERVICES="no_such_module:build")))
+        build(Settings.from_env(base_env(AGENTFRIDGE_PLANNING_SERVICES="no_such_module:build")))

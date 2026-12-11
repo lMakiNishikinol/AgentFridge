@@ -14,10 +14,9 @@ from fridge_agents.errors import AgentFailure
 from fridge_agents.night import NightBatchRunner
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.graph import _response
-from fridge_agents.orchestration.main import MainServices
-from fridge_agents.orchestration.meal import RetrievalPlan, build_meal_graph
+from fridge_agents.orchestration.main import MainServices, PlanningBranch
 from fridge_agents.orchestration.runtime import AgentRuntime
-from fridge_agents.orchestration.tools import NightResult
+from fridge_agents.orchestration.tools import NightResult, PlanningResult
 from fridge_agents.orchestration.transport.adapters import ToolExecutor
 from fridge_agents.orchestration.transport.agentarts import create_agentarts_app
 from fridge_bridge.business import InferencePayload
@@ -33,7 +32,6 @@ from test_main_runtime import clock as clock
 from test_main_runtime import main_input as main_input
 from test_meal_orchestration import candidates as candidates
 from test_meal_orchestration import context as context
-from test_meal_orchestration import services as services
 from test_orchestration import assemble_tools as assemble_tools
 from test_orchestration import identity as identity
 from test_orchestration import night_request as night_request
@@ -196,16 +194,18 @@ def test_night_disabled_batches_are_not_consumed(assemble_tools, night_request, 
     assert list(tmp_path.glob("*.json")) == []
 
 
-@pytest.mark.parametrize("mode", ["parallel", "dependent"])
-def test_real_sdk_invokes_fixed_meal_workflow(assemble_tools, main_input, clock, services, mode):
+def test_real_sdk_invokes_fixed_meal_workflow(assemble_tools, main_input, clock):
     pytest.importorskip("agentarts.sdk")
     assemble, _ = assemble_tools
+
+    def planning(value, route, snapshot):
+        return PlanningBranch(
+            result=PlanningResult(reply="番茄炒蛋"), snapshot=snapshot
+        )
+
     runtime = AgentRuntime(
         assemble(),
-        MainServices(
-            meal_graph=build_meal_graph(services).compile(),
-            retrieval=lambda value: RetrievalPlan(mode=mode, query="fixture" if mode == "parallel" else None),
-        ),
+        MainServices(planning=planning),
         clock=clock,
     )
     app = create_agentarts_app(runtime, lambda command, context: command)

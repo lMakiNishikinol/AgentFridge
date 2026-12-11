@@ -5,7 +5,6 @@ from datetime import datetime
 import pytest
 from test_meal_orchestration import candidates as candidates
 from test_meal_orchestration import context as context
-from test_meal_orchestration import services as services
 from test_orchestration import assemble_tools as assemble_tools
 from test_orchestration import identity as identity
 from test_orchestration import night_request as night_request
@@ -14,8 +13,13 @@ from test_proposal_orchestration import proposal as proposal
 from test_proposal_orchestration import review_services as review_services
 
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
-from fridge_agents.orchestration.main import MainInput, MainReply, MainServices
-from fridge_agents.orchestration.meal import RetrievalPlan, RunScope, build_meal_graph
+from fridge_agents.orchestration.main import (
+    MainInput,
+    MainReply,
+    MainServices,
+    PlanningBranch,
+)
+from fridge_agents.orchestration.meal import RunScope
 from fridge_agents.orchestration.review import build_review_graph
 from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import PlanningResult
@@ -308,19 +312,21 @@ def test_main_meal_workflow_can_attach_independent_review(
     assemble_tools,
     main_input,
     clock,
-    services,
     proposal,
     review_services,
 ):
-    from dataclasses import replace
-
     assemble, _ = assemble_tools
-    services = replace(services, meal_handler=lambda *args: PlanningResult(proposal=proposal))
+
+    def planning(value, route, snapshot):
+        return PlanningBranch(
+            result=PlanningResult(proposal=proposal),
+            snapshot={**snapshot, "meal": {"conventional": None}},
+        )
+
     runtime = AgentRuntime(
         assemble(),
         MainServices(
-            meal_graph=build_meal_graph(services).compile(),
-            retrieval=lambda value: RetrievalPlan(mode="parallel", query="两人家常菜"),
+            planning=planning,
             proposal_graph=build_review_graph(review_services).compile(),
         ),
         clock=clock,
