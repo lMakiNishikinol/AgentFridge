@@ -5,7 +5,7 @@
 ``DEEPSEEK_API_KEY`` 读取，不写入代码、日志或异常文本；测试一律使用替身，
 不联网。
 
-实现风格与 ④ 的 ``meal_local.DeepSeekChat`` 一致：提示词进、纯文本出，不复用
+实现风格与 ``orchestration.health.DeepSeekChat`` 一致：提示词进、纯文本出，不复用
 识图 Provider（识图出网受百炼域名白名单约束），也不做"返回模型名 == 请求模型
 名"的严格校验——DeepSeek 会把请求别名映射成别的 ``model`` 值（请求
 ``deepseek-chat`` 实测返回 ``deepseek-flash``），严格相等会把正常响应判成失败。

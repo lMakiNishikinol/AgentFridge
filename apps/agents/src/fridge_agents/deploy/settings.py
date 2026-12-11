@@ -171,7 +171,6 @@ class Settings:
     # 夜间写回身份：night 角色 grant（T02/T04/T07），与 planner 的凭据分开。
     night_mcp: McpSettings | None = None
     rag: RagSettings | None = None
-    meal_services: str | None = None
     planning_services: str | None = None
     night_adapter: str | None = None
     registry_factory: str | None = None
@@ -212,7 +211,8 @@ class Settings:
     @property
     def entry_flags(self) -> dict[str, bool]:
         return {
-            "meal": self.meal_services is not None or self.planning_services is not None,
+            # ③④ 由 deploy/planning_services.py 默认装配，不再依赖旧 meal_graph。
+            "meal": True,
             "health": self.health_enabled,
             "night": self.night_enabled or self.night_adapter is not None,
             "tools": self.mcp is not None,
@@ -382,7 +382,6 @@ class Settings:
             review_mcp=review_mcp,
             night_mcp=night_mcp,
             rag=rag,
-            meal_services=_optional(values, "AGENTFRIDGE_MEAL_SERVICES"),
             night_adapter=night_adapter,
             planning_services=_optional(values, "AGENTFRIDGE_PLANNING_SERVICES"),
             registry_factory=registry_factory,

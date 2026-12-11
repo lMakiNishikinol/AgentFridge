@@ -25,6 +25,8 @@ DEEPSEEK_BASE_URL=$(read_env "$BASE/env/rag.env" DEEPSEEK_BASE_URL)
 DEEPSEEK_MODEL=$(read_env "$BASE/env/rag.env" DEEPSEEK_MODEL)
 DEEPSEEK_API_KEY=$(read_env "$BASE/env/rag.env" DEEPSEEK_API_KEY)
 RAG_API_TOKEN=$(read_env "$BASE/env/rag.env" RAG_API_TOKEN)
+# ④ 网页扩展端口：可选；缺失时运行时保持 disabled，不会伪造联网成功。
+TAVILY_API_KEY=$(read_env "$BASE/env/rag.env" TAVILY_API_KEY 2>/dev/null || true)
 HOUSEHOLD=$(read_env "$BASE/env/backend.env" AF_CONNECTOR_HOUSEHOLD_ID)
 MEDIA_TOKEN=$(read_env "$BASE/env/backend.env" AF_SERVICE_MEDIA_TOKEN)
 MCP_ENDPOINT=$(read_env "$BASE/env/runtime-mcp.env" AGENTFRIDGE_MCP_ENDPOINT)
@@ -96,7 +98,8 @@ AGENTFRIDGE_RAG_ALLOW_HTTP=1
 # ④ 要的是候选池：关掉 relevance 闸门取 top-k，再由规划模型判可行与缺料。
 AGENTFRIDGE_RECIPE_MIN_RELEVANCE=0
 RAG_API_TOKEN=$RAG_API_TOKEN
-AGENTFRIDGE_MEAL_SERVICES=fridge_agents.orchestration.meal_local:build_meal_services
+# ④ 走 planning 正式装配（T01 + RAG + Tavily）；不再注入旧 MEAL_SERVICES。
+TAVILY_API_KEY=$TAVILY_API_KEY
 AGENTFRIDGE_HEALTH_ENABLED=1
 AGENTFRIDGE_NIGHT_ENABLED=1
 # ⑤ 证据批由后端真实表组装；写回默认真写，1 才演练（演练会在回执里明说未写回）。

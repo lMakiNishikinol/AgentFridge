@@ -59,9 +59,7 @@
 两路输出必须匹配同一家庭、任务和输入版本，T01 还须匹配授权 `context_id`。读取失败、缺必要信息、无候选及可选历史缺失分别处理。菜谱草稿须绑定本轮库存／画像版本。
 
 ```python
-from fridge_agents.orchestration.main import MainServices
 from fridge_agents.orchestration.meal import MealServices, build_meal_graph
-from fridge_agents.orchestration.runtime import AgentRuntime
 
 meal = build_meal_graph(MealServices(
     read_context=read_context,           # (MealInput) -> ScopedRead[ContextResult]
@@ -70,12 +68,10 @@ meal = build_meal_graph(MealServices(
     meal_handler=meal_handler,           # (MealInput, ContextResult, RecipeSearchData) -> PlanningResult
     check_requirements=check_requirements,  # 可省略；返回补问、失败或 None
 )).compile()
-runtime = AgentRuntime(tools, MainServices(meal_graph=meal, retrieval=retrieval_plan))
-response = runtime.plan(main_input)
-# 收到当前回合补答后：runtime.resume(main_input, main_reply)
+result = meal.invoke({"input": meal_input})["result"]
 ```
 
-此读取编排的 `meal_handler` 接收完整候选，属于④的内部规划回调；原五工具工厂的两参数 `meal_handler(request, context)` 继续兼容。默认装配不启用新 meal 子图，固定样例明确注入它。C 后续替换 `retrieval`、`build_query`、`check_requirements` 和规划回调，无须重写汇合或恢复逻辑。
+此读取编排的 `meal_handler` 接收完整候选，属于④的内部规划回调；原五工具工厂的两参数 `meal_handler(request, context)` 继续兼容。生产主图**不再**注入本子图：`deploy/planning_services.py` 默认把 ③④ 装配到 `MainServices.planning`（C 的 `planning.PlanningIntegration`），本子图保留为独立读取编排与离线样例。
 
 ## 复核、恢复和外部适配
 
@@ -122,12 +118,15 @@ Dockerfile 的上下文白名单排除 `.env`、`.local`、虚拟环境和缓存
 | `deploy/models.py` | `HttpVisionProvider` 与 `BailianHttpConnection`：把原 Windows 百炼 CLI 换成 HTTPS，端点白名单、请求体与错误码对齐 `bailian_bridge.mjs`，识图复用 `read_completion` |
 | `deploy/media.py` | OBS 图片下载：https + 域名白名单 + 大小上限 + SHA-256 校验，落盘到工作区内供识图节点使用 |
 | `deploy/auth.py` | `authorize`：平台身份 → 登记 → 入口／作用域／任务／图片授权校验，未登记即拒绝；无放行分支 |
-| `deploy/factory.py` | 装配运行图、检查点卷、模型连接与授权；输出 `make_read_context`（T01 读取）供④注入 |
+| `deploy/factory.py` | 装配运行图、检查点卷、模型连接与授权；输出 `make_read_context`（T01 读取）供③④注入 |
+| `deploy/planning_services.py` | ③④ 正式装配：`PlanningIntegration` + T01 读取 + `/v1/recipes/search` + `WebExplorer`；meal 路由不再依赖旧 `meal_graph` |
+| `deploy/tavily_web.py` | ④ 网页扩展的 Tavily Search/Extract 窄端口：超时/非 200 → `unavailable`、空结果 → `no_hits`、命中截断 5 条；密钥只读 `TAVILY_API_KEY` |
 | `deploy/smoke.py` | 容器冒烟：只验证配置与装配，不发外部请求、不启动 SDK |
 
 接入规则：
 
-- ③④⑤未实现时保持 `CONTRACT_NOT_ENABLED`。用 `AGENTFRIDGE_MEAL_SERVICES`、`AGENTFRIDGE_REVIEW_ADAPTER`、`AGENTFRIDGE_NIGHT_ADAPTER`（均为 `模块:函数`）注入真实实现，不写占位 handler。
+- ③④ 默认走 `deploy/planning_services.py` 的正式装配，不需要注入开关；⑤ 未实现时保持 `CONTRACT_NOT_ENABLED`。需要替换整体装配时用 `AGENTFRIDGE_PLANNING_SERVICES`（`模块:函数`，返回含 `planning` 的 `MainServices`）；⑤ 用 `AGENTFRIDGE_NIGHT_ADAPTER`。不写占位 handler。
+- ④ 的网页扩展端口由 `TAVILY_API_KEY`（只从 env 读取，示例见 [deploy.env.example](deploy.env.example)）启用；缺失时保持 `disabled`，检索失败按 `unavailable`/`no_hits` 如实返回，不伪造联网成功、也不把缺 key 写成 `ok`。
 - 授权登记必须二选一：`AGENTFRIDGE_REGISTRY_FACTORY`（真实登记）或 `AGENTFRIDGE_DEV_REGISTRY`（联调 JSON，启动时打印警告，不得用于正式演示）。两者皆缺则启动失败。
 - 平台身份字段由 `AGENTFRIDGE_IDENTITY_FIELD` 指定；`RequestContext` 的实际字段名须在装好 SDK 后核对，取不到身份即拒绝，绝不匿名放行。字段差异较大时用 `AGENTFRIDGE_IDENTITY_FACTORY` 替换提取逻辑。
 - 图片目录必须位于工作区内（`workspace.inside` 会校验），默认 `.local/media`；检查点与工具登记须挂持久卷，且第一阶段实例数固定为 1（文件型 checkpointer 单写者）。

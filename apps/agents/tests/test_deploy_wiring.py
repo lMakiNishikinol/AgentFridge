@@ -28,7 +28,7 @@ SWITCHES = (
     "AGENTFRIDGE_NIGHT_ADAPTER",
     "AGENTFRIDGE_NIGHT_COMMIT_TARGET",
     "AGENTFRIDGE_NIGHT_EVIDENCE_PROVIDER",
-    "AGENTFRIDGE_MEAL_SERVICES",
+    "AGENTFRIDGE_PLANNING_SERVICES",
     "AGENTFRIDGE_NIGHT_ADAPTER",
     "AGENTFRIDGE_QUERY_ENABLED",
     "AGENTFRIDGE_REGISTRY_FACTORY",
@@ -44,6 +44,7 @@ SWITCHES = (
     "DEEPSEEK_BASE_URL",
     "DEEPSEEK_MODEL",
     "DEEPSEEK_TIMEOUT",
+    "TAVILY_API_KEY",
 )
 
 NIGHT_TARGET = {
@@ -155,7 +156,8 @@ def test_defaults_keep_contract_not_enabled(monkeypatch):
     assert sorted(runtime.tools.enabled) == ["analyze", "recognize"]
     assert settings.entry_flags["health"] is False
     assert settings.entry_flags["night"] is False
-    assert settings.entry_flags["meal"] is False
+    # ③④ 现在由 planning 默认装配，不再依赖旧的 ④ 注入开关。
+    assert settings.entry_flags["meal"] is True
     assert runtime.commit_night is None and runtime.reconcile_night is None
 
     blocked = runtime.tools.health.invoke({"request": planner_request(), "context": None})
@@ -176,35 +178,28 @@ def test_health_switch_injects_handler(monkeypatch):
     assert "night" not in runtime.tools.enabled
 
 
-# --- ④ 饮食建议注入 meal_graph ------------------------------------------------
+# --- ④ 饮食建议：默认走 planning，不再有 meal_graph ---------------------------
 
 
-def test_meal_services_inject_meal_graph(monkeypatch):
+def test_meal_route_is_wired_to_planning_not_meal_graph(monkeypatch):
+    from fridge_agents.planning.intent import PlanningIntentRouter
+
+    captured = capture_services(monkeypatch)
     set_env(
         monkeypatch,
-        AGENTFRIDGE_MEAL_SERVICES="fridge_agents.orchestration.meal_local:build_meal_services",
         AGENTFRIDGE_RECIPE_SEARCH_URL=SEARCH_URL,
         AGENTFRIDGE_RECIPE_SEARCH_TOKEN="rag-unit-test-token",
         DEEPSEEK_API_KEY="sk-deepseek-test",
         **MCP_ENV,
     )
-    captured: dict = {}
-    real_services = factory.MainServices
+    settings = Settings.from_env()
+    factory.build(settings)
 
-    def spy(**kwargs):
-        captured.update(kwargs)
-        return real_services(**kwargs)
-
-    monkeypatch.setattr(factory, "MainServices", spy)
-    factory.build(Settings.from_env())
-
-    meal_graph = captured.get("meal_graph")
-    assert meal_graph is not None
-    assert hasattr(meal_graph, "invoke")
-    # 主图在 meal 路由上要求检索依赖判定非空，否则直接抛错。
-    retrieval = captured.get("retrieval")
-    assert retrieval is not None
-    assert retrieval(None).mode == "dependent"
+    assert settings.entry_flags["meal"] is True
+    assert callable(captured["planning"])
+    assert isinstance(captured["router"], PlanningIntentRouter)
+    # 旧临时路径整体消失：装配签名里不再有 meal_graph / retrieval。
+    assert "meal_graph" not in captured and "retrieval" not in captured
 
 
 # --- 普通查询：默认装配 / 关闭开关 / 缺配置 fail-closed --------------------------
@@ -269,7 +264,7 @@ def test_night_enabled_without_commit_target_keeps_writeback_off(monkeypatch):
         DEEPSEEK_API_KEY="sk-deepseek-test",
     )
     monkeypatch.setattr("fridge_agents.orchestration.night_model.build_chat", lambda: stub_chat)
-    # 证据读取按“零参工厂 → provider 可调用对象”注入，与 meal_services/review_adapter 同口径。
+    # 证据读取按“零参工厂 → provider 可调用对象”注入，与 night_adapter 同口径。
     monkeypatch.setattr(factory, "instantiate", lambda _target: (lambda _request: evidence_batch()))
     runtime, _ = factory.build(Settings.from_env())
 

@@ -9,13 +9,20 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
+from fridge_agents.deploy.planning_services import MealWebStore
+from fridge_agents.deploy.tavily_web import TavilyWebClient
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.main import MainInput, MainReply
 from fridge_agents.orchestration.meal import RecipeSearchData, ScopedRead
 from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import build_orchestration_tools
-from fridge_agents.planning.integration import PlanningContext, build_planning_services
+from fridge_agents.planning.integration import (
+    PlanningContext,
+    PlanningIntegration,
+    build_planning_services,
+)
 from fridge_agents.planning.intent import PlanningIntent, PlanningIntentRouter
 from fridge_agents.planning.interview import InterviewExtraction, InterviewState
 from fridge_agents.planning.meal_evidence import CandidateBatch
@@ -23,6 +30,7 @@ from fridge_agents.planning.meal_extensions import (
     MealExtensionPlanner,
     MealPlanningWorkflow,
 )
+from fridge_agents.planning.web_recipes import WebExplorer, WebPolicy
 from fridge_agents.planning.night.learning_v2 import (
     Everyday,
     LearningDelta,
@@ -696,11 +704,120 @@ def test_deploy_opt_in_rejects_ambiguous_or_incomplete_adapters(
     services = offline_services(zero_context(c_context), c_found, [])
     monkeypatch.setattr(factory, "instantiate", lambda target: services)
     assert factory._main_services(configured) is services
-    with pytest.raises(SettingsError, match="不能同时"):
-        factory._main_services(replace(configured, meal_services="legacy:create"))
     monkeypatch.setattr(factory, "instantiate", lambda target: MainServices())
     with pytest.raises(SettingsError, match="含 planning"):
         factory._main_services(configured)
+
+
+# --- ④ 正式装配：T01/RAG 替身 + Tavily MockTransport + 固定模型 -----------------
+
+
+def web_workflow(model, store, handler, *, clock):
+    """真实 Tavily 端口 + 真实 WebExplorer，只把 HTTP 传输换成 MockTransport。"""
+    port = TavilyWebClient(
+        "tvly-unit-test",
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        clock=clock,
+    )
+    web = WebExplorer(
+        port, persist=store.save_ledger, policy=WebPolicy(), clock=clock
+    )
+    return MealPlanningWorkflow(
+        MealExtensionPlanner(model, preparation_port=None, clock=clock), web=web
+    )
+
+
+def test_meal_proposal_is_bound_to_this_round_context(c_input, c_context, c_found, tmp_path):
+    store = MealWebStore(tmp_path)
+
+    def model(*args):
+        raise AssertionError("常规新菜路径不应触发生成模型")
+
+    def read(value):
+        return PlanningContext(scope=value.scope, data=c_context)
+
+    def search(value, query):
+        return ScopedRead[RecipeSearchData](scope=value.scope, data=c_found)
+
+    workflow = web_workflow(
+        model,
+        store,
+        lambda request: httpx.Response(200, json={"results": []}),
+        clock=lambda: NOW,
+    )
+    planning = PlanningIntegration(
+        model, read, workflow, search, web_store=store, clock=lambda: NOW
+    )
+
+    branch = planning(c_input, "meal", {})
+    proposal = branch.result.proposal
+
+    assert proposal.kind == "meal"
+    assert proposal.expected_versions == c_context.versions
+    assert branch.snapshot["meal"]["conventional"] is not None
+    assert branch.snapshot["meal"]["web"] is None
+
+    # 带 web 的工作流没有预算/回执账本就不是完整能力，装配阶段直接拒绝。
+    with pytest.raises(ValueError, match="WEB_PERSISTENCE_REQUIRED"):
+        PlanningIntegration(model, read, workflow, search, clock=lambda: NOW)
+
+
+def test_web_expansion_uses_tavily_port_and_persists_ledger(
+    c_input, c_context, c_found, tmp_path
+):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path == "/search":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {"url": "https://example.com/web-recipe", "title": "网页菜"}
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "url": "https://example.com/web-recipe",
+                        "raw_content": "网页菜谱正文",
+                    }
+                ]
+            },
+        )
+
+    def model(schema, instruction, data):
+        assert schema is CandidateBatch
+        return schema(candidates=[])
+
+    store = MealWebStore(tmp_path)
+    workflow = web_workflow(model, store, handler, clock=lambda: NOW)
+    value = c_input.model_copy(deep=True)
+    value.conditions["c_workflow"] = {"innovation": True}
+
+    def read(meal):
+        return PlanningContext(scope=meal.scope, data=c_context)
+
+    def search(meal, query):
+        return ScopedRead[RecipeSearchData](scope=meal.scope, data=c_found)
+
+    planning = PlanningIntegration(
+        model, read, workflow, search, web_store=store, clock=lambda: NOW
+    )
+    branch = planning(value, "meal", {})
+
+    # 真实端口被调用两次；预算与回执沿任务/上下文账本持久化。
+    assert calls == ["/search", "/extract"]
+    ledger, receipt = store.load(
+        value.request.task_id, c_context.context_id, value.scope.input_version
+    )
+    assert ledger["search_count"] == 1 and ledger["extract_count"] == 1
+    assert receipt is not None and receipt["input_hash"]
+    assert "扩展菜谱" in branch.result.reply
 
 
 if __name__ == "__main__" and sys.argv[1] == "--worker":

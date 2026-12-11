@@ -54,13 +54,16 @@ class PlanningIntegration:
         *,
         night_learning=None,
         refresh_read_context=None,
+        web_store=None,
         clock=lambda: datetime.now(UTC),
     ):
-        if workflow.web is not None:
-            raise ValueError("WEB_PERSISTENCE_NOT_BOUND")
+        # 网页扩展要有可持久化的预算/回执账本，否则工作流无法在恢复后核对原操作。
+        if workflow.web is not None and web_store is None:
+            raise ValueError("WEB_PERSISTENCE_REQUIRED")
         self.interview = HealthInterview(model, clock=clock)
         self.night_learning = night_learning
         self.refresh_read_context = refresh_read_context or read_context
+        self.web_store = web_store
         self.read_context, self.workflow, self.search, self.clock = (
             read_context,
             workflow,
@@ -345,8 +348,27 @@ class PlanningIntegration:
             raise ValueError("SEARCH_SCOPE_MISMATCH")
         if found.error is not None:
             return PlanningResult(error=found.error)
+        ledger = receipt = persist_generation = None
+        if self.workflow.web is not None:
+            # ledger/generation 属于任务级账本：跨轮次与崩溃恢复都沿同一操作标识。
+            ledger, receipt = self.web_store.load(
+                meal.request.task_id, context.context_id, meal.scope.input_version
+            )
+            persist_generation = lambda record: self.web_store.save_generation(  # noqa: E731
+                meal.request.task_id,
+                context.context_id,
+                meal.scope.input_version,
+                record,
+            )
         output = self.workflow.run(
-            meal, context, found.data, mode=control.mode, innovation=control.innovation
+            meal,
+            context,
+            found.data,
+            mode=control.mode,
+            innovation=control.innovation,
+            ledger=ledger,
+            receipt=receipt,
+            persist_generation=persist_generation,
         )
         if learning is not None:
             self._apply_night_rank(meal, state, output, learning, scope, planner.policy)
