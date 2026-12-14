@@ -2,6 +2,10 @@
 
 面向华为 ICT 中国创新赛赛题 2 的家庭食材与饮食助理。围着冰箱做五件事：记录取放、查食品与营养、规划一餐、处理剩菜、从行为里学偏好。智能体用 AgentArts 高代码运行时（Python + LangChain + LangGraph）编排，业务操作经 MCP 工具受控调用，业务事实与画像以 PostgreSQL 为准。
 
+## 下载与快速部署
+
+[Releases](https://github.com/lMakiNishikinol/AgentFridge/releases) 提供 Android APK、四个业务服务 Docker 镜像和快速部署包（compose、env 模板、加载脚本）。快速部署用法见包内 README 与下方“部署”一节。
+
 ## 系统组成
 
 | 子系统 | 技术 / 职责 |
