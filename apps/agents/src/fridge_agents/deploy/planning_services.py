@@ -205,7 +205,6 @@ def build_main_services(settings, evidence: dict | None = None):
         _proposal_graph,
         _query_handler,
         _read_context_service,
-        _split_query,
         _structured_model,
         _supervisor,
     )
@@ -226,7 +225,6 @@ def build_main_services(settings, evidence: dict | None = None):
         query_handler=_query_handler(settings),
         read_context=_read_context_service(settings),
         proposal_graph=_proposal_graph(settings, evidence),
-        split_query=_split_query,
     )
 
 

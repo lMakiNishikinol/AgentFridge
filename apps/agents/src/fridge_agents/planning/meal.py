@@ -24,6 +24,55 @@ from fridge_agents.planning.models import (
 )
 from fridge_agents.planning.skills import load_skill
 
+def _is_seasoning(name: str) -> bool:
+    """调味品按包含匹配：食用油/食油/花生油/菜籽油都算常备。"""
+    return any(
+        term in name or name in term
+        for term in ("盐", "油", "生抽", "老抽", "糖", "醋", "料酒", "淀粉",
+                     "胡椒", "蚝油", "香油", "鸡精", "味精")
+    )
+
+
+# 常备调味品：家里默认有，不作为缺料硬拦，否则任何菜谱都“缺盐”。
+_SEASONING = frozenset(
+    {
+        "盐",
+        "食盐",
+        "食用油",
+        "油",
+        "生抽",
+        "老抽",
+        "糖",
+        "白糖",
+        "醋",
+        "料酒",
+        "淀粉",
+        "胡椒粉",
+        "蚝油",
+        "香油",
+        "鸡精",
+        "味精",
+    }
+)
+
+# 菜谱步骤里会直接点名的器具；没有结构化事实时用它们做粗筛，避免推荐用户做不了的做法。
+_STEP_EQUIPMENT = (
+    "高压锅",
+    "压力煲",
+    "电压力锅",
+    "空气炸锅",
+    "烤箱",
+    "微波炉",
+    "蒸锅",
+    "炒锅",
+    "平底锅",
+    "汤锅",
+    "砂锅",
+    "电饭煲",
+    "破壁机",
+    "料理机",
+)
+
 
 class RecipeSource(DTO):
     site: str
@@ -122,10 +171,20 @@ class MealPlanner:
 
     def build_query(self, value, context):
         conditions = self.conditions(value)
+        dishes = "、".join(dict.fromkeys(conditions.dishes))
         names = "、".join(dict.fromkeys(lot.name for lot in context.inventory))
-        return f"{value.request.query[:1200]}；已有食材：{names[:500]}；{conditions.people or '待确认'}人"[
-            :2000
-        ]
+        parts = []
+        if dishes:
+            # 点名菜是本轮检索目标，放在最前且不再埋进长对话。
+            parts.append(f"目标菜名：{dishes}")
+        else:
+            parts.append(value.request.query[:1200])
+        parts.extend(
+            [f"已有食材：{names[:500]}", f"{conditions.people or '待确认'}人"]
+        )
+        from fridge_agents.orchestration.meal import RetrievalPlan
+
+        return RetrievalPlan(mode="parallel", query="；".join(parts)).query
 
     @staticmethod
     def retrieval(value):
@@ -155,7 +214,21 @@ class MealPlanner:
         remaining = {}
         by_name, amounts = inventory_index
         for material in recipe.materials:
+            if _is_seasoning(material.name):
+                # 常备调味品不算缺料：列进食材但用量未知，不参与库存淘汰。
+                ingredients.append(
+                    Ingredient(name=material.name, quantity=None, unit=None)
+                )
+                continue
             lots = by_name.get(material.name, ())
+            if not lots and len(material.name) >= 2:
+                # 别名/包含匹配：“米饭”要能对上库存里的“剩米饭”。
+                lots = tuple(
+                    lot
+                    for key, items in by_name.items()
+                    if material.name in key or key in material.name
+                    for lot in items
+                )
             if material.name in conditions.pantry and not lots:
                 measured = parse_amount(material.amount)
                 ingredients.append(
@@ -168,7 +241,31 @@ class MealPlanner:
                 continue
             measured = parse_amount(material.amount)
             if measured is None:
-                missing.append("quantity:" + material.name)
+                # 用量没写成数字时不阻断候选：有对应批次就只标未知用量，
+                # 没有批次则按缺料处理（允许补购就进补购清单）。
+                lot = next(
+                    (
+                        item
+                        for item in lots
+                        if item.name == material.name and item.category != "unknown"
+                    ),
+                    None,
+                )
+                if lot is not None:
+                    ingredients.append(
+                        Ingredient(
+                            lot_id=lot.lot_id,
+                            name=material.name,
+                            quantity=None,
+                            unit=None,
+                        )
+                    )
+                elif conditions.allow_shopping:
+                    shopping.append(
+                        Ingredient(name=material.name, quantity=None, unit=None)
+                    )
+                else:
+                    return None, [], []
                 continue
             needed, unit = measured
             matched_unknown = False
@@ -243,19 +340,27 @@ class MealPlanner:
                 ):
                     continue
                 facts = conditions.recipe_facts.get(candidate.recipe_id)
-                if facts is None:
-                    missing.append("recipe_facts:" + candidate.recipe_id)
-                    continue
-                if set(facts.required_equipment) - set(conditions.available_equipment):
-                    continue
-                if (
-                    conditions.max_minutes is not None
-                    and facts.minutes > conditions.max_minutes
-                ):
-                    continue
-                if facts.servings != conditions.people:
-                    missing.append("portion_conversion:" + candidate.recipe_id)
-                    continue
+                # 结构化菜谱事实由检索侧提供；缺事实时按“未知”放行，交给规划模型
+                # 读步骤判断，但步骤里点名的器具用户没有时仍要淘汰，避免推荐做不了的菜。
+                if facts is None and conditions.available_equipment:
+                    named = {
+                        device
+                        for device in _STEP_EQUIPMENT
+                        if any(device in step for step in recipe.step)
+                    }
+                    if named - set(conditions.available_equipment):
+                        continue
+                if facts is not None:
+                    if set(facts.required_equipment) - set(conditions.available_equipment):
+                        continue
+                    if (
+                        conditions.max_minutes is not None
+                        and facts.minutes > conditions.max_minutes
+                    ):
+                        continue
+                    if facts.servings != conditions.people:
+                        missing.append("portion_conversion:" + candidate.recipe_id)
+                        continue
                 ingredients, shopping, gaps = self._allocate(
                     recipe, conditions, now, inventory_index
                 )
@@ -357,7 +462,8 @@ class MealPlanner:
                     + policy.explicit_preference_weight * preference
                     + weight * history
                     - policy.diversity_weight * recent
-                    + policy.time_weight / facts.minutes
+                    # 事实缺失时用中性时长排序，只影响次序，不影响可行性判定。
+                    + policy.time_weight / (facts.minutes if facts is not None else 30)
                 )
                 feasible.append(
                     (bool(shopping), not preference, -score, option, reference)

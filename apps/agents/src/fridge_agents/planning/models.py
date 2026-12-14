@@ -2,11 +2,11 @@
 
 import json
 from datetime import date
-from typing import Protocol
+from typing import Literal, Protocol
 
 from fridge_bridge.business import HealthChanges, InferredUpdate, Name, Text
 from fridge_bridge.contracts import DTO, ID
-from pydantic import Field, model_validator
+from pydantic import Field, JsonValue, model_validator
 
 from fridge_agents.planning.meal_evidence import LeftoverEvidence
 
@@ -31,9 +31,20 @@ class LangChainStructuredModel:
         return schema.model_validate(result)
 
 
+class NumericEvidence(DTO):
+    number: Text
+    unit: Text
+    quote: Text
+
+
 class HealthExtraction(DTO):
     changes: HealthChanges | None = None
     field_quotes: dict[str, Text] = Field(default_factory=dict)
+    field_actions: dict[str, Literal["set", "clear", "correct"]] = Field(default_factory=dict)
+    field_scopes: dict[str, Literal["personal", "family", "current"]] = Field(default_factory=dict)
+    field_certainty: dict[str, Literal["certain", "uncertain"]] = Field(default_factory=dict)
+    numeric_evidence: dict[str, NumericEvidence] = Field(default_factory=dict)
+    clear_fields: list[str] = Field(default_factory=list, max_length=20)
     current_excluded_foods: list[Name] = Field(default_factory=list, max_length=100)
     current_preferences: list[Name] = Field(default_factory=list, max_length=100)
     current_quote: Text | None = None
@@ -94,6 +105,7 @@ class MealConditions(DTO):
     available_equipment: list[Name] | None = Field(default=None, max_length=30)
     max_minutes: int | None = Field(default=None, ge=1, le=1440, strict=True)
     excluded_foods: list[Name] = Field(default_factory=list, max_length=100)
+    dishes: list[Name] = Field(default_factory=list, max_length=20)
     preferences: list[Name] = Field(default_factory=list, max_length=100)
     pantry: list[Name] = Field(default_factory=list, max_length=100)
     allow_shopping: bool = Field(default=False, strict=True)
@@ -114,10 +126,22 @@ class RecipeContent(DTO):
     preference: list[Name] = Field(default_factory=list, max_length=10)
 
 
+class ReviewEvidence(DTO):
+    fact_id: Text
+    field: Text
+    action: Literal["set", "clear", "correct"]
+    scope: Literal["personal", "family", "current"]
+    value: JsonValue
+    evidence_span: Text
+    number: Text | None = None
+    unit: Text | None = None
+
+
 class ReviewAssessment(DTO):
     """语义复核模型只回答问题，不生成可信版本、身份或通过选项集合。"""
 
     semantic_ok: bool = Field(strict=True)
+    evidence: list[ReviewEvidence] = Field(default_factory=list, max_length=30)
     issues: list[Text] = Field(default_factory=list, max_length=30)
 
     @model_validator(mode="after")

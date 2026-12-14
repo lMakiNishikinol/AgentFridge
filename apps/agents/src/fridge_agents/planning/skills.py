@@ -9,6 +9,7 @@ def load_skill(name):
         "meal-draft",
         "proposal-review",
         "diet-health-interview",
+        "supervisor-reading",
         "profile-summary",
         "meal-exploration",
         "leftover-remix",

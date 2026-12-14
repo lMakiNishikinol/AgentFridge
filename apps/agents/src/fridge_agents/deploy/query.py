@@ -1,6 +1,6 @@
 """普通查询处理器：T01 授权上下文 + DeepSeek 纯文本回答。
 
-主图把普通查询路由到 `query`（`orchestration/main.py::select_route`），未装配处理器时
+主图通过装配的结构化 supervisor 将普通查询路由到 `query`，未装配处理器时
 只会返回固定澄清句。本模块只做“读上下文 → 问模型 → 给回复”，不产出草稿、不补问，
 所以 `PlanningResult` 里只有 `reply` 或读取失败时的 `error`。
 """
@@ -46,8 +46,16 @@ def _context_text(context: ContextResult) -> str:
 
 
 def _prompt(value: MainInput, context: ContextResult) -> str:
+    from datetime import datetime, timedelta, timezone
+
+    today = (
+        datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    )
     return (
         INSTRUCTION
+        + f"\n今天是 {today}（UTC+8）。算“还能放几天/剩几天”就用这个日期减去到期日。\n"
+        + "纯知识问题（例如食物还能不能吃、怎么保存）最多三句话、120 字以内，先给结论再给一句理由；"
+        "不要展开多段科普，也不要提画像/档案/家庭记录。\n"
         + "\n用户问题："
         + value.request.query
         + "\n授权上下文（JSON）：\n"

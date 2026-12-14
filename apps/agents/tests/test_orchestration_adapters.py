@@ -21,10 +21,12 @@ from fridge_agents.orchestration.transport.adapters import (
 
 
 def test_rag_api_preserves_candidates_and_scope(meal_input, candidates):
+    meal_input.conditions.setdefault("c_planning", {})["dishes"] = ["番茄炒蛋"]
+
     def transport(request):
         assert request.url.path == "/v1/recipes/search"
         assert request.headers["authorization"] == "Bearer test-token"
-        assert json.loads(request.content)["query"] == "fixture-query"
+        assert json.loads(request.content)["query"] == "番茄炒蛋"
         return httpx.Response(200, json={"request_id": "rag-1", "data": candidates.model_dump(mode="json")})
 
     with httpx.Client(transport=httpx.MockTransport(transport)) as client:

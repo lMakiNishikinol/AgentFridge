@@ -1,7 +1,32 @@
 from app.core.errors import AppError
 from app.profile.models import HouseholdProfile
-from app.profile.schemas import ProfileData
+from app.profile.schemas import InferredNeed, ProfileData
 from app.sessions.models import Household
+
+_INFERRED_TITLES = {
+    "food_preference": "食物偏好",
+    "meal_time": "用餐时间",
+    "cooking_preference": "烹饪偏好",
+}
+
+
+def _inferred_needs(values) -> list[InferredNeed]:
+    needs = []
+    for value in values or []:
+        if {"key", "value", "evidence_ids"} <= value.keys():
+            key = value["key"]
+            needs.append(
+                InferredNeed(
+                    title=_INFERRED_TITLES[key],
+                    description=value["value"],
+                    source="基于对话证据的待确认推测",
+                    evidence_refs=value["evidence_ids"],
+                    updated_at=None,
+                )
+            )
+        else:
+            needs.append(InferredNeed.model_validate(value))
+    return needs
 
 
 def read_profile(session_factory, household_id, reference):
@@ -18,7 +43,7 @@ def read_profile(session_factory, household_id, reference):
             explicit_preferences=row.explicit_preferences if row else [],
             restrictions=row.restrictions if row else [],
             targets=row.targets if personalized else [],
-            inferred=row.inferred if row else [],
+            inferred=_inferred_needs(row.inferred if row else []),
             sources=row.sources if row else [],
             default_reference=reference,
             missing_fields=[] if personalized else ["personalized_profile"],

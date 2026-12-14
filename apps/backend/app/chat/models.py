@@ -82,8 +82,8 @@ class ChatRound(Base):
     __tablename__ = "chat_rounds"
     __table_args__ = (
         CheckConstraint(
-            "state IN ('queued','waiting_user','applied','replied','superseded')",
-            name="state_valid",
+            "state IN ('queued','waiting_user','applied','replied','superseded','failed')",
+            name="state",
         ),
         CheckConstraint("input_version >= 0 AND conversation_version >= 0", name="versions"),
         UniqueConstraint("invocation_id", name="uq_chat_rounds_invocation_id"),

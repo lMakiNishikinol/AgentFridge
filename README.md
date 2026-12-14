@@ -1,62 +1,84 @@
-# AgentFridge · 智能冰箱饮食助手
+# AgentFridge｜鲜知家庭智能冰箱
 
-面向华为 ICT 创新赛第二赛题的三人项目，记录食物进出与库存，连接剩菜利用、菜谱规划、饮食偏好和健康管理。当前为两周智能体开发阶段。[智能体功能需求](docs/方案/智能体功能需求.md)
+面向华为 ICT 中国创新赛赛题 2 的家庭食材与饮食助理。围着冰箱做五件事：记录取放、查食品与营养、规划一餐、处理剩菜、从行为里学偏好。智能体用 AgentArts 高代码运行时（Python + LangChain + LangGraph）编排，业务操作经 MCP 工具受控调用，业务事实与画像以 PostgreSQL 为准。
 
-**状态（2026-11-24）：已有本地前后端工程，业务 OpenAPI 为 27 路径／29 操作（2026-10-29 记为 24／26，属当轮口径，现行值见[文档导航](docs/README.md)）。视觉 W04—W06 已注册并有单家庭、单冰箱的真实批次证据；AgentArts 运行时因账号工作空间未授权尚未创建，公网 MCP／connector 全链、真实联调与发布仍未验收。** 仓库：[lMakiNishikinol/AgentFridge](https://github.com/lMakiNishikinol/AgentFridge)。目录、草稿或方案存在不代表功能已经实现。
+在线体验：<http://111.231.89.95/login>
 
-## 从这里开始
+## 快速开始
 
-- 开发前先读[正式协作规范](CONTRIBUTING.md)，再按[三人 GitHub 操作指南](docs/协作/GitHub操作指南_三人协作.md)操作。
-- 查任务、接口、学习路线和资料说明，统一进入[文档导航](docs/README.md)。
-- 查代码／资产放置位置，进入 [apps 说明](apps/README.md)及各目录 README。
+三条路径，按需要选：
 
-## 目录结构
+- **只想看页面**：`apps/frontend` 里 `npm ci && npm run dev`，打开 <http://localhost:5173>，登录页点「进入界面预览」。
+- **本地全链路开发**：起 PostgreSQL 与 backend → 起前端 → 跑 agents 与 RAG。
+- **线上部署**：云主机 Docker Compose + AgentArts 镜像 + Android App。
 
-```text
-AgentFridge/
-├── README.md
-├── CONTRIBUTING.md          # 正式协作规范
-├── apps/
-│   ├── agents/              # A/B/C 的云端高代码、图、提示词、映射与发布证据
-│   ├── backend/             # FastAPI、adapter、worker、设备／视觉接入
-│   ├── frontend/            # React / Vite 页面与 API client
-│   ├── relay/               # 独立 MCP 中转工程草稿，不承担业务库存权威
-│   ├── rubbish/             # main 仅留说明；试写代码保存在分支，不进入正式交付
-│   ├── sql/                 # PostgreSQL 结构变更、初始化和脱敏测试脚本
-│   └── store/               # 资料、来源索引及允许共享的小样本
-├── packages/bridge-contracts/ # 共享桥接契约草稿
-└── docs/
-    ├── README.md            # 唯一文档导航，区分当前文档和历史记录
-    ├── 方案/                # 智能体功能需求、待确认建议
-    ├── 协作/                # GitHub 操作指南
-    ├── 学习/                # B / C 的 AgentArts 学习与实施路线
-    ├── 开发/                # 部署指南与联调记录
-    ├── 接口规范/            # 已确认接口设计基线
-    └── 归档/                # 固定 Git 提交的原稿索引
+逐条命令、验证方式和故障对照见部署文档（见文末）。
+
+## 系统组成
+
+| 子系统 | 技术 / 职责 |
+| --- | --- |
+| 智能体 | Python、LangChain、LangGraph；R02 主图与 ①—⑤ 子图，分页信号、独立复核、MCP 工具协作。部署在华为云 AgentArts 高代码运行时。 |
+| 知识与业务数据 | Milvus 菜谱与营养检索；PostgreSQL 保存库存批次、家庭画像、对话任务、提案与实际行为。 |
+| 业务服务 | FastAPI、Pydantic、SQLAlchemy、Alembic；权限、确定性规则、版本校验、事务与用户确认。 |
+| Web 页面 | React 19、Vite、Tailwind CSS、React Router、TanStack Query；Nginx 提供静态页与反向代理。 |
+| 手机端 | Android / Kotlin、CameraX、ONNX Runtime；门区取流、YOLO 候选跟踪、裁图与上报队列。 |
+
+## 目录
+
+```
+apps/
+  agents/        智能体源码：vision ①、analysis ②、planning ③④、night ⑤、orchestration 主图
+  backend/       FastAPI 业务服务、设备接入、迁移与部署编排（deploy/cloud）
+  frontend/      React 页面
+  android/       门区采集 App
+  RAG/           菜谱与营养检索服务
+  relay/         MCP 中转
+  sql/           数据库迁移脚本
+packages/
+  bridge-contracts/  跨业务契约快照
 ```
 
-`agents` 保存既定云端 AgentArts 资产；业务服务和平台 adapter 在 backend，不增加一套独立 Agent Web 服务。`sql` 保存数据库相关源码，`store` 保存资料，运行中的业务数据与图片仍使用 PostgreSQL／OBS。
+## 部署顺序
 
-## 提交、审查与合并
+系统分三块：**云端业务服务 → AgentArts 运行时的智能体镜像 → Android App**。顺序不能反：数据库、backend、relay、RAG 先就绪，运行时才连得上；App 最后指向已通的事件接口。
 
-**所有内容先提交并推送任务分支，再创建 PR。测试版本、个人开发／个人产出、实验性内容、rubbish、SQL、资料和文档都适用，不得直接推送 main。**
+1. **业务与数据**：Linux 主机装 Docker 与 Nginx，准备 `compose.env`、`backend.env`、`relay.env`、`rag.env`（密钥只放服务器，权限 600）。确认 PostgreSQL 卷存在，backend 连 `postgres` 服务名，媒体目录指向持久卷，RAG 用 `RAG_MILVUS_URI=/data/af_rag.db`。
+2. **首次迁移**：镜像不会自动建表，先跑 `alembic upgrade head`（backend 与 relay 各一次），否则 `/readyz` 恒 503。
+3. **起服务**：`docker compose --env-file ./env/compose.env up -d --build`，确认 `/readyz`、relay `/ready`、RAG `/health/ready` 全绿。
+4. **前端与证书**：构建 `apps/frontend` 产物放到 `/var/www/agentfridge`，Nginx 转发 `/api/`、`/mcp`、`/rag/`、`/v1/night/`，开 HTTPS。生产模式强制 Secure Cookie，走 HTTP 会登录不进去。
+5. **智能体镜像**：在目标架构机器上构建 `apps/agents/Dockerfile`，入口 `fridge_agents.orchestration.transport.serve`，推 SWR 后在 AgentArts 控制台建运行时，分别验证 R02、R01、night 三个入口。
+6. **App**：按 [Android 指南](apps/android/README.md) 构建安装，授予相机、导入 YOLOv8 ONNX、设置门区、填小程序地址与设备令牌。
 
-- **只有 A（用户／项目负责人、仓库所有者）可以合并任何分支或 PR，包括合入非 main 分支。B/C 可以提交、推送、讨论和 Review，不可以合并或启用自动合并。**
-- A 自己的 PR 仍由 B 或 C 非作者审查；最终由 A 使用 Squash and merge 合入 main。
-- rubbish 代码只在独立分支保存，用标明“不合并”的 Draft PR 留痕；main 只保留目录说明。可用成果另开正式 PR，不整包带入废弃代码。
-- 需要跨分支同步或解决合并冲突时，由 A 执行合并，作者配合确认内容。B/C 可正常 Clone、Fetch 和快进同步同一分支；出现分叉先停下沟通。
-- Git 合并、后端部署、AgentArts 发布和真实联调分别记录；未执行的验证、模拟结果如实标注。
+> 不要执行 `docker compose down -v`：`-v` 会删持久卷。卷名、TLS 与备份细节见 [单机 Compose 手册](apps/backend/deploy/cloud/README.md)。
 
-这些是正式团队规则；GitHub 远端权限与保护设置尚未按本次要求配置或验证，不能将文档声明视为平台已强制拦截。
+## 使用
 
-## 技术栈与分工
+1. 打开 Web 登录页，进「冰箱」维护食材批次与到期信息。
+2. 在主对话说明人数、时长、忌口或厨具；缺条件会补问一次，补答后原任务继续。
+3. 候选方案看一下材料与步骤再选择；接受菜谱不等于做过或吃过。
+4. 剩菜要说清楚「复热原菜」还是「改做新菜」，系统会先核对批次与保存状态。
+5. 长期设置（比如「以后都少辣」）先生成预览，确认后才写入画像。
+6. 手机采集的事件在业务页查看识别结果，不确定时人工补充并关联原事件。
 
-| 层次 | 技术／负责人 |
-| --- | --- |
-| 业务后端与数据库 | A：Python FastAPI、Pydantic、SQLAlchemy、Alembic、PostgreSQL |
-| 网页前端 | A：React／Vite、SSE 状态通知 |
-| 视觉与设备 | A：Python、OpenCV、轻量 YOLO、ByteTrack；YOLO 与运动／跟踪筛候选，云端视觉识别具体食品 |
-| AgentArts 高代码 | Python＋LangChain／LangGraph，部署 AgentArts 运行时；A：主入口、协作开发与单体编排规划；B：①图像识别、②食品分析；C：③健康画像、④饮食建议、⑤夜间整合及独立复核 |
-| 图片与后台任务 | OBS；独立 worker／scheduler、PostgreSQL 任务表 |
+## 关键边界
 
-前端只调用用户 API，AgentArts 经公网 MCP 中转与本地 connector 调用受鉴权 T 工具，业务后端负责事务、权限、版本和用户确认，不实现 Agent。当前路线与部署步骤见[统一指南](docs/开发/AgentArts高代码部署与云地联动.md)；服务器存储、SDK 共同协议、授权和参数仍待确认。运行与测试说明按各工程当前文档读取。
+- **单家庭单冰箱**：当前实现只按一个家庭、一台冰箱处理；`household_id` 等字段保留在契约里，不做多租户分支。
+- **模型只提案，程序定结果**：库存、营养、规则、版本与事务由 FastAPI 和数据库决定；模型负责抽取与建议。
+- **YOLO 只筛候选**：边缘端决定「有东西在移动、交哪一张图」，食品身份交给云端视觉模型，未登记食品也能进流程。
+- **接受是弱证据**：点过接受的菜谱不算制作或食用；夜间学习从实际行为记录推断，经独立复核与 T07 校验后写回。
+- **证据与宣传分开**：实测数字标注样本与口径，未测的目标不写成已验证。
+
+## 文档
+
+提交与交付文档放在 `docs/提交/`（该目录不进 Git，随部署包单独提供）：
+
+- 《部署文档》：本机开发、云主机 Compose、AgentArts 发布、Android 安装、故障对照。
+- 《使用文档》：登录、对话、补问、库存、菜谱、画像、营养、App 采集。
+- 《作品信息收集表》：赛题提交表格。
+
+代码内的组件说明：[Android 构建与真机试跑](apps/android/README.md) · [前端规范与预览](apps/frontend/README.md) · [RAG 采集与检索](apps/RAG/README.md) · [云端 Compose 手册](apps/backend/deploy/cloud/README.md) · [协作规范](CONTRIBUTING.md)。
+
+## 许可与致谢
+
+赛题作品，未指定开源许可；仓库内引用的第三方库遵循各自许可证。

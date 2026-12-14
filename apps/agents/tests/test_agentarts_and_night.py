@@ -14,7 +14,7 @@ from fridge_agents.errors import AgentFailure
 from fridge_agents.night import NightBatchRunner
 from fridge_agents.orchestration.checkpoints import FileCheckpointSaver
 from fridge_agents.orchestration.graph import _response
-from fridge_agents.orchestration.main import MainServices, PlanningBranch
+from fridge_agents.orchestration.main import MainServices, PlanningBranch, RouteDecision
 from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import NightResult, PlanningResult
 from fridge_agents.orchestration.transport.adapters import ToolExecutor
@@ -205,7 +205,7 @@ def test_real_sdk_invokes_fixed_meal_workflow(assemble_tools, main_input, clock)
 
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planning),
+        MainServices(router=lambda _: RouteDecision(routes=["meal"]), planning=planning),
         clock=clock,
     )
     app = create_agentarts_app(runtime, lambda command, context: command)

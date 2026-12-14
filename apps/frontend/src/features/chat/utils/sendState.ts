@@ -140,8 +140,11 @@ export function pendingBubble(pending: PendingSend, now: number): PendingBubble 
 }
 
 /**
- * 本轮气泡只在它所属的会话里显示：新建对话落地到具体会话 id 时跟随过去，
- * 切到别的会话（或回到新对话页）就隐藏并停止轮询。
+ * 本轮气泡只在它所属的会话里显示。
+ *
+ * 新对话在首个 202 回执后就有稳定会话 id（`createdId`），页面用它作为当前会话；
+ * 因此这里统一按“当前会话 id = 路由参数 ?? 已创建 id”判断，避免新对话期间
+ * 把正在运行的气泡隐藏掉（隐藏会让发送按钮提前解禁，下一条消息被当成新会话）。
  */
 export function visiblePending(
   pending: PendingSend | null,
@@ -149,11 +152,10 @@ export function visiblePending(
   createdId: string | null,
 ): PendingSend | null {
   if (!pending) return null
-  if (pending.conversationId) {
-    return pending.conversationId === conversationId ? pending : null
-  }
-  if (!conversationId) return createdId ? null : pending
-  return createdId === conversationId ? pending : null
+  const activeId = conversationId ?? createdId ?? undefined
+  if (!activeId) return pending
+  if (!pending.conversationId) return null
+  return pending.conversationId === activeId ? pending : null
 }
 
 function iso(instant: number): string {

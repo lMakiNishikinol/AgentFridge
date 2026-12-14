@@ -78,22 +78,20 @@ class MainReply(DTO):
             raise ValueError("新补答需要独立的回合及调用标识")
 
 
-def select_route(value: MainInput) -> RouteDecision:
-    """首版规则路由，可注入结构化模型路由替换。"""
+def _merge_conditions(old: dict, new: dict) -> dict:
+    merged = {**old, **new}
+    for key, value in new.items():
+        if isinstance(value, dict) and isinstance(old.get(key), dict):
+            merged[key] = {**old[key], **value}
+    return merged
+
+
+def _missing_supervisor(value: MainInput) -> RouteDecision:
+    if value.route == "auto":
+        raise ValueError("SUPERVISOR_REQUIRED")
     if value.route == "composite":
         return RouteDecision(routes=["meal", "health"])
-    if value.route != "auto":
-        return RouteDecision(routes=[value.route])
-    query = value.request.query
-    meal = any(word in query for word in ("吃什么", "菜谱", "做饭", "晚饭", "午饭", "早餐", "做一道"))
-    health = any(word in query for word in ("以后", "长期", "画像", "忌口", "过敏", "偏好", "记住"))
-    if meal and health:
-        return RouteDecision(routes=["meal", "health"])
-    if meal:
-        return RouteDecision(routes=["meal"])
-    if health:
-        return RouteDecision(routes=["health"])
-    return RouteDecision(routes=["query"])
+    return RouteDecision(routes=[value.route])
 
 
 @dataclass(frozen=True)
@@ -104,7 +102,7 @@ class PlanningBranch:
 
 @dataclass(frozen=True)
 class MainServices:
-    router: Callable[[MainInput], RouteDecision] = select_route
+    router: Callable[[MainInput], RouteDecision] = _missing_supervisor
     query_handler: Callable[[MainInput], PlanningResult] | None = None
     # ③ 需要授权画像：主图自己不去读 T01，由装配端注入读取器；读到就替调用方补上 context。
     read_context: Callable[[MainInput], ContextResult | None] | None = None
@@ -128,11 +126,18 @@ class MainState(TypedDict):
     last_reply: NotRequired[dict | None]
     round_receipts: NotRequired[dict[str, dict]]
     planning_state: NotRequired[dict]
+    # 会话级当次条件：跨 task / 跨分支（餐饮↔查询）都要保留，写进 checkpoint。
+    session_conditions: NotRequired[dict]
     route_requests: NotRequired[dict[str, PlannerRequest]]
+    # 问答清单：一个分支一项，问答未结束前主管不开始下一项。
+    todos: NotRequired[list[dict]]
+    current_route: NotRequired[str | None]
+    waiting_route: NotRequired[str | None]
 
 
 def _log_branch_failure(route: str, query: str, exc: Exception) -> None:
     """把分支异常与原始异常写进调试文件（默认 /tmp/branch-errors.log）。"""
+    import logging
     import os
     import traceback
 
@@ -145,6 +150,10 @@ def _log_branch_failure(route: str, query: str, exc: Exception) -> None:
             log.write("\n")
     except OSError:
         pass
+    # 落盘失败时至少让平台日志带上原始异常，否则线上只剩一个 BRANCH_FAILED。
+    logging.getLogger("fridge_agents.orchestration").exception(
+        "分支失败 route=%s: %s", route, type(exc).__name__
+    )
 
 
 def _record_response(state: MainState, response: EntryResponse):
@@ -165,13 +174,54 @@ def build_main_graph(services: MainServices | None = None) -> StateGraph[MainSta
     """③④ 走 `services.planning`，① ② ⑤ 的工具位不参与主图，因此不再接收 tools。"""
     services = services or MainServices()
 
+    def _todos(routes):
+        """问答清单：一项一个分支，状态 pending / in_progress / waiting / done / blocked。"""
+        return [
+            {"id": f"t{index + 1}", "route": route, "status": "pending", "question": None}
+            for index, route in enumerate(routes)
+        ]
+
+    def _next_todo(state):
+        """先续接正在进行的问答，再按顺序做下一项：主管不能在问答未结束时插队。"""
+        for todo in state.get("todos", []):
+            if todo["status"] in {"in_progress", "waiting"}:
+                return todo
+        for todo in state.get("todos", []):
+            if todo["status"] == "pending":
+                return todo
+        return None
+
+    def _mark(state, route, status, question=None):
+        return [
+            {**todo, "status": status, "question": question}
+            if todo["route"] == route
+            else todo
+            for todo in state.get("todos", [])
+        ]
+
     def initialize(state: MainState):
         value = MainInput.model_validate(state["input"])
+        parsed = {}
+        session = (
+            dict(state.get("session_conditions", {}))
+            if value.request.reply_to_request_id is not None
+            else {}
+        )
+        if parsed:
+            session = _merge_conditions(session, parsed)
+        if value.conditions:
+            session = _merge_conditions(session, value.conditions)
+        if session:
+            value = value.model_copy(update={"conditions": session})
         routes = RouteDecision.model_validate(services.router(value)).routes
         return {
             "input": value,
+            "session_conditions": session,
             "routes": routes,
             "pending_routes": routes,
+            "todos": _todos(routes),
+            "current_route": None,
+            "waiting_route": None,
             "user_turns": [value.request.query],
             "last_reply": None,
             "results": {},
@@ -184,7 +234,10 @@ def build_main_graph(services: MainServices | None = None) -> StateGraph[MainSta
 
     def run_branch(state: MainState):
         value = state["input"]
-        route = state["pending_routes"][0]
+        todo = _next_todo(state)
+        if todo is None:
+            raise ValueError("TODO_EMPTY")
+        route = todo["route"]
         # 异常路径也要用 effective 记录分支请求：先放安全默认，避免二次抛错。
         effective = PlannerRequest.model_validate(value.request.model_dump())
         try:
@@ -193,15 +246,14 @@ def build_main_graph(services: MainServices | None = None) -> StateGraph[MainSta
                 return {
                     "result": PlanningResult.model_validate(branch.result),
                     "planning_state": branch.snapshot,
+                    "current_route": route,
+                    "pending_routes": [route],
+                    "todos": _mark(state, route, "in_progress"),
                 }
             effective = PlannerRequest.model_validate(
                 {
                     **value.request.model_dump(),
-                    "query": (
-                        services.split_query(route, "\n".join(state["user_turns"]))
-                        if services.split_query is not None and len(state["routes"]) > 1
-                        else "\n".join(state["user_turns"])
-                    ),
+                    "query": "\n".join(state["user_turns"]),
                 }
             )
             if route == "query":
@@ -225,39 +277,69 @@ def build_main_graph(services: MainServices | None = None) -> StateGraph[MainSta
             # 分支异常原本只剩一个 BRANCH_FAILED，平台侧看不到原因；落盘便于定位。
             _log_branch_failure(route, value.request.query, exc)
             result = PlanningResult(
-                error=ErrorBody(code="BRANCH_FAILED", message="当前分支调用或结果校验失败")
+                error=ErrorBody(
+                    code="BRANCH_FAILED",
+                    message="当前分支调用或结果校验失败",
+                    # 只带异常类型与首行信息，便于定位；不把堆栈透给用户。
+                    details={"route": route, "type": type(exc).__name__, "reason": str(exc)[:200]},
+                )
             )
         return {
             "result": result,
             "route_requests": {**state.get("route_requests", {}), route: effective},
+            "current_route": route,
+            "pending_routes": [route],
+            "todos": _mark(state, route, "in_progress"),
         }
 
     def collect(state: MainState):
         result, value = state["result"], state["input"]
-        route = state["pending_routes"][0]
+        route = state.get("current_route") or state["pending_routes"][0]
         results = {**state["results"], route: result}
+        # collect 一定会执行完（不像 interrupt 节点要等 resume），
+        # 在这里把本轮条件写进会话状态，多轮累计才不会被中断吞掉。
+        session = {
+            **state.get("session_conditions", {}),
+            **(value.conditions or {}),
+        }
         if result.missing_fields:
             response = _response(value.request, reply=result.reply, missing_fields=result.missing_fields)
-            return _record_response(
-                state, EntryResponse(**response.model_dump(), domain=route, stage="waiting_user")
-            )
-        return {"results": results, "pending_routes": state["pending_routes"][1:]}
+            return {
+                **_record_response(
+                    state,
+                    EntryResponse(
+                        **response.model_dump(), domain=route, stage="waiting_user"
+                    ),
+                ),
+                "session_conditions": session,
+                "todos": _mark(state, route, "waiting", result.reply),
+                "waiting_route": route,
+            }
+        return {
+            "results": results,
+            "session_conditions": session,
+            "pending_routes": [],
+            "todos": _mark(state, route, "blocked" if result.error else "done"),
+            "waiting_route": None,
+        }
 
     def continue_after_collect(state: MainState):
         if state["result"].missing_fields:
             return "wait_for_reply"
         if state["result"].error is not None:
             return "finish"
-        return "run_branch" if state["pending_routes"] else "process_proposals"
+        return "run_branch" if _next_todo(state) is not None else "process_proposals"
 
     def wait_for_reply(state: MainState):
         value = state["input"]
+        route = state.get("waiting_route") or state.get("current_route")
         payload = {
             "task_id": value.request.task_id,
             "reply_to_request_id": value.request.request_id,
             "input_version": value.scope.input_version,
             "reply": state["result"].reply,
             "missing_fields": state["result"].missing_fields,
+            "route": route,
         }
         reply = MainReply.model_validate(interrupt(payload))
         reply.validate_history(state.get("round_receipts", {}))
@@ -265,19 +347,43 @@ def build_main_graph(services: MainServices | None = None) -> StateGraph[MainSta
         updated = MainInput(
             request=reply.request,
             scope=reply.scope,
-            route=value.route,
+            # 补答只续接当前问答项，不回到主管重新分流。
+            route=route or value.route,
             context=None,
-            conditions={**value.conditions, **(reply.conditions or {})},
+            conditions={
+                **state.get("session_conditions", {}),
+                **value.conditions,
+                **(reply.conditions or {}),
+            },
         )
-        # 补答推进了输入版本，所有尚未保存的草稿须使用新条件重新生成。
+        todos = _mark(state, route, "in_progress") if route else state.get("todos", [])
         routes = state["routes"]
+        pending = [route] if route else routes
         if state["result"].missing_fields == ["intent"]:
+            # 意图不明时由主管重新分流，不再钉住原分支。
+            updated = updated.model_copy(update={"route": "auto"})
             routes = RouteDecision.model_validate(services.router(updated)).routes
+            todos = _todos(routes)
+            pending = routes
+            route = None
+        else:
+            # 输入版本推进后，其它分支的旧结果不再适用：整份清单重新跑，问答项继续在前。
+            todos = [
+                {**todo, "status": "in_progress" if todo["route"] == route else "pending"}
+                for todo in todos
+            ]
         return {
             "input": updated,
+            "session_conditions": {
+                **state.get("session_conditions", {}),
+                **(updated.conditions or {}),
+            },
             "last_reply": reply.model_dump(mode="json"),
-            "pending_routes": routes,
+            "pending_routes": pending,
             "routes": routes,
+            "todos": todos,
+            "current_route": route,
+            "waiting_route": None,
             "results": {},
             "proposal_results": {},
             "route_requests": {},
@@ -345,13 +451,42 @@ def build_main_graph(services: MainServices | None = None) -> StateGraph[MainSta
             **response.model_dump(), domain="main", stage="failed" if failures else "complete"
         )
         if not failures and any(result.proposal is not None for result in state["results"].values()):
-            output.stage = "reviewed" if outcomes and all(item.ready for item in outcomes) else "draft"
-            output.review_status = "passed" if output.stage == "reviewed" else "blocked"
+            # 选项级问题由 approved 集合裁剪，不阻断整份提案；只有整份级问题才 blocked。
+            passed = bool(outcomes) and all(
+                item.ready
+                and not any(
+                    issue.severity in {"hard", "missing"}
+                    and not (issue.field or "").startswith("payload.options.")
+                    for issue in item.issues
+                )
+                for item in outcomes
+            )
+            output.stage = "reviewed" if passed else "draft"
+            output.review_status = "passed" if passed else "blocked"
             # 复合请求会同时保存多份草稿：回执只带一个引用时取首个已保存草稿，
             # 其余草稿同样已落库并可经 W10 读取。
             saved = [item.saved for item in outcomes if item.saved is not None]
-            if saved:
+            # 未通过复核的草稿绝不带引用出站：回执里没有 result_ref，前端就不会出卡片。
+            if saved and output.stage == "reviewed":
                 output.result_ref = saved[0].result_ref
+            if output.stage != "reviewed":
+                # 内部复核详情留在证据中；用户只看到去重后的短原因和下一步。
+                reason_by_code = {
+                    "OPTION_INGREDIENT_UNAVAILABLE": "现有食材不够",
+                    "SEMANTIC_REJECTED": "菜品和本次要求不够匹配",
+                    "REVIEW_RECOMMENDATION_REJECTED": "推荐项未满足确认条件",
+                }
+                reasons = list(
+                    dict.fromkeys(
+                        reason_by_code.get(issue.code, "方案还不满足本次条件")
+                        for item in outcomes
+                        for issue in item.issues
+                    )
+                )[:2]
+                reason_text = f"（{'、'.join(reasons)}）" if reasons else ""
+                output.reply = (
+                    f"这次没有合适方案{reason_text}，可以补充食材或放宽条件，我再重新推荐。"
+                )
         return _record_response(state, output)
 
     graph = StateGraph(MainState)

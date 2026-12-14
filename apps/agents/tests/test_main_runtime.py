@@ -20,6 +20,7 @@ from fridge_agents.orchestration.main import (
     MainReply,
     MainServices,
     PlanningBranch,
+    RouteDecision,
 )
 from fridge_agents.orchestration.meal import RunScope
 from fridge_agents.orchestration.review import build_review_graph
@@ -27,12 +28,14 @@ from fridge_agents.orchestration.runtime import AgentRuntime
 from fridge_agents.orchestration.tools import PlanningResult
 
 
-def planner(meal=None, health=None):
-    """把 ③④ 处理函数包成 `MainServices.planning`；未装配的分支如实拒绝。
+def fake_router(value):
+    if value.route == "auto":
+        return RouteDecision(routes=["meal"])
+    return RouteDecision(routes=["meal", "health"] if value.route == "composite" else [value.route])
 
-    与 `planning.PlanningIntegration` 一样把历轮原话拼进 `query`，补答轮才能看到前文；
-    轮次记录放在自己的 snapshot 里，随主图 checkpoint 往返。
-    """
+
+def planner(meal=None, health=None):
+    """Pack fake branch handlers into the main graph planning callback."""
     handlers = {"meal": meal, "health": health}
 
     def planning(value, route, snapshot):
@@ -64,6 +67,13 @@ def clock():
     return lambda: datetime.fromisoformat("2026-11-17T11:00:00+08:00")
 
 
+def test_default_router_fails_closed_for_auto(assemble_tools, main_input, clock):
+    assemble, _ = assemble_tools
+    runtime = AgentRuntime(assemble(), MainServices(), clock=clock)
+    with pytest.raises(ValueError, match="SUPERVISOR_REQUIRED"):
+        runtime.plan(main_input.model_copy(update={"route": "auto"}))
+
+
 def test_main_placeholders_and_night_are_explicit(assemble_tools, main_input, night_request, clock):
     assemble, _ = assemble_tools
     runtime = AgentRuntime(assemble(), clock=clock)
@@ -86,7 +96,7 @@ def test_resume_across_new_runtime_instances_uses_current_waiting_round(
     location = tmp_path / "checkpoints"
     first = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(meal=meal)),
+        MainServices(router=fake_router, planning=planner(meal=meal)),
         checkpointer=FileCheckpointSaver(location),
         clock=clock,
     )
@@ -105,7 +115,7 @@ def test_resume_across_new_runtime_instances_uses_current_waiting_round(
     reply = MainReply(request=request, scope=main_input.scope.model_copy(update={"input_version": 2}))
     second = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(meal=meal)),
+        MainServices(router=fake_router, planning=planner(meal=meal)),
         checkpointer=FileCheckpointSaver(location),
         clock=clock,
     )
@@ -148,7 +158,10 @@ def test_all_round_receipts_replay_after_multiple_answers_and_restart(
     def runtime():
         return AgentRuntime(
             assemble(),
-            MainServices(planning=planner(meal=meal)),
+            MainServices(
+                router=lambda _: RouteDecision(routes=["meal"]),
+                planning=planner(meal=meal),
+            ),
             checkpointer=FileCheckpointSaver(tmp_path),
             clock=clock,
         )
@@ -212,7 +225,7 @@ def test_resume_rejects_changed_original_anchor(assemble_tools, main_input, cloc
     assemble, _ = assemble_tools
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(
+        MainServices(router=fake_router, planning=planner(
             meal=lambda request, context: PlanningResult(
                 reply="几个人？", missing_fields=["servings"]
             )
@@ -255,7 +268,10 @@ def test_legacy_checkpoints_replay_recorded_rounds_after_upgrade(
     def runtime():
         return AgentRuntime(
             assemble(),
-            MainServices(planning=planner(meal=meal)),
+            MainServices(
+                router=lambda _: RouteDecision(routes=["meal"]),
+                planning=planner(meal=meal),
+            ),
             checkpointer=FileCheckpointSaver(tmp_path),
             clock=clock,
         )
@@ -323,7 +339,10 @@ def test_composite_routes_run_meal_then_health(assemble_tools, main_input, clock
     request = main_input.request.model_copy(update={"query": "今晚晚饭清淡一点，以后也记住"})
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(meal=meal, health=health)),
+        MainServices(
+            router=lambda _: RouteDecision(routes=["meal", "health"]),
+            planning=planner(meal=meal, health=health),
+        ),
         clock=clock,
     )
     result = runtime.plan(main_input.model_copy(update={"request": request, "route": "auto"}))
@@ -334,11 +353,15 @@ def test_composite_routes_run_meal_then_health(assemble_tools, main_input, clock
 def test_query_can_be_clarified_into_meal_route(assemble_tools, main_input, clock):
     assemble, _ = assemble_tools
     value = main_input.model_copy(update={"route": "auto"})
+    decisions = iter(("query", "meal"))
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(
-            meal=lambda request, context: PlanningResult(reply="菜谱分支")
-        )),
+        MainServices(
+            router=lambda _: RouteDecision(routes=[next(decisions)]),
+            planning=planner(
+                meal=lambda request, context: PlanningResult(reply="菜谱分支")
+            ),
+        ),
         clock=clock,
     )
     assert runtime.plan(value).state == "needs_input"
@@ -398,7 +421,7 @@ def test_concurrent_duplicate_runtime_calls_only_advance_once(assemble_tools, ma
 
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(meal=meal)),
+        MainServices(router=fake_router, planning=planner(meal=meal)),
         clock=clock,
     )
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -411,7 +434,7 @@ def test_resumed_conditions_cannot_change_on_replay(assemble_tools, main_input, 
     assemble, _ = assemble_tools
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(
+        MainServices(router=fake_router, planning=planner(
             meal=lambda request, context: (
                 PlanningResult(reply="已处理")
                 if "两人" in request.query
@@ -455,7 +478,7 @@ def test_composite_reply_replans_earlier_branch_at_new_input_version(assemble_to
     value = main_input.model_copy(update={"route": "composite"})
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(meal=meal, health=health)),
+        MainServices(router=fake_router, planning=planner(meal=meal, health=health)),
         clock=clock,
     )
     assert runtime.plan(value).state == "needs_input"
@@ -504,7 +527,7 @@ def test_reply_to_finished_round_keeps_previous_route(assemble_tools, main_input
 
     runtime = AgentRuntime(
         assemble(),
-        MainServices(planning=planner(meal=meal)),
+        MainServices(router=fake_router, planning=planner(meal=meal)),
         clock=clock,
     )
     assert runtime.plan(main_input).state == "succeeded"

@@ -22,7 +22,6 @@
 
 import importlib
 import logging
-import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -216,24 +215,6 @@ def _supervisor(settings: Settings):
     from fridge_agents.planning.intent import PlanningIntentRouter
 
     return PlanningIntentRouter(_structured_model())
-
-
-_CLAUSE = re.compile(r"[。；;！!？?\n，,]+")
-_MEAL_HINTS = (
-    "吃什么", "吃啥", "想吃", "菜谱", "做饭", "做一道", "点菜",
-    "晚餐", "午餐", "早餐", "晚饭", "午饭", "早饭",
-)
-_HEALTH_HINTS = (
-    "记住", "以后", "长期", "画像", "忌口", "过敏", "不吃", "偏好", "别吃", "不要吃", "不能吃",
-)
-
-
-def _split_query(route: str, text: str) -> str:
-    """复合请求按子句分发给 ③/④：路由仍由主管决定，这里只切分原话。"""
-    hints = _MEAL_HINTS if route == "meal" else _HEALTH_HINTS
-    parts = [part.strip() for part in _CLAUSE.split(text) if part.strip()]
-    selected = [part for part in parts if any(hint in part for hint in hints)]
-    return "，".join(selected) or text
 
 
 def _review_context_reader(settings: Settings):

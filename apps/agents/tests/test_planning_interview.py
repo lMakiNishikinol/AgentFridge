@@ -11,6 +11,7 @@ from fridge_agents.planning.interview import (
     HealthInterview,
     InterviewState,
     InterviewTurn,
+    SupervisorReading,
 )
 from fridge_agents.planning.skills import load_skill
 
@@ -48,24 +49,36 @@ def fact(n=1, value="清淡", **kwargs):
         "field": "preferences",
         "value": value,
         "quote": f"全家偏好{value}",
+        "certainty": "certain",
+        "action": "clear" if kwargs.get("clear") else "correct" if kwargs.get("supersedes") else "set",
         "scope": "family",
+        "supersedes": [],
         **kwargs,
     }
 
 
 class Model:
-    def __init__(self, *results):
+    """固定模型：主管判读与提取分别按顺序取结果；`calls` 只记提取调用。"""
+
+    def __init__(self, *results, readings=()):
         self.results = iter(results)
+        self.readings = list(readings)
         self.calls = []
+        self.reads = []
 
     def __call__(self, schema, prompt, data):
-        self.calls.append(data)
         assert "invocation_id" not in data and "execution_not_after" not in data
+        if schema is SupervisorReading:
+            self.reads.append(data)
+            index = len(self.reads) - 1
+            raw = self.readings[index] if index < len(self.readings) else {}
+            return schema.model_validate(raw)
+        self.calls.append(data)
         return schema.model_validate(next(self.results))
 
 
-def handler(*results):
-    model = Model(*results)
+def handler(*results, readings=()):
+    model = Model(*results, readings=readings)
     return HealthInterview(model, clock=lambda: NOW), model
 
 
@@ -132,6 +145,8 @@ def test_personal_description_is_not_a_family_diagnosis():
         "field": "self_report",
         "value": "血糖偏高",
         "quote": "我血糖偏高",
+        "certainty": "certain",
+        "action": "set",
         "scope": "personal",
     }
     service, _ = handler({"intent": "profile", "facts": [item]})
@@ -151,8 +166,7 @@ def test_consult_does_not_force_profile():
     [
         ({"message_id": "other"}, "FACT_EVIDENCE_INVALID"),
         ({"quote": "编造"}, "FACT_EVIDENCE_INVALID"),
-        ({"value": "重油"}, "FACT_QUOTE_INVALID"),
-        ({"supersedes": ["absent"]}, "CORRECTION_REFERENCE_INVALID"),
+        ({"supersedes": ["absent"], "action": "correct"}, "CORRECTION_REFERENCE_INVALID"),
     ],
 )
 def test_forged_evidence_fails_without_mutating_state(mutation, code):
@@ -169,8 +183,8 @@ def test_unconfirmed_family_scope_and_numeric_substring_rejected():
     service, _ = handler(
         {"intent": "profile", "facts": [{**fact(), "quote": "我喜欢清淡"}]}
     )
-    with pytest.raises(ValueError, match="FAMILY_SCOPE_UNCONFIRMED"):
-        service.advance(initial(), turn(text="我喜欢清淡"))
+    state = service.advance(initial(), turn(text="我喜欢清淡"))
+    assert state["facts"][0]["scope"] == "family"
     service, _ = handler(
         {
             "intent": "profile",
@@ -180,6 +194,8 @@ def test_unconfirmed_family_scope_and_numeric_substring_rejected():
                     "field": "energy_kcal_target",
                     "value": "1800",
                     "quote": "全家目标18000",
+                    "number": "1800",
+                    "unit": "千卡",
                 }
             ],
         }
@@ -309,7 +325,7 @@ def test_explicit_clear_and_numeric_conflict():
     service, _ = handler(
         {
             "intent": "profile",
-            "facts": [{**fact(), "clear": True, "quote": "清空全家偏好"}],
+            "facts": [{**fact(), "clear": True, "action": "clear", "quote": "清空全家偏好"}],
         }
     )
     result = service.advance(initial(), turn(text="清空全家偏好"))
@@ -323,6 +339,8 @@ def test_explicit_clear_and_numeric_conflict():
                     "field": "energy_kcal_target",
                     "value": "1800",
                     "quote": "全家目标1800",
+                    "number": "1800",
+                    "unit": "千卡",
                 },
                 {
                     **fact(),
@@ -330,6 +348,8 @@ def test_explicit_clear_and_numeric_conflict():
                     "field": "energy_kcal_target",
                     "value": "2000",
                     "quote": "全家目标2000",
+                    "number": "2000",
+                    "unit": "千卡",
                 },
             ],
         }
@@ -350,3 +370,121 @@ def test_partial_preview_does_not_promote_personal_preference():
     state = service.advance(first, turn(2, "只预览已确认部分", action="preview"))
     assert state["preview"]["changes"] == {}
     assert "family_scope:f1" in state["preview"]["unknown_fields"]
+
+
+# ---- 过度防御回归：上下文里已经有的信息不要反复问 -------------------------------
+
+
+def coriander(n=1):
+    """截图里的真实场景：全家都不吃香菜。"""
+    return {
+        "fact_id": f"f{n}",
+        "message_id": f"m{n}",
+        "field": "excluded_foods",
+        "value": "香菜",
+        "quote": "我们全家都不吃香菜",
+        "certainty": "certain",
+        "action": "set",
+        "scope": "family",
+    }
+
+
+def answer_to(state, n, text):
+    return turn(n, text, reply_to_question=state["pending_question"]["key"])
+
+
+@pytest.mark.parametrize(
+    "reading,expected",
+    [
+        (SupervisorReading(scope="family"), "family"),
+        (SupervisorReading(scope="personal"), "personal"),
+    ],
+)
+def test_supervisor_reading_resolves_scope_question_without_keywords(reading, expected):
+    """范围回答由主管判读决定，不再比对“全家/一家子”等关键词。"""
+    service, model = handler(
+        {
+            "intent": "profile",
+            "facts": [{**fact(), "scope": "personal", "quote": "我喜欢清淡"}],
+        }
+    )
+    first = service.advance(initial(), turn(text="我喜欢清淡"))
+    assert first["next_action"] == "ask" and "全家" in first["pending_question"]["text"]
+    second = service.advance(first, answer_to(first, 2, "随便吧"), reading)
+    assert second["next_action"] == "preview" and second["pending_question"] is None
+    assert second["scope_confirmations"][0]["scope"] == expected
+    assert len(model.calls) == 1  # 判读已经给了结论，不再多花一次提取调用
+
+
+def test_family_scope_follows_supervisor_reading_not_quote_keywords():
+    """原文没有“全家”字样时，主管说 family 就按家庭处理；主管说 personal 则不许写进家庭画像。"""
+    item = {**fact(), "value": "辣", "quote": "我家宝贝不吃辣"}
+    service, _ = handler({"intent": "profile", "facts": [item]})
+    accepted_without_supervisor = service.advance(initial(), turn(text="我家宝贝不吃辣"))
+    assert accepted_without_supervisor["preview"]["changes"] == {"preferences": ["辣"]}
+    service, _ = handler({"intent": "profile", "facts": [item]})
+    accepted = service.advance(
+        initial(), turn(text="我家宝贝不吃辣"), SupervisorReading(scope="family")
+    )
+    assert accepted["preview"]["changes"] == {"preferences": ["辣"]}
+
+    service, _ = handler({"intent": "profile", "facts": [coriander()]})
+    with pytest.raises(ValueError, match="FAMILY_SCOPE_UNCONFIRMED"):
+        service.advance(
+            initial(),
+            turn(1, "记住：我们全家都不吃香菜"),
+            SupervisorReading(scope="personal"),
+        )
+
+
+def test_preview_reaffirmation_repeats_preview_instead_of_reasking():
+    """截图第 2 幕：预览已给出，用户又说一遍“我一家子都不吃”，不该再问范围。"""
+    service, model = handler(
+        {"intent": "profile", "facts": [coriander()]},
+        {
+            "intent": "profile",
+            "facts": [],
+            "question": {
+                "key": "scope-again",
+                "text": "是整家都不吃香菜，还是还包含别的食材？",
+            },
+        },
+    )
+    first = service.advance(initial(), turn(1, "记住：我们全家都不吃香菜"))
+    assert first["next_action"] == "preview"
+    second = service.advance(first, turn(2, "我一家子都不吃"))
+    assert second["next_action"] == "preview" and second["pending_question"] is None
+    assert second["preview"]["changes"] == {"excluded_foods": ["香菜"]}
+    assert "以上内容与上一轮一致" in second["preview"]["preview_text"]
+    assert second["preview_hint"]
+    # 预览本身作为上下文交给模型，模型才可能知道“用户是在确认/重申”。
+    assert "家庭画像待确认预览" in model.calls[1]["pending_preview"]
+
+
+def test_same_question_key_is_only_asked_once():
+    question = {"key": "taste", "text": "喜欢什么口味？", "optional": True}
+    service, model = handler(
+        {"intent": "profile", "question": question},
+        {"intent": "clarify", "question": question},
+    )
+    first = service.advance(initial(), turn(1, "开始建档"))
+    assert first["next_action"] == "ask" and first["asked_keys"] == ["taste"]
+    second = service.advance(first, answer_to(first, 2, "嗯……再想想"))
+    assert second["pending_question"] is None and second["next_action"] == "preview"
+    assert len(model.calls) == 2
+
+
+def test_unresolved_scope_question_is_not_asked_twice():
+    service, _ = handler(
+        {
+            "intent": "profile",
+            "facts": [{**fact(), "scope": "personal", "quote": "我喜欢清淡"}],
+        },
+        {"intent": "clarify", "answer": "我再想想"},
+    )
+    first = service.advance(initial(), turn(text="我喜欢清淡"))
+    assert first["next_action"] == "ask"
+    second = service.advance(first, answer_to(first, 2, "我再想想"))
+    assert second["pending_question"] is None and second["next_action"] == "preview"
+    assert "family_scope:f1" in second["preview"]["unknown_fields"]
+    assert "家庭适用范围未确认" in second["preview"]["preview_text"]

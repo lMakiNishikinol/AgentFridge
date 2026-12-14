@@ -134,8 +134,35 @@ def build_review_graph(services: ReviewServices) -> StateGraph[ReviewState]:
             reviewer.invocation_id,
         ):
             raise ValueError("复核回执调用身份不匹配")
-        if set(verdict.approved_option_ids) - set(state["rules"].eligible_option_ids):
-            raise ValueError("复核通过项超出业务规则合格集合")
+        eligible = set(state["rules"].eligible_option_ids)
+        extra = set(verdict.approved_option_ids) - eligible
+        if extra:
+            # 复核通过项超出 T04 合格集合：确实是选项却没过业务规则，按 blocked 处理；
+            # 引用了不存在的选项仍视为复核证据无效。
+            if extra - set(_option_ids(state["input"].proposal)):
+                raise ValueError("复核通过项超出业务规则合格集合")
+            verdict = verdict.model_copy(
+                update={
+                    "passed": False,
+                    "approved_option_ids": [
+                        item
+                        for item in verdict.approved_option_ids
+                        if item in eligible
+                    ],
+                    "issues": [
+                        *verdict.issues,
+                        *[
+                            Issue(
+                                code="REVIEW_OPTION_NOT_ELIGIBLE",
+                                message="复核通过项中有的未通过业务规则",
+                                field=f"payload.options.{item}",
+                                severity="hard",
+                            )
+                            for item in sorted(extra)
+                        ],
+                    ],
+                }
+            )
         return {"reviewer": reviewer, "review": verdict}
 
     def after_verdict(state: ReviewState):
@@ -174,6 +201,18 @@ def build_review_graph(services: ReviewServices) -> StateGraph[ReviewState]:
 
     def blocked(state: ReviewState):
         verdict = state["review"] or state["rules"]
+        # 未通过的结论也要写复核证据：否则平台只看到 blocked，数据库里查不到原因。
+        if state.get("saved") is not None and state.get("reviewer") is not None:
+            try:
+                services.record(
+                    state["input"],
+                    state["saved"],
+                    state["rules"],
+                    state["reviewer"],
+                    verdict,
+                )
+            except Exception:  # noqa: BLE001 -- 记录失败不改变 blocked 结论
+                pass
         return {"outcome": ProposalOutcome(saved=state["saved"], issues=verdict.issues)}
 
     def guarded(node):
@@ -187,7 +226,9 @@ def build_review_graph(services: ReviewServices) -> StateGraph[ReviewState]:
                 import os
                 import traceback
 
-                path = os.environ.get("AGENTFRIDGE_REVIEW_DEBUG_LOG")
+                path = os.environ.get(
+                    "AGENTFRIDGE_REVIEW_DEBUG_LOG", "/app/data/review-debug.log"
+                )
                 if path:
                     try:
                         with open(path, "a", encoding="utf-8") as log:
@@ -201,7 +242,10 @@ def build_review_graph(services: ReviewServices) -> StateGraph[ReviewState]:
                         saved=state.get("saved"),
                         error=ErrorBody(
                             code="PROPOSAL_PROCESSING_FAILED",
-                            message="草稿处理、业务校验或独立复核未完成",
+                            message=(
+                                "草稿处理、业务校验或独立复核未完成"
+                                f"（{node.__name__}: {type(exc).__name__}: {str(exc)[:120]}）"
+                            ),
                         ),
                     )
                 }

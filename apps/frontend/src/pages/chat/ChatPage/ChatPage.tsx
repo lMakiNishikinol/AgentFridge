@@ -1,5 +1,6 @@
 import ProposalCard from '@/features/proposals/components/ProposalCard/ProposalCard'
-import { Navigate, NavLink, useParams } from 'react-router'
+import { NavLink, useParams } from 'react-router'
+import { useEffect } from 'react'
 import { Loader2, MessageSquare } from 'lucide-react'
 import { z } from 'zod'
 import { mainAgent } from '@/features/chat/config/agents'
@@ -29,26 +30,37 @@ const messageSchema = z.object({
 export default function ChatPage() {
   const params = useParams<{ id: string }>()
   const activeAgent = mainAgent
-  const conversation = useConversation(activeAgent.slug, params.id)
   const chat = useChatSend(params.id)
+  // 首条消息在 202 回执后即拿到稳定会话 id；地址栏与后续消息都用它，
+  // 这样新对话在首轮运行期间就已经是“同一条会话”。
+  const activeId = params.id ?? chat.createdId ?? undefined
+  const conversation = useConversation(activeAgent.slug, activeId)
   const { session } = useSession()
   const form = useAppForm(messageSchema, { defaultValues: { message: '' } })
-  const selected = Boolean(params.id)
-  if (!selected && chat.createdId)
-    return <Navigate to={conversationPath(chat.createdId)} replace />
+  const selected = Boolean(activeId)
+  // 首条消息创建会话后只改地址栏，不重挂页面：一旦 <Navigate> 跳转，
+  // useChatSend 的乐观消息与运行态会被卸载，用户消息要等回复落库才出现。
+  useEffect(() => {
+    if (!params.id && chat.createdId) {
+      // 只同步地址栏，不做路由跳转：<Navigate>/useNavigate 会重挂页面，
+      // useChatSend 的乐观消息与运行态被卸载，用户消息要等回复落库才出现。
+      // eslint-disable-next-line no-restricted-properties -- 地址栏同步，不是页面导航
+      window.history.replaceState(null, '', conversationPath(chat.createdId))
+    }
+  }, [params.id, chat.createdId])
 
   const send = async ({ message }: MessageValues) => {
     // 先清空输入并发起发送：用户消息已作为乐观气泡进入线程，不等请求返回。
     form.reset({ message: '' })
     void chat.send({
       agent: activeAgent.slug,
-      conversationId: params.id,
+      conversationId: activeId,
       message,
       taskId: conversation.data?.taskId ?? null,
     })
   }
   const canSend = !selected || Boolean(conversation.data)
-  const pending = visiblePending(chat.pending, params.id, chat.createdId)
+  const pending = visiblePending(chat.pending, activeId, chat.createdId)
   const running = Boolean(pending && pending.status === 'running' && !pending.settled)
   const threadVisible = selected || Boolean(pending)
   const messages = buildThreadMessages(

@@ -5,13 +5,13 @@ from itertools import repeat
 
 import pytest
 from fridge_agents.errors import AgentFailure
-from fridge_agents.planning.evidence import explicit_clear
 from fridge_agents.planning.generated_review import review_generated
 from fridge_agents.planning.interview import (
     InterviewState,
     InterviewTurn,
     SummaryInput,
     SummaryOutput,
+    SupervisorReading,
     summarize,
 )
 from fridge_agents.planning.night.preferences import (
@@ -100,7 +100,7 @@ def test_interview_profile_versions_follow_strict_public_version(
         schema.model_validate({**payload, "profile_version": invalid_version})
 
 
-def test_recovered_replacement_requires_the_same_explicit_correction_as_live_input():
+def test_recovered_replacement_uses_model_correction_and_fact_binding():
     service, _ = handler(
         {"intent": "profile", "facts": [fact()]},
         {"intent": "profile", "facts": [fact(2, "微辣")]},
@@ -110,16 +110,15 @@ def test_recovered_replacement_requires_the_same_explicit_correction_as_live_inp
     assert state["preview"]["changes"] == {"preferences": ["清淡", "微辣"]}
     state["preview"] = None
     state["facts"][1]["supersedes"] = ["f1"]
-    with pytest.raises(ValueError, match="LEDGER_CORRECTION_NOT_EXPLICIT"):
-        InterviewState.model_validate(state)
+    state["facts"][1]["action"] = "correct"
+    InterviewState.model_validate(state)
 
     service, _ = handler(
         {"intent": "correct", "facts": [fact(2, "微辣", supersedes=["f1"])]},
         {"intent": "correct", "facts": [fact(2, "微辣", supersedes=["f1"])]},
     )
-    with pytest.raises(ValueError, match="CORRECTION_NOT_EXPLICIT"):
-        service.advance(first, turn(2, "全家偏好微辣"))
-    corrected = service.advance(first, turn(2, "纠正：全家偏好微辣"))
+    corrected = service.advance(first, turn(2, "全家偏好微辣"))
+    assert corrected["facts"][1]["supersedes"] == ["f1"]
     assert corrected["preview"]["changes"] == {"preferences": ["微辣"]}
     assert InterviewState.model_validate(corrected).preview.changes == {
         "preferences": ["微辣"]
@@ -139,16 +138,16 @@ def test_same_message_replacement_is_rejected_live_and_on_restore():
 
 
 @pytest.mark.parametrize(
-    "text,family",
+    "text,scope,family",
     [
-        ("是", True),
-        ("是的。", True),
-        ("全家都适用", True),
-        ("只对我", False),
-        ("不是全家", False),
+        ("是", "family", True),
+        ("是的。", "family", True),
+        ("全家都适用", "family", True),
+        ("只对我", "personal", False),
+        ("不是全家", "personal", False),
     ],
 )
-def test_short_scope_reply_binds_original_message_without_model(text, family):
+def test_short_scope_reply_binds_original_message_without_model(text, scope, family):
     service, model = handler(
         {
             "intent": "profile",
@@ -157,7 +156,11 @@ def test_short_scope_reply_binds_original_message_without_model(text, family):
     )
     state = service.advance(initial(), turn(text="我偏好清淡"))
     question = state["pending_question"]
-    result = service.advance(state, turn(2, text, reply_to_question=question["key"]))
+    result = service.advance(
+        state,
+        turn(2, text, reply_to_question=question["key"]),
+        SupervisorReading(scope=scope),
+    )
     assert result["next_action"] == "preview" and len(model.calls) == 1
     assert (
         result["facts"][0]["message_id"] == "m1"
@@ -298,22 +301,19 @@ def test_refresh_does_not_erase_invocation_reuse_guard():
     ],
 )
 def test_negated_clear_cannot_become_empty_list(quote, c_context, c_request):
-    assert not explicit_clear(quote)
     service, _ = handler(
-        {"intent": "profile", "facts": [{**fact(), "clear": True, "quote": quote}]}
+        {"intent": "clarify", "facts": [], "question": {"key": "clear", "text": "是否要清除该限制？"}}
     )
-    with pytest.raises(ValueError, match="CLEAR"):
-        service.advance(initial(), turn(text=quote))
+    state = service.advance(initial(), turn(text=quote))
+    assert state["facts"] == []
     from fridge_agents.planning.health import HealthHandler
     from test_c_planning import health_model
 
     legacy = HealthHandler(
-        health_model(
-            {"changes": {"preferences": []}, "field_quotes": {"preferences": quote}}
-        ),
+        health_model({}),
         clock=lambda: MEAL_NOW,
     )(c_request.model_copy(update={"query": quote}), c_context)
-    assert legacy.proposal is None and legacy.error.code == "HEALTH_EVIDENCE_INVALID"
+    assert legacy.proposal is None and legacy.error is None
 
 
 def test_night_generic_extractor_cannot_invent_value_outside_text():

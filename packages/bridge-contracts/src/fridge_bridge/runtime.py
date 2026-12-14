@@ -63,11 +63,16 @@ class PlannerRequest(RuntimeIdentity):
     checkpoint_id: ID
     query: Query
     reply_to_request_id: RequestID | None = None
+    # 同一会话的历史原话（后端从 chat_rounds 下发）：运行时据此累积当次条件，
+    # 不依赖容器本地 checkpoint 或进程内记忆（两者都可能不跨请求）。
+    history: list[Query] = Field(default_factory=list, max_length=50)
 
 
 class ReviewerRequest(RuntimeIdentity, ProposalBinding):
     planner_invocation_id: ID
     checkpoint_id: ID
+    # 与 PlannerRequest 同构透传，复核不使用；保留是为了从规划请求直接派生复核身份。
+    history: list[Query] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
     def independent(self):

@@ -108,12 +108,21 @@ def build_review_services(
             saved.payload_hash,
         ):
             raise ValueError("规则判定绑定了其他提案")
+        # 后端没给逐项结论（eligible=None）时，表示全部选项都通过硬校验；
+        # 这里必须展开成具体 option_id，否则独立复核的通过项会被判成“超出合格集合”。
+        eligible = verdict.eligible_option_ids
+        if eligible is None:
+            payload = value.proposal.payload
+            eligible = [
+                option.option_id
+                for option in (getattr(payload, "options", None) or [])
+            ]
         return RuleVerdict(
             result_ref=saved.result_ref,
             expected_proposal_version=saved.expected_proposal_version,
             payload_hash=saved.payload_hash,
             passed=verdict.hard_ok,
-            eligible_option_ids=list(verdict.eligible_option_ids or []),
+            eligible_option_ids=list(eligible),
             issues=[*verdict.issues, *verdict.option_issues],
         )
 
@@ -148,6 +157,13 @@ def build_review_services(
         identity: ReviewerRequest,
         verdict: ReviewVerdict,
     ) -> None:
+        # 只有与“整份提案”相关的问题才整单否决；选项级问题由 approved 集合裁剪，
+        # 这样一份提案里合格的那条仍可通过复核（否则永远拿不到 passed）。
+        blocking = any(
+            issue.severity in {"hard", "missing"}
+            and not (issue.field or "").startswith("payload.options.")
+            for issue in verdict.issues
+        )
         _data(
             _executor(settings.tool_state_dir, review_mcp, value.request).execute(
                 "fridge_review_record",
@@ -155,8 +171,10 @@ def build_review_services(
                     result_ref=saved.result_ref,
                     expected_proposal_version=saved.expected_proposal_version,
                     payload_hash=saved.payload_hash,
-                    approved_option_ids=verdict.approved_option_ids or None,
-                    semantic_ok=verdict.passed,
+                    approved_option_ids=[]
+                    if blocking
+                    else (verdict.approved_option_ids or None),
+                    semantic_ok=verdict.passed and not blocking,
                     issues=verdict.issues,
                 ).model_dump(mode="json"),
                 logical_id="review:" + identity.invocation_id,

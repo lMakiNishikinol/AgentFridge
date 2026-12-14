@@ -271,3 +271,16 @@ Windows 的 root 可设为 `E:/workingland/huawei_ICT/AgentFridge/apps/frontend/
 本地后端目录执行 `uv run alembic upgrade head`，本次新版本为 `20261211_pg_0009`。先用真实账号登录，再保存聊天连接并测试。模型连接不代替 AgentArts 的运行时入口和平台凭据：后端需配置 `AF_AGENTARTS_ENABLED=true`、端点、区域及既有 AK/SK。
 
 AgentArts 与 RAG 进程配置 `AGENTFRIDGE_MODEL_SETTINGS_URL=<业务后端>/api/v1/settings/models/runtime` 和 `AGENTFRIDGE_MODEL_SETTINGS_TOKEN`，令牌与后端 `AF_SERVICE_MODEL_SETTINGS_TOKEN` 一致。云端运行时必须能访问该 URL；仅更新网页或后端不会更新已有运行时镜像。详细发布顺序见交接文档。
+
+## 2026-12-12 聊天记录批量管理
+
+在聊天记录的“对话”或“已归档”分类点击“批量管理”，逐条勾选或“全选当前结果”，然后选择“加入文件夹”或“批量删除”。手机端先展开全屏聊天记录，操作相同。
+
+- 全选仅覆盖当前搜索与分类筛选结果；更改搜索或分类会清空勾选。多选期间点击记录只勾选，不跳转聊天。
+- 加入文件夹需要先创建文件夹；每段对话仍只归属一个文件夹，移动不改变归档状态。删除经一次确认后移入回收站，沿用原有恢复入口。
+- 批量操作复用 `POST /api/v1/chat/conversations/main/{id}/management`，逐条提交原版本、独立幂等键及 `move`／`delete` 动作；沿用 Axios、会话与 CSRF，不新增批量后端端点或数据库迁移。
+- 每条独立提交，整批不保证原子性。弹窗显示处理进度，完成后统一刷新聊天列表与详情；部分失败时展示成功数量与各条失败原因，仅保留失败项的勾选以便重试。
+
+实现入口：[历史侧栏](src/features/chat/components/HistorySidebar/HistorySidebar.tsx)、[批量确认弹窗](src/features/chat/components/HistoryBatchDialog/HistoryBatchDialog.tsx)、[批量管理 Hook](src/features/chat/hooks/useBatchChatManagement.ts)。组件继续使用同名目录、TSX 与 CSS Module，颜色沿用深浅主题语义变量。
+
+本轮最终复验：生产构建、105 项前端测试及全项目 ESLint 均通过。浏览器预览覆盖桌面及 390×844 手机布局、深浅主题、批量移动、搜索范围、取消删除、回收站持久化与恢复，以及注入单条失败后的保留勾选和重试。浏览器使用开发预览数据；本轮未执行生产数据库或云端联调。

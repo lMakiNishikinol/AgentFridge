@@ -96,10 +96,12 @@ export function useChatSend(conversationId?: string) {
     }
   }, [])
 
-  // 切到别的会话即丢弃本轮本地气泡并停止轮询；服务端记录改由会话接口读取。
+  // 切到别的会话即丢弃本轮本地气泡并停止轮询；新对话落地后 activeId=createdId，仍保持可见。
   useEffect(() => {
     setPending((value) =>
-      visiblePending(value, conversationId, createdId) ? value : null,
+      visiblePending(value, conversationId ?? createdId ?? undefined, createdId)
+        ? value
+        : null,
     )
   }, [conversationId, createdId])
 
@@ -107,7 +109,7 @@ export function useChatSend(conversationId?: string) {
     if (!pending || pending.settled || pending.status !== 'running') return
     const handle = window.setInterval(() => setNow(Date.now()), ELAPSED_TICK_MS)
     return () => window.clearInterval(handle)
-  }, [pending?.key, pending?.settled, pending?.status])
+  }, [pending])
 
   const cacheConversation = (conversation: Conversation) => {
     const key = queryKeys.conversation(
@@ -172,7 +174,6 @@ export function useChatSend(conversationId?: string) {
     const controller = new AbortController()
     let misses = 0
     let stopped = false
-    let handle: number | undefined
     const poll = async () => {
       if (stopped || controller.signal.aborted) return
       try {
@@ -187,7 +188,7 @@ export function useChatSend(conversationId?: string) {
         }
         stopped = true
         handled.current = taskId
-        if (handle !== undefined) window.clearInterval(handle)
+        window.clearInterval(handle)
         await finishRound(outcome, snapshot.data)
       } catch (error) {
         if (stopped || controller.signal.aborted || !taskNotFound(error)) return
@@ -196,12 +197,14 @@ export function useChatSend(conversationId?: string) {
       }
     }
     void poll()
-    handle = window.setInterval(() => void poll(), TASK_POLL_INTERVAL_MS)
+    const handle = window.setInterval(() => void poll(), TASK_POLL_INTERVAL_MS)
     return () => {
       stopped = true
       controller.abort()
-      if (handle !== undefined) window.clearInterval(handle)
+      window.clearInterval(handle)
     }
+  // 只按任务标识与终态切换重建轮询；阶段变化不应重启同一次轮询。
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, pending?.settled, pending?.status])
 
   const dispatch = async (input: SendMessageInput, current: SendAttempt) => {
@@ -223,7 +226,9 @@ export function useChatSend(conversationId?: string) {
     try {
       const result = await gateway.send({
         ...input,
-        conversationId: current.conversationId,
+        // 路由是稳定的会话 id；只有既有会话才需要先读等待回合。
+        routeId: current.routeId,
+        conversationId: input.conversationId,
         operationKey: current.operationKey,
       })
       // 受理成功；同一幂等键的重放由后端保证不重派发，这里只接管回执。
@@ -236,6 +241,9 @@ export function useChatSend(conversationId?: string) {
           setPending((value) => (value ? settlePendingSend(value, null) : value))
         return
       }
+      // 202 受理即代表后端已建立该会话：立刻把它作为当前会话，后续消息沿用同一路由。
+      // 只等任务终态才置 createdId 会让失败/慢回合之后的发送落到新会话。
+      if (mounted.current) setCreatedId(current.routeId)
       if (mounted.current)
         setPending((value) => (value ? attachTaskId(value, result.taskId) : value))
       const failure = sendFailureMessage(accepted)
@@ -273,13 +281,17 @@ export function useChatSend(conversationId?: string) {
 
   const send = async (input: SendMessageInput) => {
     const existing = attempt.current
+    // 同一会话沿用已创建的路由：每条消息都换 route_id 会让后端把它们当成新会话，
+    // 上下文（等待中的补问）永远接不上。
+    const routeId =
+      input.conversationId ?? createdId ?? existing?.routeId ?? createConversationId([])
     const current: SendAttempt =
       existing && existing.text === input.message && existing.conversationId === input.conversationId
         ? existing
         : {
             text: input.message,
-            conversationId: input.conversationId,
-            routeId: input.conversationId ?? createConversationId([]),
+            conversationId: input.conversationId ?? routeId,
+            routeId,
             operationKey: newOperationKey(),
           }
     attempt.current = current

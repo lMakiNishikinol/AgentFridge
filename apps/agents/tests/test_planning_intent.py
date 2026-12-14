@@ -48,6 +48,23 @@ def test_intent_does_not_accept_quote_from_elsewhere(c_input):
         router(value)
 
 
+@pytest.mark.parametrize(
+    ("query", "intent", "routes"),
+    [
+        ("别记住‘过敏’，我只是问晚饭吃什么", "meal", ["meal"]),
+        ("有人说‘库存里的食材能不能吃’，我这里只做健康咨询", "consult", ["health"]),
+        ("库存里的苹果怎么保存", "clarify", ["health"]),
+    ],
+)
+def test_model_intent_is_not_overridden_by_words_in_user_text(c_input, query, intent, routes):
+    value = MainInput(request=c_input.request.model_copy(update={"query": query}), scope=c_input.scope)
+    router = PlanningIntentRouter(
+        lambda schema, _, data: schema(intent=intent, quote=data["query"], question="请确认意图"),
+        clock=lambda: NOW,
+    )
+    assert router(value).routes == routes
+
+
 def test_explicit_route_and_expiry_do_not_call_model(c_input):
     router = PlanningIntentRouter(
         lambda *args: pytest.fail("unexpected model"), clock=lambda: NOW
@@ -57,3 +74,4 @@ def test_explicit_route_and_expiry_do_not_call_model(c_input):
     value.request.execution_not_after = NOW
     with pytest.raises(ValueError, match="EXECUTION_EXPIRED"):
         router(value)
+

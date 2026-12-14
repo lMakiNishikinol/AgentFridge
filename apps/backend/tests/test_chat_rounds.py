@@ -5,14 +5,22 @@
 """
 
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+import anyio
 import pytest
 from fridge_bridge.runtime import EntryResponse, PlannerRequest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.chat.models import ChatRound, Conversation, Message
-from app.chat.service import RoundContext, _accept_round, apply_runtime_result, lookup_invocation
+from app.chat.service import (
+    RoundContext,
+    _accept_round,
+    apply_runtime_result,
+    lookup_invocation,
+    run_round,
+)
 from app.core.errors import AppError
 from app.core.mutations import apply_with_receipt, payload_digest
 from app.core.security import Principal, new_id
@@ -31,15 +39,20 @@ PENDING_STATES = {"queued", "running"}
 class FakeRuntime:
     """云端替身：记录入参，可切换成功、补问与失败。"""
 
-    def __init__(self, *, state="succeeded", reply="今晚吃番茄炒蛋", missing=(), error=None):
+    def __init__(
+        self, *, state="succeeded", reply="今晚吃番茄炒蛋", missing=(), error=None, on_plan=None
+    ):
         self.state = state
         self.reply = reply
         self.missing = list(missing)
         self.error = error
+        self.on_plan = on_plan
         self.calls: list[PlannerRequest] = []
 
     async def plan(self, request: PlannerRequest, **_scope) -> EntryResponse:
         self.calls.append(request)
+        if self.on_plan is not None:
+            self.on_plan(request)
         if self.error is not None:
             raise self.error
         return EntryResponse(
@@ -200,41 +213,26 @@ def test_new_request_supersedes_waiting_round(logged_in, conversation, database)
     assert stale.status_code == 409
 
 
-def test_cloud_failure_keeps_registered_invocation_and_retry_recovers(
+def test_cloud_failure_terminates_task_and_round_without_duplicate_messages(
     logged_in, conversation, database
 ):
     client, session = logged_in
     use_runtime(client, FakeRuntime(error=AppError(503, "UPSTREAM_TIMEOUT", "超时")))
     failed = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "retry_1"))
-    # 受理成功即 202；失败只在任务上体现，不再让发送端点返回 5xx。
     assert failed.status_code == 202, failed.text
-    task = settled(client, failed.json()["data"]["task_id"])
-    assert task["state"] == "retryable"
+    accepted = failed.json()["data"]
+    task = settled(client, accepted["task_id"])
+    assert task["state"] == "failed"
     assert task["error"]["code"] == "UPSTREAM_TIMEOUT"
-    assert rows(database) == []
+    assert [(row[1], row[2]) for row in rows(database)] == [("user", "今晚吃什么")]
 
     with database() as db:
         invocation = db.scalar(select(JobInvocation))
         assert invocation.state == "outcome_unknown"
-        assert db.get(Job, invocation.task_id).state == "retryable"
-        request_id = invocation.request_id
-        checkpoint_id = invocation.checkpoint_id
-        invocation_id = invocation.id
-    assert lookup_invocation(database, invocation_id) == {"state": "not_started"}
-
-    runtime = FakeRuntime(reply="番茄炒蛋")
-    use_runtime(client, runtime)
-    retried = client.post(URL, json={"text": "今晚吃什么"}, headers=headers(session, "retry_1"))
-    assert retried.status_code == 202, retried.text
-    data = retried.json()["data"]
-    # 恢复同一回合与 checkpoint，只推进租约代次。
-    assert data["request_id"] == request_id
-    assert settled(client, data["task_id"])["state"] == "succeeded"
-    assert runtime.calls[0].checkpoint_id == checkpoint_id
-    with database() as db:
-        invocation = db.get(JobInvocation, invocation_id)
-        assert (invocation.state, invocation.lease_generation) == ("applied", 2)
-    assert [row[1] for row in rows(database)] == ["user", "assistant"]
+        assert db.get(Job, invocation.task_id).state == "failed"
+        assert db.get(ChatRound, invocation.request_id).state == "failed"
+        assert db.scalar(select(func.count()).select_from(ChatRound)) == 1
+        assert db.scalar(select(func.count()).select_from(Conversation)) == 1
 
 
 def _claimed_round(database, identities):
@@ -289,6 +287,95 @@ def _response(accepted, reply="番茄炒蛋"):
     )
 
 
+def test_chat_execution_deadline_terminates_the_task_and_round(database, identities, conversation):
+    accepted = _claimed_round(database, identities)
+    accepted = replace(accepted, execution_not_after=datetime.now(UTC) + timedelta(seconds=0.1))
+
+    class SlowRuntime:
+        async def plan(self, *_args, **_kwargs):
+            await anyio.sleep(5)
+
+    anyio.run(
+        run_round,
+        database,
+        identities["first"],
+        SlowRuntime(),
+        accepted,
+        "a3f18c02",
+    )
+
+    with database() as db:
+        task = db.get(Job, accepted.task_id)
+        round_ = db.get(ChatRound, accepted.request_id)
+        assert (task.state, task.error["code"]) == ("failed", "UPSTREAM_TIMEOUT")
+        assert task.lease_until is None
+        assert round_.state == "failed"
+        assert db.get(JobInvocation, accepted.invocation_id).state == "outcome_unknown"
+    assert [(row[1], row[2]) for row in rows(database)] == [("user", "做个晚饭")]
+
+
+def test_task_read_expires_stale_running_chat_round(logged_in, conversation, identities, database):
+    client, _ = logged_in
+    accepted = _claimed_round(database, identities)
+    expired = datetime.now(UTC) - timedelta(hours=2)
+    with database.begin() as db:
+        task = db.get(Job, accepted.task_id)
+        task.state = "running"
+        task.lease_until = None  # legacy worker never persisted this lease
+        invocation = db.get(JobInvocation, accepted.invocation_id)
+        invocation.lease_until = expired
+
+    response = client.get(TASK_URL.format(accepted.task_id))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["state"] == "failed"
+    assert response.json()["data"]["error"]["code"] == "WORKER_LEASE_EXPIRED"
+    with database() as db:
+        assert db.get(Job, accepted.task_id).state == "failed"
+        assert db.get(ChatRound, accepted.request_id).state == "failed"
+        assert db.get(JobInvocation, accepted.invocation_id).state == "outcome_unknown"
+    assert [(row[1], row[2]) for row in rows(database)] == [("user", "做个晚饭")]
+
+
+def test_household_input_conflict_refreshes_once_on_same_invocation(
+    logged_in, conversation, database, identities
+):
+    client, session = logged_in
+    mutated = False
+
+    def change_input(_request):
+        nonlocal mutated
+        if not mutated:
+            mutated = True
+            with database.begin() as db:
+                db.get(Household, identities["first"]).input_version += 1
+
+    runtime = FakeRuntime(on_plan=change_input)
+    use_runtime(client, runtime)
+    response = client.post(
+        URL, json={"text": "今晚吃什么"}, headers=headers(session, "conflict_once")
+    )
+    assert response.status_code == 202, response.text
+    receipt = response.json()["data"]
+    task = settled(client, receipt["task_id"])
+    assert task["state"] == "succeeded"
+    assert len(runtime.calls) == 2
+    assert runtime.calls[0].request_id == runtime.calls[1].request_id == receipt["request_id"]
+    assert runtime.calls[0].task_id == runtime.calls[1].task_id == receipt["task_id"]
+    assert runtime.calls[0].invocation_id == runtime.calls[1].invocation_id
+    assert runtime.calls[0].checkpoint_id == runtime.calls[1].checkpoint_id
+    with database() as db:
+        invocation = db.scalar(select(JobInvocation))
+        round_ = db.get(ChatRound, receipt["request_id"])
+        assert invocation.execution_generation == 2
+        current_version = db.get(Household, identities["first"]).input_version
+        assert invocation.input_version == current_version
+        assert round_.input_version == invocation.input_version
+        assert db.scalar(select(func.count()).select_from(ChatRound)) == 1
+        assert db.scalar(select(func.count()).select_from(Conversation)) == 1
+    assert [item[1] for item in rows(database)] == ["user", "assistant"]
+
+
 def test_runtime_result_writeback_applies_once_and_conflicts(database, identities, conversation):
     accepted = _claimed_round(database, identities)
     assert lookup_invocation(database, accepted.invocation_id) == {"state": "in_flight"}
@@ -328,7 +415,7 @@ def test_runtime_result_rejects_stale_generation(database, identities, conversat
             database, accepted.lease_generation + 1, accepted.input_version, _response(accepted)
         )
     assert stale.value.code == "EXECUTION_CONFLICT"
-    assert rows(database) == []
+    assert [(row[1], row[2]) for row in rows(database)] == [("user", "做个晚饭")]
 
 
 def test_apply_with_receipt_advances_real_input_version(database, identities, conversation):

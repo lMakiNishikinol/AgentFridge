@@ -242,10 +242,32 @@ def check_recipe_option(lots, option, now):
         else [item.model_dump() for item in option.ingredients]
     )
     remaining = {lot.id: lot.quantity for lot in lots}
+    seasoning = {
+        "盐", "食盐", "食用油", "油", "生抽", "老抽", "糖", "白糖", "醋",
+        "料酒", "淀粉", "胡椒粉", "蚝油", "香油", "鸡精", "味精",
+    }
+    seasoning_terms = ("盐", "油", "生抽", "老抽", "糖", "醋", "料酒", "淀粉",
+                       "胡椒", "蚝油", "香油", "鸡精", "味精")
     for item in sorted(ingredients, key=lambda value: value.get("lot_id") is None):
+        name = item.get("name") or ""
+        if name in seasoning or any(term in name for term in seasoning_terms):
+            # 常备调味品不参与库存校验，否则任何菜谱都会被判缺盐/缺油。
+            continue
         lot_id = item.get("lot_id")
         matches = [
-            lot for lot in lots if (lot.id == lot_id if lot_id else lot.name == item["name"])
+            lot
+            for lot in lots
+            if (
+                (lot.id == lot_id)
+                if lot_id
+                else (
+                    lot.name == item["name"]
+                    or (
+                        len(item["name"]) >= 2
+                        and (item["name"] in lot.name or lot.name in item["name"])
+                    )
+                )
+            )
         ]
         if not matches:
             raise AppError(

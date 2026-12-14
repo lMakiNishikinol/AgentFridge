@@ -30,6 +30,18 @@ LEASE = timedelta(minutes=5)
 CROP_SUFFIX = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
+def _log_transition(job: Job, state: str, error_code: str | None = None) -> None:
+    logger.info(
+        "device_job_state_transition",
+        extra={
+            "task_id": job.id,
+            "request_id": job.request_id,
+            "state": state,
+            "error_code": error_code,
+        },
+    )
+
+
 @dataclass(frozen=True)
 class ClaimedEvent:
     task_id: str
@@ -136,6 +148,7 @@ def claim(sessions) -> ClaimedEvent | None:
             )
             stale.lease_until = None
             _mark_unknown(db, stale.id, now)
+            _log_transition(stale, "failed", stale.error["code"])
         row = db.execute(
             select(Job, ReceivedEdgeEvent)
             .join(ReceivedEdgeEvent, ReceivedEdgeEvent.task_id == Job.id)
@@ -160,6 +173,7 @@ def claim(sessions) -> ClaimedEvent | None:
         job.attempt += 1
         job.lease_until = now + LEASE
         invocation = _register_invocation(db, job, event, now)
+        _log_transition(job, "running")
         return ClaimedEvent(
             job.id,
             job.request_id,
@@ -214,6 +228,7 @@ def recover(sessions) -> int:
             job.state = "queued"
             job.lease_until = None
             job.error = None
+            _log_transition(job, "queued")
             recovered += 1
         return recovered
 
@@ -270,6 +285,7 @@ def finish(sessions, claim_: ClaimedEvent, result: dict, *, state, task_result=N
             json.dumps(applied, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
         ).hexdigest()
         invocation.applied_at = now
+        _log_transition(job, state, error.get("code") if error else None)
         return True
 
 

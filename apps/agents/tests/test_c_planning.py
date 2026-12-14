@@ -148,6 +148,13 @@ def change_input(value, **changes):
     return MealInput.model_validate(raw)
 
 
+def test_named_dish_has_primary_query_weight(c_input, c_context):
+    value = change_input(c_input, dishes=["番茄炒蛋"])
+    query = planner().build_query(value, c_context)
+    assert query.startswith("目标菜名：番茄炒蛋；")
+    assert value.request.query not in query
+
+
 def health_model(extraction):
     def model(schema, prompt, data):
         assert schema is HealthExtraction
@@ -164,6 +171,9 @@ def test_health_explicit_and_temporary_are_separate(c_request, c_context):
             {
                 "changes": {"preferences": ["少盐"]},
                 "field_quotes": {"preferences": "以后偏好少盐"},
+                "field_actions": {"preferences": "set"},
+                "field_scopes": {"preferences": "family"},
+                "field_certainty": {"preferences": "certain"},
                 "current_excluded_foods": ["鸡蛋"],
                 "current_quote": "今晚不吃鸡蛋",
             }
@@ -187,6 +197,10 @@ def test_health_explicit_clear(c_request, c_context):
             {
                 "changes": {"excluded_foods": []},
                 "field_quotes": {"excluded_foods": request.query},
+                "field_actions": {"excluded_foods": "clear"},
+                "field_scopes": {"excluded_foods": "family"},
+                "field_certainty": {"excluded_foods": "certain"},
+                "clear_fields": ["excluded_foods"],
             }
         ),
         clock=lambda: NOW,
@@ -336,11 +350,19 @@ def test_meal_expired_stock_excluded(c_input, c_context, c_found):
     assert planner()(c_input, context, c_found).proposal is None
 
 
-def test_meal_uncertain_recipe_amount_asks(c_input, c_context, c_found):
+def test_meal_uncertain_recipe_amount_keeps_option_with_unknown_quantity(
+    c_input, c_context, c_found
+):
+    # 用量写成“适量”时保留候选，用量未知但不阻断；营养留空。
     found = deepcopy(c_found)
     found.items[0].recipe["materials"][0]["amount"] = "适量"
     result = planner()(c_input, c_context, found)
-    assert "quantity:鸡蛋" in result.missing_fields
+    assert result.missing_fields == []
+    unknown = [
+        item for item in result.proposal.payload.options[0].ingredients
+        if item.quantity is None
+    ]
+    assert unknown
 
 
 def test_meal_unknown_source_is_failure(c_input, c_context, c_found):
@@ -350,12 +372,10 @@ def test_meal_unknown_source_is_failure(c_input, c_context, c_found):
 
 
 def test_meal_missing_recipe_facts_asks(c_input, c_context, c_found):
-    assert (
-        "recipe_facts:recipe-egg"
-        in planner()(
-            change_input(c_input, recipe_facts={}), c_context, c_found
-        ).missing_fields
-    )
+    # 检索侧没有结构化事实时按“未知”放行，由规划模型读步骤判断，不再整轮补问。
+    result = planner()(change_input(c_input, recipe_facts={}), c_context, c_found)
+    assert result.missing_fields == []
+    assert result.proposal is not None and result.proposal.kind == "meal"
 
 
 def test_meal_no_candidates_explains(c_input, c_context, c_found):
@@ -434,22 +454,26 @@ def review_model(schema, prompt, data):
 
 
 @pytest.mark.parametrize(
-    "quoted,ok",
+    "quoted,number,ok",
     [
-        ("18000", False),
-        ("1800.5", False),
-        ("1800.0", True),
-        ("1800", True),
-        ("-1800", False),
+        ("18000", "1800", False),
+        ("1800.5", "1800", False),
+        ("1800.0", "1800.0", True),
+        ("1800", "1800", True),
+        ("-1800", "1800", False),
     ],
 )
-def test_health_numeric_evidence_uses_complete_number(c_request, c_context, quoted, ok):
+def test_health_numeric_evidence_uses_complete_number(c_request, c_context, quoted, number, ok):
     query = f"以后每天热量目标{quoted}千卡"
     result = HealthHandler(
         health_model(
             {
                 "changes": {"energy_kcal_target": "1800"},
                 "field_quotes": {"energy_kcal_target": query},
+                "field_actions": {"energy_kcal_target": "set"},
+                "field_scopes": {"energy_kcal_target": "family"},
+                "field_certainty": {"energy_kcal_target": "certain"},
+                "numeric_evidence": {"energy_kcal_target": {"number": number, "unit": "千卡", "quote": query}},
             }
         ),
         clock=lambda: NOW,
@@ -600,7 +624,23 @@ def test_reviewer_independently_rejects_numeric_substring(c_input, c_context, c_
     reviewer = reviewer.model_copy(update={"payload_hash": saved.payload_hash})
     value = value.model_copy(update={"request": request, "proposal": proposal})
     verdict = IndependentReviewer(
-        lambda *a: pytest.fail("invalid number reached model"),
+        lambda schema, prompt, data: ReviewAssessment.model_validate(
+            {
+                "semantic_ok": True,
+                "evidence": [
+                    {
+                        "fact_id": "energy_kcal_target",
+                        "field": "energy_kcal_target",
+                        "action": "set",
+                        "scope": "family",
+                        "value": "1800",
+                        "evidence_span": request.query,
+                        "number": "1800",
+                        "unit": "千卡",
+                    }
+                ],
+            }
+        ),
         read_context=lambda _: c_context,
         clock=lambda: NOW,
     )(value, saved, reviewer)
@@ -728,6 +768,9 @@ def test_current_health_limit_applies_before_meal(
             {
                 "changes": {"preferences": ["少盐"]},
                 "field_quotes": {"preferences": "以后偏好少盐"},
+                "field_actions": {"preferences": "set"},
+                "field_scopes": {"preferences": "family"},
+                "field_certainty": {"preferences": "certain"},
                 "current_excluded_foods": ["鸡蛋"],
                 "current_quote": "今晚不吃鸡蛋",
             }

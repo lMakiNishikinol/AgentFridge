@@ -6,7 +6,7 @@ from fridge_bridge.business import HealthPayload, Issue, Versions, proposal_hash
 from langgraph.errors import GraphBubbleUp
 
 from fridge_agents.orchestration.review import ReviewVerdict
-from fridge_agents.planning.evidence import explicit_clear, numeric_quote_contains
+from fridge_agents.planning.evidence import numeric_quote_contains
 from fridge_agents.planning.meal import MealPlanner
 from fridge_agents.planning.models import ReviewAssessment
 from fridge_agents.planning.skills import load_skill
@@ -51,7 +51,7 @@ class IndependentReviewer:
             )
             for message in assessment.issues:
                 issue("SEMANTIC_REJECTED", message, field)
-            return assessment.semantic_ok
+            return assessment
 
         try:
             request = value.request
@@ -149,7 +149,7 @@ class IndependentReviewer:
                             ),
                         },
                         option.option_id,
-                    ):
+                    ).semantic_ok:
                         approved.append(option.option_id)
                 passed = bool(approved)
                 recommended = getattr(proposal.payload, "recommended_option_id", None)
@@ -169,20 +169,7 @@ class IndependentReviewer:
                     for source in proposal.sources
                 ):
                     raise ValueError("缺少本轮明确原话")
-                for field in payload.changes.model_fields_set:
-                    changed = getattr(payload.changes, field)
-                    if isinstance(changed, str) and not numeric_quote_contains(
-                        changed, request.query
-                    ):
-                        raise ValueError("营养目标并非用户原话")
-                    if isinstance(changed, list):
-                        if field == "vitamin_targets":
-                            raise ValueError("维生素目标来源尚未接入")
-                        if any(item not in request.query for item in changed):
-                            raise ValueError("画像列表并非用户明确原话")
-                        if changed == [] and not explicit_clear(request.query):
-                            raise ValueError("清空缺乏明确依据")
-                passed = semantic(
+                assessment = semantic(
                     {
                         "query": request.query,
                         "payload": payload.model_dump(mode="json"),
@@ -193,6 +180,38 @@ class IndependentReviewer:
                         else None,
                     }
                 )
+                changes = payload.changes
+                expected_fields = set(changes.model_fields_set)
+                if "vitamin_targets" in expected_fields:
+                    raise ValueError("维生素目标来源尚未接入")
+                evidence_by_field = {item.field: item for item in assessment.evidence}
+                if (
+                    len(evidence_by_field) != len(assessment.evidence)
+                    or set(evidence_by_field) != expected_fields
+                ):
+                    raise ValueError("复核字段证据不完整或重复")
+                for field in expected_fields:
+                    item = evidence_by_field[field]
+                    changed = getattr(changes, field)
+                    if (
+                        item.fact_id != field
+                        or item.evidence_span not in request.query
+                        or item.value != changed
+                    ):
+                        raise ValueError("画像字段身份、值或原话片段不匹配")
+                    if isinstance(changed, list):
+                        if (changed == []) != (item.action == "clear"):
+                            raise ValueError("画像清空动作与复核证据不匹配")
+                    elif item.action not in {"set", "correct"}:
+                        raise ValueError("画像字段动作不匹配")
+                    if isinstance(changed, str) and (
+                        not item.number
+                        or not item.unit
+                        or not numeric_quote_contains(item.number, item.evidence_span)
+                        or item.unit not in item.evidence_span
+                    ):
+                        raise ValueError("营养目标缺少数值、单位或原话片段")
+                passed = assessment.semantic_ok
             else:
                 raise ValueError("本轮仅实现③④复核")
             if (

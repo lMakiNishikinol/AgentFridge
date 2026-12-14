@@ -731,11 +731,9 @@ def test_profile_default_personalized_and_cross_family(logged_in, database, iden
         row.sources = ["fixture"]
         row.inferred = [
             {
-                "title": "推测",
-                "description": "有待核对",
-                "source": "fixture",
-                "evidence_refs": ["fixture_message"],
-                "updated_at": utcnow().isoformat(),
+                "key": "food_preference",
+                "value": "有待核对",
+                "evidence_ids": ["fixture_message"],
             }
         ]
         db.add(HouseholdProfile(household_id=identities["second"], restrictions=["他人隐私"]))
@@ -744,6 +742,10 @@ def test_profile_default_personalized_and_cross_family(logged_in, database, iden
     data = response.json()["data"]
     assert data["mode"] == "personalized" and data["profile_version"] == 1
     assert data["targets"][0]["value"] == "1800"
+    assert data["inferred"][0]["title"] == "食物偏好"
+    assert data["inferred"][0]["description"] == "有待核对"
+    assert data["inferred"][0]["evidence_refs"] == ["fixture_message"]
+    assert data["inferred"][0]["updated_at"] is None
     assert data["inferred"][0]["state"] == "pending_confirmation"
     assert "他人隐私" not in response.text
 

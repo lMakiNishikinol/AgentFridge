@@ -14,6 +14,8 @@ SAFE_FIELDS = (
     "exception_type",
     "event_id",
     "task_id",
+    "state",
+    "error_code",
 )
 
 

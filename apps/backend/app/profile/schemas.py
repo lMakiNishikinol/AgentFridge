@@ -20,7 +20,7 @@ class InferredNeed(DTO):
     description: str
     source: str
     evidence_refs: list[str]
-    updated_at: datetime
+    updated_at: datetime | None = None
     state: Literal["pending_confirmation"] = "pending_confirmation"
 
 

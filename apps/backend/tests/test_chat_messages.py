@@ -205,9 +205,7 @@ def test_succeeded_round_persists_reply_and_advances_conversation(
 ):
     client, session = logged_in
     before = conversation_state(database)
-    runtime = FakeRuntime(
-        result_ref="prop_1", observe=lambda task_id: job_state(database, task_id)
-    )
+    runtime = FakeRuntime(result_ref="prop_1", observe=lambda task_id: job_state(database, task_id))
     use_runtime(client, runtime)
 
     response = client.post(URL, json={"text": "  今晚吃什么  "}, headers=headers(session, "msg_ok"))
@@ -259,7 +257,7 @@ def test_succeeded_round_persists_reply_and_advances_conversation(
         (3, "assistant", "今晚吃番茄炒蛋", data["task_id"]),
     ]
     version, last_task_id, updated_at = conversation_state(database)
-    assert (version, last_task_id) == (before[0] + 1, data["task_id"])
+    assert (version, last_task_id) == (before[0] + 2, data["task_id"])
     assert updated_at > before[2]
 
     # 会话读取端点能读到本轮助手消息（页面轮询之外的常规读取路径）
@@ -304,10 +302,10 @@ def test_disabled_runtime_lands_contract_not_enabled_on_the_task(
     assert response.status_code == 202, response.text
     data = response.json()["data"]
     task = settled(client, data["task_id"])
-    assert task["state"] == "retryable"
+    assert task["state"] == "failed"
     assert task["error"]["code"] == "CONTRACT_NOT_ENABLED"
-    assert len(stored(database)) == 2
-    assert conversation_state(database)[1] is None
+    assert len(stored(database)) == 3
+    assert conversation_state(database)[1] == data["task_id"]
 
 
 def test_same_idempotency_key_replays_without_second_cloud_call(logged_in, conversations, database):
@@ -381,7 +379,7 @@ def test_blank_or_oversized_text_is_rejected_before_any_cloud_call(
     assert len(stored(database)) == 2
 
 
-def test_cloud_app_error_lands_on_the_task_and_writes_nothing(logged_in, conversations, database):
+def test_cloud_app_error_keeps_user_message_and_fails_task(logged_in, conversations, database):
     client, session = logged_in
     before = conversation_state(database)
     runtime = FakeRuntime(
@@ -394,16 +392,19 @@ def test_cloud_app_error_lands_on_the_task_and_writes_nothing(logged_in, convers
     assert response.status_code == 202, response.text
     data = response.json()["data"]
     task = settled(client, data["task_id"])
-    # 错误码沿用既有映射，结果未知按可重试处理，不写任何消息。
-    assert task["state"] == "retryable"
+    # 上游失败必须落为可见终态，不能留下轮询无法收敛的 retryable。
+    assert task["state"] == "failed"
     assert task["error"] == {
         "code": "UPSTREAM_TIMEOUT",
         "message": "云端运行时响应超时",
         "details": {"entry": "R02"},
     }
     assert len(runtime.calls) == 1
-    assert len(stored(database)) == 2
-    assert conversation_state(database) == before
+    assert len(stored(database)) == 3
+    assert [row[1] for row in stored(database)][-1:] == ["user"]
+    version, last_task_id, updated_at = conversation_state(database)
+    assert (version, last_task_id) == (before[0] + 1, data["task_id"])
+    assert updated_at > before[2]
 
 
 def test_new_route_starts_a_conversation_and_calls_the_cloud_once(logged_in):

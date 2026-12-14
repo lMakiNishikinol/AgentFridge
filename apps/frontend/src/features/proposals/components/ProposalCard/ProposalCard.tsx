@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { NavLink, useNavigate } from 'react-router'
+import { NavLink } from 'react-router'
 import { z } from 'zod'
 import { http } from '@/shared/api/http'
 import { readApiData, requestErrorMessage } from '@/shared/api/apiResponse'
@@ -43,7 +43,6 @@ function IssueList({ issues }: { issues: ProposalIssue[] }) {
 export default function ProposalCard({ resultRef }: { resultRef: string }) {
   const { session } = useSession()
   const client = useQueryClient()
-  const navigate = useNavigate()
   const [choice, setChoice] = useState<{ hash: string; id: string } | null>(
     null,
   )
@@ -260,19 +259,14 @@ export default function ProposalCard({ resultRef }: { resultRef: string }) {
         )}
         {data.kind === 'meal' &&
           (data.state === 'confirmed' || data.confirmable) && (
-            <Button
-              variant="outline"
-              onClick={() =>
-                navigate(
-                  experimentPath(
-                    data.result_ref,
-                    experimentOptionId(data, selected),
-                  ),
-                )
-              }
+            <NavLink
+              to={experimentPath(
+                data.result_ref,
+                experimentOptionId(data, selected),
+              )}
             >
               加入实验
-            </Button>
+            </NavLink>
           )}
         {data.state === 'confirmed' && (
           <NavLink to={data.kind === 'meal' ? '/recipes' : '/profile'}>

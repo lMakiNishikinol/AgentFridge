@@ -10,7 +10,7 @@ from test_orchestration import identity as identity
 from test_orchestration import planner_request as planner_request
 
 from fridge_agents.deploy.query import build_query_handler
-from fridge_agents.orchestration.main import MainInput, MainServices
+from fridge_agents.orchestration.main import MainInput, MainServices, RouteDecision
 from fridge_agents.orchestration.meal import RetrievalPlan, RunScope, ScopedRead
 from fridge_agents.orchestration.runtime import AgentRuntime
 
@@ -30,7 +30,11 @@ def test_query_route_answers_with_model_text_instead_of_intent_question(
 ):
     assemble, _ = assemble_tools
     # 未装配处理器时是固定澄清句，这正是要替换掉的旧行为。
-    blocked = AgentRuntime(assemble(), clock=clock).plan(query_input)
+    blocked = AgentRuntime(
+        assemble(),
+        MainServices(router=lambda _: RouteDecision(routes=["query"])),
+        clock=clock,
+    ).plan(query_input)
     assert blocked.state == "needs_input"
     assert blocked.missing_fields == ["intent"]
 
@@ -44,7 +48,7 @@ def test_query_route_answers_with_model_text_instead_of_intent_question(
         return "冰箱里还有 2 个番茄，其余暂无数据。"
 
     handler = build_query_handler(read, chat=chat)
-    runtime = AgentRuntime(assemble(), MainServices(query_handler=handler), clock=clock)
+    runtime = AgentRuntime(assemble(), MainServices(router=lambda _: RouteDecision(routes=["query"]), query_handler=handler), clock=clock)
     response = runtime.plan(query_input.model_copy(update={"context": context}))
 
     assert response.state == "succeeded"
@@ -66,7 +70,7 @@ def test_missing_context_reads_t01_and_surfaces_its_error(assemble_tools, query_
 
     handler = build_query_handler(read, chat=lambda prompt: pytest.fail("读取失败不应调用模型"))
     response = AgentRuntime(
-        assemble(), MainServices(query_handler=handler), clock=clock
+        assemble(), MainServices(router=lambda _: RouteDecision(routes=["query"]), query_handler=handler), clock=clock
     ).plan(query_input)
 
     assert response.state == "failed"
@@ -88,7 +92,7 @@ def test_missing_context_uses_the_t01_read_for_the_answer(assemble_tools, query_
 
     handler = build_query_handler(read, chat=chat)
     response = AgentRuntime(
-        assemble(), MainServices(query_handler=handler), clock=clock
+        assemble(), MainServices(router=lambda _: RouteDecision(routes=["query"]), query_handler=handler), clock=clock
     ).plan(query_input)
 
     assert response.state == "succeeded"

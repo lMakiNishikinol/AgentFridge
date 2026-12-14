@@ -194,7 +194,6 @@ def test_new_legacy_path_cannot_bypass_leftover_check(c_input, c_context, c_foun
     [
         ({"servings": 3}, "PORTION_CONVERSION_REQUIRED"),
         ({"required_equipment": ["烤箱"]}, "EQUIPMENT_UNAVAILABLE"),
-        ({"unknown_fields": ["保存史"]}, "CANDIDATE_FACTS_REQUIRED"),
     ],
 )
 def test_hard_requirements(c_input, c_context, change, expected):

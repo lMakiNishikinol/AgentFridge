@@ -164,7 +164,11 @@ class RecipeSearchClient:
         self.min_relevance = min_relevance
 
     def search(self, value: MealInput, query: str) -> ScopedRead[RecipeSearchData]:
-        payload = {"query": query, "top_k": 5}
+        from fridge_agents.planning.meal import MealPlanner
+
+        dishes = MealPlanner.conditions(value).dishes
+        dish_query = " ".join(dishes)
+        payload = {"query": dish_query or query, "top_k": 5}
         if self.min_relevance is not None:
             payload["min_relevance"] = self.min_relevance
         conditions = value.conditions

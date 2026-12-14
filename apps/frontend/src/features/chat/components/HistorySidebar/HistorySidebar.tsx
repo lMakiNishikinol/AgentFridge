@@ -9,6 +9,13 @@ import {
 import { useChatDraftStore } from '@/features/chat/stores/useChatDraftStore'
 import { useSession } from '@/features/session/hooks/useSession'
 import HistoryGroup from '@/features/chat/components/HistoryGroup/HistoryGroup'
+import HistoryBatchDialog from '@/features/chat/components/HistoryBatchDialog/HistoryBatchDialog'
+import { useBatchChatManagement } from '@/features/chat/hooks/useBatchChatManagement'
+import type { Conversation } from '@/features/chat/types/chat'
+import type {
+  BatchConversationAction,
+  BatchConversationResult,
+} from '@/features/chat/utils/manageConversations'
 import { usePendingProposals } from '@/features/proposals/hooks/usePendingProposals'
 import ProposalDialog from '@/features/proposals/components/ProposalDialog/ProposalDialog'
 import { proposalKindLabel } from '@/features/proposals/api/proposalProtocol'
@@ -34,6 +41,19 @@ export default function HistorySidebar({
   const [search, setSearch] = useState('')
   const [view, setView] = useState<'active' | 'archived' | 'trash'>('active')
   const [folderId, setFolderId] = useState<string | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [batchDialog, setBatchDialog] = useState<{
+    action: BatchConversationAction
+    conversations: Conversation[]
+  } | null>(null)
+  const [batchResult, setBatchResult] =
+    useState<BatchConversationResult | null>(null)
+  const batch = useBatchChatManagement()
+  const clearSelection = () => {
+    setSelectedIds(new Set())
+    setBatchResult(null)
+  }
   const [folderDialog, setFolderDialog] = useState<{
     id: string | null
     deleting: boolean
@@ -56,6 +76,18 @@ export default function HistorySidebar({
         .toLocaleLowerCase()
         .includes(search.trim().toLocaleLowerCase()),
   )
+  // Bulk operations only target checked records in the current search/category.
+  const selected = visible.filter((item) => selectedIds.has(item.id))
+  const allSelected = visible.length > 0 && selected.length === visible.length
+  const toggleSelected = (id: string) => {
+    setBatchResult(null)
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
   return (
     <div className={styles.sidebar}>
       <header className={styles.header}>
@@ -88,7 +120,11 @@ export default function HistorySidebar({
         <Search size={15} aria-hidden="true" />
         <Input
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            clearSelection()
+          }}
+          disabled={batch.isPending}
           aria-label="搜索聊天记录"
           placeholder="搜索对话"
         />
@@ -99,7 +135,12 @@ export default function HistorySidebar({
             <button
               key={value}
               aria-pressed={view === value}
-              onClick={() => setView(value)}
+              disabled={batch.isPending}
+              onClick={() => {
+                setView(value)
+                setSelecting(false)
+                clearSelection()
+              }}
             >
               {{ active: '对话', archived: '已归档', trash: '回收站' }[value]}
             </button>
@@ -108,7 +149,11 @@ export default function HistorySidebar({
         <div className={styles.folders}>
           <button
             aria-pressed={folderId === null}
-            onClick={() => setFolderId(null)}
+            disabled={batch.isPending}
+            onClick={() => {
+              setFolderId(null)
+              clearSelection()
+            }}
           >
             全部分类
           </button>
@@ -116,7 +161,11 @@ export default function HistorySidebar({
             <div key={folder.id} className={styles.folderRow}>
               <button
                 aria-pressed={folderId === folder.id}
-                onClick={() => setFolderId(folder.id)}
+                disabled={batch.isPending}
+                onClick={() => {
+                  setFolderId(folder.id)
+                  clearSelection()
+                }}
               >
                 {folder.name}
               </button>
@@ -200,6 +249,105 @@ export default function HistorySidebar({
           <p className={styles.pendingEmpty}>暂无待处理</p>
         </section>
       )}
+      {view !== 'trash' && (
+        <section className={styles.batch} aria-label="批量管理聊天记录">
+          <div className={styles.batchHeading}>
+            <span>
+              {selecting ? `已选择 ${selected.length} 段` : '聊天记录'}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={batch.isPending}
+              aria-pressed={selecting}
+              onClick={() => {
+                setSelecting(!selecting)
+                clearSelection()
+              }}
+            >
+              {selecting ? '退出多选' : '批量管理'}
+            </Button>
+          </div>
+          {selecting && (
+            <>
+              <label className={styles.selectAll}>
+                <input
+                  type="checkbox"
+                  aria-label="全选当前结果"
+                  checked={allSelected}
+                  ref={(node) => {
+                    if (node)
+                      node.indeterminate = selected.length > 0 && !allSelected
+                  }}
+                  disabled={batch.isPending || !visible.length}
+                  onChange={() => {
+                    setBatchResult(null)
+                    setSelectedIds(
+                      new Set(
+                        allSelected ? [] : visible.map((item) => item.id),
+                      ),
+                    )
+                  }}
+                />
+                全选当前结果（{visible.length}）
+              </label>
+              <div className={styles.batchButtons}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    batch.isPending || !selected.length || !folders.data?.length
+                  }
+                  onClick={() =>
+                    setBatchDialog({ action: 'move', conversations: selected })
+                  }
+                >
+                  加入文件夹
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={batch.isPending || !selected.length}
+                  onClick={() =>
+                    setBatchDialog({
+                      action: 'delete',
+                      conversations: selected,
+                    })
+                  }
+                >
+                  批量删除
+                </Button>
+              </div>
+              {folders.isSuccess && !folders.data.length && (
+                <p className={styles.batchHint}>先新建文件夹，再批量加入。</p>
+              )}
+            </>
+          )}
+          {batchResult && (
+            <div
+              className={styles.batchResult}
+              role={batchResult.failed.length ? 'alert' : 'status'}
+            >
+              <p>
+                已完成 {batchResult.succeeded.length} 段
+                {batchResult.failed.length
+                  ? `，${batchResult.failed.length} 段未完成，已保留勾选`
+                  : ''}
+                。
+              </p>
+              {batchResult.failed.length > 0 && (
+                <ul>
+                  {batchResult.failed.map(({ conversation, error }) => (
+                    <li key={conversation.id}>
+                      {conversation.title}：{requestErrorMessage(error)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
       <div className={styles.groups}>
         {conversations.isPending && (
           <div
@@ -237,8 +385,38 @@ export default function HistorySidebar({
               </span>
             </div>
           )}
-        <HistoryGroup conversations={visible} onSelect={onSelect} />
+        <HistoryGroup
+          conversations={visible}
+          onSelect={onSelect}
+          selection={
+            selecting
+              ? {
+                  ids: selectedIds,
+                  disabled: batch.isPending,
+                  onToggle: toggleSelected,
+                }
+              : undefined
+          }
+        />
       </div>
+      {batchDialog && (
+        <HistoryBatchDialog
+          action={batchDialog.action}
+          conversations={batchDialog.conversations}
+          folders={folders.data ?? []}
+          pending={batch.isPending}
+          completed={batch.completed}
+          onClose={() => setBatchDialog(null)}
+          onConfirm={async (folderId) => {
+            const result = await batch.mutateAsync({ ...batchDialog, folderId })
+            setBatchResult(result)
+            setSelectedIds(
+              new Set(result.failed.map(({ conversation }) => conversation.id)),
+            )
+            setBatchDialog(null)
+          }}
+        />
+      )}
       {folderDialog && (
         <Modal
           title={

@@ -280,7 +280,7 @@ test('失败气泡停在同一占位 id 上并提供重试', () => {
   )
 })
 
-test('本轮气泡只在所属会话里显示', () => {
+test('本轮气泡只在所属会话里显示（新对话 202 后跟随 createdId）', () => {
   const attached = createPendingSend({
     key: 'op3',
     text: '继续',
@@ -289,13 +289,17 @@ test('本轮气泡只在所属会话里显示', () => {
   })
   assert.equal(visiblePending(attached, 'abc12345', null), attached)
   assert.equal(visiblePending(attached, 'ffffffff', null), null)
-  assert.equal(visiblePending(attached, undefined, null), null)
+  // 新对话页（尚无 createdId）里存在本轮气泡时，它就是刚发出的那一条，必须继续显示。
+  assert.equal(visiblePending(attached, undefined, null), attached)
+  // 新对话：202 后 createdId 就是当前会话，运行中的气泡必须继续显示。
+  assert.equal(visiblePending(attached, undefined, 'abc12345'), attached)
+  assert.equal(visiblePending(attached, 'abc12345', 'abc12345'), attached)
 
   const fresh = createPendingSend({ key: 'op4', text: '新对话', startedAt: 0 })
+  // 没有会话 id 的旧状态只在还没有任何会话时显示。
   assert.equal(visiblePending(fresh, undefined, null), fresh)
   assert.equal(visiblePending(fresh, undefined, 'abc12345'), null)
-  assert.equal(visiblePending(fresh, 'abc12345', 'abc12345'), fresh)
-  assert.equal(visiblePending(fresh, 'ffffffff', 'abc12345'), null)
+  assert.equal(visiblePending(fresh, 'abc12345', null), null)
   assert.equal(visiblePending(null, 'abc12345', null), null)
 })
 

@@ -90,6 +90,52 @@
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
+.batch {
+  flex: none;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+.batchHeading,
+.batchButtons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.batchButtons {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.selectAll {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 32px;
+  cursor: pointer;
+}
+.selectAll input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.batchHint,
+.batchResult p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.batchResult {
+  max-height: 15dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.batchResult ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--destructive);
+}
 .empty {
   display: flex;
   flex-direction: column;

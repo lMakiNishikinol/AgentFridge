@@ -23,9 +23,17 @@ from fridge_agents.orchestration.main import (
     MainServices,
     build_main_graph,
 )
-from fridge_agents.orchestration.reply_conditions import parse_conditions
+from fridge_agents.planning.conditions_model import extract_conditions
 from fridge_agents.orchestration.tools import OrchestrationTools
 from fridge_agents.vision.schemas import VisionInput
+
+
+def _merge_condition_maps(old: dict, new: dict) -> dict:
+    merged = {**old, **new}
+    for key, value in new.items():
+        if isinstance(value, dict) and isinstance(old.get(key), dict):
+            merged[key] = {**old[key], **value}
+    return merged
 
 
 class AgentRuntime:
@@ -61,6 +69,9 @@ class AgentRuntime:
         self.clock = clock or (lambda: datetime.now(UTC))
         self._locks = {}
         self._lock_guard = Lock()
+        # 会话级当次条件：改口只说“四个人”时，之前给的厨具/时长必须保留。
+        self._conditions = {}
+        self._conds: dict[str, dict] = {}
 
     @staticmethod
     def config(value: MainInput):
@@ -74,8 +85,25 @@ class AgentRuntime:
 
     def plan(self, value: MainInput | dict) -> EntryResponse:
         value = MainInput.model_validate(value)
+        # One structured extraction per user turn; history is supplied in one DTO input.
+        parsed = extract_conditions([*value.request.history, value.request.query])
+        key = digest([value.scope.household_id, value.request.thread_id])
+        prior = self._conds.get(key) or {}
+        conditions = _merge_condition_maps(prior, parsed)
+        conditions = _merge_condition_maps(conditions, value.conditions)
+        value = value.model_copy(update={"conditions": conditions})
         with self._thread_lock(value):
-            return self._plan(value)
+            result = self._plan(value)
+            self._remember_conditions(value)
+            return result
+
+    def _remember_conditions(self, value: MainInput) -> None:
+        key = digest([value.scope.household_id, value.request.thread_id])
+        prior = self._conds.get(key) or {}
+        merged = _merge_condition_maps(prior, value.conditions or {})
+        if merged:
+            self._conds[key] = merged
+
 
     def _thread_lock(self, value):
         return self._key_lock(self.config(value)["configurable"]["thread_id"])
@@ -108,9 +136,37 @@ class AgentRuntime:
                 )
         return receipts
 
+    def _persist_conditions(self, config) -> None:
+        """把本轮条件合并式写回 checkpoint：update_state 是整值替换，必须先读旧值。"""
+        try:
+            values = self.main.get_state(config).values or {}
+            raw = values.get("input") or {}
+            conditions = raw.get("conditions") if isinstance(raw, dict) else None
+            if not conditions:
+                return
+            old = values.get("session_conditions") or {}
+            merged = {**old, **conditions}
+            merged["c_planning"] = {
+                **(old.get("c_planning") or {}),
+                **(conditions.get("c_planning") or {}),
+            }
+            self.main.update_state(config, {"session_conditions": merged})
+        except Exception:  # noqa: BLE001 -- 旁路写入失败不影响本轮结果
+            pass
+
     def _plan(self, value: MainInput) -> EntryResponse:
         config = self.config(value)
         previous = self.main.get_state(config)
+        # 多轮条件必须累积：补答只带本轮原话时，把已保存回合里的当次条件并回来，
+        # 否则“先说人数、再说厨具”会互相覆盖，缺项在 people↔equipment 之间来回摆。
+        if previous.values and value.request.reply_to_request_id is not None:
+            raw = previous.values.get("input")
+            stored_conditions = (
+                MainInput.model_validate(raw).conditions if raw else {}
+            ) or {}
+            value = value.model_copy(
+                update={"conditions": {**stored_conditions, **value.conditions}}
+            )
         if previous.values:
             receipt = self._round_receipts(config, previous).get(
                 value.request.request_id
@@ -137,7 +193,12 @@ class AgentRuntime:
                 reply = MainReply(
                     request=value.request,
                     scope=value.scope,
-                    conditions=parse_conditions(value.request.query),
+                    # 补答只带本轮原话；把已保存回合的当次条件并回来，
+                    # 否则“先说人数、再说厨具”会互相覆盖。
+                    conditions={
+                        **(stored.conditions or {}),
+                        **value.conditions,
+                    },
                 )
                 return self._resume_locked(value, reply, config=config, previous=previous)
             if parked == ("wait_for_reply",):
@@ -159,10 +220,10 @@ class AgentRuntime:
                 value = value.model_copy(
                     update={
                         "route": previous_route,
-                        "conditions": {
-                            **value.conditions,
-                            **parse_conditions(value.request.query),
-                        },
+                        "conditions": _merge_condition_maps(
+                            previous.values.get("session_conditions", {}),
+                            value.conditions,
+                        ),
                     }
                 )
             result = self.main.invoke({"input": value}, config)
@@ -185,6 +246,11 @@ class AgentRuntime:
 
     def resume(self, value: MainInput | dict, reply: MainReply | dict) -> EntryResponse:
         value, reply = MainInput.model_validate(value), MainReply.model_validate(reply)
+        parsed = extract_conditions([*reply.request.history, reply.request.query])
+        reply_conditions = _merge_condition_maps(value.conditions or {}, reply.conditions or {})
+        reply_conditions = _merge_condition_maps(reply_conditions, parsed)
+        if reply_conditions != (reply.conditions or {}):
+            reply = reply.model_copy(update={"conditions": reply_conditions})
         with self._thread_lock(value):
             return self._resume(value, reply)
 

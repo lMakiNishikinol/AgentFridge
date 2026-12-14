@@ -11,3 +11,6 @@ __pycache__/
 # （.env、data/、.venv），不随 Git 迁移；按 apps/RAG/README.md 在维护窗口完成搬迁后
 # 再把整个目录移出仓库根并删除本规则。
 /RAG/
+
+# 提交与部署文档只在本地保留，不入库（README 已自包含部署说明）
+docs/

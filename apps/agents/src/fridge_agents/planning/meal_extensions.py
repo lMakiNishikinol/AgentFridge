@@ -54,8 +54,8 @@ def candidate_issues(candidate, value, context, *, sources, checks, now):
     ]
     if any(term in name for term in excluded for name in names):
         issue("EXCLUDED_FOOD")
-    if set(candidate.unknown_fields) - {"nutrition", "nutrition_estimate", "营养"}:
-        issue("CANDIDATE_FACTS_REQUIRED", "missing")
+    # 缺结构化事实（份量/时长）不阻断：按未知放行，由规划模型读步骤判断；
+    # 器具缺失仍由下面的 EQUIPMENT_UNAVAILABLE 拦截。
     if candidate.servings != conditions.people:
         issue("PORTION_CONVERSION_REQUIRED", "missing")
     if set(candidate.required_equipment) - set(conditions.available_equipment):
@@ -69,7 +69,8 @@ def candidate_issues(candidate, value, context, *, sources, checks, now):
     for item in candidate.ingredients:
         amount = parse_amount(f"{item.quantity} {item.unit}") if item.quantity else None
         if amount is None:
-            issue("INGREDIENT_QUANTITY_REQUIRED", "missing")
+            # 用量未知只做提示，不阻断候选（与 MealPlanner 的宽容策略一致）。
+            issue("INGREDIENT_QUANTITY_REQUIRED", "warning")
             continue
         if item.lot_id is None:
             if item.name not in conditions.pantry or any(
@@ -302,8 +303,22 @@ class MealExtensionPlanner:
                     )
                 except GraphBubbleUp:
                     raise
-                except Exception as exc:
-                    raise ValueError("CANDIDATE_GENERATION_FAILED") from exc
+                except Exception:
+                    # 模型偶尔给出不符合 schema 的 JSON：带纠正提示重问一次再放弃。
+                    try:
+                        batch = CandidateBatch.model_validate(
+                            self.model(
+                                CandidateBatch,
+                                instruction
+                                + "\n上次输出未通过校验：必须只输出符合 schema 的 JSON，"
+                                "candidates 至少一条，不要多余字段。",
+                                data,
+                            )
+                        )
+                    except GraphBubbleUp:
+                        raise
+                    except Exception as exc:
+                        raise ValueError("CANDIDATE_GENERATION_FAILED") from exc
                 receipt = {
                     "input_hash": signature,
                     "batch": batch.model_dump(mode="json"),

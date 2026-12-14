@@ -4,8 +4,9 @@
 后台协程里执行，真实阶段由 ``GET /api/v1/tasks/{task_id}`` 给出。
 """
 
+import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from anyio import to_thread
@@ -42,6 +43,29 @@ from app.sessions.models import Household
 CALL_LEASE = timedelta(minutes=5)
 _TASK_STATES = {"succeeded": "succeeded", "needs_input": "waiting_user", "failed": "failed"}
 logger = logging.getLogger("agentfridge.chat")
+
+
+def _log_task_transition(task_id: str, request_id: str, state: str, error_code: str | None = None):
+    logger.info(
+        "chat_state_transition",
+        extra={
+            "task_id": task_id,
+            "request_id": request_id,
+            "state": state,
+            "error_code": error_code,
+        },
+    )
+
+
+def _remaining_execution_seconds(deadline: datetime, now: datetime | None = None) -> float:
+    return max(0.0, (deadline - (now or utcnow())).total_seconds())
+
+
+def _is_household_input_conflict(error: AppError) -> bool:
+    return (
+        error.code == "VERSION_CONFLICT"
+        and (error.details or {}).get("resource") == "household_input"
+    )
 
 
 def summary(row):
@@ -115,6 +139,15 @@ def get_conversation(session_factory, household_id, agent, route_id, query):
                 raise AppError(422, "VALIDATION_ERROR", "消息 cursor 不属于当前对话")
             stmt = stmt.where(Message.sequence > prior)
         messages = db.scalars(stmt.order_by(Message.sequence).limit(query.limit + 1)).all()
+        # 只有通过独立复核的提案才展示：blocked/draft/rejected 一律不能出现在用户窗口。
+        visible = set(
+            db.scalars(
+                select(BridgeProposal.id).where(
+                    BridgeProposal.household_id == household_id,
+                    BridgeProposal.review_status == "passed",
+                )
+            ).all()
+        )
         return ConversationData(
             **summary(row).model_dump(),
             proposal_refs=list(
@@ -127,19 +160,23 @@ def get_conversation(session_factory, household_id, agent, route_id, query):
                                 .join(Message, Message.task_id == Job.id)
                                 .where(Message.conversation_id == row.id)
                             ).all()
-                            if isinstance(result, dict) and result.get("result_ref")
+                            if isinstance(result, dict) and result.get("result_ref") in visible
                         ],
-                        *db.scalars(
-                            select(BridgeProposal.id).where(
-                                BridgeProposal.household_id == household_id,
-                                BridgeProposal.context_id.in_(
-                                    select(ChatRound.context_id).where(
-                                        ChatRound.conversation_id == row.id,
-                                        ChatRound.context_id.is_not(None),
-                                    )
-                                ),
-                            )
-                        ).all(),
+                        *[
+                            item
+                            for item in db.scalars(
+                                select(BridgeProposal.id).where(
+                                    BridgeProposal.household_id == household_id,
+                                    BridgeProposal.context_id.in_(
+                                        select(ChatRound.context_id).where(
+                                            ChatRound.conversation_id == row.id,
+                                            ChatRound.context_id.is_not(None),
+                                        )
+                                    ),
+                                )
+                            ).all()
+                            if item in visible
+                        ],
                     ]
                 )
             ),
@@ -179,6 +216,23 @@ def pin_conversation(session_factory, principal, agent, route_id, body, key):
     )
 
 
+def _recent_user_texts(
+    session_factory, thread_id: str, exclude_request_id: str, limit: int = 20
+) -> list[str]:
+    """取该会话最近若干条历史用户原话，不重复包含本轮当前消息。"""
+    with session_factory() as db:
+        rows = db.scalars(
+            select(ChatRound.request_text)
+            .where(
+                ChatRound.conversation_id == thread_id,
+                ChatRound.request_id != exclude_request_id,
+            )
+            .order_by(ChatRound.created_at.desc())
+            .limit(limit)
+        ).all()
+    return list(reversed(rows))
+
+
 def build_planner_request(
     *,
     request_id: str,
@@ -191,6 +245,7 @@ def build_planner_request(
     reply_to_request_id: str | None,
     execution_not_after: datetime,
     reply_deadline_at: datetime,
+    history: list[str] | None = None,
 ) -> PlannerRequest:
     """组装 R02 入参；期限取受理时登记的同一组值，执行期限严格早于回复期限。"""
     return PlannerRequest(
@@ -206,6 +261,7 @@ def build_planner_request(
         checkpoint_id=checkpoint_id,
         query=text,
         reply_to_request_id=reply_to_request_id,
+        history=history or [],
     )
 
 
@@ -358,7 +414,7 @@ def _accept_round(
     Idempotency-Key 的重复提交命中此处写入的回执，拿到同一回合与任务且不重复执行。
     """
     now = utcnow()
-    window = timedelta(seconds=timeout)
+    window = timedelta(seconds=min(timeout, CALL_LEASE.total_seconds() - 1))
     execution_not_after = now + window
     reply_deadline_at = now + window * 2
     with session_factory.begin() as db:
@@ -391,6 +447,7 @@ def _accept_round(
             task.state = "queued"
             task.error = None
             task.attempt += 1
+            _log_task_transition(task.id, previous.request_id, "queued")
             return AcceptedRound(
                 request_id=previous.request_id,
                 task_id=previous.task_id,
@@ -421,6 +478,7 @@ def _accept_round(
             task.state = "queued"
             task.error = None
             task.attempt += 1
+            _log_task_transition(task.id, round_id, "queued")
         else:
             # 新的独立请求替换当前等待回合：用户没有回答就换了话题。
             db.execute(
@@ -441,6 +499,7 @@ def _accept_round(
                 )
             )
             db.flush()
+            _log_task_transition(task_id, round_id, "queued")
         invocation = JobInvocation(
             id=invocation_id,
             household_id=home.id,
@@ -478,6 +537,21 @@ def _accept_round(
             )
         )
         db.flush()
+        db.add(
+            Message(
+                id=new_id("msg"),
+                conversation_id=conv.id,
+                sequence=_next_sequence(db, conv.id),
+                role="user",
+                content=text,
+                task_id=task_id,
+                request_id=round_id,
+                created_at=now,
+            )
+        )
+        conv.last_task_id = task_id
+        conv.updated_at = now
+        conv.version += 1
         accepted = AcceptedRound(
             request_id=round_id,
             task_id=task_id,
@@ -516,7 +590,7 @@ def _resume_round(
     代次，使旧代次回执自动失效。
     """
     now = utcnow()
-    window = timedelta(seconds=timeout)
+    window = timedelta(seconds=min(timeout, CALL_LEASE.total_seconds() - 1))
     execution_not_after = now + window
     reply_deadline_at = now + window * 2
     with session_factory.begin() as db:
@@ -546,6 +620,7 @@ def _resume_round(
         task.state = "queued"
         task.error = None
         task.attempt += 1
+        _log_task_transition(task.id, previous.request_id, "queued")
         return AcceptedRound(
             request_id=previous.request_id,
             task_id=previous.task_id,
@@ -560,6 +635,78 @@ def _resume_round(
             text=previous.request_text,
             identity=identity,
             digest=digest,
+        )
+
+
+def recover_retryable_conflict(
+    session_factory, task_id: str, household_id: str, timeout: float
+) -> tuple[AcceptedRound, str] | None:
+    """Requeue one persisted input conflict on the original round, invocation and checkpoint."""
+    now = utcnow()
+    window = timedelta(seconds=min(timeout, CALL_LEASE.total_seconds() - 1))
+    execution_not_after = now + window
+    reply_deadline_at = now + window * 2
+    with session_factory.begin() as db:
+        home = db.scalar(select(Household).where(Household.id == household_id).with_for_update())
+        task = db.scalar(
+            select(Job).where(Job.id == task_id, Job.household_id == household_id).with_for_update()
+        )
+        if (
+            home is None
+            or task is None
+            or task.kind != "chat"
+            or task.state != "retryable"
+            or (task.error or {}).get("code") != "VERSION_CONFLICT"
+        ):
+            return None
+        round_ = db.scalar(
+            select(ChatRound)
+            .where(ChatRound.task_id == task.id, ChatRound.state == "queued")
+            .with_for_update()
+        )
+        invocation = (
+            db.get(JobInvocation, round_.invocation_id, with_for_update=True)
+            if round_ is not None
+            else None
+        )
+        if (
+            invocation is None
+            or invocation.state != "outcome_unknown"
+            or invocation.execution_generation >= 2
+        ):
+            return None
+        invocation.lease_generation += 1
+        invocation.execution_generation += 1
+        invocation.input_version = home.input_version
+        invocation.lease_until = now + CALL_LEASE
+        invocation.execution_not_after = execution_not_after
+        invocation.reply_deadline_at = reply_deadline_at
+        invocation.state = "claimed"
+        round_.input_version = home.input_version
+        round_.reply_deadline_at = reply_deadline_at
+        task.state = "queued"
+        task.error = None
+        task.attempt += 1
+        task.lease_until = invocation.lease_until
+        conv = db.get(Conversation, round_.conversation_id)
+        _log_task_transition(task.id, round_.request_id, "queued", "VERSION_CONFLICT_RETRY")
+        return (
+            AcceptedRound(
+                request_id=round_.request_id,
+                task_id=task.id,
+                thread_id=round_.thread_id,
+                input_version=home.input_version,
+                invocation_id=invocation.id,
+                checkpoint_id=invocation.checkpoint_id,
+                lease_generation=invocation.lease_generation,
+                reply_to_request_id=round_.reply_to_request_id,
+                execution_not_after=execution_not_after,
+                reply_deadline_at=reply_deadline_at,
+                text=round_.request_text,
+                identity=round_.operation_identity,
+                digest=round_.request_digest,
+            ),
+            conv.route_id,
         )
 
 
@@ -584,29 +731,81 @@ def _mark_running(session_factory, invocation_id: str, lease_generation: int) ->
             return False
         task = db.get(Job, invocation.task_id, with_for_update=True)
         task.state = "running"
+        task.lease_until = invocation.lease_until
+        logger.info(
+            "chat_state_transition",
+            extra={
+                "task_id": task.id,
+                "request_id": invocation.request_id,
+                "state": "running",
+                "error_code": None,
+            },
+        )
         return True
 
 
-def _mark_outcome_unknown(
-    session_factory, invocation_id: str, error: AppError, lease_generation: int | None = None
-):
-    """云端调用失败：保留已登记调用与回合，标记结果未知，不写任何消息。
-
-    给了 ``lease_generation`` 时只处理仍属于该代次的调用：被新代次接管的回合由新代次
-    写回，旧执行不得覆盖它的状态。
-    """
+def _refresh_household_input(
+    session_factory, household_id: str, accepted: AcceptedRound
+) -> AcceptedRound | None:
+    """Refresh the same registered round once after its household input version changes."""
     with session_factory.begin() as db:
-        invocation = db.get(JobInvocation, invocation_id, with_for_update=True)
-        if invocation is None or invocation.state != "claimed":
+        home = db.scalar(select(Household).where(Household.id == household_id).with_for_update())
+        invocation = db.get(JobInvocation, accepted.invocation_id, with_for_update=True)
+        if home is None or invocation is None:
+            return None
+        round_ = db.get(ChatRound, accepted.request_id, with_for_update=True)
+        if (
+            invocation.state != "claimed"
+            or invocation.lease_generation != accepted.lease_generation
+            or invocation.execution_generation >= 2
+            or invocation.lease_until <= utcnow()
+            or round_ is None
+        ):
+            return None
+        invocation.input_version = home.input_version
+        invocation.execution_generation += 1
+        round_.input_version = home.input_version
+        logger.info(
+            "chat_state_transition",
+            extra={
+                "task_id": accepted.task_id,
+                "request_id": accepted.request_id,
+                "state": "running",
+                "error_code": "VERSION_CONFLICT_RETRY",
+            },
+        )
+        return replace(accepted, input_version=home.input_version)
+
+
+def _mark_terminal(session_factory, accepted: AcceptedRound, error: AppError):
+    """A failed chat invocation is terminal for its task and round; no queued round is stranded."""
+    with session_factory.begin() as db:
+        invocation = db.get(JobInvocation, accepted.invocation_id, with_for_update=True)
+        if (
+            invocation is None
+            or invocation.state != "claimed"
+            or invocation.lease_generation != accepted.lease_generation
+        ):
             return
-        if lease_generation is not None and invocation.lease_generation != lease_generation:
+        task = db.get(Job, accepted.task_id, with_for_update=True)
+        round_ = db.get(ChatRound, accepted.request_id, with_for_update=True)
+        if task is None or round_ is None:
             return
         invocation.state = "outcome_unknown"
-        task = db.get(Job, invocation.task_id, with_for_update=True)
-        task.state = "retryable"
-        # 与同步版同样的错误映射，页面从任务读取端点拿到同一组 code/message/details。
+        task.state = "failed"
+        task.result = None
         task.error = {"code": error.code, "message": error.message, "details": error.details}
         task.lease_until = None
+        round_.state = "failed"
+        logger.error(
+            "chat_state_transition",
+            extra={
+                "task_id": task.id,
+                "request_id": round_.request_id,
+                "state": "failed",
+                "error_code": error.code,
+            },
+        )
 
 
 def _apply_round(db, home, invocation_id: str, lease_generation: int, response: EntryResponse):
@@ -627,8 +826,15 @@ def _apply_round(db, home, invocation_id: str, lease_generation: int, response: 
     # The household input version and invocation lease above still bind its input.
 
     sequence = _next_sequence(db, conv.id)
-    rows = [
-        Message(
+    user_message = db.scalar(
+        select(Message).where(
+            Message.conversation_id == conv.id,
+            Message.request_id == round_.request_id,
+            Message.role == "user",
+        )
+    )
+    if user_message is None:
+        user_message = Message(
             id=new_id("msg"),
             conversation_id=conv.id,
             sequence=sequence,
@@ -636,20 +842,22 @@ def _apply_round(db, home, invocation_id: str, lease_generation: int, response: 
             content=round_.request_text,
             task_id=round_.task_id,
             request_id=round_.request_id,
-            created_at=now,
-        ),
-        Message(
-            id=new_id("msg"),
-            conversation_id=conv.id,
-            sequence=sequence + 1,
-            role="assistant",
-            content=assistant_content(response),
-            task_id=round_.task_id,
-            request_id=round_.request_id,
-            created_at=now,
-        ),
-    ]
-    db.add_all(rows)
+            created_at=round_.created_at,
+        )
+        db.add(user_message)
+        sequence += 1
+    assistant_message = Message(
+        id=new_id("msg"),
+        conversation_id=conv.id,
+        sequence=sequence,
+        role="assistant",
+        content=assistant_content(response),
+        task_id=round_.task_id,
+        request_id=round_.request_id,
+        created_at=now,
+    )
+    db.add(assistant_message)
+    rows = [user_message, assistant_message]
     conv.last_task_id = round_.task_id
     conv.updated_at = now
     conv.version += 1
@@ -664,9 +872,15 @@ def _apply_round(db, home, invocation_id: str, lease_generation: int, response: 
         "review_status": response.review_status,
         "missing_fields": list(response.missing_fields),
     }
-    task.error = response.error.model_dump(mode="json") if response.error is not None else None
-    task.lease_until = None
-
+    logger.info(
+        "chat_state_transition",
+        extra={
+            "task_id": task.id,
+            "request_id": round_.request_id,
+            "state": task.state,
+            "error_code": task.error.get("code") if task.error else None,
+        },
+    )
     round_.state = "waiting_user" if response.state == "needs_input" else "applied"
     invocation.state = "applied"
     invocation.response = response.model_dump(mode="json")
@@ -813,6 +1027,12 @@ async def run_round(
         if not current:
             # 该调用已不是当前代次（被替换或已应用）：后台重复执行只做检测，不写任何东西。
             return
+        history = await to_thread.run_sync(
+            _recent_user_texts,
+            session_factory,
+            accepted.thread_id,
+            accepted.request_id,
+        )
         planner = build_planner_request(
             request_id=accepted.request_id,
             task_id=accepted.task_id,
@@ -824,6 +1044,7 @@ async def run_round(
             reply_to_request_id=accepted.reply_to_request_id,
             execution_not_after=accepted.execution_not_after,
             reply_deadline_at=accepted.reply_deadline_at,
+            history=history,
         )
         planner = planner.model_copy(
             update={
@@ -832,29 +1053,60 @@ async def run_round(
                 )
             }
         )
-        response = await runtime.plan(
-            planner, household_id=household_id, input_version=accepted.input_version
+        remaining = _remaining_execution_seconds(accepted.execution_not_after)
+        async with asyncio.timeout(remaining):
+            response = await runtime.plan(
+                planner, household_id=household_id, input_version=accepted.input_version
+            )
+            try:
+                await to_thread.run_sync(
+                    _apply_result, session_factory, household_id, accepted, response
+                )
+            except AppError as error:
+                if not _is_household_input_conflict(error):
+                    raise
+                refreshed = await to_thread.run_sync(
+                    _refresh_household_input, session_factory, household_id, accepted
+                )
+                if refreshed is None:
+                    raise AppError(
+                        409,
+                        "VERSION_CONFLICT",
+                        "家庭输入在本轮重试期间再次变化，任务已结束",
+                        details={"resource": "household_input"},
+                    ) from error
+                accepted = refreshed
+                response = await runtime.plan(
+                    planner, household_id=household_id, input_version=accepted.input_version
+                )
+                await to_thread.run_sync(
+                    _apply_result, session_factory, household_id, accepted, response
+                )
+    except TimeoutError:
+        await to_thread.run_sync(
+            _mark_terminal,
+            session_factory,
+            accepted,
+            AppError(503, "UPSTREAM_TIMEOUT", "云端运行时超过任务执行期限"),
         )
-        await to_thread.run_sync(_apply_result, session_factory, household_id, accepted, response)
     except AppError as error:
-        await to_thread.run_sync(
-            _mark_outcome_unknown,
-            session_factory,
-            accepted.invocation_id,
-            error,
-            accepted.lease_generation,
-        )
-    except Exception:  # noqa: BLE001 - 未预期异常同样要落到 Job，不能丢在后台
-        logger.exception(
+        await to_thread.run_sync(_mark_terminal, session_factory, accepted, error)
+    except Exception as error:  # noqa: BLE001 - 未预期异常同样要落到 Job，不能丢在后台
+        logger.error(
             "chat_round_failed",
-            extra={"request_id": accepted.request_id, "task_id": accepted.task_id},
+            extra={
+                "request_id": accepted.request_id,
+                "task_id": accepted.task_id,
+                "state": "failed",
+                "error_code": "INTERNAL_ERROR",
+                "exception_type": type(error).__name__,
+            },
         )
         await to_thread.run_sync(
-            _mark_outcome_unknown,
+            _mark_terminal,
             session_factory,
-            accepted.invocation_id,
+            accepted,
             AppError(500, "INTERNAL_ERROR", "服务暂时无法处理请求"),
-            accepted.lease_generation,
         )
     finally:
         _notify(notifier)

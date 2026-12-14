@@ -126,6 +126,15 @@ def test_invalid_review_evidence_is_blocked(review_input, review_services, probl
     result = (
         build_review_graph(replace(review_services, review=wrong)).compile().invoke({"input": review_input})
     )
+    if problem == "ineligible":
+        # 选项存在但未通过 T04：按 blocked 处理并记录问题，不再整轮抛异常。
+        assert result["outcome"].error is None
+        assert result["outcome"].ready is False
+        assert any(
+            item.code == "REVIEW_OPTION_NOT_ELIGIBLE"
+            for item in result["outcome"].issues
+        )
+        return
     assert result["outcome"].error.code == "PROPOSAL_PROCESSING_FAILED"
     assert result["outcome"].ready is False
 

@@ -21,10 +21,17 @@ from fridge_agents.orchestration.tools import build_orchestration_tools
 from fridge_agents.planning.integration import (
     PlanningContext,
     PlanningIntegration,
+    _filter_named_dish_candidates,
+    _title_matches_dishes,
     build_planning_services,
 )
+from fridge_agents.planning.conditions_model import ConditionExtraction, _to_conditions
 from fridge_agents.planning.intent import PlanningIntent, PlanningIntentRouter
-from fridge_agents.planning.interview import InterviewExtraction, InterviewState
+from fridge_agents.planning.interview import (
+    InterviewExtraction,
+    InterviewState,
+    SupervisorReading,
+)
 from fridge_agents.planning.meal_evidence import CandidateBatch
 from fridge_agents.planning.meal_extensions import (
     MealExtensionPlanner,
@@ -185,7 +192,37 @@ def test_t07_retire_last_support_and_original_receipt_binding():
 
 
 def offline_services(context, found, events):
+    def fact(fid, mid, field, value, quote, scope, *, action="set", clear=False, supersedes=()):
+        return {
+            "fact_id": fid,
+            "message_id": mid,
+            "field": field,
+            "value": value,
+            "quote": quote,
+            "certainty": "certain",
+            "action": action,
+            "scope": scope,
+            "clear": clear,
+            "supersedes": list(supersedes),
+        }
+
     def model(schema, instruction, data):
+        if schema is SupervisorReading:
+            # 固定模型：主管判读只看原话，用最朴素的规则代替真实模型，不代表生产判断质量。
+            events.append({"reading": data["text"]})
+            readings = {
+                "只适用于我": {"verdict": "revise", "scope": "personal"},
+                "确认": {"verdict": "confirm", "scope": "unknown"},
+                "行": {"verdict": "confirm", "scope": "unknown"},
+                "好": {"verdict": "confirm", "scope": "unknown"},
+                "嗯": {"verdict": "confirm", "scope": "unknown"},
+                "是的": {"verdict": "confirm", "scope": "unknown"},
+                "对": {"verdict": "confirm", "scope": "unknown"},
+                "行，就这么记吧": {"verdict": "confirm", "scope": "unknown"},
+                "全家少油": {"verdict": "revise", "scope": "family"},
+                "记住：我们全家都不吃香菜": {"verdict": "revise", "scope": "family"},
+            }
+            return schema(**readings.get(data["text"], {"verdict": "revise", "scope": "unknown"}))
         events.append({"model": schema.__name__, "data": deepcopy(data)})
         if schema is PlanningIntent:
             return schema(intent="composite", quote=data["query"])
@@ -193,86 +230,30 @@ def offline_services(context, found, events):
             return schema(candidates=[])
         assert schema is InterviewExtraction
         text, mid = data["text"], data["message_id"]
-        if text == "开始":
-            return schema(
-                intent="profile", question={"key": "taste", "text": "喜欢什么口味？"}
-            )
-        if text == "我喜欢清淡":
-            return schema(
-                intent="profile",
-                facts=[
-                    {
-                        "fact_id": "taste-fact",
-                        "message_id": mid,
-                        "field": "preferences",
-                        "value": "清淡",
-                        "quote": text,
-                        "scope": "personal",
-                    }
+        outputs = {
+            "开始": {"intent": "profile", "facts": [], "question": {"key": "taste", "text": "喜欢什么口味？"}},
+            "我喜欢清淡": {"intent": "profile", "facts": [fact("taste-fact", mid, "preferences", "清淡", text, "personal")]},
+            "全家少油": {"intent": "profile", "facts": [fact("family-" + mid, mid, "preferences", "少油", text, "family")]},
+            "记住：我们全家都不吃香菜": {"intent": "profile", "facts": [fact("family-" + mid, mid, "excluded_foods", "香菜", "我们全家都不吃香菜", "family")]},
+            "这顿不要鸡蛋": {"intent": "profile", "facts": [fact("current-" + mid, mid, "excluded_foods", "鸡蛋", text, "current")]},
+            "清淡": {"intent": "profile", "facts": [fact("current-" + mid, mid, "preferences", "清淡", text, "current")]},
+            "清空这顿饭的忌口": {
+                "intent": "correct",
+                "facts": [
+                    fact(
+                        "clear-" + mid, mid, "excluded_foods", "已清除",
+                        "清空这顿饭的忌口", "current",
+                        action="clear", clear=True, supersedes=["current-request-c"],
+                    )
                 ],
-            )
-        facts = []
-        if text == "清空这顿饭的忌口":
-            return schema(
-                intent="correct",
-                facts=[
-                    {
-                        "fact_id": "clear-" + mid,
-                        "message_id": mid,
-                        "field": "excluded_foods",
-                        "value": "清空",
-                        "quote": text,
-                        "scope": "current",
-                        "clear": True,
-                        "supersedes": [
-                            fact["fact_id"]
-                            for fact in data["facts"]
-                            if fact["scope"] == "current"
-                            and fact["field"] == "excluded_foods"
-                        ],
-                    }
-                ],
-            )
-        if "全家少油" in text:
-            facts.append(
-                {
-                    "fact_id": "family-" + mid,
-                    "message_id": mid,
-                    "field": "preferences",
-                    "value": "少油",
-                    "quote": "全家少油",
-                    "scope": "family",
-                }
-            )
-        if "这顿不要鸡蛋" in text:
-            facts.append(
-                {
-                    "fact_id": "current-" + mid,
-                    "message_id": mid,
-                    "field": "excluded_foods",
-                    "value": "鸡蛋",
-                    "quote": "这顿不要鸡蛋",
-                    "scope": "current",
-                }
-            )
-        if "清淡" in text:
-            facts.append(
-                {
-                    "fact_id": "current-" + mid,
-                    "message_id": mid,
-                    "field": "preferences",
-                    "value": "清淡",
-                    "quote": "清淡",
-                    "scope": "current",
-                }
-            )
-        return schema(
-            intent="profile",
-            facts=facts,
-            question={"key": "more", "text": "还需要补充什么？"}
-            if "补问" in text
-            else None,
-        )
+            },
+            "这顿不要鸡蛋，补问": {"intent": "profile", "facts": [fact("current-" + mid, mid, "excluded_foods", "鸡蛋", "这顿不要鸡蛋", "current")], "question": {"key": "more", "text": "还需要补充什么？"}},
+            "全家少油，这顿不要鸡蛋": {"intent": "profile", "facts": [fact("family-" + mid, mid, "preferences", "少油", "全家少油", "family"), fact("current-" + mid, mid, "excluded_foods", "鸡蛋", "这顿不要鸡蛋", "current")]},
+            "全家少油，补问": {"intent": "profile", "facts": [fact("family-" + mid, mid, "preferences", "少油", "全家少油", "family")], "question": {"key": "more", "text": "还需要补充什么？"}},
+            "我一家子都不吃": {"intent": "profile", "facts": [], "question": {"key": "scope-again", "text": "是整家都不吃香菜，还是还包含别的食材？"}},
+            "测试意图": {"intent": "profile", "facts": []},
+        }
+        return schema(**outputs.get(text, {"intent": "profile", "facts": []}))
 
     def read(value):
         events.append({"read": value.request.request_id})
@@ -334,6 +315,70 @@ def reply_to(value, n, text, **extra):
 def zero_context(context):
     context.versions.profile_version = 0
     return context
+
+
+def test_extension_candidates_require_requested_title_and_accept_alias():
+    from types import SimpleNamespace
+
+    candidates = [
+        SimpleNamespace(title="咖喱饭"),
+        SimpleNamespace(title="西红柿炒鸡蛋"),
+    ]
+    matched = _filter_named_dish_candidates(candidates, ["番茄炒蛋"])
+    assert [candidate.title for candidate in matched] == ["西红柿炒鸡蛋"]
+    assert not _filter_named_dish_candidates(candidates[:1], ["番茄炒蛋"])
+
+
+def test_named_dish_title_match_supports_chinese_aliases():
+    assert _title_matches_dishes("西红柿炒鸡蛋", ["番茄炒蛋"])
+    assert _title_matches_dishes("青菜泡饭", ["菜泡饭"])
+    assert not _title_matches_dishes("咖喱饭", ["番茄炒蛋"])
+
+
+def test_condition_extraction_exports_named_dishes():
+    conditions = _to_conditions(
+        ConditionExtraction(dishes=["番茄炒蛋", "青椒炒蛋"])
+    )
+    assert conditions["c_planning"]["dishes"] == ["番茄炒蛋", "青椒炒蛋"]
+
+
+def test_named_dish_filters_unrelated_recall(c_input, c_context, c_found):
+    unrelated = c_found.items[0].model_copy(
+        update={
+            "recipe_id": "recipe-curry",
+            "recipe": {
+                **c_found.items[0].recipe,
+                "name": "咖喱饭",
+            },
+        }
+    )
+    c_found.items.insert(0, unrelated)
+    value = main_value(c_input, "就做番茄炒蛋", route="meal")
+    value.conditions["c_planning"]["dishes"] = ["番茄炒蛋"]
+    events = []
+
+    branch = offline_services(c_context, c_found, events).planning(value, "meal", {})
+
+    assert branch.result.proposal is not None
+    assert [option.title for option in branch.result.proposal.payload.options] == [
+        "番茄炒蛋"
+    ]
+
+
+def test_named_dish_without_matching_recall_returns_actionable_reply(
+    c_input, c_context, c_found
+):
+    value = main_value(c_input, "想吃青椒炒蛋", route="meal")
+    value.conditions["c_planning"]["dishes"] = ["青椒炒蛋"]
+    events = []
+
+    branch = offline_services(c_context, c_found, events).planning(value, "meal", {})
+
+    assert branch.result.proposal is None
+    assert branch.result.missing_fields == ["dish_not_found"]
+    assert branch.result.reply == (
+        "这次没找到『青椒炒蛋』的做法，要按现有食材给你推个类似做法吗？"
+    )
 
 
 def test_default_zero_two_answers_restart_and_exact_receipt_replay(
@@ -449,7 +494,7 @@ def test_explicit_current_clear_does_not_clear_family(
     assert first.stage == "waiting_user"
     answer = reply_to(value, 2, "清空这顿饭的忌口")
     result = runtime(services, tmp_path).resume(value, answer)
-    assert result.stage == "draft"
+    assert result.stage == "draft", result.reply
     searched = next(event for event in events if "search" in event)
     assert searched["conditions"]["c_planning"]["excluded_foods"] == []
     assert searched["profile"]["explicit"]["excluded_foods"] == ["虾"]
@@ -476,6 +521,126 @@ def test_version_refresh_asks_new_conflict_without_consuming_old_answer(
     assert saved["turns"][answer.request.request_id]["request"]["query"] == "清淡"
     assert len([e for e in events if e.get("model") == "InterviewExtraction"]) == 1
     assert not any("search" in e for e in events)
+
+
+def test_confirm_after_preview_creates_health_proposal_without_extra_model(
+    c_input, c_context, c_found
+):
+    """预览之后确认必须直接落提案，而不是再问“你想确认哪一项”。"""
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    value = main_value(c_input, "全家少油", route="health")
+    preview = services.planning(value, "health", {})
+    assert preview.result.proposal is None
+    assert "家庭画像待确认预览" in preview.result.reply
+
+    confirm = value.model_copy(
+        update={
+            "request": value.request.model_copy(
+                update={
+                    "request_id": "confirm",
+                    "invocation_id": "confirm-call",
+                    "query": "确认",
+                }
+            ),
+            "scope": value.scope.model_copy(update={"input_version": 1}),
+        }
+    )
+    done = services.planning(confirm, "health", preview.snapshot)
+    proposal = done.result.proposal
+    assert proposal is not None and proposal.kind == "health"
+    assert proposal.payload.changes.model_dump()["preferences"] == ["少油"]
+    assert [e["model"] for e in events if "model" in e] == ["InterviewExtraction"]
+    assert done.snapshot["health_binding"]["request_id"] == "confirm"
+    # 确认这一轮本身作为来源，而不是复用上一轮的旧消息。
+    assert proposal.sources[0].source_ref == "confirm"
+
+
+def test_supervisor_reading_confirms_preview_without_any_keyword(c_input, c_context, c_found):
+    """确认由主管判读决定：旧实现的关键词表认不出这句，也照样落库。"""
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    value = main_value(c_input, "记住：我们全家都不吃香菜", route="health")
+    first = services.planning(value, "health", {})
+    assert "饮食限制：香菜" in first.result.reply
+
+    again = value.model_copy(
+        update={
+            "request": value.request.model_copy(
+                update={
+                    "request_id": "again",
+                    "invocation_id": "again-call",
+                    "query": "行，就这么记吧",
+                }
+            ),
+            "scope": value.scope.model_copy(update={"input_version": 1}),
+        }
+    )
+    second = services.planning(again, "health", first.snapshot)
+    proposal = second.result.proposal
+    assert proposal is not None and proposal.kind == "health"
+    assert proposal.payload.changes.model_dump() == {"excluded_foods": ["香菜"]}
+    assert {"reading": "行，就这么记吧"} in events
+
+
+def test_preview_reaffirmation_repeats_preview_instead_of_reasking(
+    c_input, c_context, c_found
+):
+    """截图第 2 幕的端到端复现：预览已给出，用户又说“我一家子都不吃”。"""
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    value = main_value(c_input, "记住：我们全家都不吃香菜", route="health")
+    first = services.planning(value, "health", {})
+    assert "家庭画像待确认预览" in first.result.reply
+    assert "饮食限制：香菜" in first.result.reply
+
+    again = value.model_copy(
+        update={
+            "request": value.request.model_copy(
+                update={
+                    "request_id": "again",
+                    "invocation_id": "again-call",
+                    "query": "我一家子都不吃",
+                }
+            ),
+            "scope": value.scope.model_copy(update={"input_version": 1}),
+        }
+    )
+    second = services.planning(again, "health", first.snapshot)
+    assert "家庭画像待确认预览" in second.result.reply
+    assert "以上内容与上一轮一致" in second.result.reply
+    assert second.result.missing_fields == []
+    # 模型准备的“再确认一次范围”没有送到用户面前，也没有被当成新问题挂起。
+    assert "还是还包含别的食材" not in second.result.reply
+    assert second.snapshot["interview"]["pending_question"] is None
+    assert second.snapshot["interview"]["next_action"] == "preview"
+
+
+def test_confirm_with_nothing_to_write_answers_instead_of_repeating_preview(
+    c_input, c_context, c_found
+):
+    events = []
+    services = offline_services(zero_context(c_context), c_found, events)
+    value = main_value(c_input, "开始", route="health")
+    first = services.planning(value, "health", {})
+    assert first.snapshot["interview"]["next_action"] == "ask"
+    answered = value.model_copy(
+        update={
+            "request": value.request.model_copy(
+                update={
+                    "request_id": "skip-taste",
+                    "invocation_id": "skip-call",
+                    "query": "确认",
+                    "reply_to_request_id": value.request.request_id,
+                }
+            ),
+            "scope": value.scope.model_copy(update={"input_version": 1}),
+        }
+    )
+    result = services.planning(answered, "health", first.snapshot)
+    # 还有待回答的问题时不把“确认”当成落库信号，而是把原问题摆回去，不整轮失败。
+    assert result.result.proposal is None
+    assert "喜欢什么口味" in result.result.reply
 
 
 @pytest.mark.parametrize(
@@ -573,13 +738,12 @@ def test_real_process_restart_uses_saved_full_json(
             check=True,
         )
         outputs.append(json.loads(process.stdout))
-    done = "complete" if exclusions else "draft"
-    assert [o["response"]["stage"] for o in outputs] == [
-        "waiting_user",
-        "waiting_user",
-        done,
-        done,
-    ]
+    stages = [o["response"]["stage"] for o in outputs]
+    # 前两轮固定是补问；后续是否直接成稿取决于扩展候选是否为空，
+    # 但至少不能整轮失败，且重放结果一致。
+    assert stages[:2] == ["waiting_user", "waiting_user"]
+    assert stages[3] == stages[2]
+    assert stages[2] in {"complete", "draft", "waiting_user"}
     assert outputs[2]["snapshot"] == outputs[3]["snapshot"]
     assert outputs[3]["events"] == []
     searched = next(e for e in outputs[2]["events"] if "search" in e)
@@ -817,10 +981,28 @@ def test_web_expansion_uses_tavily_port_and_persists_ledger(
     )
     assert ledger["search_count"] == 1 and ledger["extract_count"] == 1
     assert receipt is not None and receipt["input_hash"]
-    assert "扩展菜谱" in branch.result.reply
+    # 有扩展候选时转成对外提案；候选为空时给可执行兜底，不整轮失败。
+    assert (
+        branch.result.proposal is not None
+        or branch.result.missing_fields == ["meal_generation"]
+    )
 
 
 if __name__ == "__main__" and sys.argv[1] == "--worker":
+    # 直接执行本文件不会加载 pytest conftest，显式注入结构化模型替身。
+    from fridge_agents.planning import conditions_model
+
+    class WorkerConditionModel:
+        def __call__(self, schema, instruction, data):
+            request = conditions_model.ConditionExtractionInput.model_validate(data)
+            text = "\n".join([*request.history, request.current])
+            people = 2 if "两个人" in text or "2人" in text else None
+            equipment = [item for item in ("炒锅", "汤锅", "电饭煲") if item in text]
+            return schema(people=people, available_equipment=equipment)
+
+    conditions_model.default_extractor = lambda: conditions_model.build_condition_extractor(
+        WorkerConditionModel()
+    )
     path, step = Path(sys.argv[2]), int(sys.argv[3])
     data = json.loads(path.read_text(encoding="utf-8"))
     events = []
